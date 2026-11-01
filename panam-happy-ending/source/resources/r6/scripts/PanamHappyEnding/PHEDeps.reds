@@ -128,6 +128,21 @@ public abstract class PHEDeps {
     return entity;
   }
 
+  // True while Night City Allies has its Panam in the world, in the squad or not (for example
+  // waiting at the camp). It does not see a Panam placed by quests or other mods.
+  @if(ModuleExists("NightCityAllies.Npc"))
+  public static func CompanionPanamSpawned() -> Bool {
+    let npcs: ref<NpcManager> = NCA.NPC();
+    if !IsDefined(npcs) {
+      return false;
+    }
+    let handle: ref<NpcHandle> = npcs.FindHandle(t"Character.Panam");
+    return IsDefined(handle) && handle.IsSpawned();
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  public static func CompanionPanamSpawned() -> Bool = false;
+
   @if(!ModuleExists("NightCityAllies.Npc"))
   public static func FindPanam(out state: String) -> ref<ScriptedPuppet> {
     state = "Night City Allies is not installed";

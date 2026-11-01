@@ -167,15 +167,17 @@ foreach ($lipScene in $lipScenes) {
 }
 Assert-True ($manifest.Contains('panam_happy_ending\localization\en-us\panam_happy_ending.lipmap')) 'the ArchiveXL manifest does not register the lip-sync map'
 
-# Commitment scene: only Panam (spawned by the scene) and V, Panam's two native sections in order,
-# nothing left from the rest of the initiation.
+# Commitment scene: Panam is spawned by the scene, no other actor is spawned by it, and the path runs
+# through Panam's two native sections only. The rest of the initiation stays in the file, unreachable.
 $commitment = (Get-Content -LiteralPath (Get-OnlyFile 'commitment.scene.json') -Raw | ConvertFrom-Json -Depth 200).Data.RootChunk
 $commitmentPanam = $commitment.actors | Where-Object { $_.actorId.id -eq 0 }
 Assert-True ($commitmentPanam.actorName -eq 'Panam' -and $commitmentPanam.acquisitionPlan -eq 'spawnDespawn') 'the commitment scene must spawn Panam as actor 0'
-Assert-True ($commitmentPanam.spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#sq027_09_sm_new_camp_wakeup') 'the commitment scene spawns Panam at the wrong marker'
+Assert-True ($commitmentPanam.spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#q114_04_sm_initiation') 'the commitment scene must spawn Panam at the native initiation marker, where her movements are placed'
 # All nodes and actors stay in the file, because the scene's tables point at them by id. Removing
 # them crashed the game when the scene started. Only the path changes.
-Assert-True (@($commitment.actors).Count -eq 20 -and @($commitment.sceneGraph.Data.graph).Count -eq 228) 'the commitment scene must keep every native actor and node, or its id tables point nowhere'
+$initiationSource = (Get-Content -LiteralPath (Join-Path $workspaceRoot 'research\vanilla_q114_json\q114_04_initiation.scene.json') -Raw | ConvertFrom-Json -Depth 200).Data.RootChunk
+Assert-True (@($commitment.actors).Count -eq @($initiationSource.actors).Count -and @($commitment.sceneGraph.Data.graph).Count -eq @($initiationSource.sceneGraph.Data.graph).Count) 'the commitment scene must keep every native actor and node, or its id tables point nowhere'
+Assert-True (-not ($commitment.actors | Where-Object { $_.actorId.id -ne 0 -and ($_.spawnDespawnParams.spawnOnStart -ne 0 -or $_.spawnDespawnParams.alwaysSpawned -ne 0) })) 'an actor other than Panam would be spawned when the commitment scene starts'
 function Get-CommitmentNode([int] $id) { return ($commitment.sceneGraph.Data.graph | Where-Object { $_.Data.nodeId.id -eq $id }).Data }
 function Get-NodeTargets($node) { return (@($node.outputSockets | ForEach-Object { $_.destinations } | Where-Object { $_ } | ForEach-Object { $_.nodeId.id }) -join ',') }
 Assert-True ((Get-NodeTargets (Get-CommitmentNode 299)) -eq '838') 'the commitment scene start must lead only to the speech section'
@@ -188,6 +190,7 @@ Assert-True (-not ($commitmentEvents | Where-Object { $_.performer.id -and @(1, 
 $commitmentLines = @($commitmentEvents | Where-Object { $_.'$type' -eq 'scnDialogLineEvent' } | ForEach-Object { $_.screenplayLineId.id })
 Assert-True (($commitmentLines -join ',') -eq '17409,17665,7169') 'the commitment scene must play exactly the two speech lines and "Welcome to the family."'
 $commitmentPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_scene.questphase.json') -Raw
+Assert-True ($commitmentPhase.Contains('#q114_04_sm_initiation') -and -not $commitmentPhase.Contains('#sq027_09_sm_new_camp_wakeup')) 'the commitment scene phase must place the scene at the native initiation marker'
 Assert-True ($commitmentPhase.Contains('phe_commitment_ready') -and $commitmentPhase.Contains('phe_commitment_scene_done') -and $commitmentPhase.Contains('panam_happy_ending\\scenes\\commitment.scene')) 'the commitment scene phase lost its gate, completion fact or scene'
 Assert-True (-not $commitmentPhase.Contains('tower_reunion')) 'the commitment scene phase still refers to the Tower reunion'
 Assert-True ($manifest.Contains('panam_happy_ending\quest\commitment_scene.questphase')) 'the ArchiveXL manifest does not register the commitment scene phase'

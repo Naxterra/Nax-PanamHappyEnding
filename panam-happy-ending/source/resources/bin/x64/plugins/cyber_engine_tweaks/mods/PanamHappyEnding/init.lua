@@ -134,6 +134,12 @@ local function epilogue()
   return system
 end
 
+-- Prints V's position, for example to measure where a quest marker is.
+function PHE.Here()
+  local position = Game.GetPlayer():GetWorldPosition()
+  say(string.format("[PHE][position] V is at %.2f, %.2f, %.2f", position.x, position.y, position.z))
+end
+
 function PHE.EpilogueStatus()
   local system = epilogue()
   if system ~= nil then

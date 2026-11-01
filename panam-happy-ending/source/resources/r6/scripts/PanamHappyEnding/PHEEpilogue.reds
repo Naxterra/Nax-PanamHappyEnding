@@ -5,9 +5,10 @@ module PanamHappyEnding
 //   2 rehab     Three game days of recovery, one text from Panam per day. The last one confirms
 //               that the Relic is gone and the damage is stable.
 //   3 campfire  Join the clan at the fire after dark (20:00 to 04:00, near the camp spot).
-//   4 commit    Meet Panam at the spot where V woke up. The commitment scene (Panam's part of the
+//   4 commit    Meet Panam at the campfire. The commitment scene (Panam's part of the
 //               Aldecaldo initiation, "Welcome to the family.") is started by the quest phase
-//               commitment_scene.questphase once this script sets phe_commitment_ready.
+//               commitment_scene.questphase at the initiation marker once this script sets
+//               phe_commitment_ready.
 //   5 done      phe_married=1 and phe_shared_epilogue_done=1. Both stay set for good.
 //
 // The stage and its start day live in facts, so the epilogue survives saving and loading. Every
@@ -19,7 +20,7 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_readySince: Float;
   private let m_sceneSeen: Bool;
   private let m_sceneRunning: Bool;
-  private let m_askedToDismiss: Bool;
+  private let m_lastDismissHint: Float;
   private let m_fallbackStarted: Bool;
   private let m_queue: array<String>;
   private let m_queueCategory: CName;
@@ -170,7 +171,7 @@ public class PHEEpilogue extends ScriptableSystem {
       this.m_readySince = 0.0;
       this.m_sceneSeen = false;
       this.m_fallbackStarted = false;
-      this.m_askedToDismiss = false;
+      this.m_lastDismissHint = -100.0;
     }
   }
 
@@ -274,26 +275,29 @@ public class PHEEpilogue extends ScriptableSystem {
         return;
       }
       if this.Fact(n"phe_commitment_ready") == 0 {
-        if distance > PHETowerArrival.Radius() || ArraySize(this.m_queue) > 0 || PHEVoice.Get(game).IsBusy() {
+        // The scene plays at the native initiation marker at the campfire. Scripts cannot read
+        // that marker's position, so the scene is armed once V is in the camp (within 40 m of the
+        // known camp spot). The journal pin shows where the marker is.
+        if distance > 40.0 || ArraySize(this.m_queue) > 0 || PHEVoice.Get(game).IsBusy() {
           return;
         }
-        // The scene spawns its own Panam. A Night City Allies Panam at the same time means two
-        // Panams in one place, which the crash on 1 November happened alongside, so wait for her
-        // to be sent home first.
-        let companionState: String;
-        if IsDefined(PHEDeps.FindPanam(companionState)) {
-          if !this.m_askedToDismiss {
-            this.m_askedToDismiss = true;
+        // The scene spawns its own Panam. While Night City Allies still has its Panam in the world
+        // (in the squad or waiting nearby), the scene waits, because two Panams in one place
+        // happened alongside the crash on 1 November. A Panam placed by quests or other mods is not
+        // detected here. The hint repeats every 20 seconds while V waits at the spot.
+        if PHEDeps.CompanionPanamSpawned() {
+          if this.Now() - this.m_lastDismissHint > 20.0 {
+            this.m_lastDismissHint = this.Now();
             PHEDeps.Notify(game, "Send Panam home in Night City Allies first. She is waiting for you at the trailer.");
-            this.Log("waiting at the quiet spot: Panam is still a Night City Allies companion.");
+            this.Log("waiting at the quiet spot: Night City Allies still has Panam in the world.");
           }
           return;
         }
-        if distance <= PHETowerArrival.Radius() {
-          this.SetFactValue(n"phe_commitment_ready", 1);
-          this.m_readySince = this.Now();
-          this.Log("V reached the quiet spot (" + FloatToStringPrec(distance, 1) + " m), phe_commitment_ready=1. Waiting for the scene.");
-        }
+        let where: Vector4 = player.GetWorldPosition();
+        this.SetFactValue(n"phe_commitment_ready", 1);
+        this.m_readySince = this.Now();
+        this.Log("V is in the camp (" + FloatToStringPrec(distance, 1) + " m from the camp spot, at " + FloatToStringPrec(where.X, 1) + ", "
+          + FloatToStringPrec(where.Y, 1) + ", " + FloatToStringPrec(where.Z, 1) + "), phe_commitment_ready=1. Waiting for the scene at the campfire marker.");
         return;
       }
       if this.m_readySince <= 0.0 {
@@ -346,7 +350,7 @@ public class PHEEpilogue extends ScriptableSystem {
       GameInstance.GetTimeSystem(this.GetGameInstance()).SetGameTimeByHMS(21, 0, 0);
       this.Log("it is now 21:00. Walk to the camp spot to continue.");
     } else {
-      this.Log("nothing to skip. Stage 4 continues when V walks to the quiet spot.");
+      this.Log("nothing to skip. Stage 4 continues when V is in the camp and Panam is no longer a companion.");
     }
   }
 }

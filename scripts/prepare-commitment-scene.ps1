@@ -31,6 +31,10 @@ $panamPerformer = 1        # actor 0
 $playerPerformer = 5121    # player actor 20
 $playerActorId = 20
 $saulOpeningLine = 17153   # "Go to hell."
+# The native initiation marker at the campfire. Panam's movements in these sections are placed
+# relative to it. At the Tower marker (the bed where V woke up) she stood inside the tent and the
+# scene looked broken (1 November 2026).
+$initiationMarker = '#q114_04_sm_initiation'
 
 if (-not (Test-Path -LiteralPath $source)) {
     throw "The extracted vanilla initiation scene is missing: $source"
@@ -71,7 +75,7 @@ $panam.spawnDespawnParams.findInWorld = 0
 $panam.spawnDespawnParams.forceMaxVisibility = 1
 $panam.spawnDespawnParams.keepAlive = 0
 $panam.spawnDespawnParams.prefetchAppearance = 1
-$panam.spawnDespawnParams.spawnMarkerNodeRef = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'string'; '$value' = '#sq027_09_sm_new_camp_wakeup' }
+$panam.spawnDespawnParams.spawnMarkerNodeRef = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'string'; '$value' = $initiationMarker }
 $panam.spawnDespawnParams.spawnMarkerType = 'Global'
 $panam.spawnDespawnParams.spawnOnStart = 1
 $panam.spawnDespawnParams.specRecordId = [pscustomobject]@{ '$type' = 'TweakDBID'; '$storage' = 'string'; '$value' = 'Character.Panam' }
@@ -80,6 +84,14 @@ $panam.spawnDespawnParams.validateSpawnPostion = 1
 # at nodes and actors by id (notable points, debug symbols, workspots), and the first build, which
 # removed them, crashed the game the moment the scene started (1 November 2026). The working Tower
 # scene keeps them too and only rewires its path.
+
+# The other actors keep their entries, but none of them may be spawned by this scene. The three
+# crowd speakers would otherwise appear every time the scene starts. Spawn-set actors (Saul, Mitch
+# and the others) only bind to clan members who are already in the world, as in the Tower scene.
+foreach ($actor in $root.actors | Where-Object { $_.actorId.id -ne 0 }) {
+    $actor.spawnDespawnParams.spawnOnStart = 0
+    $actor.spawnDespawnParams.alwaysSpawned = 0
+}
 
 # The path runs start -> speech -> jacket -> end.
 $start = Get-SceneNode $startNodeId

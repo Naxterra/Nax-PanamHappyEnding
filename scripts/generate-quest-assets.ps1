@@ -297,6 +297,8 @@ $commitmentReplacements = [ordered]@{
     'phe_tower_reunion_started' = 'phe_commitment_ready'
     'phe_tower_reunion_in' = 'phe_commitment_in'
     'phe_tower_reunion_out' = 'phe_commitment_out'
+    # The commitment scene plays at the native initiation marker, where Panam's movements belong.
+    '#sq027_09_sm_new_camp_wakeup' = '#q114_04_sm_initiation'
 }
 foreach ($pair in $commitmentReplacements.GetEnumerator()) {
     if (-not $commitmentJson.Contains($pair.Key)) {

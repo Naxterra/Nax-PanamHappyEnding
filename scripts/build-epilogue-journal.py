@@ -80,6 +80,8 @@ def main():
             pin["id"] = objective["mappin"]
             pin["mappinData"]["debugCaption"] = f"LocKey#{key}"
             pin["mappinData"]["localizedCaption"] = loc(key)
+            if objective.get("markerRef"):
+                pin["reference"]["reference"]["$value"] = objective["markerRef"]
             pins.append(handle(pin))
         objectives.append(handle({
             "$type": "gameJournalQuestObjective",

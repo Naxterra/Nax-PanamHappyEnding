@@ -1,6 +1,6 @@
 # What this mod must never do
 
-Draft of 1 November 2026, waiting for the owner's approval.
+Approved by the owner on 1 November 2026.
 
 1. It must never set, change or clear the base game facts `q203_done` and `sq027_panam_lover`, so the original endings and Panam's romance stay intact.
 2. It must never ship or replace resources of the base endings or of other Panam mods (mq055, default_dialogs, Encore, Hotscenes, q203_05_afterlife, q203_06_cosmos).

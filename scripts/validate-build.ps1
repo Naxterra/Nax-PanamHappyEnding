@@ -184,6 +184,16 @@ Assert-True ($commitmentPhase.Contains('phe_commitment_ready') -and $commitmentP
 Assert-True (-not $commitmentPhase.Contains('tower_reunion')) 'the commitment scene phase still refers to the Tower reunion'
 Assert-True ($manifest.Contains('panam_happy_ending\quest\commitment_scene.questphase')) 'the ArchiveXL manifest does not register the commitment scene phase'
 
+# Look-at data: WolvenKit 10 beta silently dropped every look-at part (head and eyes turning
+# towards V) when it read scene exports written by WolvenKit 8.19. Each look-at request in the
+# mod scenes must still carry its parts.
+foreach ($sceneName in @('commitment.scene.json', 'tower_reunion.scene.json')) {
+    $sceneText = Get-Content -LiteralPath (Get-OnlyFile $sceneName) -Raw
+    $lookAtRequests = ([regex]::Matches($sceneText, '"animLookAtRequestForPart"')).Count
+    $lookAtParts = ([regex]::Matches($sceneText, '"animLookAtPartRequest"')).Count
+    Assert-True ($lookAtRequests -gt 0 -and $lookAtParts -ge $lookAtRequests) "$sceneName lost its look-at parts ($lookAtParts parts for $lookAtRequests requests). Re-export the vanilla scene with the current WolvenKit."
+}
+
 # Shared epilogue: journal entries, texts and the script that drives them.
 $journalText = Get-Content -LiteralPath (Get-OnlyFile 'panam_happy_ending.journal.json') -Raw
 $epilogueSpec = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\epilogue\epilogue.json') -Raw | ConvertFrom-Json

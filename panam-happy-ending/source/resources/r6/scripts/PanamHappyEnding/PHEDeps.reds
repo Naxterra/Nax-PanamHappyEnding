@@ -143,6 +143,12 @@ public abstract class PHEDeps {
   @if(!ModuleExists("NightCityAllies.Npc"))
   public static func CompanionPanamSpawned() -> Bool = false;
 
+  // True while Panam is in V's Night City Allies squad and able to speak.
+  public static func CompanionPanamInSquad() -> Bool {
+    let state: String;
+    return IsDefined(PHEDeps.FindPanam(state));
+  }
+
   // Calls Panam as a Night City Allies companion, like a phone call: she arrives after the given
   // game minutes and joins the squad. Returns false when Night City Allies refuses.
   @if(ModuleExists("NightCityAllies.Npc"))

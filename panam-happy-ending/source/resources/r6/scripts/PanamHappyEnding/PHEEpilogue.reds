@@ -177,6 +177,24 @@ public class PHEEpilogue extends ScriptableSystem {
     }
   }
 
+  // A save made with the dropped cliff build can still hold its facts: phe_commitment_ready or
+  // phe_commitment_fallback, the scene lock it set, and the slow breathing or closed eyes of the
+  // scene. Only such a save gets this one-time cleanup, so a running Tower scene is never touched.
+  private func CleanUpCliffBuild() -> Void {
+    if this.Fact(n"phe_commitment_ready") == 0 && this.Fact(n"phe_commitment_fallback") == 0 {
+      return;
+    }
+    this.SetFactValue(n"phe_commitment_ready", 0);
+    this.SetFactValue(n"phe_commitment_fallback", 0);
+    this.SetFactValue(n"phe_epilogue_active", 0);
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+    if IsDefined(player) {
+      StatusEffectHelper.RemoveStatusEffect(player, t"BaseStatusEffect.BreathingLow");
+      GameObjectEffectHelper.StopEffectEvent(player, n"eyes_closing_slow");
+    }
+    PHELog.Warn(this.GetGameInstance(), "epilogue", "cleaned up the state of the dropped cliff scene from a save made with an earlier build.");
+  }
+
   private func Finish() -> Void {
     this.FinishObjective("meet_panam_quiet", "phe_quiet_marker");
     this.SetEntry(PHEEpilogue.QuestPath(), "gameJournalQuest", gameJournalEntryState.Succeeded);
@@ -185,9 +203,9 @@ public class PHEEpilogue extends ScriptableSystem {
     this.SetFactValue(n"phe_epilogue_stage", 5);
     this.Text("phe_road_msg_08");
     this.Log("finished: phe_married=1 and phe_shared_epilogue_done=1.");
-    // Normally Panam is already with V. After the manual fallback she may not be, so Night City
-    // Allies brings her to V.
-    if PHEConfig.Get(this.GetGameInstance()).rejoinAfterCommitment && !PHEDeps.CompanionPanamSpawned() {
+    // Normally Panam is already in V's squad. After the manual fallback she may not be, so Night
+    // City Allies brings her to V.
+    if PHEConfig.Get(this.GetGameInstance()).rejoinAfterCommitment && !PHEDeps.CompanionPanamInSquad() {
       if PHEDeps.CallPanamCompanion(1) {
         this.Log("asked Night City Allies to bring Panam to V as companion.");
       } else {
@@ -208,17 +226,10 @@ public class PHEEpilogue extends ScriptableSystem {
       this.m_lastStage = stage;
       this.m_closeTicks = 0;
     }
+    this.CleanUpCliffBuild();
     if this.Fact(n"phe_epilogue_active") > 0 {
-      // The Tower reunion scene sets this lock while it runs, and it always ends before the
-      // epilogue starts. During the epilogue a set lock can only be left over from the dropped
-      // cliff scene in a save made with an earlier build, so it is released.
-      if stage >= 1 {
-        this.SetFactValue(n"phe_epilogue_active", 0);
-        PHELog.Warn(game, "epilogue", "released a scene lock left over from the dropped cliff scene of an earlier build.");
-      } else {
-        this.m_sceneRunning = true;
-        return; // A mod scene is running. Nothing else happens, and no queued line plays over it.
-      }
+      this.m_sceneRunning = true;
+      return; // A mod scene is running. Nothing else happens, and no queued line plays over it.
     }
     this.m_sceneRunning = false;
     this.SpeakQueued(player);
@@ -276,38 +287,65 @@ public class PHEEpilogue extends ScriptableSystem {
     }
   }
 
-  // Stage 4: V and Panam by the fire. phe_commitment_fire is 1 once her lines were queued, so a
-  // reload never plays them twice; the epilogue then finishes as soon as nothing is left to say.
+  // Stage 4: V and Panam by the fire. phe_commitment_fire is 0 before the moment and 1 + the index
+  // of her next line once it started, so a reload resumes with the next line instead of repeating
+  // or losing them. If she steps away or leaves the squad between lines, the moment waits for her
+  // and never finishes without her lines; only the manual fallback does that.
   private func TickCommitment(player: ref<PlayerPuppet>, distance: Float) -> Void {
     let game: GameInstance = this.GetGameInstance();
-    if this.Fact(n"phe_commitment_fire") > 0 {
-      if ArraySize(this.m_queue) == 0 && !PHEVoice.Get(game).IsBusy() {
-        this.Finish();
+    let progress: Int32 = this.Fact(n"phe_commitment_fire");
+    let voice: ref<PHEVoice> = PHEVoice.Get(game);
+    if progress > 0 {
+      let lines: array<String> = PHEVoiceBank.Category(n"commitment");
+      if voice.IsBusy() || this.MustStayQuiet(player) {
+        return;
       }
+      if progress - 1 >= ArraySize(lines) {
+        this.Finish();
+        return;
+      }
+      let speaker: ref<ScriptedPuppet> = this.PanamWithin(player, 10.0);
+      if !IsDefined(speaker) {
+        this.HintTogether(game, "waiting for Panam to come back to V by the fire before her next line.");
+        return;
+      }
+      this.SetFactValue(n"phe_commitment_fire", progress + 1);
+      voice.Say(speaker, lines[progress - 1], n"commitment");
       return;
     }
-    let busy: Bool = ArraySize(this.m_queue) > 0 || PHEVoice.Get(game).IsBusy() || this.MustStayQuiet(player);
+    let busy: Bool = ArraySize(this.m_queue) > 0 || voice.IsBusy() || this.MustStayQuiet(player);
     let withHer: Bool = IsDefined(this.PanamWithin(player, 6.0));
     if distance <= 40.0 && withHer && !busy {
       this.m_closeTicks += 1;
     } else {
       this.m_closeTicks = 0;
     }
-    if distance <= 40.0 && !withHer && this.Now() - this.m_lastHint > 60.0 {
-      this.m_lastHint = this.Now();
-      if PHEDeps.CompanionPanamSpawned() {
-        PHEDeps.Notify(game, "Stay close to Panam by the fire.");
-      } else {
-        PHEDeps.Notify(game, "Call Panam in Night City Allies. She will meet you by the fire.");
-      }
-      this.Log("waiting by the fire for Panam to be with V.");
+    if distance <= 40.0 && !withHer {
+      this.HintTogether(game, "waiting by the fire for Panam to be with V.");
     }
     // A few seconds side by side, so the moment does not start while V just walks past her.
     if this.m_closeTicks >= 5 {
       this.SetFactValue(n"phe_commitment_fire", 1);
-      this.QueueCategory(n"commitment");
       this.Log("V and Panam are together by the fire. Her commitment lines play now.");
     }
+  }
+
+  // At most once a minute, tells V what is missing for the moment by the fire. Night City Allies
+  // only lets a companion in V's squad speak, so a Panam who waits or idles nearby is asked to
+  // follow first.
+  private func HintTogether(game: GameInstance, logText: String) -> Void {
+    if this.Now() - this.m_lastHint <= 60.0 {
+      return;
+    }
+    this.m_lastHint = this.Now();
+    if PHEDeps.CompanionPanamInSquad() {
+      PHEDeps.Notify(game, "Stay close to Panam by the fire.");
+    } else if PHEDeps.CompanionPanamSpawned() {
+      PHEDeps.Notify(game, "Ask Panam to follow you in Night City Allies, then stay close to her by the fire.");
+    } else {
+      PHEDeps.Notify(game, "Call Panam in Night City Allies. She will meet you by the fire.");
+    }
+    this.Log(logText);
   }
 
   // ---------------------------------------------------------------- test entry points
@@ -316,7 +354,7 @@ public class PHEEpilogue extends ScriptableSystem {
     return "stage " + IntToString(this.Fact(n"phe_epilogue_stage")) + " since game day " + IntToString(this.Fact(n"phe_epilogue_stage_day"))
       + " (today " + IntToString(this.Today()) + ", " + IntToString(this.Hour()) + ":00)"
       + ", rehab texts " + IntToString(this.Fact(n"phe_epilogue_rehab_texts"))
-      + ", commitment lines queued " + IntToString(this.Fact(n"phe_commitment_fire"))
+      + ", commitment progress " + IntToString(this.Fact(n"phe_commitment_fire"))
       + ", married " + IntToString(this.Fact(n"phe_married"))
       + ", queued lines " + IntToString(ArraySize(this.m_queue));
   }

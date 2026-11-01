@@ -199,8 +199,8 @@ foreach ($key in [regex]::Matches($journalText, 'LocKey#(\d+)') | ForEach-Object
     Assert-True ($onscreens.Contains("`"primaryKey`": `"$key`"")) "journal text LocKey#$key has no English text"
 }
 Assert-True ($epilogueScript.Contains('SetFactValue(n"phe_married", 1)')) 'the epilogue never sets the married state'
-Assert-True ($epilogueScript.Contains('n"phe_commitment_fire"') -and $epilogueScript.Contains('QuietReason(player)')) 'the fire commitment must remember that her lines were queued and wait for scenes, braindances and menus'
-Assert-True (-not ($epilogueScript -match 'phe_commitment_ready|CliffSeat|#q114')) 'the epilogue script still drives the dropped cliff scene'
+Assert-True ($epilogueScript.Contains('SetFactValue(n"phe_commitment_fire", progress + 1)') -and $epilogueScript.Contains('QuietReason(player)')) 'the fire commitment must remember which of her lines comes next and wait for scenes, braindances and menus'
+Assert-True (-not ($epilogueScript -match 'SetFactValue\(n"phe_commitment_ready",\s*1\)|CliffSeat|#q114')) 'the epilogue script still drives the dropped cliff scene'
 foreach ($category in @('epilogue_leave', 'epilogue_road', 'epilogue_welcome', 'commitment')) {
     Assert-True ($epilogueScript.Contains("n`"$category`"")) "the epilogue script never uses voice category $category"
 }

@@ -2,42 +2,49 @@
 [CmdletBinding()]
 param()
 
-# Builds the commitment scene from Panam's part of the vanilla Aldecaldo initiation (q114_04).
+# Builds the commitment scene from the vanilla q114_05 "quiet place" scene: Panam and V alone on the
+# cliff above the Aldecaldo camp.
 #
-# Two native sections are kept, back to back:
-#   838: "Saul's right, though. ... my life was in a million pieces, you broke it into a million
-#        more." and "But sometimes it's only then that you can piece it together again."
-#   555: Panam hands V the Aldecaldo jacket and says "Welcome to the family."
-# Inside these two sections, everything that belongs to the rest of the initiation is removed: the
-# other clan members' animations, Saul's look-at, Panam's opening "Go to hell." (an answer to
-# Saul), the Relic sickness effect on V and every section output. The rest of the initiation stays
-# in the file but can no longer be reached. Panam is spawned by the scene itself at the new-camp marker, like in the
-# Tower reunion scene, so the scene never depends on a persistent Panam placed by other mods.
+# The first commitment scene copied Panam's part of the clan initiation (q114_04). Her movements
+# and look-ats there were made for a crowd, so without the clan she looked into the air, popped in
+# and jumped between sections (1 November 2026). The quiet place is a two-person scene: every
+# look-at of Panam's in the sections used here points at V or at the view.
+#
+# Path used:
+#   start -> Panam sits on the cliff -> "Don't just stand there. Have a seat." -> choice to sit
+#   (V sits) -> choice: "[Hug] I could sit here with you forever." (native embrace, "I think I'd like
+#   that." / "You have no idea how much I needed that."), "An enny for your thoughts?" (her story
+#   about her first night up there, then back to the choice) or "Time to head back?"
+#   -> native fade to black -> end.
+# Left out: the talk about the next day's raid, the q114 journal and mappin nodes, and the wait for
+# the q114 world workspot. Nodes stay in the file, unreachable, because the scene's tables point at
+# them by id (removing nodes crashed the first initiation build).
 $ErrorActionPreference = 'Stop'
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $projectDirectory = Join-Path $workspaceRoot 'panam-happy-ending'
-$source = Join-Path $workspaceRoot 'research\vanilla_q114_json\q114_04_initiation.scene.json'
+$source = Join-Path $workspaceRoot 'research\vanilla_q114_json\q114_05_quiet_place.scene.json'
 $buildDirectory = Join-Path $projectDirectory '_build\commitment-scene'
 $buildJson = Join-Path $buildDirectory 'commitment.scene.json'
 $destinationDirectory = Join-Path $projectDirectory 'source\archive\panam_happy_ending\scenes'
 $destination = Join-Path $destinationDirectory 'commitment.scene'
 $wkit = Join-Path $PSScriptRoot 'wkit.ps1'
 
-$startNodeId = 299
-$speechNodeId = 838
-$jacketNodeId = 555
-$endNodeId = 246
-$panamPerformer = 1        # actor 0
-$playerPerformer = 5121    # player actor 20
-$playerActorId = 20
-$saulOpeningLine = 17153   # "Go to hell."
-# The native initiation marker at the campfire. Panam's movements in these sections are placed
-# relative to it. At the Tower marker (the bed where V woke up) she stood inside the tent and the
-# scene looked broken (1 November 2026).
-$initiationMarker = '#q114_04_sm_initiation'
+$sceneMarker = '#q114_05_sm_quiet_place'
+$panamName = 'phe_commitment_panam'
+$startNodeId = 34
+$sitNodeId = 528          # questUseWorkspot: Panam sits where she stands
+$inviteNodeId = 797       # "Don't just stand there. Have a seat."
+$sitChoiceId = 149
+$bothSeatedNodeId = 941   # waits for V's sit animation and the chosen sit line
+$mainChoiceId = 450
+$storyNodeId = 448
+$hugOptionId = 3842
+$endNodeId = 671
+# Panam's spot on the cliff, relative to the scene marker (her embrace workspot position).
+$panamOffset = @{ X = 7.18; Y = 24.88; Z = 10.56 }
 
 if (-not (Test-Path -LiteralPath $source)) {
-    throw "The extracted vanilla initiation scene is missing: $source"
+    throw "The extracted vanilla quiet-place scene is missing: $source"
 }
 
 $scene = Get-Content -LiteralPath $source -Raw | ConvertFrom-Json -Depth 200
@@ -50,145 +57,104 @@ function Get-SceneNode([int] $id) {
     if (-not $node) {
         throw "Required native scene node $id was not found."
     }
-    return $node
+    return $node.Data
 }
 
-function Set-OnlyDestination($socket, [int] $targetNodeId) {
-    $socket.destinations = @([pscustomobject]@{
-        '$type' = 'scnInputSocketId'
-        isockStamp = [pscustomobject]@{ '$type' = 'scnInputSocketStamp'; name = 0; ordinal = 0 }
-        nodeId = [pscustomobject]@{ '$type' = 'scnNodeId'; id = $targetNodeId }
+function Set-Destinations($socket, [int[]] $targets) {
+    $socket.destinations = @($targets | ForEach-Object {
+        [pscustomobject]@{
+            '$type' = 'scnInputSocketId'
+            isockStamp = [pscustomobject]@{ '$type' = 'scnInputSocketStamp'; name = 0; ordinal = 0 }
+            nodeId = [pscustomobject]@{ '$type' = 'scnNodeId'; id = $_ }
+        }
     })
 }
 
-# Panam is spawned by the scene.
+function Get-Socket($node, [int] $name, [int] $ordinal) {
+    $socket = $node.outputSockets | Where-Object { $_.stamp.name -eq $name -and $_.stamp.ordinal -eq $ordinal } | Select-Object -First 1
+    if (-not $socket) {
+        throw "Node $($node.nodeId.id) has no output socket $name.$ordinal."
+    }
+    return $socket
+}
+
+# Panam is spawned by the scene on her cliff spot. The persistent #panam that the vanilla scene
+# used may be hidden or moved by other mods, as in the Tower scene.
 $panam = $root.actors | Where-Object { $_.actorId.id -eq 0 } | Select-Object -First 1
 if (-not $panam -or $panam.actorName -ne 'Panam') {
-    throw 'The native initiation scene no longer has Panam as actor 0.'
+    throw 'The native quiet-place scene no longer has Panam as actor 0.'
 }
 $panam.acquisitionPlan = 'spawnDespawn'
 $panam.specCharacterRecordId = [pscustomobject]@{ '$type' = 'TweakDBID'; '$storage' = 'string'; '$value' = 'Character.Panam' }
-$panam.spawnDespawnParams.appearance.'$value' = 'default'
-$panam.spawnDespawnParams.alwaysSpawned = 1
-$panam.spawnDespawnParams.dynamicEntityUniqueName.'$value' = 'phe_commitment_panam'
-$panam.spawnDespawnParams.findInWorld = 0
-$panam.spawnDespawnParams.forceMaxVisibility = 1
-$panam.spawnDespawnParams.keepAlive = 0
-$panam.spawnDespawnParams.prefetchAppearance = 1
-$panam.spawnDespawnParams.spawnMarkerNodeRef = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'string'; '$value' = $initiationMarker }
-$panam.spawnDespawnParams.spawnMarkerType = 'Global'
-$panam.spawnDespawnParams.spawnOnStart = 1
-$panam.spawnDespawnParams.specRecordId = [pscustomobject]@{ '$type' = 'TweakDBID'; '$storage' = 'string'; '$value' = 'Character.Panam' }
-$panam.spawnDespawnParams.validateSpawnPostion = 1
-# The other actors and all nodes stay in the file, unreachable. The scene keeps tables that point
-# at nodes and actors by id (notable points, debug symbols, workspots), and the first build, which
-# removed them, crashed the game the moment the scene started (1 November 2026). The working Tower
-# scene keeps them too and only rewires its path.
-
-# The other actors keep their entries, but none of them may be spawned by this scene. The three
-# crowd speakers would otherwise appear every time the scene starts. Spawn-set actors (Saul, Mitch
-# and the others) only bind to clan members who are already in the world, as in the Tower scene.
+$params = $panam.spawnDespawnParams
+$params.appearance.'$value' = 'default'
+$params.alwaysSpawned = 1
+$params.dynamicEntityUniqueName.'$value' = $panamName
+$params.findInWorld = 0
+$params.forceMaxVisibility = 1
+$params.keepAlive = 0
+$params.prefetchAppearance = 1
+$params.spawnMarkerNodeRef = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'string'; '$value' = $sceneMarker }
+$params.spawnMarkerType = 'Global'
+$params.spawnOnStart = 1
+$params.spawnOffset.position.X = $panamOffset.X
+$params.spawnOffset.position.Y = $panamOffset.Y
+$params.spawnOffset.position.Z = $panamOffset.Z
+$params.specRecordId = [pscustomobject]@{ '$type' = 'TweakDBID'; '$storage' = 'string'; '$value' = 'Character.Panam' }
+$params.validateSpawnPostion = 1
 foreach ($actor in $root.actors | Where-Object { $_.actorId.id -ne 0 }) {
     $actor.spawnDespawnParams.spawnOnStart = 0
     $actor.spawnDespawnParams.alwaysSpawned = 0
 }
 
-# The path runs start -> speech -> jacket -> end.
-$start = Get-SceneNode $startNodeId
-$speech = Get-SceneNode $speechNodeId
-$jacket = Get-SceneNode $jacketNodeId
-$end = Get-SceneNode $endNodeId
-if ($start.Data.'$type' -ne 'scnStartNode' -or $end.Data.'$type' -ne 'scnEndNode') {
-    throw 'The native start or end node changed type.'
-}
-
-# Performer ids encode the owner in the low byte: 1 for actors (id * 256 + 1) and 2 for props
-# (id * 256 + 2). Prop performers such as the jacket stay; other actors go.
-function Test-KeptPerformer($performer) {
-    return $performer -eq $panamPerformer -or $performer -eq $playerPerformer -or (($performer -band 0xFF) -eq 2) -or $performer -ge 4294967040
-}
-
-function Test-KeptEvent($eventData) {
-    $type = $eventData.'$type'
-    if ($type -match 'VFXEvent') {
-        return $false   # johnny_sickness_lvl2 on V: wrong after the Relic is gone.
-    }
-    if ($type -eq 'scneventsSocket') {
-        return $false   # These only fire section outputs, which lead into the rest of q114.
-    }
-    if ($type -eq 'scnDialogLineEvent' -and $eventData.screenplayLineId.id -eq $saulOpeningLine) {
-        return $false
-    }
-    $performer = $eventData.performer.id
-    if ($null -eq $performer -and $eventData.basicData) {
-        $performer = $eventData.basicData.basic.performerId.id
-        $target = $eventData.basicData.basic.targetPerformerId.id
-        if ($null -ne $target -and -not (Test-KeptPerformer $target)) {
-            return $false   # A look-at towards a clan member who is no longer in the scene.
-        }
-    }
-    if ($null -ne $performer -and -not (Test-KeptPerformer $performer)) {
-        return $false
-    }
-    return $true
-}
-
-foreach ($section in @($speech, $jacket)) {
-    $section.Data.events = @($section.Data.events | Where-Object { Test-KeptEvent $_.Data })
-    $section.Data.actorBehaviors = @($section.Data.actorBehaviors | Where-Object { $_.actorId.id -eq 0 -or $_.actorId.id -eq $playerActorId })
-    foreach ($socket in $section.Data.outputSockets) {
-        $socket.destinations = @()
-    }
-}
-
-# Look-at. In the native sections Panam only starts looking at V 4.4 seconds into the speech,
-# and the jacket section switches her look-at off at its start. In game she looked up and past V
-# for most of the scene (1 November 2026). Her look at V now starts with the speech and is never
-# switched off. Until the native look-at at 4.4 seconds only her head and eyes turn; after it the
-# native look-at also turns her chest. Her body otherwise plays the native, fixed animations.
-function Test-PanamLooksAtV($eventData) {
-    return $eventData.'$type' -eq 'scnLookAtEvent' -and $eventData.basicData.basic.performerId.id -eq $panamPerformer -and
-        $eventData.basicData.basic.targetPerformerId.id -eq $playerPerformer -and $eventData.basicData.basic.isStart -eq 1
-}
-$jacket.Data.events = @($jacket.Data.events | Where-Object {
-    -not ($_.Data.'$type' -eq 'scnLookAtEvent' -and $_.Data.basicData.basic.performerId.id -eq $panamPerformer -and $_.Data.basicData.basic.isStart -eq 0)
-})
-$nativeLook = $speech.Data.events | Where-Object { Test-PanamLooksAtV $_.Data } | Select-Object -First 1
-if (-not $nativeLook) {
-    throw "The speech section no longer has Panam's look-at towards V."
-}
-[System.Numerics.BigInteger] $maxEventId = 0
+# Workspot steps that addressed the persistent #panam now address the scene's own Panam.
+$retargeted = 0
 foreach ($node in $graph.graph) {
-    foreach ($sceneEvent in @($node.Data.events)) {
-        if ($sceneEvent -and $sceneEvent.Data.id.id) {
-            $value = [System.Numerics.BigInteger]::Parse([string]$sceneEvent.Data.id.id)
-            if ($value -gt $maxEventId) { $maxEventId = $value }
-        }
+    $definition = $node.Data.questNode.Data
+    if ($definition -and $definition.'$type' -eq 'questUseWorkspotNodeDefinition' -and $definition.entityReference.reference.'$value' -eq '#panam') {
+        $definition.entityReference.reference = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'uint64'; '$value' = '0' }
+        $definition.entityReference.names = @()
+        $definition.entityReference.dynamicEntityUniqueName.'$value' = $panamName
+        $retargeted += 1
     }
 }
-$earlyLook = $nativeLook | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
-$earlyLook.Data.startTime = 0
-# The native event also turns her chest. Before 4.4 seconds her body animation was not made for
-# that, so the early copy turns only head and eyes.
-foreach ($partRequest in @($earlyLook.Data.basicData.requests)) {
-    $parts = $partRequest.request.additionalParts
-    if ($parts -and $parts.Elements) {
-        $parts.Elements = @($parts.Elements | Where-Object { $_.partName.'$value' -ne 'Chest' })
-    }
+if ($retargeted -eq 0) {
+    throw 'No workspot step for Panam was found to retarget.'
 }
-$earlyLook.Data.basicData.requests = @($earlyLook.Data.basicData.requests | Where-Object { $_.bodyPart.'$value' -ne 'Chest' })
-$earlyLook.Data.id.id = ($maxEventId + 1).ToString()
-$earlyLook.HandleId = [string]([int]((@($scene | ConvertTo-Json -Depth 100 -Compress | Select-String -Pattern '"HandleId":"(\d+)"' -AllMatches).Matches | ForEach-Object { [int]$_.Groups[1].Value } | Measure-Object -Maximum).Maximum) + 1)
-$speech.Data.events = @($earlyLook) + @($speech.Data.events)
 
-# keepAlive stays 0: the scene removes its Panam at the end. Keeping her would leave a second Panam
-# in the camp that nothing ever removes, next to the Night City Allies or hangout Panam.
-$panam.spawnDespawnParams.keepAlive = 0
+$start = Get-SceneNode $startNodeId
+$sit = Get-SceneNode $sitNodeId
+$invite = Get-SceneNode $inviteNodeId
+$sitChoice = Get-SceneNode $sitChoiceId
+$bothSeated = Get-SceneNode $bothSeatedNodeId
+$mainChoice = Get-SceneNode $mainChoiceId
 
-Set-OnlyDestination $start.Data.outputSockets[0] $speechNodeId
-Set-OnlyDestination ($speech.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $jacketNodeId
-Set-OnlyDestination ($jacket.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $endNodeId
+# start -> Panam sits -> invitation -> sit choice. The invitation was a reminder fired by the sit
+# choice; that reminder output is cleared so the two cannot loop.
+Set-Destinations (Get-Socket $start 0 0) @($sitNodeId)
+foreach ($socket in $sit.outputSockets) {
+    $socket.destinations = @()
+}
+Set-Destinations (Get-Socket $sit 0 0) @($inviteNodeId)
+foreach ($socket in $invite.outputSockets) {
+    $socket.destinations = @()
+}
+Set-Destinations (Get-Socket $invite 0 0) @($sitChoiceId)
+(Get-Socket $sitChoice 6 0).destinations = @()
 
+# After both are seated, go straight to the choice on the cliff instead of the raid talk.
+Set-Destinations (Get-Socket $bothSeated 0 0) @($mainChoiceId)
+
+# "An enny for your thoughts?" leads to her story directly. The pause in between checked a section
+# of the original scene path and could wait for ever in the copy.
+Set-Destinations (Get-Socket $mainChoice 0 2) @($storyNodeId)
+
+# The hug option is shown without the q114 romance fact. The epilogue only runs for the romance.
+$hugOption = $mainChoice.options | Where-Object { $_.screenplayOptionId.id -eq $hugOptionId }
+if (-not $hugOption) {
+    throw 'The hug option of the cliff choice was not found.'
+}
+$hugOption.questCondition = $null
 
 $root.entryPoints = @([pscustomobject]@{
     '$type' = 'scnEntryPoint'
@@ -201,7 +167,7 @@ $root.exitPoints = @([pscustomobject]@{
     nodeId = [pscustomobject]@{ '$type' = 'scnNodeId'; id = $endNodeId }
 })
 
-# The screenplay, voice data, lipsync names and localization stay native, as in the Tower scene.
+# The screenplay, voice data, lipsync names and localization stay native.
 
 New-Item -ItemType Directory -Force -Path $buildDirectory, $destinationDirectory | Out-Null
 $scene | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $buildJson -Encoding utf8
@@ -209,4 +175,4 @@ $scene | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $buildJson -Encodi
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $destination)) {
     throw 'WolvenKit could not build the commitment scene.'
 }
-Write-Output "Generated commitment scene: $destination"
+Write-Output "Generated commitment scene (quiet place): $destination ($retargeted workspot steps retargeted to the scene's Panam)."

@@ -7,7 +7,7 @@
       { "id": "leave_city", "text": "Rest at the Aldecaldo camp until the convoy leaves at dawn" },
       { "id": "rehab", "text": "Recover with the Aldecaldos" },
       { "id": "campfire", "text": "Join the clan at the campfire after dark", "mappin": "phe_campfire_marker" },
-      { "id": "meet_panam_quiet", "text": "Meet Panam at the campfire" }
+      { "id": "meet_panam_quiet", "text": "Meet Panam on the cliff above the camp", "mappin": "phe_quiet_marker", "markerRef": "#q114_05_sm_quiet_place" }
     ]
   },
   "conversation": {
@@ -20,8 +20,8 @@
       { "id": "phe_road_msg_04", "text": "You walked half the camp today without stopping. Mitch owes me twenty eddies." },
       { "id": "phe_road_msg_05", "text": "Scans came back. The Relic's gone and the damage is holding steady. Doc says you'll live a long, boring life. I told him we'll see about boring." },
       { "id": "phe_road_msg_06", "text": "Saul wants everyone at the fire tonight. You too. Especially you." },
-      { "id": "phe_road_msg_07", "text": "Meet me by the fire once the others turn in. There's something I want to say, and I want to say it to your face." },
-      { "id": "phe_road_msg_08", "text": "Still wearing that jacket? Good. It suits you. Welcome home, V." }
+      { "id": "phe_road_msg_07", "text": "When the others turn in, come find me up on the cliff. My spot. I want you there." },
+      { "id": "phe_road_msg_08", "text": "Still thinking about the cliff? Me too. Welcome home, V." }
     ]
   }
 }

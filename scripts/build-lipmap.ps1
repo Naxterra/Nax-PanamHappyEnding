@@ -29,7 +29,7 @@ $wkit = Join-Path $PSScriptRoot 'wkit.ps1'
 # Each mod scene is a copy of a vanilla scene and borrows that scene's lip-sync entry.
 $scenePairs = @(
     @{ Vanilla = 'base\quest\side_quests\sq027\scenes\sq027_09_new_camp_wakeup.scene'; Mod = 'panam_happy_ending\scenes\tower_reunion.scene'; PanamSet = 'sq027_09_new_camp_wakeup\\panam\.anims' },
-    @{ Vanilla = 'base\quest\main_quests\part1\q114\scenes\q114_04_initiation.scene'; Mod = 'panam_happy_ending\scenes\commitment.scene'; PanamSet = 'q114_04_initiation\\panam\.anims' }
+    @{ Vanilla = 'base\quest\main_quests\part1\q114\scenes\q114_05_quiet_place.scene'; Mod = 'panam_happy_ending\scenes\commitment.scene'; PanamSet = 'q114_05_quiet_place\\panam\.anims' }
 )
 
 function Get-PathHash([string] $path) {

@@ -10,9 +10,6 @@ public abstract class PHEVoiceBank {
     let values: array<String>;
     ArrayPush(values, "1690802419239874560");
     ArrayPush(values, "1744602417430290432");
-    ArrayPush(values, "1776121914174787584");
-    ArrayPush(values, "1776122616620044288");
-    ArrayPush(values, "1776133912803463168");
     ArrayPush(values, "1796536125912760324");
     ArrayPush(values, "1796536125946314752");
     ArrayPush(values, "1796536126583848960");
@@ -22,6 +19,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "1817194727429951488");
     ArrayPush(values, "1896726950263795724");
     ArrayPush(values, "1905271714714611712");
+    ArrayPush(values, "1935996392781246464");
+    ArrayPush(values, "1935997050112569344");
     ArrayPush(values, "2248159129817489416");
     ArrayPush(values, "2248159129901375496");
     ArrayPush(values, "2248159130169810952");
@@ -54,9 +53,6 @@ public abstract class PHEVoiceBank {
     let values: array<String>;
     ArrayPush(values, "I'm glad we met, too.");
     ArrayPush(values, "So leave the shithole. Come home.");
-    ArrayPush(values, "Saul's right, though. I mean, let's face it, V – my life was in a million pieces, you broke it into a million more.");
-    ArrayPush(values, "But sometimes it's only then that you can piece it together again.");
-    ArrayPush(values, "Welcome to the family.");
     ArrayPush(values, "They will regret this.");
     ArrayPush(values, "Let's get them!");
     ArrayPush(values, "Guess that is all she wrote.");
@@ -66,6 +62,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I don't know what I would do without you.");
     ArrayPush(values, "And V... I am glad you came.");
     ArrayPush(values, "Then hit it – home stretch, full speed ahead!");
+    ArrayPush(values, "I think I'd like that.");
+    ArrayPush(values, "You have no idea how much I needed that.");
     ArrayPush(values, "Time for the festivities.");
     ArrayPush(values, "Let's get 'em!");
     ArrayPush(values, "I'm on 'em! C'mon, V!");
@@ -98,9 +96,6 @@ public abstract class PHEVoiceBank {
     let values: array<String>;
     ArrayPush(values, "I'm glad we met, too.");
     ArrayPush(values, "So leave the shithole. Come home.");
-    ArrayPush(values, "Saul's right, though. I mean, let's face it, V – my life was in a million pieces, you broke it into a million more.");
-    ArrayPush(values, "But sometimes it's only then that you can piece it together again.");
-    ArrayPush(values, "Welcome to the family.");
     ArrayPush(values, "They will regret this.");
     ArrayPush(values, "Let's get them!");
     ArrayPush(values, "Guess that is all she wrote.");
@@ -110,6 +105,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I don't know what I would do without you.");
     ArrayPush(values, "And V... I am glad you came.");
     ArrayPush(values, "Then hit it – home stretch, full speed ahead!");
+    ArrayPush(values, "I think I'd like that.");
+    ArrayPush(values, "You have no idea how much I needed that.");
     ArrayPush(values, "Time for the festivities.");
     ArrayPush(values, "Let's get 'em!");
     ArrayPush(values, "I'm on 'em! C'mon, V!");
@@ -148,12 +145,11 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -247,9 +243,9 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1896726950263795724");
     }
     if Equals(name, n"commitment") {
-      ArrayPush(values, "1776121914174787584");
-      ArrayPush(values, "1776122616620044288");
-      ArrayPush(values, "1776133912803463168");
+      ArrayPush(values, "1935996392781246464");
+      ArrayPush(values, "1935997050112569344");
+      ArrayPush(values, "1817194727429951488");
     }
     return values;
   }

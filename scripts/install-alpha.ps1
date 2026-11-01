@@ -52,14 +52,18 @@ if ($existing.Count -gt 0 -and -not $ReplaceExisting) {
 if (Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue) {
     throw 'Cyberpunk 2077 is running. Close the game before installing.'
 }
-foreach ($item in $files) {
-    $target = Join-Path $GameDirectory $item.Target
+$lockProbe = @($files | ForEach-Object { Join-Path $GameDirectory $_.Target } | Where-Object { Test-Path -LiteralPath $_ })
+foreach ($folder in $folders) {
+    $target = Join-Path $GameDirectory $folder
     if (Test-Path -LiteralPath $target) {
-        try {
-            [System.IO.File]::Open($target, 'Open', 'ReadWrite', 'None').Dispose()
-        } catch {
-            throw "The installed file is locked, so nothing was changed: $($item.Target)"
-        }
+        $lockProbe += @(Get-ChildItem -LiteralPath $target -Recurse -File | ForEach-Object { $_.FullName })
+    }
+}
+foreach ($path in $lockProbe) {
+    try {
+        [System.IO.File]::Open($path, 'Open', 'ReadWrite', 'None').Dispose()
+    } catch {
+        throw "An installed file is locked, so nothing was changed: $path"
     }
 }
 
@@ -85,24 +89,35 @@ try {
         Copy-Item -LiteralPath (Join-Path $packageRoot $item.Source) -Destination $target -Force
     }
 } catch {
-    # Put the previous deployment back as a whole, and remove what this install added.
+    # Put the previous deployment back as a whole, and remove what this install added. Every step
+    # runs even if an earlier one fails, and the backup path is always reported.
     $failure = $_
+    $rollbackErrors = [System.Collections.Generic.List[string]]::new()
     foreach ($folder in $folders) {
         $target = Join-Path $GameDirectory $folder
-        if (Test-Path -LiteralPath $target) {
-            Remove-Item -LiteralPath $target -Recurse -Force
-        }
+        try {
+            if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+        } catch { $rollbackErrors.Add("$folder could not be removed: $_") }
     }
     foreach ($item in $files) {
         $target = Join-Path $GameDirectory $item.Target
-        if (-not ($existing -contains $item.Target) -and (Test-Path -LiteralPath $target)) {
-            Remove-Item -LiteralPath $target -Force
-        }
+        try {
+            if (-not ($existing -contains $item.Target) -and (Test-Path -LiteralPath $target)) { Remove-Item -LiteralPath $target -Force }
+        } catch { $rollbackErrors.Add("$($item.Target) could not be removed: $_") }
     }
     foreach ($relative in $existing) {
         $target = Join-Path $GameDirectory $relative
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
-        Copy-Item -LiteralPath (Join-Path $backupRoot $relative) -Destination $target -Recurse -Force
+        try {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            if (Test-Path -LiteralPath (Join-Path $backupRoot $relative) -PathType Container) {
+                Copy-Item -LiteralPath (Join-Path $backupRoot $relative) -Destination (Split-Path -Parent $target) -Recurse -Force
+            } else {
+                Copy-Item -LiteralPath (Join-Path $backupRoot $relative) -Destination $target -Force
+            }
+        } catch { $rollbackErrors.Add("$relative could not be restored: $_") }
+    }
+    if ($rollbackErrors.Count -gt 0) {
+        throw "The install failed and the rollback was incomplete. Restore the files by hand from $backupRoot. Cause: $failure. Rollback problems: $($rollbackErrors -join ' | ')"
     }
     throw "The install failed and the previous deployment was restored from $backupRoot. Cause: $failure"
 }

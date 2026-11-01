@@ -332,11 +332,12 @@ public class PHEEpilogue extends ScriptableSystem {
       // to five hints, one every two minutes, pointing to the marker. The last hint names the manual
       // recovery command in case the scene really never starts.
       this.EnsureQuietPin();
-      // The pin follows her only while she is on the cliff and V is not yet next to her. If she
-      // leaves the cliff, the journal pin comes back. Next to her, no pin hangs over the scene.
+      // The pin follows her only while she is on the cliff and V is not yet next to her, so no pin
+      // hangs over the scene. Whenever it is removed, the journal pin comes back, so V always has
+      // a marker even if the search later misses her.
       let nearSeat: Bool = Vector4.Distance(player.GetWorldPosition(), PHEEpilogue.CliffSeat()) <= 8.0;
       if this.m_herPinActive && (nearSeat || !this.IsOnCliff(this.m_pinnedPanam)) {
-        this.RemoveHerPin(!nearSeat);
+        this.RemoveHerPin(true);
       }
       if stage == 4 && !nearSeat && !this.m_herPinActive && this.Now() - this.m_lastPanamSearch > 5.0 {
         this.m_lastPanamSearch = this.Now();
@@ -426,9 +427,11 @@ public class PHEEpilogue extends ScriptableSystem {
       }
       if !this.m_fallbackStarted && this.Fact(n"phe_commitment_fallback") > 0 {
         // A fallback was chosen before this save was loaded. Its fact survives saving, the fields
-        // do not, so it resumes here: wait for Panam near V, then play her lines.
+        // do not, so it resumes here: wait for Panam near V, then play her lines. The fact is 3
+        // once her lines were queued, so they are never played a second time; the epilogue then
+        // finishes on the next tick.
         this.m_fallbackStarted = true;
-        this.m_fallbackQueued = false;
+        this.m_fallbackQueued = this.Fact(n"phe_commitment_fallback") == 3;
         this.m_fallbackSince = this.Now();
         this.Log("resuming the commitment fallback that was chosen before the save was loaded.");
         if this.Fact(n"phe_commitment_fallback") == 1 && PHEConfig.Get(game).rejoinAfterCommitment && !PHEDeps.CompanionPanamSpawned() {
@@ -441,6 +444,7 @@ public class PHEEpilogue extends ScriptableSystem {
         if !this.m_fallbackQueued {
           if IsDefined(this.PanamNearby(player)) {
             this.m_fallbackQueued = true;
+            this.SetFactValue(n"phe_commitment_fallback", 3);
             this.QueueCategory(n"commitment");
             this.Log("Panam reached V. Her commitment lines play now.");
           } else if this.Now() - this.m_fallbackSince > 120.0 {
@@ -524,6 +528,7 @@ public class PHEEpilogue extends ScriptableSystem {
       PHELog.Warn(game, "epilogue", "Night City Allies did not accept the call for Panam. Her lines play only if she is near V.");
     }
     this.m_fallbackQueued = true;
+    this.SetFactValue(n"phe_commitment_fallback", 3);
     this.QueueCategory(n"commitment");
   }
 

@@ -199,7 +199,9 @@ public abstract class PHEDeps {
   public static func DescribeNearbyPanams(game: GameInstance, player: ref<PlayerPuppet>, range: Float) -> String {
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, range);
     if ArraySize(found) == 0 {
-      return "no Panam within " + FloatToStringPrec(range, 0) + " m of V";
+      // The targeting search may not see an NPC that is far out of V's view, so this is only
+      // conclusive while V looks towards where Panam should be.
+      return "the targeting search sees no Panam within " + FloatToStringPrec(range, 0) + " m of V (look towards the cliff to be sure)";
     }
     let text: String = "";
     let i: Int32 = 0;

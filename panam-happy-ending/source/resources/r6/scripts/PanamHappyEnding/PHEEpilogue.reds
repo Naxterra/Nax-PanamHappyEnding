@@ -32,6 +32,7 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_spawnChecked: Bool;
   private let m_herPin: NewMappinID;
   private let m_herPinActive: Bool;
+  private let m_pinnedPanam: wref<ScriptedPuppet>;
   private let m_lastPanamSearch: Float;
   private let m_fallbackSince: Float;
   private let m_queue: array<String>;
@@ -196,33 +197,57 @@ public class PHEEpilogue extends ScriptableSystem {
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_quietPinEnsured = false;
     this.m_herPinActive = false;
+    this.m_pinnedPanam = null;
+  }
+
+  // Panam's seat on the cliff above the camp. It is the scene's seat workspot (7.18, 24.88, 10.56
+  // from the quiet-place marker) placed at the marker V measured in the garage (1828.56, 2283.85,
+  // 180.16), with the marker turned by 90 degrees. The q114 scene light of the quiet place
+  // (1853.07, 2271.16) lies within six metres of it, which supports the estimate.
+  public static func CliffSeat() -> Vector4 { return new Vector4(1853.4, 2276.7, 190.7, 1.0); }
+
+  // True for a Panam who sits on or near the cliff seat. Only the commitment scene puts Panam
+  // there, so a companion walking off, a hangout Panam or a quest Panam in the camp below never
+  // matches.
+  private func IsOnCliff(panam: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(panam) && !panam.IsDead() && Vector4.Distance(panam.GetWorldPosition(), PHEEpilogue.CliffSeat()) <= 15.0;
   }
 
   // The journal pin can only point at the scene's anchor marker, which sits in the garage below
-  // the cliff. Once the scene's Panam exists, a pin that follows her replaces it. While Night City
-  // Allies still has its Panam in the world nothing is pinned, so the companion is never marked.
+  // the cliff. Once a Panam sits on the cliff, a pin that follows her replaces it. The pin is
+  // checked every tick and moved back to the journal pin as soon as she leaves the cliff.
   private func PinScenePanam(player: ref<PlayerPuppet>) -> Void {
     let game: GameInstance = this.GetGameInstance();
-    if PHEDeps.CompanionPanamSpawned() {
-      return;
-    }
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, 150.0);
-    if ArraySize(found) == 0 {
-      return;
+    let i: Int32 = 0;
+    while i < ArraySize(found) {
+      if this.IsOnCliff(found[i]) {
+        this.m_pinnedPanam = found[i];
+        this.m_herPin = PHEDeps.PinOnNpc(game, found[i]);
+        this.m_herPinActive = true;
+        this.m_quietPinEnsured = true;
+        this.SetEntry(PHEEpilogue.PhasePath() + "/meet_panam_quiet/phe_quiet_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
+        let position: Vector4 = found[i].GetWorldPosition();
+        this.Log("the map marker now follows the Panam on the cliff at " + FloatToStringPrec(position.X, 1) + ", " + FloatToStringPrec(position.Y, 1) + ", "
+          + FloatToStringPrec(position.Z, 1) + ".");
+        return;
+      }
+      i += 1;
     }
-    this.m_herPin = PHEDeps.PinOnNpc(game, found[0]);
-    this.m_herPinActive = true;
-    this.m_quietPinEnsured = true;
-    this.SetEntry(PHEEpilogue.PhasePath() + "/meet_panam_quiet/phe_quiet_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
-    let position: Vector4 = found[0].GetWorldPosition();
-    this.Log("the map marker now follows the scene's Panam at " + FloatToStringPrec(position.X, 1) + ", " + FloatToStringPrec(position.Y, 1) + ", "
-      + FloatToStringPrec(position.Z, 1) + ".");
   }
 
-  private func RemoveHerPin() -> Void {
-    if this.m_herPinActive {
-      PHEDeps.RemovePin(this.GetGameInstance(), this.m_herPin);
-      this.m_herPinActive = false;
+  // Removes the pin that follows her. While stage 4 still waits for the commitment, the journal pin
+  // comes back on, so V is never left without a marker.
+  private func RemoveHerPin(restoreJournalPin: Bool) -> Void {
+    if !this.m_herPinActive {
+      return;
+    }
+    PHEDeps.RemovePin(this.GetGameInstance(), this.m_herPin);
+    this.m_herPinActive = false;
+    this.m_pinnedPanam = null;
+    if restoreJournalPin && this.Fact(n"phe_epilogue_stage") == 4 {
+      this.m_quietPinEnsured = false;
+      this.EnsureQuietPin();
     }
   }
 
@@ -235,7 +260,7 @@ public class PHEEpilogue extends ScriptableSystem {
   }
 
   private func Finish() -> Void {
-    this.RemoveHerPin();
+    this.RemoveHerPin(false);
     this.FinishObjective("meet_panam_quiet", "phe_quiet_marker");
     this.SetEntry(PHEEpilogue.QuestPath(), "gameJournalQuest", gameJournalEntryState.Succeeded);
     this.SetFactValue(n"phe_married", 1);
@@ -288,7 +313,13 @@ public class PHEEpilogue extends ScriptableSystem {
       // to five hints, one every two minutes, pointing to the marker. The last hint names the manual
       // recovery command in case the scene really never starts.
       this.EnsureQuietPin();
-      if stage == 4 && !this.m_herPinActive && this.Now() - this.m_lastPanamSearch > 5.0 {
+      // The pin follows her only while she is on the cliff and V is not yet next to her. If she
+      // leaves the cliff, the journal pin comes back. Next to her, no pin hangs over the scene.
+      let nearSeat: Bool = Vector4.Distance(player.GetWorldPosition(), PHEEpilogue.CliffSeat()) <= 8.0;
+      if this.m_herPinActive && (nearSeat || !this.IsOnCliff(this.m_pinnedPanam)) {
+        this.RemoveHerPin(!nearSeat);
+      }
+      if stage == 4 && !nearSeat && !this.m_herPinActive && this.Now() - this.m_lastPanamSearch > 5.0 {
         this.m_lastPanamSearch = this.Now();
         this.PinScenePanam(player);
       }
@@ -308,7 +339,7 @@ public class PHEEpilogue extends ScriptableSystem {
     }
     if this.m_sceneRunning {
       this.m_sceneRunning = false;
-      this.RemoveHerPin();
+      this.RemoveHerPin(true);
       // The scene ended. If it ended without the done fact, allow the fallback again.
       if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && !this.m_fallbackStarted {
         PHELog.Warn(game, "epilogue", "the commitment scene ended without completing. The fallback starts in 25 s unless the scene runs again.");
@@ -446,7 +477,7 @@ public class PHEEpilogue extends ScriptableSystem {
   // automatic path calls her back first and queues the lines when she is near V (see Tick).
   private func StartFallback(reason: String, automatic: Bool) -> Void {
     let game: GameInstance = this.GetGameInstance();
-    this.RemoveHerPin();
+    this.RemoveHerPin(false);
     this.m_fallbackStarted = true;
     this.m_fallbackQueued = false;
     this.m_fallbackSince = this.Now();

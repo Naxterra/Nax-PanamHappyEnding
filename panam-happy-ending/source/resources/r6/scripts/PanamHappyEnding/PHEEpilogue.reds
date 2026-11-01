@@ -27,6 +27,8 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_companionGoneSince: Float;
   private let m_stuckHints: Int32;
   private let m_inCampSince: Float;
+  private let m_spotPin: NewMappinID;
+  private let m_spotPinShown: Bool;
   private let m_lastDismissHint: Float;
   private let m_fallbackStarted: Bool;
   private let m_queue: array<String>;
@@ -190,6 +192,7 @@ public class PHEEpilogue extends ScriptableSystem {
   }
 
   private func Finish() -> Void {
+    this.HideSpotPin();
     // Saves from an earlier build activated a map pin for this objective. The current journal no
     // longer defines it, but its state may still be stored, so it is switched off explicitly.
     this.SetEntry(PHEEpilogue.PhasePath() + "/meet_panam_quiet/phe_quiet_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
@@ -323,6 +326,7 @@ public class PHEEpilogue extends ScriptableSystem {
         return;
       }
       if this.Fact(n"phe_commitment_ready") == 0 {
+        this.ShowSpotPin();
         if distance > 40.0 {
           // Leaving the camp restarts both waits, so a companion dismissed just outside the camp
           // still gets her 20 seconds to walk away.
@@ -356,25 +360,29 @@ public class PHEEpilogue extends ScriptableSystem {
         // The scene plays at the native initiation marker, and Panam stands at the spot measured
         // in game. It starts only when V stands with her, so she speaks to V and not past V.
         let toPanam: Float = Vector4.Distance(player.GetWorldPosition(), PHEEpilogue.CommitmentSpot());
-        if this.m_inCampSince <= 0.0 {
-          this.m_inCampSince = this.Now();
+        // A script map pin marks the spot, because the journal pin could only point at the
+        // initiation marker inside a garage. The scene starts at once within 5 m, or after 20
+        // seconds within 12 m, which is still close enough to see her. A two-minute rule that
+        // started it anywhere in the camp made V miss the scene from 27 m away (1 November).
+        if toPanam <= 12.0 {
+          if this.m_inCampSince <= 0.0 {
+            this.m_inCampSince = this.Now();
+          }
+        } else {
+          this.m_inCampSince = 0.0;
         }
-        // The objective has no map pin, because a pin can only point at a world marker and the
-        // initiation marker lies inside a garage, far from the measured spot (it misled the test on
-        // 1 November). If V spends two minutes in the camp without reaching the spot, the scene
-        // starts anyway.
-        let waitedInCamp: Bool = this.Now() - this.m_inCampSince > 120.0;
-        if toPanam > 5.0 && !waitedInCamp {
+        let nearLongEnough: Bool = this.m_inCampSince > 0.0 && this.Now() - this.m_inCampSince > 20.0;
+        if toPanam > 5.0 && !nearLongEnough {
           if this.Now() - this.m_lastDismissHint > 30.0 {
             this.m_lastDismissHint = this.Now();
-            PHEDeps.Notify(game, "Panam is waiting for you by the fire.");
+            PHEDeps.Notify(game, "Panam is waiting for you by the fire. Follow the marker.");
           }
           return;
         }
+        this.HideSpotPin();
         this.SetFactValue(n"phe_commitment_ready", 1);
         this.m_readySince = this.Now();
-        this.Log("V is " + FloatToStringPrec(toPanam, 1) + " m from Panam's spot at the fire" + (toPanam > 5.0 ? " (started after two minutes in the camp)" : "")
-          + ", phe_commitment_ready=1. Waiting for the scene.");
+        this.Log("V is " + FloatToStringPrec(toPanam, 1) + " m from Panam's spot at the fire, phe_commitment_ready=1. Waiting for the scene.");
         return;
       }
       if this.m_readySince <= 0.0 {
@@ -386,10 +394,34 @@ public class PHEEpilogue extends ScriptableSystem {
     }
   }
 
+  // A quest-style map pin at Panam's spot by the fire. It lives only in memory, so it is shown
+  // again after a load while stage 4 waits, and removed when the scene is armed.
+  private func ShowSpotPin() -> Void {
+    if this.m_spotPinShown {
+      return;
+    }
+    let data: MappinData;
+    data.mappinType = t"Mappins.QuestStaticMappinDefinition";
+    data.variant = gamedataMappinVariant.ExclamationMarkVariant;
+    data.visibleThroughWalls = true;
+    this.m_spotPin = GameInstance.GetMappinSystem(this.GetGameInstance()).RegisterMappin(data, PHEEpilogue.CommitmentSpot());
+    this.m_spotPinShown = true;
+    this.Log("map marker placed at Panam's spot by the fire.");
+  }
+
+  private func HideSpotPin() -> Void {
+    if !this.m_spotPinShown {
+      return;
+    }
+    GameInstance.GetMappinSystem(this.GetGameInstance()).UnregisterMappin(this.m_spotPin);
+    this.m_spotPinShown = false;
+  }
+
   // Plays Panam's three commitment lines through the voice system instead of the scene. The
   // automatic path only runs while the quest phase has not passed its gate (no lock seen), so
   // clearing the ready fact keeps the scene from starting later.
   private func StartFallback(reason: String) -> Void {
+    this.HideSpotPin();
     this.m_fallbackStarted = true;
     this.SetFactValue(n"phe_commitment_ready", 0);
     PHELog.Warn(this.GetGameInstance(), "epilogue", reason + ". Panam's lines are played through the voice system instead, and phe_commitment_ready is cleared.");
@@ -443,7 +475,7 @@ public class PHEEpilogue extends ScriptableSystem {
       GameInstance.GetTimeSystem(this.GetGameInstance()).SetGameTimeByHMS(21, 0, 0);
       this.Log("it is now 21:00. Walk to the camp spot to continue.");
     } else {
-      this.Log("nothing to skip. Stage 4 continues 20 s after Panam is sent home, once V stands within 5 m of her spot by the fire (or after two minutes in the camp).");
+      this.Log("nothing to skip. Stage 4 continues 20 s after Panam is sent home, once V stands within 5 m of her spot by the fire (or 20 seconds within 12 m). A map marker shows the spot.");
     }
   }
 }

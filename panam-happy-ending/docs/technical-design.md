@@ -61,14 +61,23 @@ For development saves, the packaged CET helper exposes `GetMod("PanamHappyEnding
 
 ## Shared epilogue
 
-The shared quest is implemented under a unique depot root:
+The epilogue "The Open Road" is driven by `PHEEpilogue.reds`, which is ticked once per second by the companion system. It starts after the Tower reunion scene (`phe_tower_reunion_scene_done`) or after the Sun route (`phe_route_selected=1` and `phe_panam_reconciled`). Its stage lives in `phe_epilogue_stage` with the start day and hour in `phe_epilogue_stage_day` and `phe_epilogue_stage_hour`, so it survives saving and loading.
 
-`panam_happy_ending\quest\shared_epilogue\`
+1. Leave: the objective asks V to rest at the camp, and the stage ends at the next 06:00 of game time.
+2. Rehab: one text from Panam per game day for three days. The last one confirms that the Relic is gone and the damage is stable.
+3. Campfire: after dark (20:00 to 04:00) and within 30 m of the camp spot, the welcome stage ends. If Panam is with V as a companion, she speaks a welcome line through the voice system.
+4. Commitment: once Night City Allies has sent its Panam home and 20 more seconds have passed while V is in the camp, the script sets `phe_commitment_ready`. The quest phase `commitment_scene.questphase` (derived from the Tower scene phase) then plays `panam_happy_ending\scenes\commitment.scene` at `#q114_05_sm_quiet_place`. A journal pin points at that marker.
+5. Done: `phe_married=1` and `phe_shared_epilogue_done=1` stay set for good, Panam sends her last text, and the script asks Night City Allies to bring her back to V as companion after one game minute.
 
-English localization is registered only under `en-us`. Journal entries and message IDs must be unique and must not reuse Encore's `panam_continued` resources.
+The commitment scene is built by `scripts\prepare-commitment-scene.ps1` from the native q114_05 "quiet place" scene, a two-person scene on the cliff above the camp. Panam is spawned by the scene (`spawnDespawn` of `Character.Panam`, unique name `phe_commitment_panam`) on her cliff spot, and every workspot step that addressed the world `#panam` addresses her instead. The path is start, Panam sits, the sit choice (with her native reminder "Don't just stand there. Have a seat."), the cliff choice (the hug "I could sit here with you forever.", her story about her first night up there, or heading back), the native fade and the end. The raid talk, the q114 journal and map steps and the wait for the q114 world workspot are not reachable. No node or actor is removed, because the scene's tables point at them by id, and the other actors never spawn. The hug option no longer depends on the q114 romance fact.
 
-Current resources use the unique root `panam_happy_ending\journal\panam_happy_ending.journal`, localization keys prefixed with `phe_`, and numeric primary keys in the reserved project range `4881732001000`–`4881732003001`.
+If the commitment phase does not pass its gate within 25 seconds, Panam's lines play through the voice system instead when she is nearby. Once the phase has set its lock (`phe_epilogue_active`), its Panam waits on the cliff for as long as V takes, so nothing is triggered automatically. `GetMod("PanamHappyEnding").EpilogueFallback()` is the manual recovery.
 
+Journal entries and texts are defined in `source\epilogue\epilogue.json` and merged into the journal and localization templates by `scripts\build-epilogue-journal.py`, using the primary key ranges `4881732004000` and `4881732005000`. English localization is registered only under `en-us`, and nothing reuses Encore's `panam_continued` resources.
+
+Both mod scenes are copies of vanilla scenes at new paths, so `scripts\build-lipmap.ps1` writes one lipmap with an entry for each, keyed by the FNV-1a 64 hash of the new depot path and holding the vanilla scene's animation sets. ArchiveXL merges it into the English lip-sync map.
+
+The switches `towerArrival`, `epilogue` and `rejoinAfterCommitment` turn the Tower arrival check, the whole epilogue and the companion return off separately.
 ## Intimacy system
 
 - Kissing and ordinary affectionate interactions unlock only after `phe_panam_reconciled=1`.

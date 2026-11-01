@@ -24,6 +24,9 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_queue: array<String>;
   private let m_queueCategory: CName;
   private let m_lastStage: Int32;
+  private let m_cliffChecked: Bool;
+  private let m_lineStarted: Bool;
+  private let m_lastSayFailure: Float;
 
   public final static func Get(game: GameInstance) -> ref<PHEEpilogue> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEEpilogue") as PHEEpilogue;
@@ -177,11 +180,25 @@ public class PHEEpilogue extends ScriptableSystem {
     }
   }
 
-  // A save made with the dropped cliff build can still hold its facts: phe_commitment_ready or
-  // phe_commitment_fallback, the scene lock it set, and the slow breathing or closed eyes of the
-  // scene. Only such a save gets this one-time cleanup, so a running Tower scene is never touched.
+  // Every loaded save is checked once for leftovers of the dropped cliff build.
+  private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_cliffChecked = false;
+  }
+
+  // A save made with the dropped cliff build can still hold its facts (phe_commitment_ready or
+  // phe_commitment_fallback), the scene lock it set, and the slow breathing or closed eyes of the
+  // scene. A lock during the epilogue is also stale once the Tower scene is done or on the Sun
+  // route, where the Tower scene never runs. Only then is it released, so a running Tower scene is
+  // never touched. The check runs once per loaded save.
   private func CleanUpCliffBuild() -> Void {
-    if this.Fact(n"phe_commitment_ready") == 0 && this.Fact(n"phe_commitment_fallback") == 0 {
+    if this.m_cliffChecked {
+      return;
+    }
+    this.m_cliffChecked = true;
+    let oldFacts: Bool = this.Fact(n"phe_commitment_ready") > 0 || this.Fact(n"phe_commitment_fallback") > 0;
+    let staleLock: Bool = this.Fact(n"phe_epilogue_active") > 0 && this.Fact(n"phe_epilogue_stage") >= 1
+      && (this.Fact(n"phe_tower_reunion_scene_done") > 0 || this.Fact(n"phe_route_selected") == 1);
+    if !oldFacts && !staleLock {
       return;
     }
     this.SetFactValue(n"phe_commitment_ready", 0);
@@ -288,20 +305,30 @@ public class PHEEpilogue extends ScriptableSystem {
   }
 
   // Stage 4: V and Panam by the fire. phe_commitment_fire is 0 before the moment and 1 + the index
-  // of her next line once it started, so a reload resumes with the next line instead of repeating
-  // or losing them. If she steps away or leaves the squad between lines, the moment waits for her
-  // and never finishes without her lines; only the manual fallback does that.
+  // of her next line once it started. It only moves on after a line was accepted by the voice
+  // system and has finished, so a reload during a line plays that line again instead of losing
+  // it, and a line the voice system refuses is retried every 30 s instead of being skipped. If she
+  // steps away or leaves the squad between lines, the moment waits for her and never finishes
+  // without her lines; only the manual fallback does that.
   private func TickCommitment(player: ref<PlayerPuppet>, distance: Float) -> Void {
     let game: GameInstance = this.GetGameInstance();
     let progress: Int32 = this.Fact(n"phe_commitment_fire");
     let voice: ref<PHEVoice> = PHEVoice.Get(game);
     if progress > 0 {
-      let lines: array<String> = PHEVoiceBank.Category(n"commitment");
-      if voice.IsBusy() || this.MustStayQuiet(player) {
+      if voice.IsBusy() {
         return;
       }
+      if this.m_lineStarted {
+        this.m_lineStarted = false;
+        progress += 1;
+        this.SetFactValue(n"phe_commitment_fire", progress);
+      }
+      let lines: array<String> = PHEVoiceBank.Category(n"commitment");
       if progress - 1 >= ArraySize(lines) {
         this.Finish();
+        return;
+      }
+      if this.MustStayQuiet(player) || this.Now() - this.m_lastSayFailure < 30.0 {
         return;
       }
       let speaker: ref<ScriptedPuppet> = this.PanamWithin(player, 10.0);
@@ -309,8 +336,12 @@ public class PHEEpilogue extends ScriptableSystem {
         this.HintTogether(game, "waiting for Panam to come back to V by the fire before her next line.");
         return;
       }
-      this.SetFactValue(n"phe_commitment_fire", progress + 1);
-      voice.Say(speaker, lines[progress - 1], n"commitment");
+      if voice.Say(speaker, lines[progress - 1], n"commitment") {
+        this.m_lineStarted = true;
+      } else {
+        this.m_lastSayFailure = this.Now();
+        PHELog.Warn(game, "epilogue", "the voice system refused commitment line " + IntToString(progress) + ". It is retried in 30 s; the moment does not move on without it.");
+      }
       return;
     }
     let busy: Bool = ArraySize(this.m_queue) > 0 || voice.IsBusy() || this.MustStayQuiet(player);

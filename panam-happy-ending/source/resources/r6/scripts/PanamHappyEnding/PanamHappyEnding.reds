@@ -87,14 +87,21 @@ public static exec func PHEStatus(game: GameInstance) -> Void {
 // One-command development entry for a clean save. It bypasses only the
 // already-validated Tower ending/phone handoff and leaves the playable quest,
 // camp marker, arrival detection, scene, choice, and completion path intact.
+// It never writes the base game romance fact and never resets a reunion that already happened.
 public static exec func PHEStartTower(game: GameInstance) -> Void {
   let quests: ref<QuestsSystem> = GameInstance.GetQuestsSystem(game);
+  if quests.GetFact(n"sq027_panam_lover") == 0 {
+    PHELog.Warn(game, "quest", "Tower test start refused: Panam is not romanced in this save. Load a save where she is.");
+    return;
+  }
+  if quests.GetFact(n"phe_tower_reunion_scene_done") > 0 {
+    PHELog.Warn(game, "quest", "Tower test start refused: the Tower reunion already happened in this save.");
+    return;
+  }
 
   quests.SetFact(n"phe_epilogue_active", 0);
   quests.SetFact(n"phe_tower_reunion_arrived", 0);
-  quests.SetFact(n"phe_tower_reunion_scene_done", 0);
   quests.SetFact(n"phe_route_selected", 2);
-  quests.SetFact(n"sq027_panam_lover", 1);
   quests.SetFact(n"phe_tower_followup_ready", 1);
   quests.SetFact(n"phe_panam_reconciled", 1);
 

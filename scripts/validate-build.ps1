@@ -188,6 +188,9 @@ Assert-True ((Get-NodeTargets (Get-CommitmentNode 34)) -eq '540') 'the commitmen
 $seat = ($quietSource.workspotInstances | Where-Object { $_.workspotInstanceId.id -eq 540 }).localTransform.Position
 Assert-True ($seat.Y -gt 20 -and $seat.Z -gt 10 -and (Get-CommitmentNode 540).questNode.Data.paramsV1.Data.playAtActorLocation -eq 0) 'the seating step must place Panam on the cliff relative to the scene marker, not where she stands'
 Assert-True ((Get-NodeTargets (Get-CommitmentNode 540)) -eq '149' -and (@((Get-CommitmentNode 149).outputSockets | Where-Object { $_.stamp.name -eq 6 }).destinations.nodeId.id) -eq 797) 'after she sits, the sit choice must wait for V and keep her invitation as its reminder'
+Assert-True ((Get-NodeTargets (Get-CommitmentNode 579)) -eq '956' -and (Get-NodeTargets (Get-CommitmentNode 956)) -eq '899') 'the end of the commitment scene must skip the native HUD hide and music silence, because gameplay continues'
+$epilogueSource = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEEpilogue.reds') -Raw
+Assert-True ($epilogueSource.Contains('BaseStatusEffect.BreathingLow') -and $epilogueSource.Contains('n"eyes_closing_slow"')) 'the epilogue must clear the breathing and closed-eyes effects of the commitment scene'
 Assert-True ((Get-NodeTargets (Get-CommitmentNode 941)) -eq '450') 'after both sit down the scene must go straight to the cliff choice, not the raid talk'
 Assert-True ((@((Get-CommitmentNode 450).outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 2 }).destinations.nodeId.id) -eq 448) 'the story option must lead straight to her story'
 Assert-True ($null -eq ((Get-CommitmentNode 450).options | Where-Object { $_.screenplayOptionId.id -eq 3842 }).questCondition) 'the hug option must not depend on the q114 romance fact'
@@ -371,9 +374,10 @@ foreach ($forbidden in @('mq055', 'default_dialogs', 'panam_continued', 'encore'
     Assert-True (-not ($shipped | Where-Object { $_ -match [regex]::Escape($forbidden) })) "the archive ships a protected resource matching '$forbidden'"
     Assert-True (-not $manifest.ToLowerInvariant().Contains($forbidden)) "the ArchiveXL manifest references a protected resource matching '$forbidden'"
 }
-Assert-True (-not ($allScripts -match 'SetFact\(n"sq027_panam_lover",\s*0\)')) 'a script clears sq027_panam_lover'
+Assert-True (-not ($allScripts -match 'SetFact\(n"sq027_panam_lover"')) 'a script changes sq027_panam_lover'
 Assert-True (-not ($allScripts -match 'SetFact\(n"q203_done"')) 'a script changes q203_done'
-Assert-True (-not ($cet -match 'setFact\("sq027_panam_lover",\s*0\)')) 'the CET helper clears sq027_panam_lover'
+Assert-True (-not ($cet -match 'setFact\("sq027_panam_lover"')) 'the CET helper changes sq027_panam_lover'
+Assert-True (-not ($allScripts -match 'SetFact\(n"(phe_married|phe_shared_epilogue_done|phe_tower_reunion_scene_done)",\s*0\)') -and -not ($cet -match 'setFact\("(phe_married|phe_shared_epilogue_done|phe_tower_reunion_scene_done)",\s*0\)')) 'a script or the CET helper clears a completed story fact'
 Assert-True (-not ($cet -match 'setFact\("q203_done"')) 'the CET helper changes q203_done'
 # Quest phases may read q203_done and sq027_panam_lover, but never write them.
 foreach ($json in Get-ChildItem -LiteralPath $validationDirectory -Recurse -File -Filter '*.questphase.json') {

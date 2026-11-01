@@ -47,6 +47,22 @@ if ($existing.Count -gt 0 -and -not $ReplaceExisting) {
     throw "Refusing to overwrite an existing deployment without -ReplaceExisting: $($existing -join ', ')"
 }
 
+# A running game locks the archive. Nothing is touched until every existing file can be opened for
+# writing, so a locked install never leaves new scripts next to an old archive.
+if (Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue) {
+    throw 'Cyberpunk 2077 is running. Close the game before installing.'
+}
+foreach ($item in $files) {
+    $target = Join-Path $GameDirectory $item.Target
+    if (Test-Path -LiteralPath $target) {
+        try {
+            [System.IO.File]::Open($target, 'Open', 'ReadWrite', 'None').Dispose()
+        } catch {
+            throw "The installed file is locked, so nothing was changed: $($item.Target)"
+        }
+    }
+}
+
 foreach ($relative in $existing) {
     $source = Join-Path $GameDirectory $relative
     $backup = Join-Path $backupRoot $relative
@@ -54,18 +70,41 @@ foreach ($relative in $existing) {
     Copy-Item -LiteralPath $source -Destination $backup -Recurse -Force
 }
 
-foreach ($folder in $folders) {
-    $target = Join-Path $GameDirectory $folder
-    if (Test-Path -LiteralPath $target) {
-        Remove-Item -LiteralPath $target -Recurse -Force
+try {
+    foreach ($folder in $folders) {
+        $target = Join-Path $GameDirectory $folder
+        if (Test-Path -LiteralPath $target) {
+            Remove-Item -LiteralPath $target -Recurse -Force
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $packageRoot $folder) -Destination $target -Recurse -Force
     }
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
-    Copy-Item -LiteralPath (Join-Path $packageRoot $folder) -Destination $target -Recurse -Force
-}
-foreach ($item in $files) {
-    $target = Join-Path $GameDirectory $item.Target
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
-    Copy-Item -LiteralPath (Join-Path $packageRoot $item.Source) -Destination $target -Force
+    foreach ($item in $files) {
+        $target = Join-Path $GameDirectory $item.Target
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $packageRoot $item.Source) -Destination $target -Force
+    }
+} catch {
+    # Put the previous deployment back as a whole, and remove what this install added.
+    $failure = $_
+    foreach ($folder in $folders) {
+        $target = Join-Path $GameDirectory $folder
+        if (Test-Path -LiteralPath $target) {
+            Remove-Item -LiteralPath $target -Recurse -Force
+        }
+    }
+    foreach ($item in $files) {
+        $target = Join-Path $GameDirectory $item.Target
+        if (-not ($existing -contains $item.Target) -and (Test-Path -LiteralPath $target)) {
+            Remove-Item -LiteralPath $target -Force
+        }
+    }
+    foreach ($relative in $existing) {
+        $target = Join-Path $GameDirectory $relative
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $backupRoot $relative) -Destination $target -Recurse -Force
+    }
+    throw "The install failed and the previous deployment was restored from $backupRoot. Cause: $failure"
 }
 
 Write-Output "Installed Panam Happy Ending into $GameDirectory."

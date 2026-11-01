@@ -16,7 +16,7 @@ param()
 #   (V sits) -> choice: "[Hug] I could sit here with you forever." (native embrace, "I think I'd like
 #   that." / "You have no idea how much I needed that."), "An enny for your thoughts?" (her story
 #   about her first night up there, then back to the choice) or "Time to head back?"
-#   -> native fade to black -> end.
+#   -> native fade to black -> end, without the native HUD hide and music silence.
 # Left out: the talk about the next day's raid, the q114 journal and mappin nodes, and the wait for
 # the q114 world workspot. Nodes stay in the file, unreachable, because the scene's tables point at
 # them by id (removing nodes crashed the first initiation build).
@@ -45,6 +45,11 @@ $mainChoiceId = 450
 $storyNodeId = 448
 $hugOptionId = 3842
 $endNodeId = 671
+$endAudioId = 579         # "q114_quiet_place_end" mix, then the fade and the HUD hide
+$fadePauseId = 956
+$musicSilenceId = 951     # no_exploration_music_START
+$fadeId = 899             # eyes_closing_slow, then the end
+$hudHideId = 998          # pause before the HUD hide (997)
 # Panam spawns on the scene marker. The marker is in the garage below the cliff, so the spawn
 # position is always valid ground.
 $panamOffset = @{ X = 0.0; Y = 0.0; Z = 0.0 }
@@ -159,6 +164,22 @@ if (-not $hugOption) {
     throw 'The hug option of the cliff choice was not found.'
 }
 $hugOption.questCondition = $null
+
+# The native end leads into q114's next morning, so it hides the HUD (997) and silences the
+# exploration music (951) for that cutscene. Here gameplay continues after the fade, so both are
+# skipped: the end-of-scene audio (579) goes to the fade only, and the fade follows its pause
+# directly. The closed-eyes effect of the fade and the breathing effect of sitting (924) are
+# cleared by PHEEpilogue when the scene ends.
+$endAudio = Get-SceneNode $endAudioId
+$fadePause = Get-SceneNode $fadePauseId
+if (@((Get-Socket $endAudio 0 0).destinations).nodeId.id -notcontains $hudHideId) {
+    throw 'The end of the quiet-place scene no longer hides the HUD where expected.'
+}
+Set-Destinations (Get-Socket $endAudio 0 0) @($fadePauseId)
+if ((@((Get-Socket $fadePause 0 0).destinations).nodeId.id) -ne $musicSilenceId) {
+    throw 'The end of the quiet-place scene no longer silences the music where expected.'
+}
+Set-Destinations (Get-Socket $fadePause 0 0) @($fadeId)
 
 $root.entryPoints = @([pscustomobject]@{
     '$type' = 'scnEntryPoint'

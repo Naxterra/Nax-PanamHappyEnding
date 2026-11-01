@@ -146,6 +146,11 @@ public class PHEEpilogue extends ScriptableSystem {
     if voice.IsBusy() {
       return;
     }
+    // During any scene, braindance or menu the queue waits, like her field lines do.
+    let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
+    if IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
+      return;
+    }
     // Her lines are only spoken by Panam herself. Without her nearby they are skipped and the
     // texts tell the story, so no line ever comes out of V's own position.
     let speaker: ref<GameObject> = this.PanamNearby(player);
@@ -184,6 +189,7 @@ public class PHEEpilogue extends ScriptableSystem {
       this.m_sceneSeen = false;
       this.m_fallbackStarted = false;
       this.m_fallbackQueued = false;
+      this.SetFactValue(n"phe_commitment_fallback", 0);
       this.m_lastDismissHint = -100.0;
       this.m_companionGoneSince = 0.0;
       this.m_stuckHints = 0;
@@ -259,8 +265,21 @@ public class PHEEpilogue extends ScriptableSystem {
     this.SetEntry(PHEEpilogue.PhasePath() + "/meet_panam_quiet/phe_quiet_marker", "gameJournalQuestMapPin", gameJournalEntryState.Active);
   }
 
+  // The quiet-place scene makes V breathe slowly while sitting and closes V's eyes in its final
+  // fade. In the original quest the next morning clears both. Here gameplay continues, so both are
+  // cleared when the scene ends. Clearing them when they are not active does nothing.
+  private func ClearSceneEffects() -> Void {
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+    if !IsDefined(player) {
+      return;
+    }
+    StatusEffectHelper.RemoveStatusEffect(player, t"BaseStatusEffect.BreathingLow");
+    GameObjectEffectHelper.StopEffectEvent(player, n"eyes_closing_slow");
+  }
+
   private func Finish() -> Void {
     this.RemoveHerPin(false);
+    this.ClearSceneEffects();
     this.FinishObjective("meet_panam_quiet", "phe_quiet_marker");
     this.SetEntry(PHEEpilogue.QuestPath(), "gameJournalQuest", gameJournalEntryState.Succeeded);
     this.SetFactValue(n"phe_married", 1);
@@ -340,6 +359,7 @@ public class PHEEpilogue extends ScriptableSystem {
     if this.m_sceneRunning {
       this.m_sceneRunning = false;
       this.RemoveHerPin(true);
+      this.ClearSceneEffects();
       // The scene ended. If it ended without the done fact, allow the fallback again.
       if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && !this.m_fallbackStarted {
         PHELog.Warn(game, "epilogue", "the commitment scene ended without completing. The fallback starts in 25 s unless the scene runs again.");
@@ -403,6 +423,17 @@ public class PHEEpilogue extends ScriptableSystem {
         this.Log("the commitment scene completed.");
         this.Finish();
         return;
+      }
+      if !this.m_fallbackStarted && this.Fact(n"phe_commitment_fallback") > 0 {
+        // A fallback was chosen before this save was loaded. Its fact survives saving, the fields
+        // do not, so it resumes here: wait for Panam near V, then play her lines.
+        this.m_fallbackStarted = true;
+        this.m_fallbackQueued = false;
+        this.m_fallbackSince = this.Now();
+        this.Log("resuming the commitment fallback that was chosen before the save was loaded.");
+        if this.Fact(n"phe_commitment_fallback") == 1 && PHEConfig.Get(game).rejoinAfterCommitment && !PHEDeps.CompanionPanamSpawned() {
+          PHEDeps.CallPanamCompanion(1);
+        }
       }
       if this.m_fallbackStarted {
         // The gate stays cleared. The automatic fallback first waits up to two minutes for the
@@ -481,6 +512,7 @@ public class PHEEpilogue extends ScriptableSystem {
     this.m_fallbackStarted = true;
     this.m_fallbackQueued = false;
     this.m_fallbackSince = this.Now();
+    this.SetFactValue(n"phe_commitment_fallback", automatic ? 1 : 2);
     this.SetFactValue(n"phe_commitment_ready", 0);
     PHELog.Warn(game, "epilogue", reason + ". Panam's lines are played through the voice system instead, and phe_commitment_ready is cleared.");
     ArrayClear(this.m_queue);

@@ -178,12 +178,19 @@ end
 
 -- Tower route test helpers (development saves only) --------------------------
 
+-- Never writes the base game romance fact and never resets a reunion that already happened.
 function PHE.StartTower()
+  if getFact("sq027_panam_lover") == 0 then
+    say("[PHE][quest] Tower test start refused: Panam is not romanced in this save. Load a save where she is.")
+    return
+  end
+  if getFact("phe_tower_reunion_scene_done") > 0 then
+    say("[PHE][quest] Tower test start refused: the Tower reunion already happened in this save.")
+    return
+  end
   setFact("phe_epilogue_active", 0)
   setFact("phe_tower_reunion_arrived", 0)
-  setFact("phe_tower_reunion_scene_done", 0)
   setFact("phe_route_selected", 2)
-  setFact("sq027_panam_lover", 1)
   setFact("phe_tower_followup_ready", 1)
   setFact("phe_panam_reconciled", 1)
 

@@ -159,8 +159,9 @@ public class PHECompanion extends ScriptableSystem {
     return IsDefined(board) && board.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu);
   }
 
-  // Why she must stay quiet right now, or an empty string when she may speak.
-  private func QuietReason(player: ref<PlayerPuppet>) -> String {
+  // Why she must stay quiet right now, or an empty string when she may speak. The epilogue uses
+  // the same check for its queued lines.
+  public func QuietReason(player: ref<PlayerPuppet>) -> String {
     let state: ref<IBlackboard> = this.PlayerState(player);
     if !IsDefined(state) {
       return "player state is not available yet";

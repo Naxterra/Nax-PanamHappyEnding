@@ -170,11 +170,19 @@ Assert-True ($manifest.Contains('panam_happy_ending\localization\en-us\panam_hap
 # Commitment scene: only Panam (spawned by the scene) and V, Panam's two native sections in order,
 # nothing left from the rest of the initiation.
 $commitment = (Get-Content -LiteralPath (Get-OnlyFile 'commitment.scene.json') -Raw | ConvertFrom-Json -Depth 200).Data.RootChunk
-Assert-True (@($commitment.actors).Count -eq 1 -and $commitment.actors[0].actorName -eq 'Panam' -and $commitment.actors[0].acquisitionPlan -eq 'spawnDespawn') 'the commitment scene must own exactly one spawned Panam actor'
-Assert-True ($commitment.actors[0].spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#sq027_09_sm_new_camp_wakeup') 'the commitment scene spawns Panam at the wrong marker'
-Assert-True ((@($commitment.sceneGraph.Data.graph | ForEach-Object { $_.Data.nodeId.id }) -join ',') -eq '299,838,555,246') 'the commitment scene graph must be start, speech, jacket, end'
+$commitmentPanam = $commitment.actors | Where-Object { $_.actorId.id -eq 0 }
+Assert-True ($commitmentPanam.actorName -eq 'Panam' -and $commitmentPanam.acquisitionPlan -eq 'spawnDespawn') 'the commitment scene must spawn Panam as actor 0'
+Assert-True ($commitmentPanam.spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#sq027_09_sm_new_camp_wakeup') 'the commitment scene spawns Panam at the wrong marker'
+# All nodes and actors stay in the file, because the scene's tables point at them by id. Removing
+# them crashed the game when the scene started. Only the path changes.
+Assert-True (@($commitment.actors).Count -eq 20 -and @($commitment.sceneGraph.Data.graph).Count -eq 228) 'the commitment scene must keep every native actor and node, or its id tables point nowhere'
+function Get-CommitmentNode([int] $id) { return ($commitment.sceneGraph.Data.graph | Where-Object { $_.Data.nodeId.id -eq $id }).Data }
+function Get-NodeTargets($node) { return (@($node.outputSockets | ForEach-Object { $_.destinations } | Where-Object { $_ } | ForEach-Object { $_.nodeId.id }) -join ',') }
+Assert-True ((Get-NodeTargets (Get-CommitmentNode 299)) -eq '838') 'the commitment scene start must lead only to the speech section'
+Assert-True ((Get-NodeTargets (Get-CommitmentNode 838)) -eq '555') 'the speech section must lead only to the jacket section'
+Assert-True ((Get-NodeTargets (Get-CommitmentNode 555)) -eq '246') 'the jacket section must lead only to the end'
 Assert-True ($commitment.entryPoints[0].name.'$value' -eq 'phe_commitment_in' -and $commitment.exitPoints[0].name.'$value' -eq 'phe_commitment_out') 'the commitment scene entry or exit point changed'
-$commitmentEvents = @($commitment.sceneGraph.Data.graph | ForEach-Object { $_.Data.events } | Where-Object { $_ } | ForEach-Object { $_.Data })
+$commitmentEvents = @((Get-CommitmentNode 838).events + (Get-CommitmentNode 555).events | Where-Object { $_ } | ForEach-Object { $_.Data })
 Assert-True (-not ($commitmentEvents | Where-Object { $_.'$type' -match 'VFXEvent|scneventsSocket' })) 'the commitment scene still has effect or socket events from the initiation'
 Assert-True (-not ($commitmentEvents | Where-Object { $_.performer.id -and @(1, 5121) -notcontains $_.performer.id -and ($_.performer.id -band 0xFF) -ne 2 })) 'the commitment scene still animates a clan member who is not in it'
 $commitmentLines = @($commitmentEvents | Where-Object { $_.'$type' -eq 'scnDialogLineEvent' } | ForEach-Object { $_.screenplayLineId.id })

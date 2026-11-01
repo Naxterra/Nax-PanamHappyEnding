@@ -8,9 +8,10 @@ param()
 #   838: "Saul's right, though. ... my life was in a million pieces, you broke it into a million
 #        more." and "But sometimes it's only then that you can piece it together again."
 #   555: Panam hands V the Aldecaldo jacket and says "Welcome to the family."
-# Everything that belongs to the rest of the initiation is removed: the other clan members, Saul's
-# look-at, Panam's opening "Go to hell." (an answer to Saul), the Relic sickness effect on V and
-# every section output. Panam is spawned by the scene itself at the new-camp marker, like in the
+# Inside these two sections, everything that belongs to the rest of the initiation is removed: the
+# other clan members' animations, Saul's look-at, Panam's opening "Go to hell." (an answer to
+# Saul), the Relic sickness effect on V and every section output. The rest of the initiation stays
+# in the file but can no longer be reached. Panam is spawned by the scene itself at the new-camp marker, like in the
 # Tower reunion scene, so the scene never depends on a persistent Panam placed by other mods.
 $ErrorActionPreference = 'Stop'
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -56,7 +57,7 @@ function Set-OnlyDestination($socket, [int] $targetNodeId) {
     })
 }
 
-# Only Panam stays as an actor, spawned by the scene.
+# Panam is spawned by the scene.
 $panam = $root.actors | Where-Object { $_.actorId.id -eq 0 } | Select-Object -First 1
 if (-not $panam -or $panam.actorName -ne 'Panam') {
     throw 'The native initiation scene no longer has Panam as actor 0.'
@@ -75,9 +76,12 @@ $panam.spawnDespawnParams.spawnMarkerType = 'Global'
 $panam.spawnDespawnParams.spawnOnStart = 1
 $panam.spawnDespawnParams.specRecordId = [pscustomobject]@{ '$type' = 'TweakDBID'; '$storage' = 'string'; '$value' = 'Character.Panam' }
 $panam.spawnDespawnParams.validateSpawnPostion = 1
-$root.actors = @($panam)
+# The other actors and all nodes stay in the file, unreachable. The scene keeps tables that point
+# at nodes and actors by id (notable points, debug symbols, workspots), and the first build, which
+# removed them, crashed the game the moment the scene started (1 November 2026). The working Tower
+# scene keeps them too and only rewires its path.
 
-# Keep only the start node, the two sections and the end node.
+# The path runs start -> speech -> jacket -> end.
 $start = Get-SceneNode $startNodeId
 $speech = Get-SceneNode $speechNodeId
 $jacket = Get-SceneNode $jacketNodeId
@@ -129,9 +133,6 @@ Set-OnlyDestination $start.Data.outputSockets[0] $speechNodeId
 Set-OnlyDestination ($speech.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $jacketNodeId
 Set-OnlyDestination ($jacket.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $endNodeId
 
-$graph.graph = @($start, $speech, $jacket, $end)
-$graph.startNodes = @([pscustomobject]@{ '$type' = 'scnNodeId'; id = $startNodeId })
-$graph.endNodes = @([pscustomobject]@{ '$type' = 'scnNodeId'; id = $endNodeId })
 
 $root.entryPoints = @([pscustomobject]@{
     '$type' = 'scnEntryPoint'

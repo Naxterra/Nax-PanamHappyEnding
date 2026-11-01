@@ -19,6 +19,7 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_readySince: Float;
   private let m_sceneSeen: Bool;
   private let m_sceneRunning: Bool;
+  private let m_askedToDismiss: Bool;
   private let m_fallbackStarted: Bool;
   private let m_queue: array<String>;
   private let m_queueCategory: CName;
@@ -169,6 +170,7 @@ public class PHEEpilogue extends ScriptableSystem {
       this.m_readySince = 0.0;
       this.m_sceneSeen = false;
       this.m_fallbackStarted = false;
+      this.m_askedToDismiss = false;
     }
   }
 
@@ -272,6 +274,21 @@ public class PHEEpilogue extends ScriptableSystem {
         return;
       }
       if this.Fact(n"phe_commitment_ready") == 0 {
+        if distance > PHETowerArrival.Radius() || ArraySize(this.m_queue) > 0 || PHEVoice.Get(game).IsBusy() {
+          return;
+        }
+        // The scene spawns its own Panam. A Night City Allies Panam at the same time means two
+        // Panams in one place, which the crash on 1 November happened alongside, so wait for her
+        // to be sent home first.
+        let companionState: String;
+        if IsDefined(PHEDeps.FindPanam(companionState)) {
+          if !this.m_askedToDismiss {
+            this.m_askedToDismiss = true;
+            PHEDeps.Notify(game, "Send Panam home in Night City Allies first. She is waiting for you at the trailer.");
+            this.Log("waiting at the quiet spot: Panam is still a Night City Allies companion.");
+          }
+          return;
+        }
         if distance <= PHETowerArrival.Radius() {
           this.SetFactValue(n"phe_commitment_ready", 1);
           this.m_readySince = this.Now();

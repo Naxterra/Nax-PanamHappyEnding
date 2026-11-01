@@ -22,6 +22,7 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_sceneRunning: Bool;
   private let m_activeSince: Float;
   private let m_lastStuckHint: Float;
+  private let m_companionGoneSince: Float;
   private let m_lastDismissHint: Float;
   private let m_fallbackStarted: Bool;
   private let m_queue: array<String>;
@@ -35,6 +36,9 @@ public class PHEEpilogue extends ScriptableSystem {
   public static func QuestPath() -> String { return "quests/main_quest/prologue/phe_open_road"; }
   public static func PhasePath() -> String { return "quests/main_quest/prologue/phe_open_road/epilogue"; }
   public static func TextsPath() -> String { return "contacts/panam/phe_open_road_texts"; }
+
+  // Where the commitment scene's Panam stands, measured in game on 1 November 2026.
+  public static func CommitmentSpot() -> Vector4 { return new Vector4(1820.24, 2253.59, 180.20, 1.0); }
 
   // ---------------------------------------------------------------- facts and time
 
@@ -293,17 +297,16 @@ public class PHEEpilogue extends ScriptableSystem {
         return;
       }
       if this.Fact(n"phe_commitment_ready") == 0 {
-        // The scene plays at the native initiation marker at the campfire. Scripts cannot read
-        // that marker's position, so the scene is armed once V is in the camp (within 40 m of the
-        // known camp spot). The journal pin shows where the marker is.
         if distance > 40.0 || ArraySize(this.m_queue) > 0 || PHEVoice.Get(game).IsBusy() {
           return;
         }
         // The scene spawns its own Panam. While Night City Allies still has its Panam in the world
         // (in the squad or waiting nearby), the scene waits, because two Panams in one place
-        // happened alongside the crash on 1 November. A Panam placed by quests or other mods is not
-        // detected here. The hint repeats every 20 seconds while V waits at the spot.
+        // happened alongside the crash on 1 November. After she is gone from Night City Allies
+        // the scene waits 20 more seconds, because a dismissed Panam still walks away for a while
+        // (seen in game on 1 November). A Panam placed by quests or other mods is not detected.
         if PHEDeps.CompanionPanamSpawned() {
+          this.m_companionGoneSince = 0.0;
           if this.Now() - this.m_lastDismissHint > 20.0 {
             this.m_lastDismissHint = this.Now();
             PHEDeps.Notify(game, "Send Panam home in Night City Allies first. She is waiting for you at the campfire.");
@@ -311,11 +314,25 @@ public class PHEEpilogue extends ScriptableSystem {
           }
           return;
         }
-        let where: Vector4 = player.GetWorldPosition();
+        if this.m_companionGoneSince <= 0.0 {
+          this.m_companionGoneSince = this.Now();
+        }
+        if this.Now() - this.m_companionGoneSince < 20.0 {
+          return;
+        }
+        // The scene plays at the native initiation marker, and Panam stands at the spot measured
+        // in game. It starts only when V stands with her, so she speaks to V and not past V.
+        let toPanam: Float = Vector4.Distance(player.GetWorldPosition(), PHEEpilogue.CommitmentSpot());
+        if toPanam > 5.0 {
+          if this.Now() - this.m_lastDismissHint > 30.0 {
+            this.m_lastDismissHint = this.Now();
+            PHEDeps.Notify(game, "Panam is waiting for you by the fire.");
+          }
+          return;
+        }
         this.SetFactValue(n"phe_commitment_ready", 1);
         this.m_readySince = this.Now();
-        this.Log("V is in the camp (" + FloatToStringPrec(distance, 1) + " m from the camp spot, at " + FloatToStringPrec(where.X, 1) + ", "
-          + FloatToStringPrec(where.Y, 1) + ", " + FloatToStringPrec(where.Z, 1) + "), phe_commitment_ready=1. Waiting for the scene at the campfire marker.");
+        this.Log("V is " + FloatToStringPrec(toPanam, 1) + " m from Panam's spot at the fire, phe_commitment_ready=1. Waiting for the scene.");
         return;
       }
       if this.m_readySince <= 0.0 {

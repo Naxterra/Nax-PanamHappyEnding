@@ -221,6 +221,7 @@ foreach ($key in [regex]::Matches($journalText, 'LocKey#(\d+)') | ForEach-Object
 }
 Assert-True ($epilogueScript.Contains('SetFactValue(n"phe_married", 1)')) 'the epilogue never sets the married state'
 Assert-True ($epilogueScript.Contains('this.Now() - this.m_readySince > 25.0')) 'the commitment fallback is missing'
+Assert-True ($epilogueScript.Contains('new Vector4(1820.24, 2253.59, 180.20, 1.0)') -and $epilogueScript.Contains('if toPanam > 5.0')) 'the commitment scene must only start when V stands at Panam''s measured spot by the fire'
 foreach ($category in @('epilogue_leave', 'epilogue_road', 'epilogue_welcome', 'commitment')) {
     Assert-True ($epilogueScript.Contains("n`"$category`"")) "the epilogue script never uses voice category $category"
 }

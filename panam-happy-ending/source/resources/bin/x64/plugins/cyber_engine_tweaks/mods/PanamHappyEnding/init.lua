@@ -140,6 +140,14 @@ function PHE.Here()
   say(string.format("[PHE][position] V is at %.2f, %.2f, %.2f", position.x, position.y, position.z))
 end
 
+-- Lists every Panam within 120 m of V with her position.
+function PHE.FindPanam()
+  local system = epilogue()
+  if system ~= nil then
+    say("[PHE][position] " .. system:NearbyPanams())
+  end
+end
+
 function PHE.EpilogueStatus()
   local system = epilogue()
   if system ~= nil then

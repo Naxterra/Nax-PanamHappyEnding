@@ -11,7 +11,7 @@ param()
 # look-at of Panam's in the sections used here points at V or at the view.
 #
 # Path used:
-#   start -> Panam sits on the cliff -> choice to sit (with the native "Don't just stand there.
+#   start -> Panam takes her seat on the cliff (workspot 540) -> choice to sit (with the native "Don't just stand there.
 #   Have a seat." reminder)
 #   (V sits) -> choice: "[Hug] I could sit here with you forever." (native embrace, "I think I'd like
 #   that." / "You have no idea how much I needed that."), "An enny for your thoughts?" (her story
@@ -33,7 +33,11 @@ $wkit = Join-Path $PSScriptRoot 'wkit.ps1'
 $sceneMarker = '#q114_05_sm_quiet_place'
 $panamName = 'phe_commitment_panam'
 $startNodeId = 34
-$sitNodeId = 528          # questUseWorkspot: Panam sits where she stands
+# questUseWorkspot: Panam sits on her cliff spot. Its workspot instance is placed relative to the
+# scene marker and jumps her there. The first quiet-place build used 528, which sits her wherever
+# she stands, and relied on a spawn offset on the cliff. In game (1 November 2026) no Panam was
+# found there, so she now spawns on the marker itself (on solid ground) and 540 seats her.
+$sitNodeId = 540
 $inviteNodeId = 797       # "Don't just stand there. Have a seat."
 $sitChoiceId = 149
 $bothSeatedNodeId = 941   # waits for V's sit animation and the chosen sit line
@@ -41,8 +45,9 @@ $mainChoiceId = 450
 $storyNodeId = 448
 $hugOptionId = 3842
 $endNodeId = 671
-# Panam's spot on the cliff, relative to the scene marker (her embrace workspot position).
-$panamOffset = @{ X = 7.18; Y = 24.88; Z = 10.56 }
+# Panam spawns on the scene marker. The marker is in the garage below the cliff, so the spawn
+# position is always valid ground.
+$panamOffset = @{ X = 0.0; Y = 0.0; Z = 0.0 }
 
 if (-not (Test-Path -LiteralPath $source)) {
     throw "The extracted vanilla quiet-place scene is missing: $source"

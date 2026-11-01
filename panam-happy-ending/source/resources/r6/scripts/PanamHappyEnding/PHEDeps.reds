@@ -165,6 +165,67 @@ public abstract class PHEDeps {
 
   // ---------------------------------------------------------------- vanilla helpers
 
+  // Every Panam within the given range of V, whichever system spawned her (Night City Allies, a
+  // mod scene or a quest).
+  public static func NearbyPanams(game: GameInstance, player: ref<PlayerPuppet>, range: Float) -> array<ref<ScriptedPuppet>> {
+    let query: TargetSearchQuery = TSQ_NPC();
+    query.testedSet = TargetingSet.Complete;
+    query.maxDistance = range;
+    query.filterObjectByDistance = true;
+    query.includeSecondaryTargets = false;
+    query.ignoreInstigator = true;
+    let parts: array<TS_TargetPartInfo>;
+    GameInstance.GetTargetingSystem(game).GetTargetParts(player, query, parts);
+    let ids: array<EntityID>;
+    let found: array<ref<ScriptedPuppet>>;
+    let i: Int32 = 0;
+    while i < ArraySize(parts) {
+      let component: ref<TargetingComponent> = TS_TargetPartInfo.GetComponent(parts[i]);
+      let puppet: ref<ScriptedPuppet>;
+      if IsDefined(component) {
+        puppet = component.GetEntity() as ScriptedPuppet;
+      }
+      if IsDefined(puppet) && puppet.GetRecordID() == t"Character.Panam" && !ArrayContains(ids, puppet.GetEntityID()) {
+        ArrayPush(ids, puppet.GetEntityID());
+        ArrayPush(found, puppet);
+      }
+      i += 1;
+    }
+    return found;
+  }
+
+  // Lists every Panam near V with her position. Used to tell in the log whether the commitment
+  // scene's own Panam exists and where she stands.
+  public static func DescribeNearbyPanams(game: GameInstance, player: ref<PlayerPuppet>, range: Float) -> String {
+    let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, range);
+    if ArraySize(found) == 0 {
+      return "no Panam within " + FloatToStringPrec(range, 0) + " m of V";
+    }
+    let text: String = "";
+    let i: Int32 = 0;
+    while i < ArraySize(found) {
+      let position: Vector4 = found[i].GetWorldPosition();
+      text += (i > 0 ? "; " : "") + "Panam at " + FloatToStringPrec(position.X, 1) + ", " + FloatToStringPrec(position.Y, 1) + ", "
+        + FloatToStringPrec(position.Z, 1) + " (" + FloatToStringPrec(Vector4.Distance(player.GetWorldPosition(), position), 0) + " m from V)";
+      i += 1;
+    }
+    return text;
+  }
+
+  // A quest-style map pin that follows the given NPC.
+  public static func PinOnNpc(game: GameInstance, npc: ref<GameObject>) -> NewMappinID {
+    let data: MappinData;
+    data.mappinType = t"Mappins.QuestDynamicMappinDefinition";
+    data.variant = gamedataMappinVariant.DefaultQuestVariant;
+    data.visibleThroughWalls = true;
+    data.active = true;
+    return GameInstance.GetMappinSystem(game).RegisterMappinWithObject(data, npc, n"Head", new Vector3(0.0, 0.0, 0.3));
+  }
+
+  public static func RemovePin(game: GameInstance, id: NewMappinID) -> Void {
+    GameInstance.GetMappinSystem(game).UnregisterMappin(id);
+  }
+
   public static func Notify(game: GameInstance, text: String) -> Void {
     let message: SimpleScreenMessage;
     message.isShown = true;

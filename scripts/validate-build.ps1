@@ -170,22 +170,24 @@ foreach ($lipScene in $lipScenes) {
 }
 Assert-True ($manifest.Contains('panam_happy_ending\localization\en-us\panam_happy_ending.lipmap')) 'the ArchiveXL manifest does not register the lip-sync map'
 
-# Commitment scene (native q114 quiet place): Panam is spawned by the scene on her cliff spot, no
+# Commitment scene (native q114 quiet place): Panam is spawned by the scene at its marker, no
 # other actor is spawned, every step that addressed the world #panam addresses her instead, and the
 # path runs start -> sit -> invitation -> sit choice -> cliff choice (hug, story, head back) -> fade
 # -> end. All nodes stay in the file, because the scene's tables point at them by id.
 $commitment = (Get-Content -LiteralPath (Get-OnlyFile 'commitment.scene.json') -Raw | ConvertFrom-Json -Depth 200).Data.RootChunk
 $commitmentPanam = $commitment.actors | Where-Object { $_.actorId.id -eq 0 }
 Assert-True ($commitmentPanam.actorName -eq 'Panam' -and $commitmentPanam.acquisitionPlan -eq 'spawnDespawn' -and $commitmentPanam.spawnDespawnParams.dynamicEntityUniqueName.'$value' -eq 'phe_commitment_panam') 'the commitment scene must spawn its own Panam as actor 0'
-Assert-True ($commitmentPanam.spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#q114_05_sm_quiet_place' -and $commitmentPanam.spawnDespawnParams.spawnOffset.position.Y -gt 20) 'the commitment scene must spawn Panam on her cliff spot at the quiet-place marker'
+Assert-True ($commitmentPanam.spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#q114_05_sm_quiet_place' -and [math]::Abs($commitmentPanam.spawnDespawnParams.spawnOffset.position.Y) -lt 0.01) 'the commitment scene must spawn Panam on the quiet-place marker itself, which is valid ground'
 Assert-True ($commitmentPanam.spawnDespawnParams.keepAlive -eq 0) 'the commitment scene must remove its Panam at the end, or a second Panam stays in the camp for good'
 $quietSource = (Get-Content -LiteralPath (Join-Path $workspaceRoot 'research\vanilla_q114_json\q114_05_quiet_place.scene.json') -Raw | ConvertFrom-Json -Depth 200).Data.RootChunk
 Assert-True (@($commitment.actors).Count -eq @($quietSource.actors).Count -and @($commitment.sceneGraph.Data.graph).Count -eq @($quietSource.sceneGraph.Data.graph).Count) 'the commitment scene must keep every native actor and node, or its id tables point nowhere'
 Assert-True (-not ($commitment.actors | Where-Object { $_.actorId.id -ne 0 -and ($_.spawnDespawnParams.spawnOnStart -ne 0 -or $_.spawnDespawnParams.alwaysSpawned -ne 0) })) 'an actor other than Panam would be spawned when the commitment scene starts'
 function Get-CommitmentNode([int] $id) { return ($commitment.sceneGraph.Data.graph | Where-Object { $_.Data.nodeId.id -eq $id }).Data }
 function Get-NodeTargets($node) { return (@($node.outputSockets | ForEach-Object { $_.destinations } | Where-Object { $_ } | ForEach-Object { $_.nodeId.id }) -join ',') }
-Assert-True ((Get-NodeTargets (Get-CommitmentNode 34)) -eq '528') 'the commitment scene must start by seating Panam'
-Assert-True ((Get-NodeTargets (Get-CommitmentNode 528)) -eq '149' -and (@((Get-CommitmentNode 149).outputSockets | Where-Object { $_.stamp.name -eq 6 }).destinations.nodeId.id) -eq 797) 'after she sits, the sit choice must wait for V and keep her invitation as its reminder'
+Assert-True ((Get-NodeTargets (Get-CommitmentNode 34)) -eq '540') 'the commitment scene must start by seating Panam on her cliff spot'
+$seat = ($quietSource.workspotInstances | Where-Object { $_.workspotInstanceId.id -eq 540 }).localTransform.Position
+Assert-True ($seat.Y -gt 20 -and $seat.Z -gt 10 -and (Get-CommitmentNode 540).questNode.Data.paramsV1.Data.playAtActorLocation -eq 0) 'the seating step must place Panam on the cliff relative to the scene marker, not where she stands'
+Assert-True ((Get-NodeTargets (Get-CommitmentNode 540)) -eq '149' -and (@((Get-CommitmentNode 149).outputSockets | Where-Object { $_.stamp.name -eq 6 }).destinations.nodeId.id) -eq 797) 'after she sits, the sit choice must wait for V and keep her invitation as its reminder'
 Assert-True ((Get-NodeTargets (Get-CommitmentNode 941)) -eq '450') 'after both sit down the scene must go straight to the cliff choice, not the raid talk'
 Assert-True ((@((Get-CommitmentNode 450).outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 2 }).destinations.nodeId.id) -eq 448) 'the story option must lead straight to her story'
 Assert-True ($null -eq ((Get-CommitmentNode 450).options | Where-Object { $_.screenplayOptionId.id -eq 3842 }).questCondition) 'the hug option must not depend on the q114 romance fact'

@@ -29,6 +29,10 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_lastDismissHint: Float;
   private let m_fallbackStarted: Bool;
   private let m_fallbackQueued: Bool;
+  private let m_spawnChecked: Bool;
+  private let m_herPin: NewMappinID;
+  private let m_herPinActive: Bool;
+  private let m_lastPanamSearch: Float;
   private let m_fallbackSince: Float;
   private let m_queue: array<String>;
   private let m_queueCategory: CName;
@@ -191,6 +195,35 @@ public class PHEEpilogue extends ScriptableSystem {
   // is reset after every save load and stage change, so a newly loaded save gets its pin as well.
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_quietPinEnsured = false;
+    this.m_herPinActive = false;
+  }
+
+  // The journal pin can only point at the scene's anchor marker, which sits in the garage below
+  // the cliff. Once the scene's Panam exists, a pin that follows her replaces it. While Night City
+  // Allies still has its Panam in the world nothing is pinned, so the companion is never marked.
+  private func PinScenePanam(player: ref<PlayerPuppet>) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    if PHEDeps.CompanionPanamSpawned() {
+      return;
+    }
+    let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, 150.0);
+    if ArraySize(found) == 0 {
+      return;
+    }
+    this.m_herPin = PHEDeps.PinOnNpc(game, found[0]);
+    this.m_herPinActive = true;
+    this.m_quietPinEnsured = true;
+    this.SetEntry(PHEEpilogue.PhasePath() + "/meet_panam_quiet/phe_quiet_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
+    let position: Vector4 = found[0].GetWorldPosition();
+    this.Log("the map marker now follows the scene's Panam at " + FloatToStringPrec(position.X, 1) + ", " + FloatToStringPrec(position.Y, 1) + ", "
+      + FloatToStringPrec(position.Z, 1) + ".");
+  }
+
+  private func RemoveHerPin() -> Void {
+    if this.m_herPinActive {
+      PHEDeps.RemovePin(this.GetGameInstance(), this.m_herPin);
+      this.m_herPinActive = false;
+    }
   }
 
   private func EnsureQuietPin() -> Void {
@@ -202,6 +235,7 @@ public class PHEEpilogue extends ScriptableSystem {
   }
 
   private func Finish() -> Void {
+    this.RemoveHerPin();
     this.FinishObjective("meet_panam_quiet", "phe_quiet_marker");
     this.SetEntry(PHEEpilogue.QuestPath(), "gameJournalQuest", gameJournalEntryState.Succeeded);
     this.SetFactValue(n"phe_married", 1);
@@ -240,6 +274,12 @@ public class PHEEpilogue extends ScriptableSystem {
       if !this.m_sceneRunning {
         this.m_sceneRunning = true;
         this.m_activeSince = this.Now();
+        this.m_spawnChecked = false;
+      }
+      // Ten seconds after the scene was armed, log whether its Panam exists and where.
+      if !this.m_spawnChecked && this.Now() - this.m_activeSince > 10.0 {
+        this.m_spawnChecked = true;
+        this.Log("commitment scene armed 10 s ago: " + PHEDeps.DescribeNearbyPanams(game, player, 120.0) + ".");
       }
       // The commitment phase sets phe_epilogue_active right before its scene node. On the cliff the
       // scene's Panam then sits and waits until V walks up, which can legitimately take any amount
@@ -248,6 +288,10 @@ public class PHEEpilogue extends ScriptableSystem {
       // to five hints, one every two minutes, pointing to the marker. The last hint names the manual
       // recovery command in case the scene really never starts.
       this.EnsureQuietPin();
+      if stage == 4 && !this.m_herPinActive && this.Now() - this.m_lastPanamSearch > 5.0 {
+        this.m_lastPanamSearch = this.Now();
+        this.PinScenePanam(player);
+      }
       if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && this.Now() - this.m_activeSince > 90.0
           && this.m_stuckHints < 5 && this.Now() - this.m_lastStuckHint > 120.0 {
         this.m_lastStuckHint = this.Now();
@@ -258,12 +302,13 @@ public class PHEEpilogue extends ScriptableSystem {
           PHEDeps.Notify(game, "Panam is waiting for you up on the cliff. If she is not there, run GetMod(\"PanamHappyEnding\").EpilogueFallback() in the CET console.");
         }
         this.Log("Panam waits on the cliff (" + FloatToStringPrec(this.Now() - this.m_activeSince, 0) + " s since the scene was armed). Hint "
-          + IntToString(this.m_stuckHints) + " of 5.");
+          + IntToString(this.m_stuckHints) + " of 5. " + PHEDeps.DescribeNearbyPanams(game, player, 120.0) + ".");
       }
       return; // A mod scene is running. Nothing else happens, and no queued line plays over it.
     }
     if this.m_sceneRunning {
       this.m_sceneRunning = false;
+      this.RemoveHerPin();
       // The scene ended. If it ended without the done fact, allow the fallback again.
       if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && !this.m_fallbackStarted {
         PHELog.Warn(game, "epilogue", "the commitment scene ended without completing. The fallback starts in 25 s unless the scene runs again.");
@@ -401,6 +446,7 @@ public class PHEEpilogue extends ScriptableSystem {
   // automatic path calls her back first and queues the lines when she is near V (see Tick).
   private func StartFallback(reason: String, automatic: Bool) -> Void {
     let game: GameInstance = this.GetGameInstance();
+    this.RemoveHerPin();
     this.m_fallbackStarted = true;
     this.m_fallbackQueued = false;
     this.m_fallbackSince = this.Now();
@@ -428,6 +474,15 @@ public class PHEEpilogue extends ScriptableSystem {
       + ", scene done " + IntToString(this.Fact(n"phe_commitment_scene_done"))
       + ", married " + IntToString(this.Fact(n"phe_married"))
       + ", queued lines " + IntToString(ArraySize(this.m_queue));
+  }
+
+  // Lists every Panam near V with her position, for test sessions.
+  public func NearbyPanams() -> String {
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+    if !IsDefined(player) {
+      return "V is not loaded";
+    }
+    return PHEDeps.DescribeNearbyPanams(this.GetGameInstance(), player, 120.0);
   }
 
   // Starts the epilogue in a test save without playing a route first.

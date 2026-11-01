@@ -158,10 +158,9 @@ function Get-DepotPathHash([string] $path) {
     return $hash.ToString()
 }
 $lipRoot = (Get-Content -LiteralPath (Get-OnlyFile 'panam_happy_ending.lipmap.json') -Raw | ConvertFrom-Json -Depth 100).Data.RootChunk
-Assert-True (@($lipRoot.scenePaths).Count -eq 2 -and @($lipRoot.sceneEntries).Count -eq 2 -and @($lipRoot.scenePreviewPaths).Count -eq 2) 'the lip-sync map must hold exactly the two mod scenes'
+Assert-True (@($lipRoot.scenePaths).Count -eq 1 -and @($lipRoot.sceneEntries).Count -eq 1 -and @($lipRoot.scenePreviewPaths).Count -eq 1) 'the lip-sync map must hold exactly the one mod scene'
 $lipScenes = @(
-    @{ Path = 'panam_happy_ending\scenes\tower_reunion.scene'; Set = 'sq027_09_new_camp_wakeup\\panam\.anims' },
-    @{ Path = 'panam_happy_ending\scenes\commitment.scene'; Set = 'q114_05_quiet_place\\panam\.anims' }
+    @{ Path = 'panam_happy_ending\scenes\tower_reunion.scene'; Set = 'sq027_09_new_camp_wakeup\\panam\.anims' }
 )
 foreach ($lipScene in $lipScenes) {
     $lipIndex = [array]::IndexOf(@($lipRoot.scenePaths | ForEach-Object { [string]$_ }), (Get-DepotPathHash $lipScene.Path))
@@ -170,67 +169,15 @@ foreach ($lipScene in $lipScenes) {
 }
 Assert-True ($manifest.Contains('panam_happy_ending\localization\en-us\panam_happy_ending.lipmap')) 'the ArchiveXL manifest does not register the lip-sync map'
 
-# Commitment scene (native q114 quiet place): Panam is spawned by the scene at its marker, no
-# other actor is spawned, every step that addressed the world #panam addresses her instead, and the
-# path runs start -> sit -> invitation -> sit choice -> cliff choice (hug, story, head back) -> fade
-# -> end. All nodes stay in the file, because the scene's tables point at them by id.
-$commitment = (Get-Content -LiteralPath (Get-OnlyFile 'commitment.scene.json') -Raw | ConvertFrom-Json -Depth 200).Data.RootChunk
-$commitmentPanam = $commitment.actors | Where-Object { $_.actorId.id -eq 0 }
-Assert-True ($commitmentPanam.actorName -eq 'Panam' -and $commitmentPanam.acquisitionPlan -eq 'spawnDespawn' -and $commitmentPanam.spawnDespawnParams.dynamicEntityUniqueName.'$value' -eq 'phe_commitment_panam') 'the commitment scene must spawn its own Panam as actor 0'
-Assert-True ($commitmentPanam.spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#q114_05_sm_quiet_place' -and [math]::Abs($commitmentPanam.spawnDespawnParams.spawnOffset.position.Y) -lt 0.01) 'the commitment scene must spawn Panam on the quiet-place marker itself, which is valid ground'
-Assert-True ($commitmentPanam.spawnDespawnParams.keepAlive -eq 0) 'the commitment scene must remove its Panam at the end, or a second Panam stays in the camp for good'
-$quietSource = (Get-Content -LiteralPath (Join-Path $workspaceRoot 'research\vanilla_q114_json\q114_05_quiet_place.scene.json') -Raw | ConvertFrom-Json -Depth 200).Data.RootChunk
-Assert-True (@($commitment.actors).Count -eq @($quietSource.actors).Count -and @($commitment.sceneGraph.Data.graph).Count -eq @($quietSource.sceneGraph.Data.graph).Count) 'the commitment scene must keep every native actor and node, or its id tables point nowhere'
-Assert-True (-not ($commitment.actors | Where-Object { $_.actorId.id -ne 0 -and ($_.spawnDespawnParams.spawnOnStart -ne 0 -or $_.spawnDespawnParams.alwaysSpawned -ne 0) })) 'an actor other than Panam would be spawned when the commitment scene starts'
-function Get-CommitmentNode([int] $id) { return ($commitment.sceneGraph.Data.graph | Where-Object { $_.Data.nodeId.id -eq $id }).Data }
-function Get-NodeTargets($node) { return (@($node.outputSockets | ForEach-Object { $_.destinations } | Where-Object { $_ } | ForEach-Object { $_.nodeId.id }) -join ',') }
-Assert-True ((Get-NodeTargets (Get-CommitmentNode 34)) -eq '540') 'the commitment scene must start by seating Panam on her cliff spot'
-$seat = ($quietSource.workspotInstances | Where-Object { $_.workspotInstanceId.id -eq 540 }).localTransform.Position
-Assert-True ($seat.Y -gt 20 -and $seat.Z -gt 10 -and (Get-CommitmentNode 540).questNode.Data.paramsV1.Data.playAtActorLocation -eq 0) 'the seating step must place Panam on the cliff relative to the scene marker, not where she stands'
-Assert-True ((Get-NodeTargets (Get-CommitmentNode 540)) -eq '149' -and (@((Get-CommitmentNode 149).outputSockets | Where-Object { $_.stamp.name -eq 6 }).destinations.nodeId.id) -eq 797) 'after she sits, the sit choice must wait for V and keep her invitation as its reminder'
-Assert-True ((Get-NodeTargets (Get-CommitmentNode 579)) -eq '956' -and (Get-NodeTargets (Get-CommitmentNode 956)) -eq '899') 'the end of the commitment scene must skip the native HUD hide and music silence, because gameplay continues'
-$epilogueSource = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEEpilogue.reds') -Raw
-$sitBreath = (Get-CommitmentNode 924).questNode.Data.type.Data.subtype.Data.statusEffectID.'$value'
-Assert-True ($sitBreath -and $epilogueSource.Contains("t`"$sitBreath`"") -and $epilogueSource.Contains('n"eyes_closing_slow"')) 'the epilogue must clear the breathing and closed-eyes effects of the commitment scene'
-Assert-True ((Get-NodeTargets (Get-CommitmentNode 941)) -eq '450') 'after both sit down the scene must go straight to the cliff choice, not the raid talk'
-Assert-True ((@((Get-CommitmentNode 450).outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 2 }).destinations.nodeId.id) -eq 448) 'the story option must lead straight to her story'
-Assert-True ($null -eq ((Get-CommitmentNode 450).options | Where-Object { $_.screenplayOptionId.id -eq 3842 }).questCondition) 'the hug option must not depend on the q114 romance fact'
-Assert-True ($commitment.entryPoints[0].name.'$value' -eq 'phe_commitment_in' -and $commitment.entryPoints[0].nodeId.id -eq 34 -and $commitment.exitPoints[0].name.'$value' -eq 'phe_commitment_out') 'the commitment scene entry or exit point changed'
-# No reachable step may still address the world #panam, journal entries or map pins of q114.
-$reach = [System.Collections.Generic.HashSet[int]]::new(); $pending = [System.Collections.Generic.Queue[int]]::new(); $pending.Enqueue(34)
-while ($pending.Count -gt 0) {
-    $nodeId = $pending.Dequeue()
-    if (-not $reach.Add($nodeId)) { continue }
-    foreach ($target in @((Get-NodeTargets (Get-CommitmentNode $nodeId)) -split ',' | Where-Object { $_ })) { $pending.Enqueue([int]$target) }
-}
-foreach ($nodeId in $reach) {
-    $nodeData = Get-CommitmentNode $nodeId
-    $nodeText = $nodeData | ConvertTo-Json -Depth 40 -Compress
-    Assert-True (-not ($nodeText -match '"#panam"')) "commitment scene step $nodeId still addresses the world Panam"
-    Assert-True (-not ($nodeData.questNode.Data.'$type' -match 'Journal|Mappin|FactsDB')) "commitment scene step $nodeId still writes q114 journal, map or fact state"
-}
-Assert-True ($reach.Contains(457) -and $reach.Contains(899) -and $reach.Contains(671)) 'the hug, the fade and the end must be reachable in the commitment scene'
-$commitmentPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_scene.questphase.json') -Raw
-$quietPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_quiet_place.questphase.json') -Raw
-Assert-True ($commitmentPhase.Contains('phe_commitment_ready') -and $commitmentPhase.Contains('phe_commitment_scene_done') -and $commitmentPhase.Contains('panam_happy_ending\\quest\\commitment_quiet_place.questphase') -and -not $commitmentPhase.Contains('questSceneNodeDefinition')) 'the commitment phase must gate on phe_commitment_ready and only then enter the nested quiet-place phase'
-$quietPhaseRoot = ($quietPhase | ConvertFrom-Json -Depth 100).Data.RootChunk
-# The parent's phase node must use the nested phase's own input and output names.
-$innerInput = ($quietPhaseRoot.graph.Data.nodes | Where-Object { $_.Data.'$type' -eq 'questInputNodeDefinition' }).Data
-$innerOutput = ($quietPhaseRoot.graph.Data.nodes | Where-Object { $_.Data.'$type' -eq 'questOutputNodeDefinition' }).Data
-Assert-True (@($innerInput).Count -eq 1 -and $innerInput.socketName.'$value' -eq 'In1' -and @($innerOutput).Count -eq 1 -and $innerOutput.socketName.'$value' -eq 'Out1' -and $innerOutput.type -eq 'NonTerminating') 'the nested commitment phase must have one input In1 and one non-terminating output Out1'
-foreach ($name in @('"In1"', '"Out1"')) {
-    Assert-True ($commitmentPhase.Contains($name)) "the commitment phase node has no socket $name for the nested phase"
-}
-Assert-True (-not $commitmentPhase.Contains('"phe_commitment_in"') -and -not $commitmentPhase.Contains('"phe_commitment_out"')) 'the commitment phase node still uses the scene socket names instead of the nested phase names'
-Assert-True (@($quietPhaseRoot.phasePrefabs.prefabNodeRef.'$value') -contains '#q114_pr_no_01_community') 'the nested commitment phase must load the q114 world part that holds the quiet-place marker'
-Assert-True ($quietPhase.Contains('#q114_05_sm_quiet_place') -and $quietPhase.Contains('panam_happy_ending\\scenes\\commitment.scene') -and $quietPhase.Contains('phe_commitment_scene_done') -and -not $quietPhase.Contains('#sq027_09_sm_new_camp_wakeup')) 'the nested commitment phase must play the scene at the native quiet-place marker and set its completion fact'
-Assert-True (-not $commitmentPhase.Contains('tower_reunion') -and -not $quietPhase.Contains('tower_reunion')) 'the commitment phases still refer to the Tower reunion'
-Assert-True ($manifest.Contains('panam_happy_ending\quest\commitment_scene.questphase')) 'the ArchiveXL manifest does not register the commitment scene phase'
+# The commitment happens at the fire with the Night City Allies companion. The q114 cliff scene
+# was dropped on 1 November 2026 after three failed attempts in game: its marker lives in a q114
+# world part that only loads during q114. Nothing of it may ship any more.
+Assert-True (-not $manifest.Contains('commitment') -and -not (Get-ChildItem -LiteralPath $sourceArchive -Recurse -File | Where-Object { $_.Name -match 'commitment' })) 'the dropped cliff commitment scene or its phases still ship'
 
 # Look-at data: WolvenKit 10 beta silently dropped every look-at part (head and eyes turning
 # towards V) when it read scene exports written by WolvenKit 8.19. Each look-at request in the
 # mod scenes must still carry its parts.
-foreach ($sceneName in @('commitment.scene.json', 'tower_reunion.scene.json')) {
+foreach ($sceneName in @('tower_reunion.scene.json')) {
     $sceneText = Get-Content -LiteralPath (Get-OnlyFile $sceneName) -Raw
     $lookAtRequests = ([regex]::Matches($sceneText, '"animLookAtRequestForPart"')).Count
     $lookAtParts = ([regex]::Matches($sceneText, '"animLookAtPartRequest"')).Count
@@ -252,8 +199,8 @@ foreach ($key in [regex]::Matches($journalText, 'LocKey#(\d+)') | ForEach-Object
     Assert-True ($onscreens.Contains("`"primaryKey`": `"$key`"")) "journal text LocKey#$key has no English text"
 }
 Assert-True ($epilogueScript.Contains('SetFactValue(n"phe_married", 1)')) 'the epilogue never sets the married state'
-Assert-True ($epilogueScript.Contains('this.Now() - this.m_readySince > 25.0')) 'the commitment fallback is missing'
-Assert-True (-not ($epilogueScript -match 'stuckFor > \d')) 'no automatic fallback may run while the commitment scene waits for V on the cliff'
+Assert-True ($epilogueScript.Contains('n"phe_commitment_fire"') -and $epilogueScript.Contains('QuietReason(player)')) 'the fire commitment must remember that her lines were queued and wait for scenes, braindances and menus'
+Assert-True (-not ($epilogueScript -match 'phe_commitment_ready|CliffSeat|#q114')) 'the epilogue script still drives the dropped cliff scene'
 foreach ($category in @('epilogue_leave', 'epilogue_road', 'epilogue_welcome', 'commitment')) {
     Assert-True ($epilogueScript.Contains("n`"$category`"")) "the epilogue script never uses voice category $category"
 }

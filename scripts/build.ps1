@@ -16,7 +16,6 @@ $generateQuestAssets = Join-Path $PSScriptRoot "generate-quest-assets.ps1"
 $prepareTowerReunionScene = Join-Path $PSScriptRoot "prepare-tower-reunion-scene.ps1"
 $validateBuild = Join-Path $PSScriptRoot "validate-build.ps1"
 $buildLipmap = Join-Path $PSScriptRoot "build-lipmap.ps1"
-$prepareCommitmentScene = Join-Path $PSScriptRoot "prepare-commitment-scene.ps1"
 
 if (-not $packedDirectory.StartsWith($projectDirectory, [StringComparison]::OrdinalIgnoreCase)) {
     throw "Refusing to clean a packed path outside the project: $packedDirectory"
@@ -29,11 +28,6 @@ if (Test-Path -LiteralPath $packedDirectory) {
 New-Item -ItemType Directory -Force -Path $sourceArchive, $sourceResources, $archiveOutput | Out-Null
 
 & $prepareTowerReunionScene
-if ($LASTEXITCODE -ne 0) {
-    exit $LASTEXITCODE
-}
-
-& $prepareCommitmentScene
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }

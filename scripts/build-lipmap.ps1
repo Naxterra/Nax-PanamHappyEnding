@@ -4,7 +4,7 @@ param(
     [string] $GameDirectory
 )
 
-# Builds the lip-sync map entries for the mod's scenes (Tower reunion and commitment).
+# Builds the lip-sync map entries for the mod's scenes (the Tower reunion).
 #
 # The game finds a scene's mouth animations through a lip-sync map keyed by the FNV-1a 64 hash
 # of the scene's depot path. The reunion scene is a copy of the vanilla new-camp scene at a new
@@ -28,8 +28,7 @@ $wkit = Join-Path $PSScriptRoot 'wkit.ps1'
 
 # Each mod scene is a copy of a vanilla scene and borrows that scene's lip-sync entry.
 $scenePairs = @(
-    @{ Vanilla = 'base\quest\side_quests\sq027\scenes\sq027_09_new_camp_wakeup.scene'; Mod = 'panam_happy_ending\scenes\tower_reunion.scene'; PanamSet = 'sq027_09_new_camp_wakeup\\panam\.anims' },
-    @{ Vanilla = 'base\quest\main_quests\part1\q114\scenes\q114_05_quiet_place.scene'; Mod = 'panam_happy_ending\scenes\commitment.scene'; PanamSet = 'q114_05_quiet_place\\panam\.anims' }
+    @{ Vanilla = 'base\quest\side_quests\sq027\scenes\sq027_09_new_camp_wakeup.scene'; Mod = 'panam_happy_ending\scenes\tower_reunion.scene'; PanamSet = 'sq027_09_new_camp_wakeup\\panam\.anims' }
 )
 
 function Get-PathHash([string] $path) {

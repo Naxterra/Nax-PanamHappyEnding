@@ -10,8 +10,6 @@ quest:
       parent: base\quest\cyberpunk2077.quest
     - path: panam_happy_ending\quest\tower_reunion_scene.questphase
       parent: base\quest\cyberpunk2077.quest
-    - path: panam_happy_ending\quest\commitment_scene.questphase
-      parent: base\quest\cyberpunk2077.quest
 journal:
   - panam_happy_ending\journal\panam_happy_ending.journal
 localization:

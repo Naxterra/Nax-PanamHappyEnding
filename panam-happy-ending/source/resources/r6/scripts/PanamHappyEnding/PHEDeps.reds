@@ -194,14 +194,13 @@ public abstract class PHEDeps {
     return found;
   }
 
-  // Lists every Panam near V with her position. Used to tell in the log whether the commitment
-  // scene's own Panam exists and where she stands.
+  // Lists every Panam near V with her position, for test sessions (FindPanam in the CET console).
   public static func DescribeNearbyPanams(game: GameInstance, player: ref<PlayerPuppet>, range: Float) -> String {
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, range);
     if ArraySize(found) == 0 {
       // The targeting search may not see an NPC that is far out of V's view, so this is only
       // conclusive while V looks towards where Panam should be.
-      return "the targeting search sees no Panam within " + FloatToStringPrec(range, 0) + " m of V (look towards the cliff to be sure)";
+      return "the targeting search sees no Panam within " + FloatToStringPrec(range, 0) + " m of V (look towards where she should be to be sure)";
     }
     let text: String = "";
     let i: Int32 = 0;
@@ -212,20 +211,6 @@ public abstract class PHEDeps {
       i += 1;
     }
     return text;
-  }
-
-  // A quest-style map pin that follows the given NPC.
-  public static func PinOnNpc(game: GameInstance, npc: ref<GameObject>) -> NewMappinID {
-    let data: MappinData;
-    data.mappinType = t"Mappins.QuestDynamicMappinDefinition";
-    data.variant = gamedataMappinVariant.DefaultQuestVariant;
-    data.visibleThroughWalls = true;
-    data.active = true;
-    return GameInstance.GetMappinSystem(game).RegisterMappinWithObject(data, npc, n"Head", new Vector3(0.0, 0.0, 0.3));
-  }
-
-  public static func RemovePin(game: GameInstance, id: NewMappinID) -> Void {
-    GameInstance.GetMappinSystem(game).UnregisterMappin(id);
   }
 
   public static func Notify(game: GameInstance, text: String) -> Void {

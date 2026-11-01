@@ -25,8 +25,6 @@ $localizationSource = Join-Path $projectDirectory "source\templates\panam_happy_
 $localizationTemplate = Join-Path $projectDirectory "_build\localization\panam_happy_ending.json.json"
 $localizationDirectory = Join-Path $projectDirectory "source\archive\panam_happy_ending\localization\en-us"
 $localizationDestination = Join-Path $localizationDirectory "panam_happy_ending.json"
-$commitmentSceneTemplate = Join-Path $projectDirectory "_build\commitment-scene-phase\commitment_scene.questphase.json"
-$commitmentSceneDestination = Join-Path $destinationDirectory "commitment_scene.questphase"
 $epilogueSource = Join-Path $projectDirectory "source\epilogue\epilogue.json"
 $epilogueGenerator = Join-Path $PSScriptRoot "build-epilogue-journal.py"
 $journalMerged = Join-Path $projectDirectory "_build\journal\panam_happy_ending.journal.json"
@@ -287,103 +285,6 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $towerSceneDestination)
     throw "WolvenKit could not build the Tower reunion scene phase."
 }
 
-# The commitment scene phase is the Tower scene phase with its own gate, scene, journal entries
-# and completion fact. PHEEpilogue.reds sets phe_commitment_ready when V reaches the spot.
-$commitmentJson = Get-Content -LiteralPath $towerSceneTemplate -Raw
-$commitmentReplacements = [ordered]@{
-    'panam_happy_ending\\quest\\tower_reunion_scene.questphase' = 'panam_happy_ending\\quest\\commitment_scene.questphase'
-    'panam_happy_ending\\scenes\\tower_reunion.scene' = 'panam_happy_ending\\scenes\\commitment.scene'
-    'quests/main_quest/prologue/phe_tower_reunion/meet_panam/meet_panam_at_camp' = 'quests/main_quest/prologue/phe_open_road/epilogue/meet_panam_quiet'
-    'quests/main_quest/prologue/phe_tower_reunion' = 'quests/main_quest/prologue/phe_open_road'
-    'phe_tower_reunion_scene_done' = 'phe_commitment_scene_done'
-    'phe_tower_reunion_arrived' = 'phe_commitment_ready'
-    'phe_tower_reunion_started' = 'phe_commitment_ready'
-    'phe_tower_reunion_in' = 'phe_commitment_in'
-    'phe_tower_reunion_out' = 'phe_commitment_out'
-    # The commitment scene plays at the native quiet-place marker on the cliff, where its animations belong.
-    '#sq027_09_sm_new_camp_wakeup' = '#q114_05_sm_quiet_place'
-}
-foreach ($pair in $commitmentReplacements.GetEnumerator()) {
-    if (-not $commitmentJson.Contains($pair.Key)) {
-        throw "The Tower scene phase no longer contains '$($pair.Key)', so the commitment phase cannot be derived from it."
-    }
-    $commitmentJson = $commitmentJson.Replace($pair.Key, $pair.Value)
-}
-if ($commitmentJson -match 'tower_reunion') {
-    throw 'The commitment scene phase still refers to the Tower reunion.'
-}
-# The quiet-place marker belongs to the q114 world part #q114_pr_no_01_community, which the game
-# only loads while a phase that lists it in phasePrefabs runs (q114_01_main_nomad_camp in the
-# original quest). Without it the marker does not exist and the scene never spawns Panam, as seen
-# twice in game on 1 November 2026. So the scene runs in a nested phase that lists this world part
-# and is only entered after the gate, so the q114 part is not loaded before the cliff step. One
-# exception: after the manual EpilogueFallback() the entered scene stays pending, so the part stays
-# loaded for the rest of that playthrough. The nested phase is the same graph: its gates pass at
-# once, because phe_commitment_ready is already set when it starts, and its journal and fact steps
-# repeat the parent's idempotently. Its output is NonTerminating like the original q114 party
-# phase's Out1, so the parent continues through Out1 instead of the whole quest ending there.
-$innerPhaseTemplate = Join-Path (Split-Path -Parent $commitmentSceneTemplate) 'commitment_quiet_place.questphase.json'
-$innerPhaseDestination = Join-Path $destinationDirectory 'commitment_quiet_place.questphase'
-$innerPhase = $commitmentJson | ConvertFrom-Json -Depth 100
-$innerPhase.Header.ArchiveFileName = 'panam_happy_ending\quest\commitment_quiet_place.questphase'
-$innerPhase.Data.RootChunk.phasePrefabs = @([pscustomobject]@{
-    '$type' = 'questQuestPrefabEntry'
-    prefabNodeRef = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'string'; '$value' = '#q114_pr_no_01_community' }
-})
-$innerOutput = ($innerPhase.Data.RootChunk.graph.Data.nodes | Where-Object { $_.Data.'$type' -eq 'questOutputNodeDefinition' }).Data
-if (@($innerOutput).Count -ne 1 -or $innerOutput.socketName.'$value' -ne 'Out1') {
-    throw 'The commitment phase no longer has exactly one output named Out1.'
-}
-$innerOutput.type = 'NonTerminating'
-
-$outerPhase = $commitmentJson | ConvertFrom-Json -Depth 100
-$phaseNode = ($outerPhase.Data.RootChunk.graph.Data.nodes | Where-Object { $_.Data.id -eq 4 }).Data
-if ($phaseNode.'$type' -ne 'questSceneNodeDefinition') {
-    throw 'Node 4 of the commitment phase is no longer its scene node.'
-}
-$phaseSockets = @($phaseNode.sockets | Where-Object { -not ($_.Data -and $_.Data.name.'$value' -in @('Default INT', 'Default RET', 'Prefetch')) })
-foreach ($property in @('interruptionOperations', 'notAllowedToBeFrozen', 'reapplyInterruptionOperationsAfterGameLoad', 'sceneFile', 'sceneLocation', 'syncToMusic')) {
-    $phaseNode.PSObject.Properties.Remove($property)
-}
-$phaseNode.'$type' = 'questPhaseNodeDefinition'
-$phaseNode | Add-Member -NotePropertyName phaseGraph -NotePropertyValue $null -Force
-$phaseNode | Add-Member -NotePropertyName phaseInstancePrefabs -NotePropertyValue @() -Force
-$phaseNode | Add-Member -NotePropertyName phaseResource -NotePropertyValue ([pscustomobject]@{
-    DepotPath = [pscustomobject]@{ '$type' = 'ResourcePath'; '$storage' = 'string'; '$value' = 'panam_happy_ending\quest\commitment_quiet_place.questphase' }
-    Flags = 'Soft'
-}) -Force
-$phaseNode | Add-Member -NotePropertyName saveLock -NotePropertyValue 0 -Force
-$phaseNode.sockets = $phaseSockets
-# The nested phase already notifies when it completes the objective and the quest, so the
-# parent's repeat of those journal steps stays silent.
-foreach ($journalId in @(5, 7)) {
-    $journalType = ($outerPhase.Data.RootChunk.graph.Data.nodes | Where-Object { $_.Data.id -eq $journalId }).Data.type.Data
-    if (-not $journalType -or $null -eq $journalType.PSObject.Properties['sendNotification']) {
-        throw "Journal step $journalId of the commitment phase has no notification flag."
-    }
-    $journalType.sendNotification = 0
-}
-# The phase node's sockets carry the nested phase's input and output names. Each scene socket
-# name is defined exactly once in the JSON (the connections refer to it by handle), which is
-# checked so the rename can never touch anything else.
-$outerJson = $outerPhase | ConvertTo-Json -Depth 100
-foreach ($pair in @(@('"phe_commitment_in"', '"In1"'), @('"phe_commitment_out"', '"Out1"'))) {
-    if (([regex]::Matches($outerJson, [regex]::Escape($pair[0]))).Count -ne 1) {
-        throw "The commitment phase must name the socket $($pair[0]) exactly once."
-    }
-    $outerJson = $outerJson.Replace($pair[0], $pair[1])
-}
-
-New-Item -ItemType Directory -Force -Path (Split-Path -Parent $commitmentSceneTemplate) | Out-Null
-Set-Content -LiteralPath $commitmentSceneTemplate -Value $outerJson -Encoding utf8
-Set-Content -LiteralPath $innerPhaseTemplate -Value ($innerPhase | ConvertTo-Json -Depth 100) -Encoding utf8
-foreach ($pair in @(@($commitmentSceneTemplate, $commitmentSceneDestination), @($innerPhaseTemplate, $innerPhaseDestination))) {
-    & $wkit cr2w $pair[0] --deserialize --outpath $destinationDirectory --verbosity Minimal
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $pair[1])) {
-        throw "WolvenKit could not build the commitment phase $($pair[1])."
-    }
-}
-
 # The epilogue journal entries and texts are generated from source\epilogue\epilogue.json and
 # merged into the journal and localization templates. Old merged files are removed first, so a
 # failed or missing Python can never leave a stale journal behind for the build to pick up.
@@ -425,6 +326,5 @@ Write-Output "Generated quest asset: $towerDestination"
 Write-Output "Generated quest asset: $towerReunionDestination"
 Write-Output "Generated quest asset: $towerArrivalDestination"
 Write-Output "Generated quest asset: $towerSceneDestination"
-Write-Output "Generated quest asset: $commitmentSceneDestination"
 Write-Output "Generated journal asset: $journalDestination"
 Write-Output "Generated localization asset: $localizationDestination"

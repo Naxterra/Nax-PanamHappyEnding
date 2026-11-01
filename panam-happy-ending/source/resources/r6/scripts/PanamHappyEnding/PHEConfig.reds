@@ -60,6 +60,12 @@ public class PHEConfig {
   public let epilogue: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Quests")
+  @runtimeProperty("ModSettings.displayName", "Panam stays after the commitment")
+  @runtimeProperty("ModSettings.description", "When the commitment scene ends, Panam comes back to you as your Night City Allies companion.")
+  public let rejoinAfterCommitment: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")
   @runtimeProperty("ModSettings.displayName", "Verbose log")
   @runtimeProperty("ModSettings.description", "Also log why a line was not spoken. Useful for test sessions.")

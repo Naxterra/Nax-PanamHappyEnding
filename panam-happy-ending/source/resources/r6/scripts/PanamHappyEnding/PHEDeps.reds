@@ -143,6 +143,20 @@ public abstract class PHEDeps {
   @if(!ModuleExists("NightCityAllies.Npc"))
   public static func CompanionPanamSpawned() -> Bool = false;
 
+  // Calls Panam as a Night City Allies companion, like a phone call: she arrives after the given
+  // game minutes and joins the squad. Returns false when Night City Allies refuses.
+  @if(ModuleExists("NightCityAllies.Npc"))
+  public static func CallPanamCompanion(minutes: Int32) -> Bool {
+    let npcs: ref<NpcManager> = NCA.NPC();
+    if !IsDefined(npcs) {
+      return false;
+    }
+    return IsDefined(npcs.Commute(t"Character.Panam", minutes));
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  public static func CallPanamCompanion(minutes: Int32) -> Bool = false;
+
   @if(!ModuleExists("NightCityAllies.Npc"))
   public static func FindPanam(out state: String) -> ref<ScriptedPuppet> {
     state = "Night City Allies is not installed";

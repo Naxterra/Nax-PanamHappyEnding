@@ -200,6 +200,15 @@ public class PHEEpilogue extends ScriptableSystem {
     this.SetFactValue(n"phe_epilogue_stage", 5);
     this.Text("phe_road_msg_08");
     this.Log("finished: phe_married=1 and phe_shared_epilogue_done=1.");
+    // The scene removes its own Panam when it ends. Night City Allies then brings her back to V as
+    // the companion after one game minute, so she stays with V and there is never a second Panam.
+    if PHEConfig.Get(this.GetGameInstance()).rejoinAfterCommitment {
+      if PHEDeps.CallPanamCompanion(1) {
+        this.Log("asked Night City Allies to bring Panam back to V as companion.");
+      } else {
+        PHELog.Warn(this.GetGameInstance(), "epilogue", "Night City Allies did not accept the call for Panam. Call her from the phone instead.");
+      }
+    }
   }
 
   // Called once per second by the companion tick.

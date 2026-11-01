@@ -20,6 +20,7 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_readySince: Float;
   private let m_sceneSeen: Bool;
   private let m_sceneRunning: Bool;
+  private let m_activeSince: Float;
   private let m_lastDismissHint: Float;
   private let m_fallbackStarted: Bool;
   private let m_queue: array<String>;
@@ -199,13 +200,23 @@ public class PHEEpilogue extends ScriptableSystem {
     }
     if this.Fact(n"phe_epilogue_active") > 0 {
       this.m_sceneSeen = true;
-      this.m_sceneRunning = true;
+      if !this.m_sceneRunning {
+        this.m_sceneRunning = true;
+        this.m_activeSince = this.Now();
+      }
+      // The commitment phase sets phe_epilogue_active before its scene node starts. If the scene
+      // cannot start (for example because its marker is not streamed in), the lock would stay set
+      // for good. The scene itself lasts about 25 seconds, so after 90 seconds it counts as stuck.
+      if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && !this.m_fallbackStarted && this.Now() - this.m_activeSince > 90.0 {
+        this.SetFactValue(n"phe_epilogue_active", 0);
+        this.StartFallback("the commitment scene was still not finished after 90 s");
+      }
       return; // A mod scene is running. Nothing else happens, and no queued line plays over it.
     }
     if this.m_sceneRunning {
       this.m_sceneRunning = false;
       // The scene ended. If it ended without the done fact, allow the fallback again.
-      if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 {
+      if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && !this.m_fallbackStarted {
         PHELog.Warn(game, "epilogue", "the commitment scene ended without completing. The fallback starts in 25 s unless the scene runs again.");
         this.m_sceneSeen = false;
         this.m_readySince = this.Now();
@@ -288,8 +299,8 @@ public class PHEEpilogue extends ScriptableSystem {
         if PHEDeps.CompanionPanamSpawned() {
           if this.Now() - this.m_lastDismissHint > 20.0 {
             this.m_lastDismissHint = this.Now();
-            PHEDeps.Notify(game, "Send Panam home in Night City Allies first. She is waiting for you at the trailer.");
-            this.Log("waiting at the quiet spot: Night City Allies still has Panam in the world.");
+            PHEDeps.Notify(game, "Send Panam home in Night City Allies first. She is waiting for you at the campfire.");
+            this.Log("waiting at the campfire: Night City Allies still has Panam in the world.");
           }
           return;
         }
@@ -304,15 +315,20 @@ public class PHEEpilogue extends ScriptableSystem {
         this.m_readySince = this.Now(); // Ready was set in an earlier session.
       }
       if !this.m_sceneSeen && this.Now() - this.m_readySince > 25.0 {
-        this.m_fallbackStarted = true;
-        // Disarm the quest phase gate, so the scene cannot start later and replay the commitment
-        // after the epilogue has finished.
-        this.SetFactValue(n"phe_commitment_ready", 0);
-        PHELog.Warn(game, "epilogue", "the commitment scene did not start within 25 s. Panam's lines are played through the voice system instead, and phe_commitment_ready is cleared.");
-        ArrayClear(this.m_queue);
-        this.QueueCategory(n"commitment");
+        this.StartFallback("the commitment scene did not start within 25 s");
       }
     }
+  }
+
+  // Plays Panam's three commitment lines through the voice system instead of the scene.
+  private func StartFallback(reason: String) -> Void {
+    this.m_fallbackStarted = true;
+    // Disarm the quest phase gate, so the scene cannot start later and replay the commitment after
+    // the epilogue has finished.
+    this.SetFactValue(n"phe_commitment_ready", 0);
+    PHELog.Warn(this.GetGameInstance(), "epilogue", reason + ". Panam's lines are played through the voice system instead, and phe_commitment_ready is cleared.");
+    ArrayClear(this.m_queue);
+    this.QueueCategory(n"commitment");
   }
 
   // ---------------------------------------------------------------- test entry points

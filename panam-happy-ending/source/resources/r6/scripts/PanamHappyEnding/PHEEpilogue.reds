@@ -460,7 +460,8 @@ public class PHEEpilogue extends ScriptableSystem {
         return;
       }
       if this.Fact(n"phe_commitment_ready") == 0 {
-        if distance > 40.0 {
+        // V may wait in the camp or already up on the cliff.
+        if distance > 40.0 && Vector4.Distance(player.GetWorldPosition(), PHEEpilogue.CliffSeat()) > 30.0 {
           // Leaving the camp restarts the wait, so a companion dismissed just outside the camp
           // still gets her 20 seconds to walk away.
           this.m_companionGoneSince = 0.0;

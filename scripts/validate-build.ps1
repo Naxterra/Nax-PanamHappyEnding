@@ -211,9 +211,12 @@ foreach ($nodeId in $reach) {
 }
 Assert-True ($reach.Contains(457) -and $reach.Contains(899) -and $reach.Contains(671)) 'the hug, the fade and the end must be reachable in the commitment scene'
 $commitmentPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_scene.questphase.json') -Raw
-Assert-True ($commitmentPhase.Contains('#q114_05_sm_quiet_place') -and -not $commitmentPhase.Contains('#sq027_09_sm_new_camp_wakeup')) 'the commitment scene phase must place the scene at the native quiet-place marker'
-Assert-True ($commitmentPhase.Contains('phe_commitment_ready') -and $commitmentPhase.Contains('phe_commitment_scene_done') -and $commitmentPhase.Contains('panam_happy_ending\\scenes\\commitment.scene')) 'the commitment scene phase lost its gate, completion fact or scene'
-Assert-True (-not $commitmentPhase.Contains('tower_reunion')) 'the commitment scene phase still refers to the Tower reunion'
+$quietPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_quiet_place.questphase.json') -Raw
+Assert-True ($commitmentPhase.Contains('phe_commitment_ready') -and $commitmentPhase.Contains('phe_commitment_scene_done') -and $commitmentPhase.Contains('panam_happy_ending\\quest\\commitment_quiet_place.questphase') -and -not $commitmentPhase.Contains('questSceneNodeDefinition')) 'the commitment phase must gate on phe_commitment_ready and only then enter the nested quiet-place phase'
+$quietPhaseRoot = ($quietPhase | ConvertFrom-Json -Depth 100).Data.RootChunk
+Assert-True (@($quietPhaseRoot.phasePrefabs.prefabNodeRef.'$value') -contains '#q114_pr_no_01_community') 'the nested commitment phase must load the q114 world part that holds the quiet-place marker'
+Assert-True ($quietPhase.Contains('#q114_05_sm_quiet_place') -and $quietPhase.Contains('panam_happy_ending\\scenes\\commitment.scene') -and $quietPhase.Contains('phe_commitment_scene_done') -and -not $quietPhase.Contains('#sq027_09_sm_new_camp_wakeup')) 'the nested commitment phase must play the scene at the native quiet-place marker and set its completion fact'
+Assert-True (-not $commitmentPhase.Contains('tower_reunion') -and -not $quietPhase.Contains('tower_reunion')) 'the commitment phases still refer to the Tower reunion'
 Assert-True ($manifest.Contains('panam_happy_ending\quest\commitment_scene.questphase')) 'the ArchiveXL manifest does not register the commitment scene phase'
 
 # Look-at data: WolvenKit 10 beta silently dropped every look-at part (head and eyes turning

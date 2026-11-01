@@ -312,11 +312,56 @@ foreach ($pair in $commitmentReplacements.GetEnumerator()) {
 if ($commitmentJson -match 'tower_reunion') {
     throw 'The commitment scene phase still refers to the Tower reunion.'
 }
+# The quiet-place marker belongs to the q114 world part #q114_pr_no_01_community, which the game
+# only loads while a phase that lists it in phasePrefabs runs (q114_01_main_nomad_camp in the
+# original quest). Without it the marker does not exist and the scene never spawns Panam, as seen
+# twice in game on 1 November 2026. So the scene runs in a nested phase that lists this world part
+# and is only entered after the gate, which keeps the q114 part unloaded at every other time.
+# The nested phase is the same graph: its gates pass at once, because phe_commitment_ready is
+# already set when it starts, and its journal and fact steps repeat the parent's idempotently.
+$innerPhaseTemplate = Join-Path (Split-Path -Parent $commitmentSceneTemplate) 'commitment_quiet_place.questphase.json'
+$innerPhaseDestination = Join-Path $destinationDirectory 'commitment_quiet_place.questphase'
+$innerPhase = $commitmentJson | ConvertFrom-Json -Depth 100
+$innerPhase.Header.ArchiveFileName = 'panam_happy_ending\quest\commitment_quiet_place.questphase'
+$innerPhase.Data.RootChunk.phasePrefabs = @([pscustomobject]@{
+    '$type' = 'questQuestPrefabEntry'
+    prefabNodeRef = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'string'; '$value' = '#q114_pr_no_01_community' }
+})
+$innerOutput = ($innerPhase.Data.RootChunk.graph.Data.nodes | Where-Object { $_.Data.'$type' -eq 'questOutputNodeDefinition' }).Data
+if (@($innerOutput).Count -ne 1 -or $innerOutput.socketName.'$value' -ne 'Out1') {
+    throw 'The commitment phase no longer has exactly one output named Out1.'
+}
+$innerOutput.type = 'NonTerminating'
+
+$outerPhase = $commitmentJson | ConvertFrom-Json -Depth 100
+$phaseNode = ($outerPhase.Data.RootChunk.graph.Data.nodes | Where-Object { $_.Data.id -eq 4 }).Data
+if ($phaseNode.'$type' -ne 'questSceneNodeDefinition') {
+    throw 'Node 4 of the commitment phase is no longer its scene node.'
+}
+$phaseSockets = @($phaseNode.sockets | Where-Object { -not ($_.Data -and $_.Data.name.'$value' -in @('Default INT', 'Default RET', 'Prefetch')) })
+foreach ($property in @('interruptionOperations', 'notAllowedToBeFrozen', 'reapplyInterruptionOperationsAfterGameLoad', 'sceneFile', 'sceneLocation', 'syncToMusic')) {
+    $phaseNode.PSObject.Properties.Remove($property)
+}
+$phaseNode.'$type' = 'questPhaseNodeDefinition'
+$phaseNode | Add-Member -NotePropertyName phaseGraph -NotePropertyValue $null -Force
+$phaseNode | Add-Member -NotePropertyName phaseInstancePrefabs -NotePropertyValue @() -Force
+$phaseNode | Add-Member -NotePropertyName phaseResource -NotePropertyValue ([pscustomobject]@{
+    DepotPath = [pscustomobject]@{ '$type' = 'ResourcePath'; '$storage' = 'string'; '$value' = 'panam_happy_ending\quest\commitment_quiet_place.questphase' }
+    Flags = 'Soft'
+}) -Force
+$phaseNode | Add-Member -NotePropertyName saveLock -NotePropertyValue 0 -Force
+$phaseNode.sockets = $phaseSockets
+# The phase node's sockets carry the nested phase's input and output names.
+$outerJson = ($outerPhase | ConvertTo-Json -Depth 100).Replace('"phe_commitment_in"', '"In1"').Replace('"phe_commitment_out"', '"Out1"')
+
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $commitmentSceneTemplate) | Out-Null
-Set-Content -LiteralPath $commitmentSceneTemplate -Value $commitmentJson -Encoding utf8
-& $wkit cr2w $commitmentSceneTemplate --deserialize --outpath $destinationDirectory --verbosity Minimal
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $commitmentSceneDestination)) {
-    throw "WolvenKit could not build the commitment scene phase."
+Set-Content -LiteralPath $commitmentSceneTemplate -Value $outerJson -Encoding utf8
+Set-Content -LiteralPath $innerPhaseTemplate -Value ($innerPhase | ConvertTo-Json -Depth 100) -Encoding utf8
+foreach ($pair in @(@($commitmentSceneTemplate, $commitmentSceneDestination), @($innerPhaseTemplate, $innerPhaseDestination))) {
+    & $wkit cr2w $pair[0] --deserialize --outpath $destinationDirectory --verbosity Minimal
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $pair[1])) {
+        throw "WolvenKit could not build the commitment phase $($pair[1])."
+    }
 }
 
 # The epilogue journal entries and texts are generated from source\epilogue\epilogue.json and

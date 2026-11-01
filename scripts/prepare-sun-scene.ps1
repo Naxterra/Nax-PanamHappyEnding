@@ -2,6 +2,9 @@
 [CmdletBinding()]
 param()
 
+# Any failing step stops the build, so a later step can never run on stale output.
+$ErrorActionPreference = 'Stop'
+
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $projectDirectory = Join-Path $workspaceRoot "panam-happy-ending"
 $baseScene = Join-Path $workspaceRoot "research\compat_sources\noncanon_romances\base\quest\main_quests\epilogue\q203\scenes\q203_02d_panam.scene"

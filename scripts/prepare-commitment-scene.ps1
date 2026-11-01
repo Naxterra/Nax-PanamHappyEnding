@@ -144,7 +144,8 @@ foreach ($section in @($speech, $jacket)) {
 # Look-at. In the native sections Panam only starts looking at V 4.4 seconds into the speech,
 # and the jacket section switches her look-at off at its start. In game she looked up and past V
 # for most of the scene (1 November 2026). Her look at V now starts with the speech and is never
-# switched off. Only head and eyes follow V; her body plays the native, fixed animations.
+# switched off. Until the native look-at at 4.4 seconds only her head and eyes turn; after it the
+# native look-at also turns her chest. Her body otherwise plays the native, fixed animations.
 function Test-PanamLooksAtV($eventData) {
     return $eventData.'$type' -eq 'scnLookAtEvent' -and $eventData.basicData.basic.performerId.id -eq $panamPerformer -and
         $eventData.basicData.basic.targetPerformerId.id -eq $playerPerformer -and $eventData.basicData.basic.isStart -eq 1
@@ -167,12 +168,22 @@ foreach ($node in $graph.graph) {
 }
 $earlyLook = $nativeLook | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
 $earlyLook.Data.startTime = 0
+# The native event also turns her chest. Before 4.4 seconds her body animation was not made for
+# that, so the early copy turns only head and eyes.
+foreach ($partRequest in @($earlyLook.Data.basicData.requests)) {
+    $parts = $partRequest.request.additionalParts
+    if ($parts -and $parts.Elements) {
+        $parts.Elements = @($parts.Elements | Where-Object { $_.partName.'$value' -ne 'Chest' })
+    }
+}
+$earlyLook.Data.basicData.requests = @($earlyLook.Data.basicData.requests | Where-Object { $_.bodyPart.'$value' -ne 'Chest' })
 $earlyLook.Data.id.id = ($maxEventId + 1).ToString()
 $earlyLook.HandleId = [string]([int]((@($scene | ConvertTo-Json -Depth 100 -Compress | Select-String -Pattern '"HandleId":"(\d+)"' -AllMatches).Matches | ForEach-Object { [int]$_.Groups[1].Value } | Measure-Object -Maximum).Maximum) + 1)
 $speech.Data.events = @($earlyLook) + @($speech.Data.events)
 
-# Panam stays at the fire after the scene instead of vanishing with its end.
-$panam.spawnDespawnParams.keepAlive = 1
+# keepAlive stays 0: the scene removes its Panam at the end. Keeping her would leave a second Panam
+# in the camp that nothing ever removes, next to the Night City Allies or hangout Panam.
+$panam.spawnDespawnParams.keepAlive = 0
 
 Set-OnlyDestination $start.Data.outputSockets[0] $speechNodeId
 Set-OnlyDestination ($speech.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $jacketNodeId

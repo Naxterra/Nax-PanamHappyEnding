@@ -2,6 +2,9 @@
 [CmdletBinding()]
 param()
 
+# Any failing step stops the build, so a later step can never run on stale output.
+$ErrorActionPreference = 'Stop'
+
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $projectDirectory = Join-Path $workspaceRoot 'panam-happy-ending'
 $source = Join-Path $workspaceRoot 'research\vanilla_sq027_json\sq027_09_new_camp_wakeup.scene.json'

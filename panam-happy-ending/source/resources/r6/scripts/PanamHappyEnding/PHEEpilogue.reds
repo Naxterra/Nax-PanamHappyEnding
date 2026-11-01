@@ -190,6 +190,9 @@ public class PHEEpilogue extends ScriptableSystem {
   }
 
   private func Finish() -> Void {
+    // Saves from an earlier build activated a map pin for this objective. The current journal no
+    // longer defines it, but its state may still be stored, so it is switched off explicitly.
+    this.SetEntry(PHEEpilogue.PhasePath() + "/meet_panam_quiet/phe_quiet_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
     this.FinishObjective("meet_panam_quiet", "");
     this.SetEntry(PHEEpilogue.QuestPath(), "gameJournalQuest", gameJournalEntryState.Succeeded);
     this.SetFactValue(n"phe_married", 1);

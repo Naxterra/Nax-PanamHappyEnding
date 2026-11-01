@@ -145,6 +145,9 @@ Assert-True ($arrivalScript.Contains('new Vector4(1792.9629, 2248.6345, 180.1537
 Assert-True ($arrivalScript.Contains('SetFact(n"phe_tower_reunion_arrived", 1)')) 'the Tower arrival check does not set phe_tower_reunion_arrived'
 Assert-True ($arrivalScript.Contains('GetFact(n"phe_tower_reunion_arrival_watch") <= 0')) 'the Tower arrival check is not gated on the arrival watcher'
 
+# The manifest is loaded before the first check that reads it.
+$manifest = Get-Content -LiteralPath $manifestPath -Raw
+
 # Lip sync: each mod scene needs a lip-sync entry keyed to its own path, or Panam speaks without
 # moving her lips. The key is the FNV-1a 64 hash of the scene's depot path.
 function Get-DepotPathHash([string] $path) {
@@ -192,7 +195,7 @@ Assert-True (($commitmentLines -join ',') -eq '17409,17665,7169') 'the commitmen
 $speechLooks = @((Get-CommitmentNode 838).events | ForEach-Object { $_.Data } | Where-Object { $_.'$type' -eq 'scnLookAtEvent' -and $_.basicData.basic.performerId.id -eq 1 -and $_.basicData.basic.targetPerformerId.id -eq 5121 -and $_.basicData.basic.isStart -eq 1 -and $_.startTime -eq 0 })
 Assert-True ($speechLooks.Count -ge 1) 'Panam must look at V from the first moment of the commitment scene'
 Assert-True (-not ((Get-CommitmentNode 555).events | ForEach-Object { $_.Data } | Where-Object { $_.'$type' -eq 'scnLookAtEvent' -and $_.basicData.basic.performerId.id -eq 1 -and $_.basicData.basic.isStart -eq 0 })) 'the jacket section must not switch off Panam''s look at V'
-Assert-True ($commitmentPanam.spawnDespawnParams.keepAlive -eq 1) 'Panam must stay at the fire after the commitment scene'
+Assert-True ($commitmentPanam.spawnDespawnParams.keepAlive -eq 0) 'the commitment scene must remove its Panam at the end, or a second Panam stays in the camp for good'
 $commitmentPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_scene.questphase.json') -Raw
 Assert-True ($commitmentPhase.Contains('#q114_04_sm_initiation') -and -not $commitmentPhase.Contains('#sq027_09_sm_new_camp_wakeup')) 'the commitment scene phase must place the scene at the native initiation marker'
 Assert-True ($commitmentPhase.Contains('phe_commitment_ready') -and $commitmentPhase.Contains('phe_commitment_scene_done') -and $commitmentPhase.Contains('panam_happy_ending\\scenes\\commitment.scene')) 'the commitment scene phase lost its gate, completion fact or scene'
@@ -252,7 +255,6 @@ Assert-True (@($sceneQuestNode.sockets | Where-Object { $_.Data.name.'$value' -e
 Assert-True ((Get-QuestNode $scenePhase 6).type.Data.factName -eq 'phe_epilogue_active' -and (Get-QuestNode $scenePhase 6).type.Data.value -eq 0) 'scene cleanup does not clear the overlap lock'
 Assert-True ((Get-QuestNode $scenePhase 8).type.Data.factName -eq 'phe_tower_reunion_scene_done') 'scene completion fact changed'
 
-$manifest = Get-Content -LiteralPath $manifestPath -Raw
 foreach ($resource in @(
     'tower_route_coordinator.questphase',
     'tower_reunion_quest.questphase',

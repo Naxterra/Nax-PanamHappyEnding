@@ -316,9 +316,12 @@ if ($commitmentJson -match 'tower_reunion') {
 # only loads while a phase that lists it in phasePrefabs runs (q114_01_main_nomad_camp in the
 # original quest). Without it the marker does not exist and the scene never spawns Panam, as seen
 # twice in game on 1 November 2026. So the scene runs in a nested phase that lists this world part
-# and is only entered after the gate, which keeps the q114 part unloaded at every other time.
-# The nested phase is the same graph: its gates pass at once, because phe_commitment_ready is
-# already set when it starts, and its journal and fact steps repeat the parent's idempotently.
+# and is only entered after the gate, so the q114 part is not loaded before the cliff step. One
+# exception: after the manual EpilogueFallback() the entered scene stays pending, so the part stays
+# loaded for the rest of that playthrough. The nested phase is the same graph: its gates pass at
+# once, because phe_commitment_ready is already set when it starts, and its journal and fact steps
+# repeat the parent's idempotently. Its output is NonTerminating like the original q114 party
+# phase's Out1, so the parent continues through Out1 instead of the whole quest ending there.
 $innerPhaseTemplate = Join-Path (Split-Path -Parent $commitmentSceneTemplate) 'commitment_quiet_place.questphase.json'
 $innerPhaseDestination = Join-Path $destinationDirectory 'commitment_quiet_place.questphase'
 $innerPhase = $commitmentJson | ConvertFrom-Json -Depth 100
@@ -351,8 +354,25 @@ $phaseNode | Add-Member -NotePropertyName phaseResource -NotePropertyValue ([psc
 }) -Force
 $phaseNode | Add-Member -NotePropertyName saveLock -NotePropertyValue 0 -Force
 $phaseNode.sockets = $phaseSockets
-# The phase node's sockets carry the nested phase's input and output names.
-$outerJson = ($outerPhase | ConvertTo-Json -Depth 100).Replace('"phe_commitment_in"', '"In1"').Replace('"phe_commitment_out"', '"Out1"')
+# The nested phase already notifies when it completes the objective and the quest, so the
+# parent's repeat of those journal steps stays silent.
+foreach ($journalId in @(5, 7)) {
+    $journalType = ($outerPhase.Data.RootChunk.graph.Data.nodes | Where-Object { $_.Data.id -eq $journalId }).Data.type.Data
+    if (-not $journalType -or $null -eq $journalType.PSObject.Properties['sendNotification']) {
+        throw "Journal step $journalId of the commitment phase has no notification flag."
+    }
+    $journalType.sendNotification = 0
+}
+# The phase node's sockets carry the nested phase's input and output names. Each scene socket
+# name is defined exactly once in the JSON (the connections refer to it by handle), which is
+# checked so the rename can never touch anything else.
+$outerJson = $outerPhase | ConvertTo-Json -Depth 100
+foreach ($pair in @(@('"phe_commitment_in"', '"In1"'), @('"phe_commitment_out"', '"Out1"'))) {
+    if (([regex]::Matches($outerJson, [regex]::Escape($pair[0]))).Count -ne 1) {
+        throw "The commitment phase must name the socket $($pair[0]) exactly once."
+    }
+    $outerJson = $outerJson.Replace($pair[0], $pair[1])
+}
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $commitmentSceneTemplate) | Out-Null
 Set-Content -LiteralPath $commitmentSceneTemplate -Value $outerJson -Encoding utf8

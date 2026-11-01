@@ -214,6 +214,14 @@ $commitmentPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_scene.ques
 $quietPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_quiet_place.questphase.json') -Raw
 Assert-True ($commitmentPhase.Contains('phe_commitment_ready') -and $commitmentPhase.Contains('phe_commitment_scene_done') -and $commitmentPhase.Contains('panam_happy_ending\\quest\\commitment_quiet_place.questphase') -and -not $commitmentPhase.Contains('questSceneNodeDefinition')) 'the commitment phase must gate on phe_commitment_ready and only then enter the nested quiet-place phase'
 $quietPhaseRoot = ($quietPhase | ConvertFrom-Json -Depth 100).Data.RootChunk
+# The parent's phase node must use the nested phase's own input and output names.
+$innerInput = ($quietPhaseRoot.graph.Data.nodes | Where-Object { $_.Data.'$type' -eq 'questInputNodeDefinition' }).Data
+$innerOutput = ($quietPhaseRoot.graph.Data.nodes | Where-Object { $_.Data.'$type' -eq 'questOutputNodeDefinition' }).Data
+Assert-True (@($innerInput).Count -eq 1 -and $innerInput.socketName.'$value' -eq 'In1' -and @($innerOutput).Count -eq 1 -and $innerOutput.socketName.'$value' -eq 'Out1' -and $innerOutput.type -eq 'NonTerminating') 'the nested commitment phase must have one input In1 and one non-terminating output Out1'
+foreach ($name in @('"In1"', '"Out1"')) {
+    Assert-True ($commitmentPhase.Contains($name)) "the commitment phase node has no socket $name for the nested phase"
+}
+Assert-True (-not $commitmentPhase.Contains('"phe_commitment_in"') -and -not $commitmentPhase.Contains('"phe_commitment_out"')) 'the commitment phase node still uses the scene socket names instead of the nested phase names'
 Assert-True (@($quietPhaseRoot.phasePrefabs.prefabNodeRef.'$value') -contains '#q114_pr_no_01_community') 'the nested commitment phase must load the q114 world part that holds the quiet-place marker'
 Assert-True ($quietPhase.Contains('#q114_05_sm_quiet_place') -and $quietPhase.Contains('panam_happy_ending\\scenes\\commitment.scene') -and $quietPhase.Contains('phe_commitment_scene_done') -and -not $quietPhase.Contains('#sq027_09_sm_new_camp_wakeup')) 'the nested commitment phase must play the scene at the native quiet-place marker and set its completion fact'
 Assert-True (-not $commitmentPhase.Contains('tower_reunion') -and -not $quietPhase.Contains('tower_reunion')) 'the commitment phases still refer to the Tower reunion'

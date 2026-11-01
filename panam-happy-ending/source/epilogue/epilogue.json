@@ -1,0 +1,27 @@
+{
+  "quest": {
+    "id": "phe_open_road",
+    "title": "The Open Road",
+    "phase": "epilogue",
+    "objectives": [
+      { "id": "leave_city", "text": "Rest at the Aldecaldo camp until the convoy leaves at dawn" },
+      { "id": "rehab", "text": "Recover with the Aldecaldos" },
+      { "id": "campfire", "text": "Join the clan at the campfire after dark", "mappin": "phe_campfire_marker" },
+      { "id": "meet_panam_quiet", "text": "Meet Panam by the trailer where you woke up", "mappin": "phe_quiet_marker" }
+    ]
+  },
+  "conversation": {
+    "id": "phe_open_road_texts",
+    "title": "The Open Road",
+    "messages": [
+      { "id": "phe_road_msg_01", "text": "Convoy rolls out at dawn. Get some sleep, V. You're not doing this alone anymore." },
+      { "id": "phe_road_msg_02", "text": "Night City's in the rearview. First time I've seen you look this calm." },
+      { "id": "phe_road_msg_03", "text": "Clan ripper's got you booked all day. Behave, and I'll bring you real food tonight." },
+      { "id": "phe_road_msg_04", "text": "You walked half the camp today without stopping. Mitch owes me twenty eddies." },
+      { "id": "phe_road_msg_05", "text": "Scans came back. The Relic's gone and the damage is holding steady. Doc says you'll live a long, boring life. I told him we'll see about boring." },
+      { "id": "phe_road_msg_06", "text": "Saul wants everyone at the fire tonight. You too. Especially you." },
+      { "id": "phe_road_msg_07", "text": "Find me by the trailer where you woke up. There's something I want to say, and I want to say it to your face." },
+      { "id": "phe_road_msg_08", "text": "Still wearing that jacket? Good. It suits you. Welcome home, V." }
+    ]
+  }
+}

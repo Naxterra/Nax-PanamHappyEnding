@@ -1,0 +1,96 @@
+{
+  "Header": {
+    "WolvenKitVersion": "8.19.0",
+    "WKitJsonVersion": "0.0.9",
+    "GameVersion": 2310,
+    "DataType": "CR2W",
+    "ArchiveFileName": "panam_happy_ending\\localization\\en-us\\panam_happy_ending.json"
+  },
+  "Data": {
+    "Version": 195,
+    "BuildVersion": 0,
+    "RootChunk": {
+      "$type": "JsonResource",
+      "cookingPlatform": "PLATFORM_PC",
+      "root": {
+        "HandleId": "0",
+        "Data": {
+          "$type": "localizationPersistenceOnScreenEntries",
+          "entries": [
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "A Road Back",
+              "maleVariant": "",
+              "primaryKey": "4881732001000",
+              "secondaryKey": "phe_sun_message_title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "V. I meant what I said about leaving Night City, but I never meant leaving you. If you still choose us, tell me.",
+              "maleVariant": "",
+              "primaryKey": "4881732001001",
+              "secondaryKey": "phe_sun_message_01"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "I’m choosing us. Tell me where to meet you.",
+              "maleVariant": "",
+              "primaryKey": "4881732001002",
+              "secondaryKey": "phe_sun_message_choice"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "The Aldecaldo camp. No goodbyes this time. I’ll be waiting.",
+              "maleVariant": "",
+              "primaryKey": "4881732001003",
+              "secondaryKey": "phe_sun_message_reply"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "The Truth",
+              "maleVariant": "",
+              "primaryKey": "4881732002000",
+              "secondaryKey": "phe_tower_message_title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "V. Mitch told me the truth—the surgery, the coma, all of it. I thought you chose to disappear. I was wrong.",
+              "maleVariant": "",
+              "primaryKey": "4881732002001",
+              "secondaryKey": "phe_tower_message_01"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Can we talk face to face? I still choose you.",
+              "maleVariant": "",
+              "primaryKey": "4881732002002",
+              "secondaryKey": "phe_tower_message_choice"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Yes. Come to the camp. We’ll take it one honest word at a time.",
+              "maleVariant": "",
+              "primaryKey": "4881732002003",
+              "secondaryKey": "phe_tower_message_reply"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "No More Goodbyes",
+              "maleVariant": "",
+              "primaryKey": "4881732003000",
+              "secondaryKey": "phe_tower_reunion_title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Meet Panam at the Aldecaldo camp.",
+              "maleVariant": "",
+              "primaryKey": "4881732003001",
+              "secondaryKey": "phe_tower_reunion_meet_panam"
+            }
+          ]
+        }
+      }
+    },
+    "EmbeddedFiles": []
+  }
+}

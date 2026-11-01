@@ -1,0 +1,493 @@
+module PanamHappyEnding
+
+// Panam as a field companion. She reacts to what happens around V with her own recorded lines.
+//
+// Design rules taken from the Ride-Along review:
+// - The player state blackboard is fetched fresh on every tick and never cached, so loading a
+//   save, a braindance or a scene cannot leave the system holding a dead reference.
+// - Lines are tied to an event (greeting, fight start and end, injury, kill, stealth). There
+//   are no random timers; each event has a cooldown so she does not repeat herself.
+// - Every decision is logged. Whether a line actually played is decided by PHEVoice, which
+//   reports the outcome back. Cooldowns and the pending greeting are only used up by a
+//   confirmed line. A failed line may be retried after 10 seconds.
+// - A watchdog (Kick, called by the CET helper every few seconds) restarts the tick loop if it
+//   ever stops, and logs that it did.
+public class PHECompanionTickCallback extends DelayCallback {
+  public let companion: wref<PHECompanion>;
+  public let generation: Int32;
+
+  public func Call() -> Void {
+    if IsDefined(this.companion) {
+      this.companion.OnTick(this.generation);
+    }
+  }
+}
+
+public class PHECompanion extends ScriptableSystem {
+  private let m_generation: Int32;
+  private let m_attachedAt: Float;
+  private let m_lastTickAt: Float;
+  private let m_tickCount: Int32;
+
+  private let m_panamState: String;
+  private let m_distance: Float;
+  private let m_withV: Bool;
+  private let m_awaySince: Float;
+  private let m_greetPending: Bool;
+
+  private let m_combatState: Int32;
+  private let m_fightActive: Bool;
+  private let m_hardFight: Bool;
+  private let m_inFlight: CName;
+  private let m_inFlightCooldown: Float;
+  private let m_warnedNoLog: Bool;
+  private let m_restartCount: Int32;
+  private let m_greetFailures: Int32;
+  private let m_blockedReason: String;
+
+  private let m_cooldownKeys: array<CName>;
+  private let m_cooldownUntil: array<Float>;
+  private let m_recent: array<String>;
+
+  public final static func Get(game: GameInstance) -> ref<PHECompanion> {
+    return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHECompanion") as PHECompanion;
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  private final func OnPlayerAttach(request: ref<PlayerAttachRequest>) -> Void {
+    if !IsDefined(request.owner as PlayerPuppet) {
+      return;
+    }
+    this.m_generation += 1;
+    this.m_attachedAt = this.Now();
+    this.m_tickCount = 0;
+    this.m_panamState = "";
+    this.m_distance = -1.0;
+    this.m_withV = false;
+    this.m_awaySince = this.Now();
+    this.m_greetPending = false;
+    this.m_restartCount = 0;
+    this.m_combatState = -1;
+    this.m_fightActive = false;
+    this.m_hardFight = false;
+    this.m_inFlight = n"";
+    this.m_lastTickAt = this.Now();
+    this.m_blockedReason = "";
+    ArrayClear(this.m_cooldownKeys);
+    ArrayClear(this.m_cooldownUntil);
+    PHELog.Info(this.GetGameInstance(), "companion", "player attached (session " + IntToString(this.m_generation)
+      + "). Audioware " + (PHEDeps.HasAudioware() ? "found" : "MISSING") + ", Night City Allies "
+      + (PHEDeps.HasNightCityAllies() ? "found" : "MISSING") + ", voice bank " + IntToString(PHECompanion.BankSize()) + " lines.");
+    this.ScheduleTick(2.0);
+  }
+
+  private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
+    // Only the player puppet ends the tick loop. Other owners must not stop it.
+    if IsDefined(request.owner as PlayerPuppet) {
+      this.m_generation += 1;
+    }
+  }
+
+  // Watchdog. Restarts the tick loop when it has not run for more than 5 seconds of game time
+  // while a player exists. Called by the CET helper and by Status.
+  public func Kick() -> Void {
+    if !IsDefined(this.Player()) || this.m_generation == 0 {
+      return;
+    }
+    let silentFor: Float = this.Now() - this.m_lastTickAt;
+    if silentFor > 5.0 {
+      this.m_generation += 1;
+      this.m_lastTickAt = this.Now();
+      // m_restartCount counts restarts within one stall and is reset by the next tick that runs.
+      // The first restart of every stall is logged, then every twelfth, so a stall that keeps
+      // going does not flood the log and a new stall is always visible.
+      this.m_restartCount += 1;
+      if this.m_restartCount == 1 || this.m_restartCount % 12 == 0 {
+        PHELog.Warn(this.GetGameInstance(), "companion", "tick loop had stopped for " + FloatToStringPrec(silentFor, 1)
+          + " s, restarted it (restart " + IntToString(this.m_restartCount) + " of this stall).");
+      }
+      this.ScheduleTick(0.1);
+    }
+  }
+
+  private func ScheduleTick(delay: Float) -> Void {
+    let callback: ref<PHECompanionTickCallback> = new PHECompanionTickCallback();
+    callback.companion = this;
+    callback.generation = this.m_generation;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(callback, delay, false);
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  // The bank is stored in a local first. ArraySize applied straight to the call reported 0 in game.
+  public static func BankSize() -> Int32 {
+    let ids: array<String> = PHEVoiceBank.Ids();
+    return ArraySize(ids);
+  }
+
+  private func Now() -> Float {
+    return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+  }
+
+  private func Player() -> ref<PlayerPuppet> {
+    return GetPlayer(this.GetGameInstance()) as PlayerPuppet;
+  }
+
+  // Fetched fresh every time on purpose. Never store this reference.
+  private func PlayerState(player: ref<PlayerPuppet>) -> ref<IBlackboard> {
+    if !IsDefined(player) {
+      return null;
+    }
+    return player.GetPlayerStateMachineBlackboard();
+  }
+
+  private func HealthPercent(entity: ref<GameObject>) -> Float {
+    if !IsDefined(entity) {
+      return 100.0;
+    }
+    return GameInstance.GetStatPoolsSystem(this.GetGameInstance()).GetStatPoolValue(Cast<StatsObjectID>(entity.GetEntityID()), gamedataStatPoolType.Health, true);
+  }
+
+  private func InBraindance() -> Bool {
+    let board: ref<IBlackboard> = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().Braindance);
+    return IsDefined(board) && board.GetBool(GetAllBlackboardDefs().Braindance.IsActive);
+  }
+
+  private func InMenu() -> Bool {
+    let board: ref<IBlackboard> = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UI_System);
+    return IsDefined(board) && board.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu);
+  }
+
+  // Why she must stay quiet right now, or an empty string when she may speak.
+  private func QuietReason(player: ref<PlayerPuppet>) -> String {
+    let state: ref<IBlackboard> = this.PlayerState(player);
+    if !IsDefined(state) {
+      return "player state is not available yet";
+    }
+    let tier: Int32 = state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier);
+    if tier > 2 {
+      return "a scene is running (scene tier " + IntToString(tier) + ")";
+    }
+    if this.InBraindance() {
+      return "a braindance is running";
+    }
+    if this.InMenu() {
+      return "a menu is open";
+    }
+    return "";
+  }
+
+  private func CooldownReady(key: CName) -> Bool {
+    let i: Int32 = ArrayFindFirst(this.m_cooldownKeys, key);
+    return i < 0 || this.Now() >= this.m_cooldownUntil[i];
+  }
+
+  private func SetCooldown(key: CName, seconds: Float) -> Void {
+    let until: Float = this.Now() + seconds;
+    let i: Int32 = ArrayFindFirst(this.m_cooldownKeys, key);
+    if i < 0 {
+      ArrayPush(this.m_cooldownKeys, key);
+      ArrayPush(this.m_cooldownUntil, until);
+    } else {
+      this.m_cooldownUntil[i] = until;
+    }
+  }
+
+  // Picks a line from a category, avoiding the ones she said most recently.
+  private func Pick(category: CName) -> String {
+    let lines: array<String> = PHEVoiceBank.Category(category);
+    let count: Int32 = ArraySize(lines);
+    if count == 0 {
+      return "";
+    }
+    let start: Int32 = RandRange(0, count);
+    let i: Int32 = 0;
+    while i < count {
+      let candidate: String = lines[(start + i) % count];
+      if !ArrayContains(this.m_recent, candidate) {
+        this.Remember(candidate);
+        return candidate;
+      }
+      i += 1;
+    }
+    this.Remember(lines[start]);
+    return lines[start];
+  }
+
+  private func Remember(stringId: String) -> Void {
+    ArrayPush(this.m_recent, stringId);
+    if ArraySize(this.m_recent) > 12 {
+      ArrayErase(this.m_recent, 0);
+    }
+  }
+
+  private func Blocked(text: String) -> Void {
+    if NotEquals(text, this.m_blockedReason) {
+      this.m_blockedReason = text;
+      PHELog.Trace(this.GetGameInstance(), "companion", text);
+    }
+  }
+
+  // Tries to speak a line of the category. Logs every reason for staying silent.
+  private func TrySpeak(category: CName, switchOn: Bool, cooldown: Float, panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+    let name: String = NameToString(category);
+    let config: ref<PHEConfig> = PHEConfig.Get(this.GetGameInstance());
+    if !config.companionVoice || !switchOn {
+      this.Blocked(name + " skipped: switched off in the settings.");
+      return false;
+    }
+    let quiet: String = this.QuietReason(player);
+    if StrLen(quiet) > 0 {
+      this.Blocked(name + " skipped: " + quiet + ".");
+      return false;
+    }
+    if !this.CooldownReady(category) {
+      this.Blocked(name + " skipped: on cooldown.");
+      return false;
+    }
+    let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
+    if voice.IsBusy() {
+      this.Blocked(name + " skipped: she is still speaking.");
+      return false;
+    }
+    let line: String = this.Pick(category);
+    if StrLen(line) == 0 {
+      this.Blocked(name + " skipped: no lines in this category.");
+      return false;
+    }
+    if voice.Say(panam, line, category) {
+      // The cooldown is committed in OnLineOutcome once Audioware confirmed or failed the line.
+      this.m_inFlight = category;
+      this.m_inFlightCooldown = cooldown;
+      this.m_blockedReason = "";
+      return true;
+    }
+    // The line could not even start (Say logged why). Count it as a failure, so the category
+    // waits 10 seconds and a greeting gives up after two tries instead of retrying every tick.
+    this.OnLineOutcome(category, false);
+    return false;
+  }
+
+  // Called by PHEVoice for every line that was started.
+  public func OnLineOutcome(category: CName, confirmed: Bool) -> Void {
+    let cooldown: Float = Equals(category, this.m_inFlight) ? this.m_inFlightCooldown : 30.0;
+    this.m_inFlight = n"";
+    if confirmed {
+      this.SetCooldown(category, cooldown);
+      if Equals(category, n"greeting") {
+        this.m_greetPending = false;
+      }
+    } else {
+      this.SetCooldown(category, 10.0);
+      // A greeting is tried at most twice per arrival, so a broken entry cannot repeat forever.
+      if Equals(category, n"greeting") {
+        this.m_greetFailures += 1;
+        if this.m_greetFailures >= 2 {
+          this.m_greetPending = false;
+          PHELog.Warn(this.GetGameInstance(), "companion", "greeting failed twice, giving up until she arrives again.");
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- tick
+
+  public func OnTick(generation: Int32) -> Void {
+    if generation != this.m_generation {
+      return;
+    }
+    this.ScheduleTick(1.0);
+    this.m_lastTickAt = this.Now();
+    this.m_tickCount += 1;
+    this.m_restartCount = 0;
+
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = this.Player();
+    if !IsDefined(player) {
+      return;
+    }
+    // Runs on every tick, whether or not Panam is a companion right now.
+    PHETowerArrival.Check(game, player);
+    let epilogue: ref<PHEEpilogue> = PHEEpilogue.Get(game);
+    if IsDefined(epilogue) {
+      epilogue.Tick(player);
+    }
+
+    let sink: ref<PHELogSink> = PHELogSink.Get(game);
+    if this.m_tickCount == 30 && !this.m_warnedNoLog && IsDefined(sink) && !sink.IsReady() {
+      this.m_warnedNoLog = true;
+      PHEDeps.Notify(game, "Panam Happy Ending: the CET helper is not running, so nothing is written to PanamHappyEnding.log.");
+    }
+
+    let state: String;
+    let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
+    let distance: Float = IsDefined(panam) ? Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) : -1.0;
+    let withV: Bool = IsDefined(panam) && distance <= 25.0;
+    this.m_distance = distance;
+    // The exact distance is not part of the state, so the log only gets a line when she joins or
+    // leaves V, not once per second while she walks. Status() reports the current distance.
+    if IsDefined(panam) && !withV {
+      state = "in your squad but more than 25 m away";
+    }
+    if NotEquals(state, this.m_panamState) {
+      this.m_panamState = state;
+      PHELog.Info(game, "companion", "Panam: " + state + ".");
+    }
+
+    if withV && !this.m_withV {
+      // She counts as newly arrived after at least a minute apart (or after a load).
+      if this.Now() - this.m_awaySince > 60.0 || this.m_tickCount < 30 {
+        this.m_greetPending = true;
+        this.m_greetFailures = 0;
+      }
+    }
+    if !withV && this.m_withV {
+      this.m_awaySince = this.Now();
+    }
+    this.m_withV = withV;
+    if !withV {
+      // Forget the fight state while she is away, so she never comments on a fight she missed.
+      this.m_greetPending = false;
+      this.m_combatState = -1;
+      this.m_fightActive = false;
+      this.m_hardFight = false;
+      return;
+    }
+
+    let playerState: ref<IBlackboard> = this.PlayerState(player);
+    let combat: Int32 = IsDefined(playerState) ? playerState.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) : -1;
+    let config: ref<PHEConfig> = PHEConfig.Get(game);
+    if combat != this.m_combatState {
+      this.OnCombatChanged(this.m_combatState, combat, panam, player);
+      this.m_combatState = combat;
+    }
+
+    if combat == EnumInt(gamePSMCombat.InCombat) {
+      if this.HealthPercent(player) < 35.0 {
+        this.m_hardFight = true;
+        this.TrySpeak(n"v_hurt", config.injuryCallouts, 45.0, panam, player);
+      } else if this.HealthPercent(panam) < 35.0 {
+        this.TrySpeak(n"panam_hurt", config.injuryCallouts, 90.0, panam, player);
+      }
+      return;
+    }
+
+    // The pending greeting is cleared in OnLineOutcome only when Audioware confirmed it.
+    if this.m_greetPending && distance <= 12.0 {
+      this.TrySpeak(n"greeting", config.greeting, 600.0, panam, player);
+    }
+  }
+
+  private func OnCombatChanged(previous: Int32, current: Int32, panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Void {
+    if previous < 0 {
+      return;
+    }
+    let config: ref<PHEConfig> = PHEConfig.Get(this.GetGameInstance());
+    let inCombat: Int32 = EnumInt(gamePSMCombat.InCombat);
+    let stealth: Int32 = EnumInt(gamePSMCombat.Stealth);
+    let outOfCombat: Int32 = EnumInt(gamePSMCombat.OutOfCombat);
+    if current == inCombat {
+      if this.m_fightActive {
+        return; // Back from a stealth break inside the same fight.
+      }
+      this.m_fightActive = true;
+      this.m_hardFight = false;
+      if previous == stealth {
+        this.TrySpeak(n"stealth_blown", config.stealthCallouts, 60.0, panam, player);
+      } else {
+        this.TrySpeak(n"combat_start", config.combatCallouts, 60.0, panam, player);
+      }
+    } else if current == stealth && !this.m_fightActive {
+      this.TrySpeak(n"stealth_start", config.stealthCallouts, 180.0, panam, player);
+    } else if current == outOfCombat && this.m_fightActive {
+      // Only a real end of the fight. Losing sight of the enemies (stealth) is not the end.
+      if this.m_hardFight {
+        this.TrySpeak(n"combat_end_hard", config.combatCallouts, 30.0, panam, player);
+      } else {
+        this.TrySpeak(n"combat_end", config.combatCallouts, 30.0, panam, player);
+      }
+      this.m_fightActive = false;
+      this.m_hardFight = false;
+    }
+  }
+
+  // Called from the NPCPuppet death hook below.
+  public func OnEnemyKilledByV(victim: ref<NPCPuppet>) -> Void {
+    let player: ref<PlayerPuppet> = this.Player();
+    if !IsDefined(player) || !this.m_withV || !this.m_fightActive {
+      return;
+    }
+    if NotEquals(GameObject.GetAttitudeBetween(victim, player), EAIAttitude.AIA_Hostile) {
+      return;
+    }
+    let state: String;
+    let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
+    if !IsDefined(panam) || Equals(victim.GetEntityID(), panam.GetEntityID()) {
+      return;
+    }
+    this.TrySpeak(n"kill_by_v", PHEConfig.Get(this.GetGameInstance()).killReactions, 30.0, panam, player);
+  }
+
+  // ---------------------------------------------------------------- test entry points
+
+  // Plays one line on demand, bypassing cooldowns but not the safety checks.
+  public func TestLine(variant: Bool) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = this.Player();
+    let state: String;
+    let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
+    let line: String = variant ? PHEVoiceBank.VariantTestLine() : PHEVoiceBank.TestLine();
+    if !IsDefined(panam) {
+      PHELog.Warn(game, "test", "Voice test not run: Panam is " + state + ". Call her as a Night City Allies companion first.");
+      return;
+    }
+    let quiet: String = this.QuietReason(player);
+    if StrLen(quiet) > 0 {
+      PHELog.Warn(game, "test", "Voice test not run: " + quiet + ".");
+      return;
+    }
+    PHEVoice.Get(game).Say(panam, line, variant ? n"voice_test_variant" : n"voice_test");
+  }
+
+  public func Status() -> String {
+    this.Kick();
+    let player: ref<PlayerPuppet> = this.Player();
+    let quiet: String = this.QuietReason(player);
+    return "session " + IntToString(this.m_generation) + ", ticks " + IntToString(this.m_tickCount)
+      + ", last tick " + FloatToStringPrec(this.Now() - this.m_lastTickAt, 1) + " s ago"
+      + ", Panam " + this.m_panamState
+      + (this.m_distance >= 0.0 ? " (" + FloatToStringPrec(this.m_distance, 0) + " m)" : "")
+      + ", greeting " + (this.m_greetPending ? "pending" : "not pending")
+      + ", voice bank " + IntToString(PHECompanion.BankSize()) + " lines"
+      + ", may speak: " + (StrLen(quiet) == 0 ? "yes" : "no, " + quiet)
+      + ", V is " + (PHEVoice.IsMaleV(this.GetGameInstance()) ? "male" : "female")
+      + ", last line: " + PHEVoice.Get(this.GetGameInstance()).LastResult();
+  }
+}
+
+@wrapMethod(NPCPuppet)
+protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
+  let result: Bool = wrappedMethod(evt);
+  if IsDefined(evt) && IsDefined(evt.instigator) && evt.instigator.IsPlayer() {
+    let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGame());
+    if IsDefined(companion) {
+      companion.OnEnemyKilledByV(this);
+    }
+  }
+  return result;
+}
+
+// Console and CET entry points. In the CET console: GetMod("PanamHappyEnding").VoiceTest(),
+// .VoiceTestVariant() and .VoiceStatus().
+public static exec func PHEVoiceTest(game: GameInstance) -> Void {
+  PHECompanion.Get(game).TestLine(false);
+}
+
+public static exec func PHEVoiceTestVariant(game: GameInstance) -> Void {
+  PHECompanion.Get(game).TestLine(true);
+}
+
+public static exec func PHEVoiceStatus(game: GameInstance) -> Void {
+  PHELog.Info(game, "status", PHECompanion.Get(game).Status());
+}

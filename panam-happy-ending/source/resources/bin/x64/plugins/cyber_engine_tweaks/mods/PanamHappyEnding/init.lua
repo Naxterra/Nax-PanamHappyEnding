@@ -1,0 +1,211 @@
+-- Panam Happy Ending: CET helper.
+-- Writes the mod's single log file (PanamHappyEnding.log in this folder) and offers test commands
+-- in the CET console. Every line from the Redscript side arrives through PHELogSink.Write.
+--
+-- CET runs every mod in its own environment, so the console cannot see this file's globals.
+-- The commands are reached through the table this file returns:
+--   GetMod("PanamHappyEnding").VoiceTest()
+
+local PHE = {}
+
+local sinceKick = 0
+
+-- CET's own spdlog file keeps recent lines in memory, so a test could not be read until the
+-- game closed. Each line is appended and the file closed again, which writes it out at once.
+-- spdlog stays the fallback if the file cannot be opened.
+local logFile = "PanamHappyEnding.log"
+
+local function log(line)
+  local ok, written = pcall(function()
+    local handle = io.open(logFile, "a")
+    if handle == nil then
+      return false
+    end
+    handle:write("[" .. os.date("%Y-%m-%d %H:%M:%S") .. "] " .. line .. "\n")
+    handle:close()
+    return true
+  end)
+  if not ok or not written then
+    spdlog.info(line)
+  end
+end
+
+local function say(line)
+  print(line)
+  log(line)
+end
+
+local function quests()
+  return Game.GetQuestsSystem()
+end
+
+local function setFact(name, value)
+  quests():SetFactStr(name, value)
+end
+
+local function getFact(name)
+  return quests():GetFactStr(name)
+end
+
+local function system(name)
+  local container = Game.GetScriptableSystemsContainer()
+  if container == nil then
+    return nil
+  end
+  return container:Get(CName.new(name))
+end
+
+-- Collects lines that Redscript wrote before this helper was observing them. The ready state
+-- lives in the Redscript sink, so a sink created for a new game session is picked up again.
+local function takeBacklog()
+  local sink = system("PanamHappyEnding.PHELogSink")
+  if sink == nil or sink:IsReady() then
+    return
+  end
+  local backlog = sink:TakeBacklog()
+  for _, line in ipairs(backlog) do
+    log(line)
+  end
+end
+
+registerForEvent("onInit", function()
+  -- Lines that arrive before the sink is ready stay in its backlog and are logged once from there.
+  Observe("PanamHappyEnding.PHELogSink", "Write", function(sink, line)
+    if sink:IsReady() then
+      log(line)
+    end
+  end)
+  log("[PHE][cet] helper loaded")
+end)
+
+-- Every 5 seconds: collect the start-up backlog once, and let the companion's watchdog restart
+-- its tick loop if it ever stopped.
+registerForEvent("onUpdate", function(delta)
+  sinceKick = sinceKick + delta
+  if sinceKick < 5 then
+    return
+  end
+  sinceKick = 0
+  takeBacklog()
+  local companion = system("PanamHappyEnding.PHECompanion")
+  if companion ~= nil then
+    companion:Kick()
+  end
+end)
+
+-- Voice tests ---------------------------------------------------------------
+
+function PHE.VoiceTest()
+  local companion = system("PanamHappyEnding.PHECompanion")
+  if companion == nil then
+    say("[PHE][cet] the companion system is not running yet; load a save first")
+    return
+  end
+  say("[PHE][cet] PHE.VoiceTest(): asking Panam to say the test line")
+  companion:TestLine(false)
+end
+
+function PHE.VoiceTestVariant()
+  local companion = system("PanamHappyEnding.PHECompanion")
+  if companion == nil then
+    say("[PHE][cet] the companion system is not running yet; load a save first")
+    return
+  end
+  say("[PHE][cet] PHE.VoiceTestVariant(): asking Panam to say the line that has a separate male V recording")
+  companion:TestLine(true)
+end
+
+function PHE.VoiceStatus()
+  local companion = system("PanamHappyEnding.PHECompanion")
+  if companion == nil then
+    say("[PHE][cet] the companion system is not running yet; load a save first")
+    return
+  end
+  say("[PHE][status] " .. companion:Status())
+end
+
+-- Shared epilogue test helpers ------------------------------------------------
+
+local function epilogue()
+  local system = system("PanamHappyEnding.PHEEpilogue")
+  if system == nil then
+    say("[PHE][cet] the epilogue system is not running yet; load a save first")
+  end
+  return system
+end
+
+function PHE.EpilogueStatus()
+  local system = epilogue()
+  if system ~= nil then
+    say("[PHE][epilogue] " .. system:Status())
+  end
+end
+
+function PHE.StartEpilogue()
+  local system = epilogue()
+  if system ~= nil then
+    system:DebugStart()
+  end
+end
+
+function PHE.EpilogueNext()
+  local system = epilogue()
+  if system ~= nil then
+    system:DebugNext()
+  end
+end
+
+-- Tower route test helpers (development saves only) --------------------------
+
+function PHE.StartTower()
+  setFact("phe_epilogue_active", 0)
+  setFact("phe_tower_reunion_arrived", 0)
+  setFact("phe_tower_reunion_scene_done", 0)
+  setFact("phe_route_selected", 2)
+  setFact("sq027_panam_lover", 1)
+  setFact("phe_tower_followup_ready", 1)
+  setFact("phe_panam_reconciled", 1)
+
+  say("[PHE][quest] Tower playable test started. Track 'No More Goodbyes' and follow its camp marker.")
+end
+
+function PHE.StartTowerScene()
+  if getFact("phe_route_selected") ~= 2 then
+    say("[PHE][quest] Tower camp scene recovery refused: this save is not on the Tower route (run GetMod(\"PanamHappyEnding\").StartTower() first).")
+    return
+  end
+  setFact("phe_tower_reunion_started", 1)
+  setFact("phe_tower_reunion_objective_active", 1)
+  setFact("phe_tower_reunion_arrived", 1)
+
+  say("[PHE][quest] Tower camp scene recovery requested.")
+end
+
+function PHE.Status()
+  local names = {
+    "sq027_panam_lover",
+    "phe_tower_followup_ready",
+    "phe_panam_reconciled",
+    "phe_tower_reunion_started",
+    "phe_tower_reunion_objective_active",
+    "phe_tower_reunion_arrival_watch",
+    "phe_tower_reunion_arrived",
+    "phe_epilogue_active",
+    "phe_tower_reunion_scene_done"
+  }
+
+  say("[PHE][quest] Tower status")
+  for _, name in ipairs(names) do
+    say("[PHE][quest]   " .. name .. "=" .. tostring(getFact(name)))
+  end
+end
+
+registerHotkey("phe_start_tower_scene", "Panam Happy Ending: recover Tower camp scene", function()
+  PHE.StartTowerScene()
+end)
+
+registerHotkey("phe_voice_test", "Panam Happy Ending: voice test line", function()
+  PHE.VoiceTest()
+end)
+
+return PHE

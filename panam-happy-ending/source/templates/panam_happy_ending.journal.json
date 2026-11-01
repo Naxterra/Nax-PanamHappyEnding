@@ -1,0 +1,347 @@
+{
+  "Header": {
+    "WolvenKitVersion": "8.19.0",
+    "WKitJsonVersion": "0.0.9",
+    "GameVersion": 2310,
+    "DataType": "CR2W",
+    "ArchiveFileName": "panam_happy_ending\\journal\\panam_happy_ending.journal"
+  },
+  "Data": {
+    "Version": 195,
+    "BuildVersion": 0,
+    "RootChunk": {
+      "$type": "gameJournalResource",
+      "cookingPlatform": "PLATFORM_PC",
+      "entry": {
+        "HandleId": "0",
+        "Data": {
+          "$type": "gameJournalRootFolderEntry",
+          "descriptor": {
+            "DepotPath": {
+              "$type": "ResourcePath",
+              "$storage": "uint64",
+              "$value": "0"
+            },
+            "Flags": "Soft"
+          },
+          "entries": [
+            {
+              "HandleId": "1",
+              "Data": {
+                "$type": "gameJournalFolderEntry",
+                "entries": [
+                  {
+                    "HandleId": "2",
+                    "Data": {
+                      "$type": "gameJournalPhoneConversation",
+                      "entries": [
+                        {
+                          "HandleId": "3",
+                          "Data": {
+                            "$type": "gameJournalPhoneMessage",
+                            "attachment": null,
+                            "delay": 0,
+                            "id": "phe_sun_message_01",
+                            "imageId": {
+                              "$type": "TweakDBID",
+                              "$storage": "uint64",
+                              "$value": "0"
+                            },
+                            "isQuestImportant": 0,
+                            "journalEntryOverrideDataList": [],
+                            "sender": "NPC",
+                            "text": {
+                              "unk1": "0",
+                              "value": "LocKey#4881732001001"
+                            }
+                          }
+                        },
+                        {
+                          "HandleId": "4",
+                          "Data": {
+                            "$type": "gameJournalPhoneChoiceGroup",
+                            "entries": [
+                              {
+                                "HandleId": "5",
+                                "Data": {
+                                  "$type": "gameJournalPhoneChoiceEntry",
+                                  "id": "phe_sun_message_choice_yes",
+                                  "isQuestImportant": 1,
+                                  "journalEntryOverrideDataList": [],
+                                  "questCondition": null,
+                                  "text": {
+                                    "unk1": "0",
+                                    "value": "LocKey#4881732001002"
+                                  }
+                                }
+                              }
+                            ],
+                            "id": "phe_sun_message_choice",
+                            "journalEntryOverrideDataList": []
+                          }
+                        },
+                        {
+                          "HandleId": "6",
+                          "Data": {
+                            "$type": "gameJournalPhoneMessage",
+                            "attachment": null,
+                            "delay": 3,
+                            "id": "phe_sun_message_reply",
+                            "imageId": {
+                              "$type": "TweakDBID",
+                              "$storage": "uint64",
+                              "$value": "0"
+                            },
+                            "isQuestImportant": 0,
+                            "journalEntryOverrideDataList": [],
+                            "sender": "NPC",
+                            "text": {
+                              "unk1": "0",
+                              "value": "LocKey#4881732001003"
+                            }
+                          }
+                        }
+                      ],
+                      "id": "phe_sun_reconciliation",
+                      "journalEntryOverrideDataList": [],
+                      "title": {
+                        "unk1": "0",
+                        "value": "LocKey#4881732001000"
+                      }
+                    }
+                  },
+                  {
+                    "HandleId": "7",
+                    "Data": {
+                      "$type": "gameJournalPhoneConversation",
+                      "entries": [
+                        {
+                          "HandleId": "8",
+                          "Data": {
+                            "$type": "gameJournalPhoneMessage",
+                            "attachment": null,
+                            "delay": 0,
+                            "id": "phe_tower_message_01",
+                            "imageId": {
+                              "$type": "TweakDBID",
+                              "$storage": "uint64",
+                              "$value": "0"
+                            },
+                            "isQuestImportant": 0,
+                            "journalEntryOverrideDataList": [],
+                            "sender": "NPC",
+                            "text": {
+                              "unk1": "0",
+                              "value": "LocKey#4881732002001"
+                            }
+                          }
+                        },
+                        {
+                          "HandleId": "9",
+                          "Data": {
+                            "$type": "gameJournalPhoneChoiceGroup",
+                            "entries": [
+                              {
+                                "HandleId": "10",
+                                "Data": {
+                                  "$type": "gameJournalPhoneChoiceEntry",
+                                  "id": "phe_tower_message_choice_yes",
+                                  "isQuestImportant": 1,
+                                  "journalEntryOverrideDataList": [],
+                                  "questCondition": null,
+                                  "text": {
+                                    "unk1": "0",
+                                    "value": "LocKey#4881732002002"
+                                  }
+                                }
+                              }
+                            ],
+                            "id": "phe_tower_message_choice",
+                            "journalEntryOverrideDataList": []
+                          }
+                        },
+                        {
+                          "HandleId": "11",
+                          "Data": {
+                            "$type": "gameJournalPhoneMessage",
+                            "attachment": null,
+                            "delay": 3,
+                            "id": "phe_tower_message_reply",
+                            "imageId": {
+                              "$type": "TweakDBID",
+                              "$storage": "uint64",
+                              "$value": "0"
+                            },
+                            "isQuestImportant": 0,
+                            "journalEntryOverrideDataList": [],
+                            "sender": "NPC",
+                            "text": {
+                              "unk1": "0",
+                              "value": "LocKey#4881732002003"
+                            }
+                          }
+                        }
+                      ],
+                      "id": "phe_tower_reconciliation",
+                      "journalEntryOverrideDataList": [],
+                      "title": {
+                        "unk1": "0",
+                        "value": "LocKey#4881732002000"
+                      }
+                    }
+                  }
+                ],
+                "id": "contacts/panam",
+                "journalEntryOverrideDataList": []
+              }
+            },
+            {
+              "HandleId": "12",
+              "Data": {
+                "$type": "gameJournalFolderEntry",
+                "entries": [
+                  {
+                    "HandleId": "13",
+                    "Data": {
+                      "$type": "gameJournalQuest",
+                      "districtID": "Districts.Badlands",
+                      "entries": [
+                        {
+                          "HandleId": "14",
+                          "Data": {
+                            "$type": "gameJournalQuestPhase",
+                            "entries": [
+                              {
+                                "HandleId": "15",
+                                "Data": {
+                                  "$type": "gameJournalQuestObjective",
+                                  "counter": 0,
+                                  "description": {
+                                    "unk1": "0",
+                                    "value": "LocKey#4881732003001"
+                                  },
+                                  "districtID": "",
+                                  "entries": [
+                                    {
+                                      "HandleId": "16",
+                                      "Data": {
+                                        "$type": "gameJournalQuestMapPin",
+                                        "enableGPS": 1,
+                                        "entries": [],
+                                        "id": "phe_tower_camp_marker",
+                                        "journalEntryOverrideDataList": [],
+                                        "mappinData": {
+                                          "$type": "gamemappinsMappinData",
+                                          "active": 1,
+                                          "debugCaption": "LocKey#4881732003001",
+                                          "localizedCaption": {
+                                            "unk1": "0",
+                                            "value": "LocKey#4881732003001"
+                                          },
+                                          "mappinType": {
+                                            "$type": "TweakDBID",
+                                            "$storage": "string",
+                                            "$value": "Mappins.QuestStaticMappinDefinition"
+                                          },
+                                          "scriptData": null,
+                                          "variant": "ExclamationMarkVariant",
+                                          "visibleThroughWalls": 1
+                                        },
+                                        "offset": {
+                                          "$type": "Vector3",
+                                          "X": 0,
+                                          "Y": 0,
+                                          "Z": 0.5
+                                        },
+                                        "reference": {
+                                          "$type": "gameEntityReference",
+                                          "dynamicEntityUniqueName": {
+                                            "$type": "CName",
+                                            "$storage": "string",
+                                            "$value": "None"
+                                          },
+                                          "names": [],
+                                          "reference": {
+                                            "$type": "NodeRef",
+                                            "$storage": "string",
+                                            "$value": "#sq027_09_sm_new_camp_wakeup"
+                                          },
+                                          "sceneActorContextName": {
+                                            "$type": "CName",
+                                            "$storage": "string",
+                                            "$value": "None"
+                                          },
+                                          "slotName": {
+                                            "$type": "CName",
+                                            "$storage": "string",
+                                            "$value": "None"
+                                          },
+                                          "type": "EntityRef"
+                                        },
+                                        "slotName": {
+                                          "$type": "CName",
+                                          "$storage": "string",
+                                          "$value": "UI_Interaction"
+                                        },
+                                        "uiAnimation": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "id": "meet_panam_at_camp",
+                                  "itemID": {
+                                    "$type": "TweakDBID",
+                                    "$storage": "uint64",
+                                    "$value": "0"
+                                  },
+                                  "journalEntryOverrideDataList": [],
+                                  "locationPrefabRef": {
+                                    "$type": "NodeRef",
+                                    "$storage": "uint64",
+                                    "$value": "0"
+                                  },
+                                  "optional": 0
+                                }
+                              }
+                            ],
+                            "id": "meet_panam",
+                            "journalEntryOverrideDataList": [],
+                            "locationPrefabRef": {
+                              "$type": "NodeRef",
+                              "$storage": "uint64",
+                              "$value": "0"
+                            }
+                          }
+                        }
+                      ],
+                      "id": "phe_tower_reunion",
+                      "journalEntryOverrideDataList": [],
+                      "recommendedLevelID": {
+                        "$type": "TweakDBID",
+                        "$storage": "string",
+                        "$value": "DeviceContentAssignment.q003"
+                      },
+                      "title": {
+                        "unk1": "0",
+                        "value": "LocKey#4881732003000"
+                      },
+                      "type": "MinorQuest"
+                    }
+                  }
+                ],
+                "id": "quests/main_quest/prologue",
+                "journalEntryOverrideDataList": []
+              }
+            }
+          ],
+          "id": "",
+          "journalEntryOverrideDataList": []
+        }
+      }
+    },
+    "EmbeddedFiles": []
+  }
+}

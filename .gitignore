@@ -1,0 +1,11 @@
+tools/
+research/
+research_json/
+_work/
+_backups/
+**/packed/
+**/_build/
+**/_backups/
+**/.projectFiles/
+*.log
+local.settings.json

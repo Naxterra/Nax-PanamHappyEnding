@@ -1,0 +1,21 @@
+quest:
+  phases:
+    - path: panam_happy_ending\quest\sun_route_coordinator.questphase
+      parent: base\quest\cyberpunk2077.quest
+    - path: panam_happy_ending\quest\tower_route_coordinator.questphase
+      parent: base\quest\cyberpunk2077.quest
+    - path: panam_happy_ending\quest\tower_reunion_quest.questphase
+      parent: base\quest\cyberpunk2077.quest
+    - path: panam_happy_ending\quest\tower_reunion_arrival.questphase
+      parent: base\quest\cyberpunk2077.quest
+    - path: panam_happy_ending\quest\tower_reunion_scene.questphase
+      parent: base\quest\cyberpunk2077.quest
+    - path: panam_happy_ending\quest\commitment_scene.questphase
+      parent: base\quest\cyberpunk2077.quest
+journal:
+  - panam_happy_ending\journal\panam_happy_ending.journal
+localization:
+  onscreens:
+    en-us: panam_happy_ending\localization\en-us\panam_happy_ending.json
+  lipmaps:
+    en-us: panam_happy_ending\localization\en-us\panam_happy_ending.lipmap

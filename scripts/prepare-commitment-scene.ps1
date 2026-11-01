@@ -1,0 +1,155 @@
+#Requires -Version 7
+[CmdletBinding()]
+param()
+
+# Builds the commitment scene from Panam's part of the vanilla Aldecaldo initiation (q114_04).
+#
+# Two native sections are kept, back to back:
+#   838: "Saul's right, though. ... my life was in a million pieces, you broke it into a million
+#        more." and "But sometimes it's only then that you can piece it together again."
+#   555: Panam hands V the Aldecaldo jacket and says "Welcome to the family."
+# Everything that belongs to the rest of the initiation is removed: the other clan members, Saul's
+# look-at, Panam's opening "Go to hell." (an answer to Saul), the Relic sickness effect on V and
+# every section output. Panam is spawned by the scene itself at the new-camp marker, like in the
+# Tower reunion scene, so the scene never depends on a persistent Panam placed by other mods.
+$ErrorActionPreference = 'Stop'
+$workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$projectDirectory = Join-Path $workspaceRoot 'panam-happy-ending'
+$source = Join-Path $workspaceRoot 'research\vanilla_q114_json\q114_04_initiation.scene.json'
+$buildDirectory = Join-Path $projectDirectory '_build\commitment-scene'
+$buildJson = Join-Path $buildDirectory 'commitment.scene.json'
+$destinationDirectory = Join-Path $projectDirectory 'source\archive\panam_happy_ending\scenes'
+$destination = Join-Path $destinationDirectory 'commitment.scene'
+$wkit = Join-Path $PSScriptRoot 'wkit.ps1'
+
+$startNodeId = 299
+$speechNodeId = 838
+$jacketNodeId = 555
+$endNodeId = 246
+$panamPerformer = 1        # actor 0
+$playerPerformer = 5121    # player actor 20
+$playerActorId = 20
+$saulOpeningLine = 17153   # "Go to hell."
+
+if (-not (Test-Path -LiteralPath $source)) {
+    throw "The extracted vanilla initiation scene is missing: $source"
+}
+
+$scene = Get-Content -LiteralPath $source -Raw | ConvertFrom-Json -Depth 200
+$scene.Header.ArchiveFileName = 'panam_happy_ending\scenes\commitment.scene'
+$root = $scene.Data.RootChunk
+$graph = $root.sceneGraph.Data
+
+function Get-SceneNode([int] $id) {
+    $node = $graph.graph | Where-Object { $_.Data.nodeId.id -eq $id } | Select-Object -First 1
+    if (-not $node) {
+        throw "Required native scene node $id was not found."
+    }
+    return $node
+}
+
+function Set-OnlyDestination($socket, [int] $targetNodeId) {
+    $socket.destinations = @([pscustomobject]@{
+        '$type' = 'scnInputSocketId'
+        isockStamp = [pscustomobject]@{ '$type' = 'scnInputSocketStamp'; name = 0; ordinal = 0 }
+        nodeId = [pscustomobject]@{ '$type' = 'scnNodeId'; id = $targetNodeId }
+    })
+}
+
+# Only Panam stays as an actor, spawned by the scene.
+$panam = $root.actors | Where-Object { $_.actorId.id -eq 0 } | Select-Object -First 1
+if (-not $panam -or $panam.actorName -ne 'Panam') {
+    throw 'The native initiation scene no longer has Panam as actor 0.'
+}
+$panam.acquisitionPlan = 'spawnDespawn'
+$panam.specCharacterRecordId = [pscustomobject]@{ '$type' = 'TweakDBID'; '$storage' = 'string'; '$value' = 'Character.Panam' }
+$panam.spawnDespawnParams.appearance.'$value' = 'default'
+$panam.spawnDespawnParams.alwaysSpawned = 1
+$panam.spawnDespawnParams.dynamicEntityUniqueName.'$value' = 'phe_commitment_panam'
+$panam.spawnDespawnParams.findInWorld = 0
+$panam.spawnDespawnParams.forceMaxVisibility = 1
+$panam.spawnDespawnParams.keepAlive = 0
+$panam.spawnDespawnParams.prefetchAppearance = 1
+$panam.spawnDespawnParams.spawnMarkerNodeRef = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'string'; '$value' = '#sq027_09_sm_new_camp_wakeup' }
+$panam.spawnDespawnParams.spawnMarkerType = 'Global'
+$panam.spawnDespawnParams.spawnOnStart = 1
+$panam.spawnDespawnParams.specRecordId = [pscustomobject]@{ '$type' = 'TweakDBID'; '$storage' = 'string'; '$value' = 'Character.Panam' }
+$panam.spawnDespawnParams.validateSpawnPostion = 1
+$root.actors = @($panam)
+
+# Keep only the start node, the two sections and the end node.
+$start = Get-SceneNode $startNodeId
+$speech = Get-SceneNode $speechNodeId
+$jacket = Get-SceneNode $jacketNodeId
+$end = Get-SceneNode $endNodeId
+if ($start.Data.'$type' -ne 'scnStartNode' -or $end.Data.'$type' -ne 'scnEndNode') {
+    throw 'The native start or end node changed type.'
+}
+
+# Performer ids encode the owner in the low byte: 1 for actors (id * 256 + 1) and 2 for props
+# (id * 256 + 2). Prop performers such as the jacket stay; other actors go.
+function Test-KeptPerformer($performer) {
+    return $performer -eq $panamPerformer -or $performer -eq $playerPerformer -or (($performer -band 0xFF) -eq 2) -or $performer -ge 4294967040
+}
+
+function Test-KeptEvent($eventData) {
+    $type = $eventData.'$type'
+    if ($type -match 'VFXEvent') {
+        return $false   # johnny_sickness_lvl2 on V: wrong after the Relic is gone.
+    }
+    if ($type -eq 'scneventsSocket') {
+        return $false   # These only fire section outputs, which lead into the rest of q114.
+    }
+    if ($type -eq 'scnDialogLineEvent' -and $eventData.screenplayLineId.id -eq $saulOpeningLine) {
+        return $false
+    }
+    $performer = $eventData.performer.id
+    if ($null -eq $performer -and $eventData.basicData) {
+        $performer = $eventData.basicData.basic.performerId.id
+        $target = $eventData.basicData.basic.targetPerformerId.id
+        if ($null -ne $target -and -not (Test-KeptPerformer $target)) {
+            return $false   # A look-at towards a clan member who is no longer in the scene.
+        }
+    }
+    if ($null -ne $performer -and -not (Test-KeptPerformer $performer)) {
+        return $false
+    }
+    return $true
+}
+
+foreach ($section in @($speech, $jacket)) {
+    $section.Data.events = @($section.Data.events | Where-Object { Test-KeptEvent $_.Data })
+    $section.Data.actorBehaviors = @($section.Data.actorBehaviors | Where-Object { $_.actorId.id -eq 0 -or $_.actorId.id -eq $playerActorId })
+    foreach ($socket in $section.Data.outputSockets) {
+        $socket.destinations = @()
+    }
+}
+
+Set-OnlyDestination $start.Data.outputSockets[0] $speechNodeId
+Set-OnlyDestination ($speech.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $jacketNodeId
+Set-OnlyDestination ($jacket.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $endNodeId
+
+$graph.graph = @($start, $speech, $jacket, $end)
+$graph.startNodes = @([pscustomobject]@{ '$type' = 'scnNodeId'; id = $startNodeId })
+$graph.endNodes = @([pscustomobject]@{ '$type' = 'scnNodeId'; id = $endNodeId })
+
+$root.entryPoints = @([pscustomobject]@{
+    '$type' = 'scnEntryPoint'
+    name = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'phe_commitment_in' }
+    nodeId = [pscustomobject]@{ '$type' = 'scnNodeId'; id = $startNodeId }
+})
+$root.exitPoints = @([pscustomobject]@{
+    '$type' = 'scnExitPoint'
+    name = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'phe_commitment_out' }
+    nodeId = [pscustomobject]@{ '$type' = 'scnNodeId'; id = $endNodeId }
+})
+
+# The screenplay, voice data, lipsync names and localization stay native, as in the Tower scene.
+
+New-Item -ItemType Directory -Force -Path $buildDirectory, $destinationDirectory | Out-Null
+$scene | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $buildJson -Encoding utf8
+& $wkit cr2w $buildJson --deserialize --outpath $destinationDirectory --verbosity Minimal
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $destination)) {
+    throw 'WolvenKit could not build the commitment scene.'
+}
+Write-Output "Generated commitment scene: $destination"

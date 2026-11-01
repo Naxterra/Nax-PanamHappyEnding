@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CP77Mod xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Name>PanamHappyEnding</Name>
+  <ModName>PanamHappyEnding</ModName>
+  <Author>Local Project</Author>
+  <Email xsi:nil="true" />
+  <Description>English alternate endings and shared epilogue for Panam and V.</Description>
+  <Version>0.1.0</Version>
+  <OpenProjectFiles xsi:nil="true" />
+</CP77Mod>
+

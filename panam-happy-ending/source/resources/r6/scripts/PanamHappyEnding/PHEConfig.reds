@@ -1,0 +1,104 @@
+module PanamHappyEnding
+
+// All switches of the mod in one place. With Mod Settings installed they appear under
+// Settings > Mods > Panam Happy Ending; without it the defaults below apply.
+// The Sun and Tower quest content is driven by quest phases in the archive and is not
+// switched here. Every companion feature has its own switch.
+public class PHEConfig {
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion voice")
+  @runtimeProperty("ModSettings.displayName", "Panam speaks in the field")
+  @runtimeProperty("ModSettings.description", "Master switch for all of Panam's field lines while she is your Night City Allies companion.")
+  public let companionVoice: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion voice")
+  @runtimeProperty("ModSettings.displayName", "Greeting")
+  @runtimeProperty("ModSettings.description", "She greets you once when she reaches you after joining.")
+  public let greeting: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion voice")
+  @runtimeProperty("ModSettings.displayName", "Combat callouts")
+  @runtimeProperty("ModSettings.description", "Lines when a fight starts and when it ends.")
+  public let combatCallouts: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion voice")
+  @runtimeProperty("ModSettings.displayName", "Injury callouts")
+  @runtimeProperty("ModSettings.description", "Lines when you or she are badly hurt during a fight.")
+  public let injuryCallouts: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion voice")
+  @runtimeProperty("ModSettings.displayName", "Kill reactions")
+  @runtimeProperty("ModSettings.description", "A line when you take down a hostile enemy (at most every 30 seconds).")
+  public let killReactions: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion voice")
+  @runtimeProperty("ModSettings.displayName", "Stealth callouts")
+  @runtimeProperty("ModSettings.description", "Lines when you sneak together and when the stealth is blown.")
+  public let stealthCallouts: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion voice")
+  @runtimeProperty("ModSettings.displayName", "Subtitles")
+  @runtimeProperty("ModSettings.description", "Show a subtitle for each of her field lines.")
+  public let subtitles: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Quests")
+  @runtimeProperty("ModSettings.displayName", "Tower camp arrival")
+  @runtimeProperty("ModSettings.description", "Starts the Tower reunion scene when you reach the camp marker of 'No More Goodbyes'.")
+  public let towerArrival: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Quests")
+  @runtimeProperty("ModSettings.displayName", "Shared epilogue")
+  @runtimeProperty("ModSettings.description", "Runs 'The Open Road' after either ending: leaving Night City, rehab, the Aldecaldo welcome and the commitment with Panam.")
+  public let epilogue: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Diagnostics")
+  @runtimeProperty("ModSettings.displayName", "Verbose log")
+  @runtimeProperty("ModSettings.description", "Also log why a line was not spoken. Useful for test sessions.")
+  public let verboseLog: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Diagnostics")
+  @runtimeProperty("ModSettings.displayName", "On-screen log")
+  @runtimeProperty("ModSettings.description", "Show every log line on screen as a notification.")
+  public let debugNotifications: Bool = false;
+
+  public final static func Get(game: GameInstance) -> ref<PHEConfig> {
+    let holder: ref<PHEConfigHolder> = GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEConfigHolder") as PHEConfigHolder;
+    if IsDefined(holder) {
+      return holder.Config();
+    }
+    return new PHEConfig();
+  }
+}
+
+public class PHEConfigHolder extends ScriptableSystem {
+  private let m_config: ref<PHEConfig>;
+
+  private func OnAttach() -> Void {
+    this.Config();
+  }
+
+  private func OnDetach() -> Void {
+    if IsDefined(this.m_config) {
+      PHEDeps.UnregisterSettings(this.m_config);
+      this.m_config = null;
+    }
+  }
+
+  public func Config() -> ref<PHEConfig> {
+    if !IsDefined(this.m_config) {
+      this.m_config = new PHEConfig();
+      PHEDeps.RegisterSettings(this.m_config);
+    }
+    return this.m_config;
+  }
+}

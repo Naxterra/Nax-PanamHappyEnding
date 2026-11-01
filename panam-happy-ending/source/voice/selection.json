@@ -1,0 +1,190 @@
+{
+  "test_line": "1796536127053611012",
+  "categories": {
+    "greeting": [
+      {
+        "string_id": "1796536127053611012",
+        "text": "Hi there, V."
+      },
+      {
+        "string_id": "1796536127070388228",
+        "text": "Heeeyo."
+      },
+      {
+        "string_id": "1796536126684512260",
+        "text": "There you are."
+      }
+    ],
+    "combat_start": [
+      {
+        "string_id": "1796536125946314752",
+        "text": "Let's get them!"
+      },
+      {
+        "string_id": "2248159129901375496",
+        "text": "Let's get 'em!"
+      },
+      {
+        "string_id": "2248159130169810952",
+        "text": "I'm on 'em! C'mon, V!"
+      },
+      {
+        "string_id": "2248159129817489416",
+        "text": "Time for the festivities."
+      },
+      {
+        "string_id": "1796536125912760324",
+        "text": "They will regret this."
+      }
+    ],
+    "combat_end": [
+      {
+        "string_id": "2248159130421469192",
+        "text": "That's all of them."
+      },
+      {
+        "string_id": "2248159130455023624",
+        "text": "Well, that's that."
+      },
+      {
+        "string_id": "1796536126583848960",
+        "text": "Guess that is all she wrote."
+      },
+      {
+        "string_id": "2248159130488578056",
+        "text": "Slick moves, V! Nice work."
+      },
+      {
+        "string_id": "2248159134078902280",
+        "text": "Mighty impressive! There, I admit it."
+      }
+    ],
+    "combat_end_hard": [
+      {
+        "string_id": "2259536137020612616",
+        "text": "What a day…"
+      },
+      {
+        "string_id": "2259521759030386688",
+        "text": "Phew… Much better."
+      }
+    ],
+    "v_hurt": [
+      {
+        "string_id": "2248159130522132488",
+        "text": "Stay with me, V!"
+      },
+      {
+        "string_id": "2248159130555686920",
+        "text": "Nasty hit you took there."
+      },
+      {
+        "string_id": "2248159130589241352",
+        "text": "V! Try not to get hurt!"
+      }
+    ],
+    "panam_hurt": [
+      {
+        "string_id": "2248159133206487048",
+        "text": "V, over here! Could use help!"
+      },
+      {
+        "string_id": "2248159133273595912",
+        "text": "Shit... Little help, V!"
+      },
+      {
+        "string_id": "2248159133323927560",
+        "text": "This is gettin' dicey!"
+      }
+    ],
+    "kill_by_v": [
+      {
+        "string_id": "2248159133793689608",
+        "text": "That's how it's done!"
+      },
+      {
+        "string_id": "2248159133995016200",
+        "text": "Tidy work, V!"
+      },
+      {
+        "string_id": "2248159134129233928",
+        "text": "Hell yeah! Quite the fireworks show!"
+      },
+      {
+        "string_id": "2248159134045347848",
+        "text": "Haha! Fuckin' right!"
+      }
+    ],
+    "stealth_start": [
+      {
+        "string_id": "2248159135756623880",
+        "text": "OK, let's keep quiet this time."
+      },
+      {
+        "string_id": "2248159135890841608",
+        "text": "Careful they don't see us."
+      },
+      {
+        "string_id": "2248159135941173248",
+        "text": "Take it slow. No unwanted attention."
+      },
+      {
+        "string_id": "2248159136427712520",
+        "text": "Keep it quiet."
+      }
+    ],
+    "stealth_blown": [
+      {
+        "string_id": "2248159136041836552",
+        "text": "Jeez, you tryin' to make new chooms?"
+      },
+      {
+        "string_id": "2248159136008282120",
+        "text": "Christ! Be careful!"
+      }
+    ],
+    "affection": [
+      {
+        "string_id": "1817194727429951488",
+        "text": "I don't know what I would do without you."
+      },
+      {
+        "string_id": "1690802419239874560",
+        "text": "I'm glad we met, too."
+      }
+    ],
+    "epilogue_leave": [
+      {
+        "text": "So leave the shithole. Come home.",
+        "string_id": "1744602417430290432"
+      }
+    ],
+    "epilogue_road": [
+      {
+        "text": "Then hit it – home stretch, full speed ahead!",
+        "string_id": "1905271714714611712"
+      }
+    ],
+    "epilogue_welcome": [
+      {
+        "text": "And V... I am glad you came.",
+        "string_id": "1896726950263795724"
+      }
+    ],
+    "commitment": [
+      {
+        "text": "Saul's right, though. I mean, let's face it, V – my life was in a million pieces, you broke it into a million more.",
+        "string_id": "1776121914174787584"
+      },
+      {
+        "text": "But sometimes it's only then that you can piece it together again.",
+        "string_id": "1776122616620044288"
+      },
+      {
+        "text": "Welcome to the family.",
+        "string_id": "1776133912803463168"
+      }
+    ]
+  },
+  "variant_test_line": "1817194727429951488"
+}

@@ -8,7 +8,8 @@ param(
 
 # Rebuilds Panam's Audioware voice bank from the installed game files:
 # 1. extracts the English voiceover maps and subtitles and serializes them to JSON,
-# 2. writes the full catalog of Panam's lines to research\voice\panam_vo_catalog.json,
+# 2. writes the full catalogs of Panam's and V's lines to research\voice\panam_vo_catalog.json
+#    and research\voice\v_vo_catalog.json,
 # 3. extracts and converts the voice files named in source\voice\selection.json,
 # 4. writes the bank, its manifest and the generated Redscript lookup table into the mod sources.
 $ErrorActionPreference = 'Stop'
@@ -22,6 +23,7 @@ $textDirectory = Join-Path $workDirectory 'text'
 $wemDirectory = Join-Path $workDirectory 'wem'
 $oggDirectory = Join-Path $workDirectory 'ogg'
 $catalog = Join-Path $workspaceRoot 'research\voice\panam_vo_catalog.json'
+$vCatalog = Join-Path $workspaceRoot 'research\voice\v_vo_catalog.json'
 $selection = Join-Path $projectDirectory 'source\voice\selection.json'
 $bankDirectory = Join-Path $projectDirectory 'source\resources\r6\audioware\PanamHappyEnding'
 $generatedRedscript = Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEVoiceBank.reds'
@@ -74,9 +76,9 @@ if ($RefreshText -or -not (Test-Path -LiteralPath $textMarker)) {
     Invoke-Checked { & $wkit convert serialize $textDirectory --verbosity Minimal } 'Could not serialize the localization files.'
 }
 
-Invoke-Checked { & python -I $catalogScript $textDirectory $catalog } 'The voice catalog could not be built.'
+Invoke-Checked { & python -I $catalogScript $textDirectory $catalog $vCatalog } 'The voice catalog could not be built.'
 
-$regex = (& python -I $bankScript files $selection $catalog)
+$regex = (& python -I $bankScript files $selection $catalog $vCatalog)
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($regex)) {
     throw 'The voice selection could not be resolved against the catalog.'
 }
@@ -92,5 +94,5 @@ foreach ($wem in $wemFiles) {
     Invoke-Checked { & $wkit export $wem.FullName --outpath $oggDirectory --gamepath $GameDirectory --verbosity Minimal } "Could not convert $($wem.Name)."
 }
 
-Invoke-Checked { & python -I $bankScript generate $selection $catalog $oggDirectory $bankDirectory $generatedRedscript } 'The voice bank could not be generated.'
+Invoke-Checked { & python -I $bankScript generate $selection $catalog $vCatalog $oggDirectory $bankDirectory $generatedRedscript } 'The voice bank could not be generated.'
 Write-Output "Voice bank ready: $bankDirectory"

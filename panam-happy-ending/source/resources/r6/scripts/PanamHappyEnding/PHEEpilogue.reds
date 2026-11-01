@@ -348,12 +348,15 @@ public class PHEEpilogue extends ScriptableSystem {
       if this.MustStayQuiet(player) || (sinceFailure >= 0.0 && sinceFailure < 30.0) {
         return;
       }
-      let speaker: ref<ScriptedPuppet> = this.PanamWithin(player, 10.0);
-      if !IsDefined(speaker) {
+      let panam: ref<ScriptedPuppet> = this.PanamWithin(player, 10.0);
+      if !IsDefined(panam) {
         this.HintTogether(game, "waiting for Panam to come back to V by the fire before her next line.");
         return;
       }
-      if voice.Say(speaker, lines[progress - 1], n"commitment") {
+      // The conversation holds a few of V's own replies; those come from V, the rest from her.
+      let line: String = lines[progress - 1];
+      let speaker: ref<GameObject> = PHEVoice.IsVLine(line) ? player : panam;
+      if voice.Say(speaker, line, n"commitment") {
         this.m_lineStarted = true;
         this.m_lineRequest = voice.CurrentRequest();
       } else {

@@ -199,12 +199,29 @@ foreach ($key in [regex]::Matches($journalText, 'LocKey#(\d+)') | ForEach-Object
     Assert-True ($onscreens.Contains("`"primaryKey`": `"$key`"")) "journal text LocKey#$key has no English text"
 }
 Assert-True ($epilogueScript.Contains('SetFactValue(n"phe_married", 1)')) 'the epilogue never sets the married state'
-Assert-True ($epilogueScript.Contains('if voice.Say(speaker, lines[progress - 1], n"commitment") {') -and $epilogueScript.Contains('voice.OutcomeOf(this.m_lineRequest)') -and $epilogueScript.Contains('this.SetFactValue(n"phe_commitment_fire", progress);') -and $epilogueScript.Contains('QuietReason(player)')) 'the fire commitment must only move on after Audioware confirmed a line and it finished, and wait for scenes, braindances and menus'
+Assert-True ($epilogueScript.Contains('if voice.Say(speaker, line, n"commitment") {') -and $epilogueScript.Contains('voice.OutcomeOf(this.m_lineRequest)') -and $epilogueScript.Contains('this.SetFactValue(n"phe_commitment_fire", progress);') -and $epilogueScript.Contains('QuietReason(player)')) 'the fire commitment must only move on after Audioware confirmed a line and it finished, and wait for scenes, braindances and menus'
 Assert-True (-not ($epilogueScript -match 'SetFactValue\(n"phe_commitment_ready",\s*1\)|CliffSeat|#q114')) 'the epilogue script still drives the dropped cliff scene'
 foreach ($category in @('epilogue_leave', 'epilogue_road', 'epilogue_welcome', 'commitment')) {
     Assert-True ($epilogueScript.Contains("n`"$category`"")) "the epilogue script never uses voice category $category"
 }
 Assert-True ((Get-QuestNode $arrival 8).type.Data.factName -eq 'phe_tower_reunion_arrived') 'arrival phase does not set the arrival fact'
+
+# Partner layer: the evenings quest and her texts exist in the journal, and the scripts use every
+# one of them and every partner voice category. Her texts are sent in one ordered thread.
+$partnerScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEPartner.reds') -Raw
+$companionScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHECompanion.reds') -Raw
+$partnerIds = @($epilogueSpec.partner_quest.id, $epilogueSpec.partner_quest.phase, $epilogueSpec.partner_conversation.id) + @($epilogueSpec.partner_quest.objectives.id) + @($epilogueSpec.partner_quest.objectives.mappin) + @($epilogueSpec.partner_conversation.messages.id)
+foreach ($id in $partnerIds) {
+    Assert-True ($journalText.Contains("`"id`": `"$id`"")) "the journal has no partner entry $id"
+    Assert-True ($partnerScript.Contains($id)) "the partner script never uses journal entry $id"
+}
+$textOrder = @([regex]::Matches($partnerScript, 'ArrayPush\(ids, "([^"]+)"\)') | ForEach-Object { $_.Groups[1].Value })
+Assert-True (($textOrder -join ',') -eq (@($epilogueSpec.partner_conversation.messages.id) -join ',')) 'the partner script must send her texts in the order of the conversation'
+Assert-True ($partnerScript.Contains('GetFact(n"sq027_panam_lover")') -and -not ($partnerScript -match 'SetFact\(n"sq027_panam_lover"')) 'the partner layer must start from the base game romance fact and never write it'
+foreach ($category in @('reunion', 'worried', 'drive_together', 'morning', 'night', 'quiet_moment', 'married', 'after_fight')) {
+    Assert-True ($companionScript.Contains("n`"$category`"")) "the companion never uses partner voice category $category"
+}
+Assert-True ($partnerScript.Contains('n"evening_invite"')) 'the partner script never uses the evening voice category'
 
 $reunion = Get-Content -LiteralPath (Get-OnlyFile 'tower_reunion_quest.questphase.json') -Raw | ConvertFrom-Json -Depth 100
 Assert-True ((Get-QuestNode $reunion 1).condition.Data.type.Data.factName -eq 'phe_panam_reconciled') 'reunion quest reconciliation gate changed'
@@ -259,7 +276,7 @@ foreach ($file in Get-ChildItem -LiteralPath $scriptDirectory -File -Filter '*.r
     $scripts[$file.Name] = Get-Content -LiteralPath $file.FullName -Raw
     Assert-True ($scripts[$file.Name] -match '(?m)^module PanamHappyEnding\s*$') "$($file.Name) is not in the single PanamHappyEnding module"
 }
-foreach ($name in @('PHELog.reds', 'PHEConfig.reds', 'PHEDeps.reds', 'PHEVoice.reds', 'PHECompanion.reds', 'PHEVoiceBank.reds', 'PHETowerArrival.reds', 'PHEEpilogue.reds')) {
+foreach ($name in @('PHELog.reds', 'PHEConfig.reds', 'PHEDeps.reds', 'PHEVoice.reds', 'PHECompanion.reds', 'PHEVoiceBank.reds', 'PHETowerArrival.reds', 'PHEEpilogue.reds', 'PHEPartner.reds')) {
     Assert-True $scripts.ContainsKey($name) "script $name is missing"
 }
 $allScripts = ($scripts.Values -join "`n")
@@ -282,7 +299,7 @@ Assert-True (-not ($companion -match 'RandF\(\)')) 'the companion uses random ch
 
 # Every feature switch exists in the one config.
 $config = $scripts['PHEConfig.reds']
-foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'verboseLog', 'debugNotifications')) {
+foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'verboseLog', 'debugNotifications')) {
     Assert-True ($config -match "public let $switch\s*:\s*Bool") "config switch $switch is missing"
 }
 

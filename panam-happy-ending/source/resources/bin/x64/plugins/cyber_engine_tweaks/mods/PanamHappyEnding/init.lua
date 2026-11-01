@@ -140,6 +140,39 @@ function PHE.Here()
   say(string.format("[PHE][position] V is at %.2f, %.2f, %.2f", position.x, position.y, position.z))
 end
 
+-- Partner test helpers --------------------------------------------------------
+
+local function partner()
+  local system = system("PanamHappyEnding.PHEPartner")
+  if system == nil then
+    say("[PHE][cet] the partner system is not running yet; load a save first")
+  end
+  return system
+end
+
+function PHE.PartnerStatus()
+  local system = partner()
+  if system ~= nil then
+    say("[PHE][partner] " .. system:Status())
+  end
+end
+
+-- Sends her next text now (moves the clock to noon if it is night).
+function PHE.PartnerNextText()
+  local system = partner()
+  if system ~= nil then
+    system:DebugNextText()
+  end
+end
+
+-- Opens an evening invitation for tonight and moves the clock to 20:00.
+function PHE.PartnerInvite()
+  local system = partner()
+  if system ~= nil then
+    system:DebugInvite()
+  end
+end
+
 -- Lists every Panam within 120 m of V with her position.
 function PHE.FindPanam()
   local system = epilogue()

@@ -70,6 +70,14 @@ public class PHEVoice extends ScriptableSystem {
     return IsDefined(player) && Equals(player.GetResolvedGenderName(), n"Male");
   }
 
+  // True for V's own replies in the bank. They are spoken from V's position, Panam's from hers.
+  public static func IsVLine(stringId: String) -> Bool {
+    let ids: array<String> = PHEVoiceBank.Ids();
+    let byV: array<Bool> = PHEVoiceBank.SpokenByV();
+    let index: Int32 = ArrayFindFirst(ids, stringId);
+    return index >= 0 && byV[index];
+  }
+
   // Returns false without side effects when the line cannot be started.
   public func Say(speaker: ref<GameObject>, stringId: String, category: CName) -> Bool {
     let reason: String = NameToString(category);

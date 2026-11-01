@@ -23,5 +23,43 @@
       { "id": "phe_road_msg_07", "text": "When the others turn in, stay by the fire with me. Just you and me. I want you there." },
       { "id": "phe_road_msg_08", "text": "Still thinking about last night by the fire? Me too. Welcome home, V." }
     ]
+  },
+  "partner_quest": {
+    "id": "phe_evenings",
+    "title": "Evenings with Panam",
+    "phase": "together",
+    "objectives": [
+      { "id": "evening_at_camp", "text": "Spend the evening with Panam at the Aldecaldo camp", "mappin": "phe_evening_marker" }
+    ]
+  },
+  "partner_conversation": {
+    "id": "phe_partner_texts",
+    "title": "Panam",
+    "messages": [
+      { "id": "phe_partner_msg_01", "text": "Can't sleep. The camp's too quiet without you. Don't tell anyone I said that." },
+      { "id": "phe_partner_msg_02", "text": "Mitch says you looked tired last time he saw you. Eat something. That's an order." },
+      { "id": "phe_partner_invite_03", "text": "Fire's going tonight and Saul broke out the good stuff. Come by the camp? I saved you a seat." },
+      { "id": "phe_partner_msg_04", "text": "Saw a sunset out past the dunes today. Thought about you the whole time. Gross, right?" },
+      { "id": "phe_partner_msg_05", "text": "If you're doing something stupid right now, at least make it the fun kind of stupid." },
+      { "id": "phe_partner_msg_06", "text": "Fixed the Thorton's carburetor all by myself. You owe me a drive." },
+      { "id": "phe_partner_invite_07", "text": "Quiet night at the camp. Just me, the stars and too much coffee. Come keep me company." },
+      { "id": "phe_partner_msg_08", "text": "Saw the news feeds. Tell me none of those bodies are yours." },
+      { "id": "phe_partner_msg_09", "text": "I know you hate it when I worry. Too bad. I'm worrying." },
+      { "id": "phe_partner_msg_10", "text": "The kids at camp asked when you're coming back. I told them soon. Don't make me a liar." },
+      { "id": "phe_partner_invite_11", "text": "I cooked tonight. Actually cooked. Come eat before Cassidy steals all of it." },
+      { "id": "phe_partner_msg_12", "text": "Just checking you're still breathing. Text back, choom." },
+      { "id": "phe_partner_msg_13", "text": "Found my old jacket from when I was a kid. Still fits. Don't laugh." },
+      { "id": "phe_partner_msg_14", "text": "Sandstorm's rolling in. Glad you're in the city for once. Never thought I'd say that." },
+      { "id": "phe_partner_invite_15", "text": "Nothing to fix and nobody to shoot. Feels weird. Come sit with me tonight?" },
+      { "id": "phe_partner_msg_16", "text": "You know what I like about you? You always come back." },
+      { "id": "phe_partner_msg_17", "text": "Carol swears she saw you on a billboard. Tell me you didn't sign up for an ad." },
+      { "id": "phe_partner_msg_18", "text": "Heard a song on the radio that reminded me of you. Not telling you which one." },
+      { "id": "phe_partner_invite_19", "text": "Clear skies tonight. Perfect for doing absolutely nothing together. Come home?" },
+      { "id": "phe_partner_msg_20", "text": "Whatever you're carrying today, you don't have to carry it alone." },
+      { "id": "phe_partner_msg_21", "text": "Mitch is teaching the new kids to drive. I'm hiding. Rescue me." },
+      { "id": "phe_partner_msg_22", "text": "Just wanted to say it. I love you, V. Now go do your thing." },
+      { "id": "phe_partner_invite_23", "text": "Fire's warm, the beer's cold and my bed's too big without you. Come home tonight." },
+      { "id": "phe_partner_msg_24", "text": "Still here. Still yours. Always." }
+    ]
   }
 }

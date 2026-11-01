@@ -3,8 +3,10 @@
 Usage: build-epilogue-journal.py <journal.json> <localization.json> <epilogue.json> <journal out> <localization out>
 
 The epilogue quest ("The Open Road") goes into the folder quests/main_quest/prologue next to the Tower
-reunion, and Panam's epilogue texts become a new phone conversation under contacts/panam. The script
-only adds entries. PHEEpilogue.reds activates them one by one through the journal manager.
+reunion, and Panam's epilogue texts become a new phone conversation under contacts/panam. The optional
+partner_quest and partner_conversation blocks (evenings with Panam and her texts when V is away) are
+added the same way, each with its own range of localization keys. The script only adds entries.
+PHEEpilogue.reds and PHEPartner.reds activate them one by one through the journal manager.
 """
 
 import copy
@@ -12,8 +14,12 @@ import json
 import sys
 from pathlib import Path
 
-QUEST_KEY_BASE = 4881732004000
-TEXT_KEY_BASE = 4881732005000
+KEY_BASES = {
+    "quest": 4881732004000,
+    "conversation": 4881732005000,
+    "partner_quest": 4881732006000,
+    "partner_conversation": 4881732007000,
+}
 QUEST_FOLDER = "quests/main_quest/prologue"
 CONTACT_FOLDER = "contacts/panam"
 
@@ -65,80 +71,92 @@ def main():
         raise SystemExit("The journal template has no map pin to copy.")
 
     texts = []
+    summary = []
 
-    quest = epilogue["quest"]
-    if quest["id"] in existing_ids:
-        raise SystemExit(f"Journal entry {quest['id']} already exists.")
-    texts.append((QUEST_KEY_BASE, quest["id"] + "_title", quest["title"]))
-    objectives = []
-    for index, objective in enumerate(quest["objectives"], start=1):
-        key = QUEST_KEY_BASE + index
-        texts.append((key, objective["id"], objective["text"]))
-        pins = []
-        if objective.get("mappin"):
-            pin = copy.deepcopy(template_pin)
-            pin["id"] = objective["mappin"]
-            pin["mappinData"]["debugCaption"] = f"LocKey#{key}"
-            pin["mappinData"]["localizedCaption"] = loc(key)
-            if objective.get("markerRef"):
-                pin["reference"]["reference"]["$value"] = objective["markerRef"]
-            pins.append(handle(pin))
-        objectives.append(handle({
-            "$type": "gameJournalQuestObjective",
-            "counter": 0,
-            "description": loc(key),
-            "districtID": "",
-            "entries": pins,
-            "id": objective["id"],
-            "itemID": {"$type": "TweakDBID", "$storage": "uint64", "$value": "0"},
+    def add_quest(quest, key_base):
+        if quest["id"] in existing_ids:
+            raise SystemExit(f"Journal entry {quest['id']} already exists.")
+        texts.append((key_base, quest["id"] + "_title", quest["title"]))
+        objectives = []
+        for index, objective in enumerate(quest["objectives"], start=1):
+            key = key_base + index
+            texts.append((key, objective["id"], objective["text"]))
+            pins = []
+            if objective.get("mappin"):
+                pin = copy.deepcopy(template_pin)
+                pin["id"] = objective["mappin"]
+                pin["mappinData"]["debugCaption"] = f"LocKey#{key}"
+                pin["mappinData"]["localizedCaption"] = loc(key)
+                if objective.get("markerRef"):
+                    pin["reference"]["reference"]["$value"] = objective["markerRef"]
+                pins.append(handle(pin))
+            objectives.append(handle({
+                "$type": "gameJournalQuestObjective",
+                "counter": 0,
+                "description": loc(key),
+                "districtID": "",
+                "entries": pins,
+                "id": objective["id"],
+                "itemID": {"$type": "TweakDBID", "$storage": "uint64", "$value": "0"},
+                "journalEntryOverrideDataList": [],
+                "locationPrefabRef": no_ref(),
+                "optional": 0,
+            }))
+        phase = handle({
+            "$type": "gameJournalQuestPhase",
+            "entries": objectives,
+            "id": quest["phase"],
             "journalEntryOverrideDataList": [],
             "locationPrefabRef": no_ref(),
-            "optional": 0,
-        }))
-    phase = handle({
-        "$type": "gameJournalQuestPhase",
-        "entries": objectives,
-        "id": quest["phase"],
-        "journalEntryOverrideDataList": [],
-        "locationPrefabRef": no_ref(),
-    })
-    folders[QUEST_FOLDER]["entries"].append(handle({
-        "$type": "gameJournalQuest",
-        "districtID": "Districts.Badlands",
-        "entries": [phase],
-        "id": quest["id"],
-        "journalEntryOverrideDataList": [],
-        "recommendedLevelID": {"$type": "TweakDBID", "$storage": "string", "$value": "DeviceContentAssignment.q003"},
-        "title": loc(QUEST_KEY_BASE),
-        "type": "MinorQuest",
-    }))
-
-    conversation = epilogue["conversation"]
-    if conversation["id"] in existing_ids:
-        raise SystemExit(f"Journal entry {conversation['id']} already exists.")
-    texts.append((TEXT_KEY_BASE, conversation["id"] + "_title", conversation["title"]))
-    messages = []
-    for index, message in enumerate(conversation["messages"], start=1):
-        key = TEXT_KEY_BASE + index
-        texts.append((key, message["id"], message["text"]))
-        messages.append(handle({
-            "$type": "gameJournalPhoneMessage",
-            "attachment": None,
-            "delay": 0,
-            "id": message["id"],
-            "imageId": {"$type": "TweakDBID", "$storage": "uint64", "$value": "0"},
-            "isQuestImportant": 0,
+        })
+        folders[QUEST_FOLDER]["entries"].append(handle({
+            "$type": "gameJournalQuest",
+            "districtID": "Districts.Badlands",
+            "entries": [phase],
+            "id": quest["id"],
             "journalEntryOverrideDataList": [],
-            "sender": "NPC",
-            "text": loc(key),
+            "recommendedLevelID": {"$type": "TweakDBID", "$storage": "string", "$value": "DeviceContentAssignment.q003"},
+            "title": loc(key_base),
+            "type": "MinorQuest",
         }))
-    folders[CONTACT_FOLDER]["entries"].append(handle({
-        "$type": "gameJournalPhoneConversation",
-        "entries": messages,
-        "id": conversation["id"],
-        "journalEntryOverrideDataList": [],
-        "title": loc(TEXT_KEY_BASE),
-    }))
+        summary.append(f"quest {quest['id']} with {len(objectives)} objectives")
+
+    def add_conversation(conversation, key_base):
+        if conversation["id"] in existing_ids:
+            raise SystemExit(f"Journal entry {conversation['id']} already exists.")
+        texts.append((key_base, conversation["id"] + "_title", conversation["title"]))
+        messages = []
+        for index, message in enumerate(conversation["messages"], start=1):
+            key = key_base + index
+            texts.append((key, message["id"], message["text"]))
+            messages.append(handle({
+                "$type": "gameJournalPhoneMessage",
+                "attachment": None,
+                "delay": 0,
+                "id": message["id"],
+                "imageId": {"$type": "TweakDBID", "$storage": "uint64", "$value": "0"},
+                "isQuestImportant": 0,
+                "journalEntryOverrideDataList": [],
+                "sender": "NPC",
+                "text": loc(key),
+            }))
+        folders[CONTACT_FOLDER]["entries"].append(handle({
+            "$type": "gameJournalPhoneConversation",
+            "entries": messages,
+            "id": conversation["id"],
+            "journalEntryOverrideDataList": [],
+            "title": loc(key_base),
+        }))
+        summary.append(f"{len(messages)} texts in {conversation['id']}")
+
+    # Each block has its own range of localization keys, so adding one never shifts another.
+    for name, key_base in KEY_BASES.items():
+        if name not in epilogue:
+            continue
+        if name.endswith("quest"):
+            add_quest(epilogue[name], key_base)
+        else:
+            add_conversation(epilogue[name], key_base)
 
     entries = localization["Data"]["RootChunk"]["root"]["Data"]["entries"]
     used = {entry["primaryKey"] for entry in entries}
@@ -158,8 +176,7 @@ def main():
     for path, data in ((journal_out, journal), (localization_out, localization)):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Epilogue merged: quest {quest['id']} with {len(objectives)} objectives, "
-          f"{len(messages)} texts in {conversation['id']}.")
+    print("Journal merged: " + ", ".join(summary) + ".")
     return 0
 
 

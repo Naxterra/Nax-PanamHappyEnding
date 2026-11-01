@@ -66,6 +66,24 @@ public class PHEConfig {
   public let rejoinAfterCommitment: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Partner talk")
+  @runtimeProperty("ModSettings.description", "Once you are together (from the night in the Basilisk on), she talks with you on the road, in the morning and at night, after fights, when she worries about you, when you meet again and in quiet moments.")
+  public let partnerTalk: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Texts when apart")
+  @runtimeProperty("ModSettings.description", "While she has not been with you for a while, she texts you, at most once a game day.")
+  public let partnerTexts: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Evenings together")
+  @runtimeProperty("ModSettings.description", "Some of her texts invite you to the Aldecaldo camp for the evening. Find her there and spend a moment with her.")
+  public let partnerEvenings: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")
   @runtimeProperty("ModSettings.displayName", "Verbose log")
   @runtimeProperty("ModSettings.description", "Also log why a line was not spoken. Useful for test sessions.")

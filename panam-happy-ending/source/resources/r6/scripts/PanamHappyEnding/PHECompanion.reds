@@ -7,6 +7,10 @@ module PanamHappyEnding
 //   save, a braindance or a scene cannot leave the system holding a dead reference.
 // - Lines are tied to an event (greeting, fight start and end, injury, kill, stealth). There
 //   are no random timers; each event has a cooldown so she does not repeat herself.
+// - Once V and Panam are together (PHEPartner.IsPartner), she also talks as V's partner, again
+//   tied to a situation: a reunion after a long time apart, the road while V drives, the first
+//   time together in the morning and at night, after a fight, worry while V is hurt, and a quiet
+//   stretch of five minutes without any line. Married, every other quiet moment is a married line.
 // - Every decision is logged. Whether a line actually played is decided by PHEVoice, which
 //   reports the outcome back. Cooldowns and the pending greeting are only used up by a
 //   confirmed line. A failed line may be retried after 10 seconds.
@@ -44,6 +48,17 @@ public class PHECompanion extends ScriptableSystem {
   private let m_restartCount: Int32;
   private let m_greetFailures: Int32;
   private let m_blockedReason: String;
+
+  private let m_lastLineAt: Float;
+  private let m_withVSince: Float;
+  private let m_awayLong: Bool;
+  private let m_driving: Bool;
+  private let m_drivingSince: Float;
+  private let m_morningDay: Int32;
+  private let m_nightDay: Int32;
+  private let m_marriedTurn: Bool;
+  private let m_afterFightTurn: Bool;
+  private let m_lowHealthSince: Float;
 
   private let m_cooldownKeys: array<CName>;
   private let m_cooldownUntil: array<Float>;
@@ -274,15 +289,17 @@ public class PHECompanion extends ScriptableSystem {
   public func OnLineOutcome(category: CName, confirmed: Bool) -> Void {
     let cooldown: Float = Equals(category, this.m_inFlight) ? this.m_inFlightCooldown : 30.0;
     this.m_inFlight = n"";
+    let greeting: Bool = Equals(category, n"greeting") || Equals(category, n"reunion");
     if confirmed {
       this.SetCooldown(category, cooldown);
-      if Equals(category, n"greeting") {
+      this.m_lastLineAt = this.Now();
+      if greeting {
         this.m_greetPending = false;
       }
     } else {
       this.SetCooldown(category, 10.0);
       // A greeting is tried at most twice per arrival, so a broken entry cannot repeat forever.
-      if Equals(category, n"greeting") {
+      if greeting {
         this.m_greetFailures += 1;
         if this.m_greetFailures >= 2 {
           this.m_greetPending = false;
@@ -337,7 +354,10 @@ public class PHECompanion extends ScriptableSystem {
     }
 
     if withV && !this.m_withV {
-      // She counts as newly arrived after at least a minute apart (or after a load).
+      // She counts as newly arrived after at least a minute apart (or after a load). After half
+      // an hour apart, a partner greets V with a reunion line instead.
+      this.m_withVSince = this.Now();
+      this.m_awayLong = this.m_awaySince > 0.0 && this.Now() - this.m_awaySince > 1800.0;
       if this.Now() - this.m_awaySince > 60.0 || this.m_tickCount < 30 {
         this.m_greetPending = true;
         this.m_greetFailures = 0;
@@ -347,6 +367,10 @@ public class PHECompanion extends ScriptableSystem {
       this.m_awaySince = this.Now();
     }
     this.m_withV = withV;
+    let partner: ref<PHEPartner> = PHEPartner.Get(game);
+    if IsDefined(partner) {
+      partner.Tick(player, withV);
+    }
     if !withV {
       // Forget the fight state while she is away, so she never comments on a fight she missed.
       this.m_greetPending = false;
@@ -375,8 +399,76 @@ public class PHECompanion extends ScriptableSystem {
     }
 
     // The pending greeting is cleared in OnLineOutcome only when Audioware confirmed it.
-    if this.m_greetPending && distance <= 12.0 {
-      this.TrySpeak(n"greeting", config.greeting, 600.0, panam, player);
+    let together: Bool = config.partnerTalk && PHEPartner.IsPartner(game);
+    if this.m_greetPending {
+      if distance <= 12.0 {
+        let greeting: CName = together && this.m_awayLong ? n"reunion" : n"greeting";
+        this.TrySpeak(greeting, config.greeting, 600.0, panam, player);
+      }
+      return;
+    }
+    if together {
+      this.TickPartnerTalk(panam, player);
+    }
+  }
+
+  // Her partner lines out of combat. Each one belongs to a situation, and at most one is tried
+  // per tick. A quiet stretch only counts after two minutes together and five minutes without
+  // any line, so she never talks over herself or rambles.
+  private func TickPartnerTalk(panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let now: Float = this.Now();
+    let gameTime: GameTime = GameInstance.GetTimeSystem(game).GetGameTime();
+    let hour: Int32 = GameTime.Hours(gameTime);
+    let day: Int32 = GameTime.Days(gameTime);
+
+    if this.HealthPercent(player) < 50.0 {
+      if this.m_lowHealthSince <= 0.0 {
+        this.m_lowHealthSince = now;
+      }
+      if now - this.m_lowHealthSince > 10.0 {
+        this.TrySpeak(n"worried", true, 300.0, panam, player);
+        return;
+      }
+    } else {
+      this.m_lowHealthSince = 0.0;
+    }
+
+    let driving: Bool = VehicleComponent.IsMountedToVehicle(game, player);
+    if driving && !this.m_driving {
+      this.m_drivingSince = now;
+    }
+    this.m_driving = driving;
+    if driving {
+      if now - this.m_drivingSince > 30.0 && now - this.m_lastLineAt > 240.0 {
+        this.TrySpeak(n"drive_together", true, 360.0, panam, player);
+      }
+      return;
+    }
+
+    if now - this.m_withVSince < 20.0 || now - this.m_lastLineAt < 20.0 {
+      return;
+    }
+    if hour >= 6 && hour < 10 && this.m_morningDay != day + 1 {
+      if this.TrySpeak(n"morning", true, 60.0, panam, player) {
+        this.m_morningDay = day + 1;
+      }
+      return;
+    }
+    // The night runs from 22:00 to 03:00 and belongs to the day it started on.
+    let nightOf: Int32 = hour < 3 ? day : day + 1;
+    if (hour >= 22 || hour < 3) && this.m_nightDay != nightOf {
+      if this.TrySpeak(n"night", true, 60.0, panam, player) {
+        this.m_nightDay = nightOf;
+      }
+      return;
+    }
+
+    if now - this.m_withVSince > 120.0 && now - this.m_lastLineAt > 300.0 {
+      let married: Bool = PHEPartner.IsMarried(game) && this.m_marriedTurn;
+      if this.TrySpeak(married ? n"married" : n"quiet_moment", true, 240.0, panam, player) {
+        this.m_marriedTurn = !this.m_marriedTurn;
+      }
     }
   }
 
@@ -402,9 +494,16 @@ public class PHECompanion extends ScriptableSystem {
     } else if current == stealth && !this.m_fightActive {
       this.TrySpeak(n"stealth_start", config.stealthCallouts, 180.0, panam, player);
     } else if current == outOfCombat && this.m_fightActive {
-      // Only a real end of the fight. Losing sight of the enemies (stealth) is not the end.
+      // Only a real end of the fight. Losing sight of the enemies (stealth) is not the end. As
+      // partners, every other fight ends with one of her partner lines instead.
+      let together: Bool = config.partnerTalk && PHEPartner.IsPartner(this.GetGameInstance());
+      if together {
+        this.m_afterFightTurn = !this.m_afterFightTurn;
+      }
       if this.m_hardFight {
         this.TrySpeak(n"combat_end_hard", config.combatCallouts, 30.0, panam, player);
+      } else if together && this.m_afterFightTurn {
+        this.TrySpeak(n"after_fight", config.combatCallouts, 30.0, panam, player);
       } else {
         this.TrySpeak(n"combat_end", config.combatCallouts, 30.0, panam, player);
       }

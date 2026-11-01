@@ -35,22 +35,32 @@ def stem(depot_path: str) -> str:
     return file_name(depot_path).rsplit(".", 1)[0]
 
 
-def selected_lines(selection: dict, catalog: list) -> list:
+def index_catalog(catalog: list, speaker: str) -> dict:
     by_id = {}
     for line in catalog:
         if "\\vo\\" in line["file_f"]:
-            by_id.setdefault(line["string_id"], line)
+            by_id.setdefault(line["string_id"], dict(line, speaker=speaker))
+    return by_id
+
+
+def selected_lines(selection: dict, catalog: list, v_catalog: list) -> list:
+    # Lines are Panam's unless the selection marks them "speaker": "v". V's replies come from the
+    # separate V catalog and are spoken from V's own position.
+    catalogs = {"panam": index_catalog(catalog, "panam"), "v": index_catalog(v_catalog, "v")}
     lines = []
     seen = set()
     for category, entries in selection["categories"].items():
         for entry in entries:
             string_id = entry["string_id"]
-            if string_id not in by_id:
-                raise SystemExit(f"Selected line {string_id} ({entry['text']}) is not in the catalog.")
+            speaker = entry.get("speaker", "panam")
+            if speaker not in catalogs:
+                raise SystemExit(f"Selected line {string_id} has the unknown speaker {speaker}.")
+            if string_id not in catalogs[speaker]:
+                raise SystemExit(f"Selected line {string_id} ({entry['text']}) is not in the {speaker} catalog.")
             if string_id in seen:
                 continue
             seen.add(string_id)
-            lines.append(by_id[string_id])
+            lines.append(catalogs[speaker][string_id])
     return lines
 
 
@@ -61,7 +71,7 @@ def redscript_string(text: str) -> str:
 
 
 def command_files(args) -> int:
-    lines = selected_lines(load(args.selection), load(args.catalog))
+    lines = selected_lines(load(args.selection), load(args.catalog), load(args.v_catalog))
     stems = set()
     for line in lines:
         stems.add(stem(line["file_f"]))
@@ -73,7 +83,7 @@ def command_files(args) -> int:
 
 def command_generate(args) -> int:
     selection = load(args.selection)
-    lines = selected_lines(selection, load(args.catalog))
+    lines = selected_lines(selection, load(args.catalog), load(args.v_catalog))
 
     # Resolve every audio file before anything is written, so a failed run leaves the bank as it was.
     sources = {}
@@ -99,7 +109,7 @@ def command_generate(args) -> int:
     staging.mkdir(parents=True)
 
     manifest = ["version: 1.0.0", "voices:"]
-    ids, texts_f, texts_m, has_male = [], [], [], []
+    ids, texts_f, texts_m, has_male, by_v = [], [], [], [], []
     for line in sorted(lines, key=lambda item: item["string_id"]):
         entry = ENTRY_PREFIX + line["string_id"]
         variants = [entry]
@@ -115,6 +125,7 @@ def command_generate(args) -> int:
         texts_f.append(text_f)
         texts_m.append(text_m)
         has_male.append(line["file_differs_by_v_gender"])
+        by_v.append(line["speaker"] == "v")
 
     (staging / "PanamHappyEnding.yaml").write_text("\n".join(manifest) + "\n", encoding="utf-8")
     if previous.exists():
@@ -159,6 +170,7 @@ def command_generate(args) -> int:
     reds += array_func("TextsFemaleV", "String", [redscript_string(t) for t in texts_f])
     reds += array_func("TextsMaleV", "String", [redscript_string(t) for t in texts_m])
     reds += array_func("HasMaleVRecording", "Bool", ["true" if h else "false" for h in has_male])
+    reds += array_func("SpokenByV", "Bool", ["true" if v else "false" for v in by_v])
     reds += ["  public static func Category(name: CName) -> array<String> {", "    let values: array<String>;"]
     for category, entries in selection["categories"].items():
         reds.append(f"    if Equals(name, n\"{category}\") {{")
@@ -180,9 +192,11 @@ def main() -> int:
     files = sub.add_parser("files")
     files.add_argument("selection", type=Path)
     files.add_argument("catalog", type=Path)
+    files.add_argument("v_catalog", type=Path)
     generate = sub.add_parser("generate")
     generate.add_argument("selection", type=Path)
     generate.add_argument("catalog", type=Path)
+    generate.add_argument("v_catalog", type=Path)
     generate.add_argument("ogg_dir", type=Path)
     generate.add_argument("bank_dir", type=Path)
     generate.add_argument("reds_out", type=Path)

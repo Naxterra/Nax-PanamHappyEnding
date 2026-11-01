@@ -26,6 +26,7 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_lastStage: Int32;
   private let m_cliffChecked: Bool;
   private let m_lineStarted: Bool;
+  private let m_lineRequest: Int32;
   private let m_lastSayFailure: Float;
 
   public final static func Get(game: GameInstance) -> ref<PHEEpilogue> {
@@ -177,12 +178,16 @@ public class PHEEpilogue extends ScriptableSystem {
       this.StartObjective("meet_panam_quiet", "phe_quiet_marker");
       this.SetFactValue(n"phe_commitment_fire", 0);
       this.m_lastHint = 0.0;
+      this.m_lineStarted = false;
+      this.m_lastSayFailure = 0.0;
     }
   }
 
   // Every loaded save is checked once for leftovers of the dropped cliff build.
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_cliffChecked = false;
+    this.m_lineStarted = false;
+    this.m_lastSayFailure = 0.0;
   }
 
   // A save made with the dropped cliff build can still hold its facts (phe_commitment_ready or
@@ -209,7 +214,9 @@ public class PHEEpilogue extends ScriptableSystem {
       StatusEffectHelper.RemoveStatusEffect(player, t"BaseStatusEffect.BreathingLow");
       GameObjectEffectHelper.StopEffectEvent(player, n"eyes_closing_slow");
     }
-    PHELog.Warn(this.GetGameInstance(), "epilogue", "cleaned up the state of the dropped cliff scene from a save made with an earlier build.");
+    PHELog.Warn(this.GetGameInstance(), "epilogue", oldFacts
+      ? "cleaned up the state of the dropped cliff scene from a save made with an earlier build."
+      : "released a scene lock that was still set during the epilogue, where no mod scene runs.");
   }
 
   private func Finish() -> Void {
@@ -305,9 +312,9 @@ public class PHEEpilogue extends ScriptableSystem {
   }
 
   // Stage 4: V and Panam by the fire. phe_commitment_fire is 0 before the moment and 1 + the index
-  // of her next line once it started. It only moves on after a line was accepted by the voice
-  // system and has finished, so a reload during a line plays that line again instead of losing
-  // it, and a line the voice system refuses is retried every 30 s instead of being skipped. If she
+  // of her next line once it started. It only moves on after Audioware confirmed a line and the
+  // line has finished, so a reload during a line plays that line again instead of losing it, and
+  // a line that is refused or never plays is retried every 30 s instead of being skipped. If she
   // steps away or leaves the squad between lines, the moment waits for her and never finishes
   // without her lines; only the manual fallback does that.
   private func TickCommitment(player: ref<PlayerPuppet>, distance: Float) -> Void {
@@ -319,16 +326,26 @@ public class PHEEpilogue extends ScriptableSystem {
         return;
       }
       if this.m_lineStarted {
+        let outcome: Int32 = voice.OutcomeOf(this.m_lineRequest);
+        if outcome == 0 {
+          return; // Audioware has not answered yet.
+        }
         this.m_lineStarted = false;
-        progress += 1;
-        this.SetFactValue(n"phe_commitment_fire", progress);
+        if outcome > 0 {
+          progress += 1;
+          this.SetFactValue(n"phe_commitment_fire", progress);
+        } else {
+          this.m_lastSayFailure = this.Now();
+          PHELog.Warn(game, "epilogue", "Audioware did not play commitment line " + IntToString(progress) + ". It is retried in 30 s; the moment does not move on without it.");
+        }
       }
       let lines: array<String> = PHEVoiceBank.Category(n"commitment");
       if progress - 1 >= ArraySize(lines) {
         this.Finish();
         return;
       }
-      if this.MustStayQuiet(player) || this.Now() - this.m_lastSayFailure < 30.0 {
+      let sinceFailure: Float = this.Now() - this.m_lastSayFailure;
+      if this.MustStayQuiet(player) || (sinceFailure >= 0.0 && sinceFailure < 30.0) {
         return;
       }
       let speaker: ref<ScriptedPuppet> = this.PanamWithin(player, 10.0);
@@ -338,6 +355,7 @@ public class PHEEpilogue extends ScriptableSystem {
       }
       if voice.Say(speaker, lines[progress - 1], n"commitment") {
         this.m_lineStarted = true;
+        this.m_lineRequest = voice.CurrentRequest();
       } else {
         this.m_lastSayFailure = this.Now();
         PHELog.Warn(game, "epilogue", "the voice system refused commitment line " + IntToString(progress) + ". It is retried in 30 s; the moment does not move on without it.");

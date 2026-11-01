@@ -32,6 +32,8 @@ public class PHESubtitleHideCallback extends DelayCallback {
 
 public class PHEVoice extends ScriptableSystem {
   private let m_request: Int32;
+  private let m_outcomeRequest: Int32;
+  private let m_outcomeValue: Int32;
   private let m_handle: ref<Event>;
   private let m_entry: String;
   private let m_text: String;
@@ -183,7 +185,23 @@ public class PHEVoice extends ScriptableSystem {
     this.ReportOutcome(false);
   }
 
+  // The request number of the line Say started last.
+  public func CurrentRequest() -> Int32 {
+    return this.m_request;
+  }
+
+  // 1 when Audioware confirmed the given request, -1 when it failed or was replaced, 0 while its
+  // result is still pending.
+  public func OutcomeOf(request: Int32) -> Int32 {
+    if request == this.m_outcomeRequest {
+      return this.m_outcomeValue;
+    }
+    return request == this.m_request ? 0 : -1;
+  }
+
   private func ReportOutcome(confirmed: Bool) -> Void {
+    this.m_outcomeRequest = this.m_request;
+    this.m_outcomeValue = confirmed ? 1 : -1;
     let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
     if IsDefined(companion) {
       companion.OnLineOutcome(this.m_category, confirmed);

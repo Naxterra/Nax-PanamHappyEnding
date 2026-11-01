@@ -75,6 +75,18 @@ Journal entries and texts are defined in `source\epilogue\epilogue.json` and mer
 
 The switches `towerArrival`, `epilogue` and `rejoinAfterCommitment` turn the Tower arrival check, the whole epilogue and the companion return off separately.
 
+## Partner layer
+
+From the night in the Basilisk on (`sq027_panam_lover`, only ever read) or once married (`phe_married`), Panam is V's partner. `PHEPartner.IsPartner` decides this for all partner features.
+
+Field talk lives in `PHECompanion.reds` and only runs while the Night City Allies companion Panam is within 25 m of V and out of combat. Every line belongs to a situation: a reunion line instead of the greeting after more than 30 minutes apart, a road line after 30 seconds of driving and at most every four minutes, a morning line the first time together between 06:00 and 10:00 and a night line between 22:00 and 03:00 once per game day, an after-fight line at the end of every other fight, a worried line after 10 seconds below half health outside a fight, and a quiet line after two minutes together and five minutes without any line. Married, every other quiet line is a married line. No line depends on a random chance.
+
+`PHEPartner.reds` covers time apart and evenings. While she has not been with V for 20 minutes, she sends the next text of the thread `phe_partner_texts`, at most once per game day between 09:00 and 22:00 (`phe_partner_text_index`, `phe_partner_text_day`). Texts whose id contains `invite` open an invitation for that evening (`phe_evening_invite_day`) and activate the objective of the quest "Evenings with Panam" with a pin at the camp marker. Between 19:00 and 04:00, once V stands within 6 m of any Panam at the camp for five seconds, she speaks a welcome line and two quiet or married lines, and the objective succeeds (`phe_evenings_together` counts the evenings). An invitation that passes closes without failing.
+
+The voice catalog now also lists V's recorded lines (`research\voice\v_vo_catalog.json`), and a selection entry marked `"speaker": "v"` is taken from it. The generated bank marks those lines (`PHEVoiceBank.SpokenByV`), and the fire conversation speaks them from V's own position.
+
+The switches `partnerTalk`, `partnerTexts` and `partnerEvenings` turn the three parts off separately.
+
 ## Intimacy system
 
 - Kissing and ordinary affectionate interactions unlock only after `phe_panam_reconciled=1`.

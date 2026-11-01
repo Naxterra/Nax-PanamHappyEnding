@@ -11,7 +11,8 @@ param()
 # look-at of Panam's in the sections used here points at V or at the view.
 #
 # Path used:
-#   start -> Panam sits on the cliff -> "Don't just stand there. Have a seat." -> choice to sit
+#   start -> Panam sits on the cliff -> choice to sit (with the native "Don't just stand there.
+#   Have a seat." reminder)
 #   (V sits) -> choice: "[Hug] I could sit here with you forever." (native embrace, "I think I'd like
 #   that." / "You have no idea how much I needed that."), "An enny for your thoughts?" (her story
 #   about her first night up there, then back to the choice) or "Time to head back?"
@@ -124,23 +125,21 @@ if ($retargeted -eq 0) {
 
 $start = Get-SceneNode $startNodeId
 $sit = Get-SceneNode $sitNodeId
-$invite = Get-SceneNode $inviteNodeId
 $sitChoice = Get-SceneNode $sitChoiceId
 $bothSeated = Get-SceneNode $bothSeatedNodeId
 $mainChoice = Get-SceneNode $mainChoiceId
 
-# start -> Panam sits -> invitation -> sit choice. The invitation was a reminder fired by the sit
-# choice; that reminder output is cleared so the two cannot loop.
+# start -> Panam sits -> sit choice. The sit choice waits until V comes up to her. Its native
+# reminder output still plays "Don't just stand there. Have a seat." while V hesitates, so the
+# invitation is heard in context, not while V is still down in the camp.
 Set-Destinations (Get-Socket $start 0 0) @($sitNodeId)
 foreach ($socket in $sit.outputSockets) {
     $socket.destinations = @()
 }
-Set-Destinations (Get-Socket $sit 0 0) @($inviteNodeId)
-foreach ($socket in $invite.outputSockets) {
-    $socket.destinations = @()
+Set-Destinations (Get-Socket $sit 0 0) @($sitChoiceId)
+if ((@((Get-Socket $sitChoice 6 0).destinations).nodeId.id) -ne $inviteNodeId) {
+    throw 'The sit choice no longer reminds V with the invitation.'
 }
-Set-Destinations (Get-Socket $invite 0 0) @($sitChoiceId)
-(Get-Socket $sitChoice 6 0).destinations = @()
 
 # After both are seated, go straight to the choice on the cliff instead of the raid talk.
 Set-Destinations (Get-Socket $bothSeated 0 0) @($mainChoiceId)

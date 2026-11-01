@@ -12,16 +12,17 @@ module PanamHappyEnding
 //
 // The stage and its start day live in facts, so the epilogue survives saving and loading. Every
 // stage change, text and voiced line is logged. If the commitment quest phase does not even pass
-// its gate within 25 seconds, Panam's three commitment lines are played through the voice system
-// instead. Once the phase has set its lock, its scene may still start, so the fallback then waits:
-// V gets hints with the recovery command, and only after 30 minutes does it run by itself. Either
-// way the epilogue can always finish.
+// its gate within 25 seconds, Panam's lines are played through the voice system instead, when she
+// is nearby. Once the phase has set its lock, its Panam waits on the cliff for as long as V takes,
+// so nothing is triggered automatically then. GetMod("PanamHappyEnding").EpilogueFallback() is the
+// manual recovery if the scene never starts.
 public class PHEEpilogue extends ScriptableSystem {
   private let m_closeTicks: Int32;
   private let m_readySince: Float;
   private let m_sceneSeen: Bool;
   private let m_sceneRunning: Bool;
   private let m_activeSince: Float;
+  private let m_quietPinEnsured: Bool;
   private let m_lastStuckHint: Float;
   private let m_companionGoneSince: Float;
   private let m_stuckHints: Int32;
@@ -138,15 +139,13 @@ public class PHEEpilogue extends ScriptableSystem {
     if voice.IsBusy() {
       return;
     }
+    // Her lines are only spoken by Panam herself. Without her nearby they are skipped and the
+    // texts tell the story, so no line ever comes out of V's own position.
     let speaker: ref<GameObject> = this.PanamNearby(player);
     if !IsDefined(speaker) {
-      if Equals(this.m_queueCategory, n"commitment") {
-        speaker = player;
-      } else {
-        this.Log("skipped voiced " + NameToString(this.m_queueCategory) + " lines: Panam is not with V. The texts tell the story instead.");
-        ArrayClear(this.m_queue);
-        return;
-      }
+      this.Log("skipped voiced " + NameToString(this.m_queueCategory) + " lines: Panam is not with V. The texts tell the story instead.");
+      ArrayClear(this.m_queue);
+      return;
     }
     let line: String = this.m_queue[0];
     ArrayErase(this.m_queue, 0);
@@ -184,10 +183,17 @@ public class PHEEpilogue extends ScriptableSystem {
     }
   }
 
+  // Saves that reached stage 4 with an earlier build have the objective without its map pin. The
+  // pin is switched on once per session while stage 4 runs, so the marker is always there.
+  private func EnsureQuietPin() -> Void {
+    if this.m_quietPinEnsured || this.Fact(n"phe_epilogue_stage") != 4 {
+      return;
+    }
+    this.m_quietPinEnsured = true;
+    this.SetEntry(PHEEpilogue.PhasePath() + "/meet_panam_quiet/phe_quiet_marker", "gameJournalQuestMapPin", gameJournalEntryState.Active);
+  }
+
   private func Finish() -> Void {
-    // Saves from an earlier build activated a map pin for this objective. The current journal no
-    // longer defines it, but its state may still be stored, so it is switched off explicitly.
-    this.SetEntry(PHEEpilogue.PhasePath() + "/meet_panam_quiet/phe_quiet_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
     this.FinishObjective("meet_panam_quiet", "phe_quiet_marker");
     this.SetEntry(PHEEpilogue.QuestPath(), "gameJournalQuest", gameJournalEntryState.Succeeded);
     this.SetFactValue(n"phe_married", 1);
@@ -197,7 +203,8 @@ public class PHEEpilogue extends ScriptableSystem {
     this.Log("finished: phe_married=1 and phe_shared_epilogue_done=1.");
     // The scene removes its own Panam when it ends. Night City Allies then brings her back to V as
     // the companion after one game minute, so she stays with V and there is never a second Panam.
-    if PHEConfig.Get(this.GetGameInstance()).rejoinAfterCommitment {
+    // After a fallback the scene's Panam may still sit on the cliff, so no companion is called then.
+    if PHEConfig.Get(this.GetGameInstance()).rejoinAfterCommitment && !this.m_fallbackStarted {
       if PHEDeps.CallPanamCompanion(1) {
         this.Log("asked Night City Allies to bring Panam back to V as companion.");
       } else {
@@ -224,24 +231,20 @@ public class PHEEpilogue extends ScriptableSystem {
         this.m_sceneRunning = true;
         this.m_activeSince = this.Now();
       }
-      // The commitment phase sets phe_epilogue_active right before its scene node. From then on the
-      // scene can still start at any time (for example once its campfire marker streams in), and
-      // clearing facts would not stop it, so an early fallback could let the commitment play twice.
-      // On the cliff Panam waits until V walks up, so the lock may be set for a while. After 90 seconds without completion V gets up to five
-      // hints, one per minute, naming the recovery command. After 30 minutes the lock counts as
-      // dead and the fallback runs by itself; the small chance of a later second play is logged.
-      if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && !this.m_fallbackStarted {
-        let stuckFor: Float = this.Now() - this.m_activeSince;
-        if stuckFor > 1800.0 {
-          this.SetFactValue(n"phe_epilogue_active", 0);
-          this.StartFallback("the commitment scene was still not finished after 30 minutes. If it starts later after all, it plays once more");
-        } else if stuckFor > 90.0 && this.m_stuckHints < 5 && this.Now() - this.m_lastStuckHint > 60.0 {
-          this.m_lastStuckHint = this.Now();
-          this.m_stuckHints += 1;
-          PHEDeps.Notify(game, "Panam is waiting for you up on the cliff. Follow the marker. If nothing happens there, run GetMod(\"PanamHappyEnding\").EpilogueFallback() in the CET console.");
-          PHELog.Warn(game, "epilogue", "the commitment scene has not finished " + FloatToStringPrec(stuckFor, 0)
-            + " s after its quest phase started. Hint " + IntToString(this.m_stuckHints) + " of 5. The fallback runs by itself after 30 minutes.");
-        }
+      // The commitment phase sets phe_epilogue_active right before its scene node. On the cliff the
+      // scene's Panam then sits and waits until V walks up, which can legitimately take any amount
+      // of time. So there is no automatic fallback here: it would add a companion Panam while the
+      // scene's Panam still sits on the cliff, and the scene would still play later. V only gets up
+      // to five hints, one every two minutes, pointing to the marker. If the scene really never
+      // starts, the manual recovery command is documented in the test checklist.
+      this.EnsureQuietPin();
+      if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && this.Now() - this.m_activeSince > 90.0
+          && this.m_stuckHints < 5 && this.Now() - this.m_lastStuckHint > 120.0 {
+        this.m_lastStuckHint = this.Now();
+        this.m_stuckHints += 1;
+        PHEDeps.Notify(game, "Panam is waiting for you up on the cliff. Follow the marker.");
+        this.Log("Panam waits on the cliff (" + FloatToStringPrec(this.Now() - this.m_activeSince, 0) + " s since the scene was armed). Hint "
+          + IntToString(this.m_stuckHints) + " of 5.");
       }
       return; // A mod scene is running. Nothing else happens, and no queued line plays over it.
     }
@@ -305,6 +308,7 @@ public class PHEEpilogue extends ScriptableSystem {
         this.Enter(4);
       }
     } else if stage == 4 {
+      this.EnsureQuietPin();
       if this.Fact(n"phe_commitment_scene_done") > 0 {
         this.Log("the commitment scene completed.");
         this.Finish();

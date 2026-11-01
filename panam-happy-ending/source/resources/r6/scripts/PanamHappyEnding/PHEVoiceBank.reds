@@ -19,8 +19,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "1817194727429951488");
     ArrayPush(values, "1896726950263795724");
     ArrayPush(values, "1905271714714611712");
-    ArrayPush(values, "1935996392781246464");
-    ArrayPush(values, "1935997050112569344");
+    ArrayPush(values, "1935994097876201472");
     ArrayPush(values, "2248159129817489416");
     ArrayPush(values, "2248159129901375496");
     ArrayPush(values, "2248159130169810952");
@@ -62,8 +61,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I don't know what I would do without you.");
     ArrayPush(values, "And V... I am glad you came.");
     ArrayPush(values, "Then hit it – home stretch, full speed ahead!");
-    ArrayPush(values, "I think I'd like that.");
-    ArrayPush(values, "You have no idea how much I needed that.");
+    ArrayPush(values, "This is doing me good, more than I thought.");
     ArrayPush(values, "Time for the festivities.");
     ArrayPush(values, "Let's get 'em!");
     ArrayPush(values, "I'm on 'em! C'mon, V!");
@@ -105,8 +103,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I don't know what I would do without you.");
     ArrayPush(values, "And V... I am glad you came.");
     ArrayPush(values, "Then hit it – home stretch, full speed ahead!");
-    ArrayPush(values, "I think I'd like that.");
-    ArrayPush(values, "You have no idea how much I needed that.");
+    ArrayPush(values, "This is doing me good, more than I thought.");
     ArrayPush(values, "Time for the festivities.");
     ArrayPush(values, "Let's get 'em!");
     ArrayPush(values, "I'm on 'em! C'mon, V!");
@@ -148,8 +145,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -243,8 +239,7 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1896726950263795724");
     }
     if Equals(name, n"commitment") {
-      ArrayPush(values, "1935996392781246464");
-      ArrayPush(values, "1935997050112569344");
+      ArrayPush(values, "1935994097876201472");
       ArrayPush(values, "1817194727429951488");
     }
     return values;

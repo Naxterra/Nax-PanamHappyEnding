@@ -185,7 +185,7 @@ Assert-True (-not ($commitment.actors | Where-Object { $_.actorId.id -ne 0 -and 
 function Get-CommitmentNode([int] $id) { return ($commitment.sceneGraph.Data.graph | Where-Object { $_.Data.nodeId.id -eq $id }).Data }
 function Get-NodeTargets($node) { return (@($node.outputSockets | ForEach-Object { $_.destinations } | Where-Object { $_ } | ForEach-Object { $_.nodeId.id }) -join ',') }
 Assert-True ((Get-NodeTargets (Get-CommitmentNode 34)) -eq '528') 'the commitment scene must start by seating Panam'
-Assert-True ((Get-NodeTargets (Get-CommitmentNode 528)) -eq '797' -and (Get-NodeTargets (Get-CommitmentNode 797)) -eq '149') 'Panam must invite V to sit right after she sits'
+Assert-True ((Get-NodeTargets (Get-CommitmentNode 528)) -eq '149' -and (@((Get-CommitmentNode 149).outputSockets | Where-Object { $_.stamp.name -eq 6 }).destinations.nodeId.id) -eq 797) 'after she sits, the sit choice must wait for V and keep her invitation as its reminder'
 Assert-True ((Get-NodeTargets (Get-CommitmentNode 941)) -eq '450') 'after both sit down the scene must go straight to the cliff choice, not the raid talk'
 Assert-True ((@((Get-CommitmentNode 450).outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 2 }).destinations.nodeId.id) -eq 448) 'the story option must lead straight to her story'
 Assert-True ($null -eq ((Get-CommitmentNode 450).options | Where-Object { $_.screenplayOptionId.id -eq 3842 }).questCondition) 'the hug option must not depend on the q114 romance fact'
@@ -236,6 +236,7 @@ foreach ($key in [regex]::Matches($journalText, 'LocKey#(\d+)') | ForEach-Object
 }
 Assert-True ($epilogueScript.Contains('SetFactValue(n"phe_married", 1)')) 'the epilogue never sets the married state'
 Assert-True ($epilogueScript.Contains('this.Now() - this.m_readySince > 25.0')) 'the commitment fallback is missing'
+Assert-True (-not ($epilogueScript -match 'stuckFor > \d')) 'no automatic fallback may run while the commitment scene waits for V on the cliff'
 foreach ($category in @('epilogue_leave', 'epilogue_road', 'epilogue_welcome', 'commitment')) {
     Assert-True ($epilogueScript.Contains("n`"$category`"")) "the epilogue script never uses voice category $category"
 }

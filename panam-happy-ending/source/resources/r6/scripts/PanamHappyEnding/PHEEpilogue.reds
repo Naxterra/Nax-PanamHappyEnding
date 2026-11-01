@@ -21,6 +21,7 @@ public class PHEEpilogue extends ScriptableSystem {
   private let m_sceneSeen: Bool;
   private let m_sceneRunning: Bool;
   private let m_activeSince: Float;
+  private let m_lastStuckHint: Float;
   private let m_lastDismissHint: Float;
   private let m_fallbackStarted: Bool;
   private let m_queue: array<String>;
@@ -204,12 +205,18 @@ public class PHEEpilogue extends ScriptableSystem {
         this.m_sceneRunning = true;
         this.m_activeSince = this.Now();
       }
-      // The commitment phase sets phe_epilogue_active before its scene node starts. If the scene
-      // cannot start (for example because its marker is not streamed in), the lock would stay set
-      // for good. The scene itself lasts about 25 seconds, so after 90 seconds it counts as stuck.
-      if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && !this.m_fallbackStarted && this.Now() - this.m_activeSince > 90.0 {
-        this.SetFactValue(n"phe_epilogue_active", 0);
-        this.StartFallback("the commitment scene was still not finished after 90 s");
+      // The commitment phase sets phe_epilogue_active right before its scene node. From then on the
+      // scene can still start at any time (for example once its campfire marker streams in), and
+      // clearing facts would not stop it. So the script never finishes the epilogue on its own
+      // here, which would let the commitment play twice. The scene took 23 seconds in game; after
+      // 90 seconds without completion V is pointed to the campfire every minute, and the log
+      // names the manual recovery command.
+      if stage == 4 && this.Fact(n"phe_commitment_scene_done") == 0 && this.Now() - this.m_activeSince > 90.0
+          && this.Now() - this.m_lastStuckHint > 60.0 {
+        this.m_lastStuckHint = this.Now();
+        PHEDeps.Notify(game, "Panam is waiting for you at the campfire.");
+        PHELog.Warn(game, "epilogue", "the commitment scene has not finished " + FloatToStringPrec(this.Now() - this.m_activeSince, 0)
+          + " s after its quest phase started. Walk to the campfire marker. If it never starts, GetMod(\"PanamHappyEnding\").EpilogueFallback() plays her lines instead.");
       }
       return; // A mod scene is running. Nothing else happens, and no queued line plays over it.
     }
@@ -320,11 +327,11 @@ public class PHEEpilogue extends ScriptableSystem {
     }
   }
 
-  // Plays Panam's three commitment lines through the voice system instead of the scene.
+  // Plays Panam's three commitment lines through the voice system instead of the scene. The
+  // automatic path only runs while the quest phase has not passed its gate (no lock seen), so
+  // clearing the ready fact keeps the scene from starting later.
   private func StartFallback(reason: String) -> Void {
     this.m_fallbackStarted = true;
-    // Disarm the quest phase gate, so the scene cannot start later and replay the commitment after
-    // the epilogue has finished.
     this.SetFactValue(n"phe_commitment_ready", 0);
     PHELog.Warn(this.GetGameInstance(), "epilogue", reason + ". Panam's lines are played through the voice system instead, and phe_commitment_ready is cleared.");
     ArrayClear(this.m_queue);
@@ -351,6 +358,17 @@ public class PHEEpilogue extends ScriptableSystem {
     }
     this.Log("test start requested.");
     this.Enter(1);
+  }
+
+  // Manual recovery for a commitment scene that never starts. It releases the scene lock and plays
+  // her lines instead. If the pending scene does start later, it plays once more; the log says so.
+  public func DebugFallback() -> Void {
+    if this.Fact(n"phe_epilogue_stage") != 4 || this.Fact(n"phe_commitment_scene_done") > 0 || this.m_fallbackStarted {
+      PHELog.Warn(this.GetGameInstance(), "epilogue", "fallback refused: only possible in stage 4 before the commitment finished (" + this.Status() + ").");
+      return;
+    }
+    this.SetFactValue(n"phe_epilogue_active", 0);
+    this.StartFallback("manual fallback requested. If the pending commitment scene starts later, it will play once more");
   }
 
   // Skips the waiting part of the current stage, so a test does not need to wait game days.

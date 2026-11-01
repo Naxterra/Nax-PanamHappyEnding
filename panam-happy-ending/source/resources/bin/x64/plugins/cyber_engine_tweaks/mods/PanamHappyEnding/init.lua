@@ -154,6 +154,13 @@ function PHE.StartEpilogue()
   end
 end
 
+function PHE.EpilogueFallback()
+  local system = epilogue()
+  if system ~= nil then
+    system:DebugFallback()
+  end
+end
+
 function PHE.EpilogueNext()
   local system = epilogue()
   if system ~= nil then

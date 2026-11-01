@@ -7,7 +7,7 @@
       { "id": "leave_city", "text": "Rest at the Aldecaldo camp until the convoy leaves at dawn" },
       { "id": "rehab", "text": "Recover with the Aldecaldos" },
       { "id": "campfire", "text": "Join the clan at the campfire after dark", "mappin": "phe_campfire_marker" },
-      { "id": "meet_panam_quiet", "text": "Meet Panam at the campfire", "mappin": "phe_quiet_marker", "markerRef": "#q114_04_sm_initiation" }
+      { "id": "meet_panam_quiet", "text": "Meet Panam at the campfire" }
     ]
   },
   "conversation": {

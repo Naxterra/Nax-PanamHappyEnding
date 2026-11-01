@@ -177,7 +177,7 @@ public class PHEEpilogue extends ScriptableSystem {
       this.StartObjective("campfire", "phe_campfire_marker");
       this.Text("phe_road_msg_06");
     } else if stage == 4 {
-      this.StartObjective("meet_panam_quiet", "phe_quiet_marker");
+      this.StartObjective("meet_panam_quiet", "");
       this.m_readySince = 0.0;
       this.m_sceneSeen = false;
       this.m_fallbackStarted = false;
@@ -190,7 +190,7 @@ public class PHEEpilogue extends ScriptableSystem {
   }
 
   private func Finish() -> Void {
-    this.FinishObjective("meet_panam_quiet", "phe_quiet_marker");
+    this.FinishObjective("meet_panam_quiet", "");
     this.SetEntry(PHEEpilogue.QuestPath(), "gameJournalQuest", gameJournalEntryState.Succeeded);
     this.SetFactValue(n"phe_married", 1);
     this.SetFactValue(n"phe_shared_epilogue_done", 1);
@@ -347,8 +347,10 @@ public class PHEEpilogue extends ScriptableSystem {
         if this.m_inCampSince <= 0.0 {
           this.m_inCampSince = this.Now();
         }
-        // The journal pin can only point at the initiation marker, not at the measured spot. If V
-        // spends two minutes in the camp without reaching the spot, the scene starts anyway.
+        // The objective has no map pin, because a pin can only point at a world marker and the
+        // initiation marker lies inside a garage, far from the measured spot (it misled the test on
+        // 1 November). If V spends two minutes in the camp without reaching the spot, the scene
+        // starts anyway.
         let waitedInCamp: Bool = this.Now() - this.m_inCampSince > 120.0;
         if toPanam > 5.0 && !waitedInCamp {
           if this.Now() - this.m_lastDismissHint > 30.0 {

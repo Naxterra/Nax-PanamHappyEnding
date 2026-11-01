@@ -189,6 +189,10 @@ Assert-True (-not ($commitmentEvents | Where-Object { $_.'$type' -match 'VFXEven
 Assert-True (-not ($commitmentEvents | Where-Object { $_.performer.id -and @(1, 5121) -notcontains $_.performer.id -and ($_.performer.id -band 0xFF) -ne 2 })) 'the commitment scene still animates a clan member who is not in it'
 $commitmentLines = @($commitmentEvents | Where-Object { $_.'$type' -eq 'scnDialogLineEvent' } | ForEach-Object { $_.screenplayLineId.id })
 Assert-True (($commitmentLines -join ',') -eq '17409,17665,7169') 'the commitment scene must play exactly the two speech lines and "Welcome to the family."'
+$speechLooks = @((Get-CommitmentNode 838).events | ForEach-Object { $_.Data } | Where-Object { $_.'$type' -eq 'scnLookAtEvent' -and $_.basicData.basic.performerId.id -eq 1 -and $_.basicData.basic.targetPerformerId.id -eq 5121 -and $_.basicData.basic.isStart -eq 1 -and $_.startTime -eq 0 })
+Assert-True ($speechLooks.Count -ge 1) 'Panam must look at V from the first moment of the commitment scene'
+Assert-True (-not ((Get-CommitmentNode 555).events | ForEach-Object { $_.Data } | Where-Object { $_.'$type' -eq 'scnLookAtEvent' -and $_.basicData.basic.performerId.id -eq 1 -and $_.basicData.basic.isStart -eq 0 })) 'the jacket section must not switch off Panam''s look at V'
+Assert-True ($commitmentPanam.spawnDespawnParams.keepAlive -eq 1) 'Panam must stay at the fire after the commitment scene'
 $commitmentPhase = Get-Content -LiteralPath (Get-OnlyFile 'commitment_scene.questphase.json') -Raw
 Assert-True ($commitmentPhase.Contains('#q114_04_sm_initiation') -and -not $commitmentPhase.Contains('#sq027_09_sm_new_camp_wakeup')) 'the commitment scene phase must place the scene at the native initiation marker'
 Assert-True ($commitmentPhase.Contains('phe_commitment_ready') -and $commitmentPhase.Contains('phe_commitment_scene_done') -and $commitmentPhase.Contains('panam_happy_ending\\scenes\\commitment.scene')) 'the commitment scene phase lost its gate, completion fact or scene'

@@ -141,6 +141,39 @@ foreach ($section in @($speech, $jacket)) {
     }
 }
 
+# Look-at. In the native sections Panam only starts looking at V 4.4 seconds into the speech,
+# and the jacket section switches her look-at off at its start. In game she looked up and past V
+# for most of the scene (1 November 2026). Her look at V now starts with the speech and is never
+# switched off. Only head and eyes follow V; her body plays the native, fixed animations.
+function Test-PanamLooksAtV($eventData) {
+    return $eventData.'$type' -eq 'scnLookAtEvent' -and $eventData.basicData.basic.performerId.id -eq $panamPerformer -and
+        $eventData.basicData.basic.targetPerformerId.id -eq $playerPerformer -and $eventData.basicData.basic.isStart -eq 1
+}
+$jacket.Data.events = @($jacket.Data.events | Where-Object {
+    -not ($_.Data.'$type' -eq 'scnLookAtEvent' -and $_.Data.basicData.basic.performerId.id -eq $panamPerformer -and $_.Data.basicData.basic.isStart -eq 0)
+})
+$nativeLook = $speech.Data.events | Where-Object { Test-PanamLooksAtV $_.Data } | Select-Object -First 1
+if (-not $nativeLook) {
+    throw "The speech section no longer has Panam's look-at towards V."
+}
+[System.Numerics.BigInteger] $maxEventId = 0
+foreach ($node in $graph.graph) {
+    foreach ($sceneEvent in @($node.Data.events)) {
+        if ($sceneEvent -and $sceneEvent.Data.id.id) {
+            $value = [System.Numerics.BigInteger]::Parse([string]$sceneEvent.Data.id.id)
+            if ($value -gt $maxEventId) { $maxEventId = $value }
+        }
+    }
+}
+$earlyLook = $nativeLook | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+$earlyLook.Data.startTime = 0
+$earlyLook.Data.id.id = ($maxEventId + 1).ToString()
+$earlyLook.HandleId = [string]([int]((@($scene | ConvertTo-Json -Depth 100 -Compress | Select-String -Pattern '"HandleId":"(\d+)"' -AllMatches).Matches | ForEach-Object { [int]$_.Groups[1].Value } | Measure-Object -Maximum).Maximum) + 1)
+$speech.Data.events = @($earlyLook) + @($speech.Data.events)
+
+# Panam stays at the fire after the scene instead of vanishing with its end.
+$panam.spawnDespawnParams.keepAlive = 1
+
 Set-OnlyDestination $start.Data.outputSockets[0] $speechNodeId
 Set-OnlyDestination ($speech.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $jacketNodeId
 Set-OnlyDestination ($jacket.Data.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 }) $endNodeId

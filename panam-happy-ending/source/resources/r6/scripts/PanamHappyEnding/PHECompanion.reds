@@ -59,6 +59,9 @@ public class PHECompanion extends ScriptableSystem {
   private let m_marriedTurn: Bool;
   private let m_afterFightTurn: Bool;
   private let m_lowHealthSince: Float;
+  private let m_protectLogged: Bool;
+  private let m_pendingEnd: CName;
+  private let m_pendingEndUntil: Float;
 
   private let m_cooldownKeys: array<CName>;
   private let m_cooldownUntil: array<Float>;
@@ -332,6 +335,22 @@ public class PHECompanion extends ScriptableSystem {
       epilogue.Tick(player);
     }
 
+    // Every two seconds, no Panam near V can be grabbed or taken down, whether she follows V,
+    // was just sent home, or belongs to the camp.
+    // Turning the setting off switches the prompts back on for the Panams near V once.
+    let protect: Bool = PHEConfig.Get(game).protectPanam;
+    if protect && this.m_tickCount % 2 == 0 {
+      let covered: Int32 = PHEDeps.ProtectNearbyPanams(game, player, true);
+      if covered > 0 && !this.m_protectLogged {
+        this.m_protectLogged = true;
+        PHELog.Info(game, "companion", "requested switching off the grab and takedown prompts on " + IntToString(covered) + " Panam(s) near V.");
+      }
+    } else if !protect && this.m_protectLogged {
+      this.m_protectLogged = false;
+      PHEDeps.ProtectNearbyPanams(game, player, false);
+      PHELog.Info(game, "companion", "requested switching the grab and takedown prompts on Panam back on, because the setting was turned off.");
+    }
+
     let sink: ref<PHELogSink> = PHELogSink.Get(game);
     if this.m_tickCount == 30 && !this.m_warnedNoLog && IsDefined(sink) && !sink.IsReady() {
       this.m_warnedNoLog = true;
@@ -377,6 +396,7 @@ public class PHECompanion extends ScriptableSystem {
       this.m_combatState = -1;
       this.m_fightActive = false;
       this.m_hardFight = false;
+      this.m_pendingEnd = n"";
       return;
     }
 
@@ -396,6 +416,17 @@ public class PHECompanion extends ScriptableSystem {
         this.TrySpeak(n"panam_hurt", config.injuryCallouts, 90.0, panam, player);
       }
       return;
+    }
+
+    if IsNameValid(this.m_pendingEnd) {
+      if this.Now() > this.m_pendingEndUntil {
+        this.m_pendingEnd = n"";
+      } else {
+        if !PHEVoice.Get(game).IsBusy() && this.TrySpeak(this.m_pendingEnd, config.combatCallouts, 30.0, panam, player) {
+          this.m_pendingEnd = n"";
+        }
+        return;
+      }
     }
 
     // The pending greeting is cleared in OnLineOutcome only when Audioware confirmed it.
@@ -480,6 +511,9 @@ public class PHECompanion extends ScriptableSystem {
     let inCombat: Int32 = EnumInt(gamePSMCombat.InCombat);
     let stealth: Int32 = EnumInt(gamePSMCombat.Stealth);
     let outOfCombat: Int32 = EnumInt(gamePSMCombat.OutOfCombat);
+    if current != outOfCombat {
+      this.m_pendingEnd = n""; // A new fight or stealth makes a waiting end-of-fight line stale.
+    }
     if current == inCombat {
       if this.m_fightActive {
         return; // Back from a stealth break inside the same fight.
@@ -500,12 +534,17 @@ public class PHECompanion extends ScriptableSystem {
       if together {
         this.m_afterFightTurn = !this.m_afterFightTurn;
       }
+      // The end-of-fight line waits up to eight seconds if she is still finishing a kill line.
       if this.m_hardFight {
-        this.TrySpeak(n"combat_end_hard", config.combatCallouts, 30.0, panam, player);
+        this.m_pendingEnd = n"combat_end_hard";
       } else if together && this.m_afterFightTurn {
-        this.TrySpeak(n"after_fight", config.combatCallouts, 30.0, panam, player);
+        this.m_pendingEnd = n"after_fight";
       } else {
-        this.TrySpeak(n"combat_end", config.combatCallouts, 30.0, panam, player);
+        this.m_pendingEnd = n"combat_end";
+      }
+      this.m_pendingEndUntil = this.Now() + 8.0;
+      if this.TrySpeak(this.m_pendingEnd, config.combatCallouts, 30.0, panam, player) {
+        this.m_pendingEnd = n"";
       }
       this.m_fightActive = false;
       this.m_hardFight = false;

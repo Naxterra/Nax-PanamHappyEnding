@@ -219,6 +219,25 @@ public abstract class PHEDeps {
     return text;
   }
 
+  // Switches off the grab and takedown prompts ("Grab", "Execute", "Knock out") on every Panam
+  // near V. Once Night City Allies lets her go, the game treats her as a passer-by and offers
+  // them, so the same key press that sent her home could grab her (seen in game on 2 November).
+  // The layer names are the ones installed mods (StealthRunner) use for grab and takedowns.
+  // With protect=false the prompts are switched back on, for when the setting is turned off.
+  // Returns how many Panams were asked.
+  public static func ProtectNearbyPanams(game: GameInstance, player: ref<PlayerPuppet>, protect: Bool) -> Int32 {
+    let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, 20.0);
+    let i: Int32 = 0;
+    while i < ArraySize(found) {
+      found[i].EnableInteraction(n"Grapple", !protect);
+      found[i].EnableInteraction(n"TakedownLayer", !protect);
+      found[i].EnableInteraction(n"MassiveTargetTakedownLayer", !protect);
+      found[i].EnableInteraction(n"AerialTakedown", !protect);
+      i += 1;
+    }
+    return ArraySize(found);
+  }
+
   public static func Notify(game: GameInstance, text: String) -> Void {
     let message: SimpleScreenMessage;
     message.isShown = true;

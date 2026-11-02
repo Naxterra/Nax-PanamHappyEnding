@@ -299,7 +299,7 @@ Assert-True (-not ($companion -match 'RandF\(\)')) 'the companion uses random ch
 
 # Every feature switch exists in the one config.
 $config = $scripts['PHEConfig.reds']
-foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'verboseLog', 'debugNotifications')) {
+foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'protectPanam', 'verboseLog', 'debugNotifications')) {
     Assert-True ($config -match "public let $switch\s*:\s*Bool") "config switch $switch is missing"
 }
 
@@ -324,9 +324,19 @@ $maleFlags = @(Get-BankValues 'HasMaleVRecording')
 $textsF = @(Get-BankValues 'TextsFemaleV')
 $textsM = @(Get-BankValues 'TextsMaleV')
 Assert-True ($ids.Count -gt 0 -and $ids.Count -eq $maleFlags.Count -and $ids.Count -eq $textsF.Count -and $ids.Count -eq $textsM.Count) 'the voice bank table is inconsistent'
-foreach ($category in (Get-Content -LiteralPath (Join-Path $projectDirectory 'source\voice\selection.json') -Raw | ConvertFrom-Json).categories.PSObject.Properties.Name) {
-    Assert-True ($bankTable -match "(?s)if Equals\(name, n`"$category`"\) \{\s*ArrayPush") "voice category $category has no lines in the bank table"
+# The generated bank must match the selection exactly, line for line and in order. build.ps1 does
+# not rebuild the bank, so a selection edited without running build-voice-bank.ps1 stops here.
+$selectionCategories = (Get-Content -LiteralPath (Join-Path $projectDirectory 'source\voice\selection.json') -Raw | ConvertFrom-Json).categories
+foreach ($property in $selectionCategories.PSObject.Properties) {
+    $category = $property.Name
+    $block = [regex]::Match($bankTable, "(?s)if Equals\(name, n`"$([regex]::Escape($category))`"\) \{(.*?)\n    \}")
+    Assert-True $block.Success "voice category $category has no lines in the bank table"
+    $bankIds = @([regex]::Matches($block.Groups[1].Value, 'ArrayPush\(values, "(\d+)"\)') | ForEach-Object { $_.Groups[1].Value })
+    $selectedIds = @($property.Value | ForEach-Object { $_.string_id })
+    Assert-True (($bankIds -join ',') -eq ($selectedIds -join ',')) "voice category $category in the bank does not match selection.json. Run scripts\build-voice-bank.ps1."
 }
+$bankCategoryCount = ([regex]::Matches($bankTable, 'if Equals\(name, n"')).Count
+Assert-True ($bankCategoryCount -eq @($selectionCategories.PSObject.Properties).Count) 'the voice bank has a category that selection.json no longer has. Run scripts\build-voice-bank.ps1.'
 for ($i = 0; $i -lt $ids.Count; $i++) {
     $entries = @("phe_vo_$($ids[$i])")
     if ($maleFlags[$i] -eq 'true') {

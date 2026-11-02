@@ -84,6 +84,12 @@ public class PHEConfig {
   public let partnerEvenings: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "No grabbing Panam")
+  @runtimeProperty("ModSettings.description", "Removes the Grab and takedown prompts from Panam, also right after you send her home.")
+  public let protectPanam: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")
   @runtimeProperty("ModSettings.displayName", "Verbose log")
   @runtimeProperty("ModSettings.description", "Also log why a line was not spoken. Useful for test sessions.")

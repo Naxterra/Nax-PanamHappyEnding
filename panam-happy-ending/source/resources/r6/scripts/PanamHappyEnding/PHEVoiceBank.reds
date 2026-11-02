@@ -88,6 +88,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "1905271714714611712");
     ArrayPush(values, "1905283704065486848");
     ArrayPush(values, "1913074409953632256");
+    ArrayPush(values, "1913838345384697856");
     ArrayPush(values, "1913968240093896704");
     ArrayPush(values, "1935994097876201472");
     ArrayPush(values, "1935994550693261312");
@@ -222,6 +223,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Then hit it – home stretch, full speed ahead!");
     ArrayPush(values, "Mostly go straight, go around the bigger holes and don't lose the rest, got it?");
     ArrayPush(values, "Mmhmm... I couldn't ask for more.");
+    ArrayPush(values, "V, will you ride with me?");
     ArrayPush(values, "Careful, you can't know what I'd wish for…");
     ArrayPush(values, "This is doing me good, more than I thought.");
     ArrayPush(values, "I could sit here with you all night.");
@@ -356,6 +358,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Then hit it – home stretch, full speed ahead!");
     ArrayPush(values, "Mostly go straight, go around the bigger holes and don't lose the rest, got it?");
     ArrayPush(values, "Mmhmm... I couldn't ask for more.");
+    ArrayPush(values, "V, will you ride with me?");
     ArrayPush(values, "Careful, you can't know what I'd wish for…");
     ArrayPush(values, "This is doing me good, more than I thought.");
     ArrayPush(values, "I could sit here with you all night.");
@@ -492,6 +495,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, false);
@@ -603,6 +607,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -777,6 +782,7 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "4120463431552000000");
     }
     if Equals(name, n"drive_together") {
+      ArrayPush(values, "1913838345384697856");
       ArrayPush(values, "1511565415964221440");
       ArrayPush(values, "1884987307441594368");
       ArrayPush(values, "1896726949659815960");

@@ -1,9 +1,9 @@
 # What this mod must never do
 
-Approved by the owner on 1 November 2026.
+Approved by the owner on 1 November 2026. Item 2 was amended by the owner on 2 November 2026.
 
 1. It must never set, change or clear the base game facts `q203_done` and `sq027_panam_lover`, so the original endings and Panam's romance stay intact.
-2. It must never ship or replace resources of the base endings or of other Panam mods (mq055, default_dialogs, Encore, Hotscenes, q203_05_afterlife, q203_06_cosmos).
+2. It must never ship or replace resources of the base endings or of other Panam mods (mq055, default_dialogs, Encore, Hotscenes, q203_05_afterlife, q203_06_cosmos). The one approved exception is the text of Panam's own messages in the Phantom Liberty Tower ending (her thread "I could use a hand" while V is in the coma). The mod replaces those texts so she stands by V, through the localization only, by their game keys and without shipping any game file. Nothing else of the endings may be replaced.
 3. It must never log or report a voice line as playing unless Audioware has confirmed playback.
 4. It must never write to game files outside its own five paths (two archive files, its Redscript folder, its Audioware folder and its CET folder), and it must back up whatever it replaces there.
 5. Uninstalling must remove all five paths and leave nothing else behind.

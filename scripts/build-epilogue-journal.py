@@ -160,15 +160,26 @@ def main():
 
     entries = localization["Data"]["RootChunk"]["root"]["Data"]["entries"]
     used = {entry["primaryKey"] for entry in entries}
+
+    # Vanilla texts the owner approved replacing. ArchiveXL replaces a vanilla entry that has the
+    # same primary key, so these keep the game's own keys instead of the mod's ranges. They carry
+    # the text for male V as well, so no merge can leave an original male variant in place.
+    overrides = epilogue.get("vanilla_text_overrides", {}).get("entries", [])
+    override_keys = {int(override["primaryKey"]) for override in overrides}
+    for override in overrides:
+        texts.append((int(override["primaryKey"]), override["secondaryKey"], override["text"]))
+    if overrides:
+        summary.append(f"{len(overrides)} replaced vanilla texts")
     for key, secondary, text in texts:
         if str(key) in used:
             raise SystemExit(f"Localization key {key} is already used.")
+        used.add(str(key))
         if "—" in text or "–" in text:
             raise SystemExit(f"Text {secondary} contains a dash that the project does not allow.")
         entries.append({
             "$type": "localizationPersistenceOnScreenEntry",
             "femaleVariant": text,
-            "maleVariant": "",
+            "maleVariant": text if key in override_keys else "",
             "primaryKey": str(key),
             "secondaryKey": secondary,
         })

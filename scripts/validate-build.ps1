@@ -206,6 +206,31 @@ foreach ($category in @('epilogue_leave', 'epilogue_road', 'epilogue_welcome', '
 }
 Assert-True ((Get-QuestNode $arrival 8).type.Data.factName -eq 'phe_tower_reunion_arrived') 'arrival phase does not set the arrival fact'
 
+# Replaced vanilla texts: only the Tower ending texts the owner approved (CHECKLIST.md item 2) may
+# reuse a game key, and each must carry its new text. Every other key is in the mod's own ranges.
+# The approved keys are fixed here, not read from the spec, and every key and secondary key must
+# match the game's own entry as exported to research\vanilla_text\q307_panam_onscreens.json.
+$approvedKeys = @('83221', '83222', '83223', '86492', '86493', '86494', '86495', '86496', '86497', '86498', '86499', '86500', '86501', '86502', '86503', '86504', '94349', '94350', '94351')
+$approvedOverrides = @($epilogueSpec.vanilla_text_overrides.entries)
+$vanillaTexts = (Get-Content -LiteralPath (Join-Path $workspaceRoot 'research\vanilla_text\q307_panam_onscreens.json') -Raw | ConvertFrom-Json).entries
+foreach ($override in $approvedOverrides) {
+    Assert-True ($approvedKeys -contains $override.primaryKey) "override $($override.primaryKey) is not one of the approved Tower ending texts"
+    $vanilla = $vanillaTexts.PSObject.Properties[$override.primaryKey]
+    Assert-True ($vanilla -and $vanilla.Value.secondaryKey -eq $override.secondaryKey) "override $($override.primaryKey) does not match the game's own entry $($override.secondaryKey)"
+}
+Assert-True (@($approvedOverrides.primaryKey | Select-Object -Unique).Count -eq $approvedOverrides.Count) 'a vanilla text is overridden twice'
+$onscreenEntries = @((Get-Content -LiteralPath (Get-OnlyFile 'panam_happy_ending.json.json') -Raw | ConvertFrom-Json -Depth 50).Data.RootChunk.root.Data.entries)
+foreach ($entry in $onscreenEntries) {
+    $key = [decimal]$entry.primaryKey
+    $own = $key -ge 4881732000000 -and $key -lt 4881733000000
+    Assert-True ($own -or $approvedKeys -contains [string]$entry.primaryKey) "localization key $($entry.primaryKey) replaces a game text that is not an approved override"
+}
+foreach ($override in $approvedOverrides) {
+    Assert-True ($override.secondaryKey -match '^Story-(base|ep1)-journal-contacts-(panam|q307_panam)-Q307_') "override $($override.primaryKey) is not one of Panam's Tower ending texts"
+    $shipped = @($onscreenEntries | Where-Object { [string]$_.primaryKey -eq $override.primaryKey })
+    Assert-True ($shipped.Count -eq 1 -and $shipped[0].femaleVariant -eq $override.text -and $shipped[0].maleVariant -eq $override.text) "approved override $($override.primaryKey) must appear once in the localization with its new text for female and male V"
+}
+
 # Partner layer: the evenings quest and her texts exist in the journal, and the scripts use every
 # one of them and every partner voice category. Her texts are sent in one ordered thread.
 $partnerScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEPartner.reds') -Raw

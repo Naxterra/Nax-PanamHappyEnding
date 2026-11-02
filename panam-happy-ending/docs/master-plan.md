@@ -159,6 +159,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 4. **Female V:** not supported. The mod targets male V only.
 5. **Sound packs:** the owner is working on them. Batches use her recorded lines and texts until a pack arrives.
 6. **AI behind her:** the owner prefers an in-game solution because it is faster and more reliable. The first step is a director that picks her recorded lines from lines tagged once at build time, with no runtime AI. Phone conversations written by a language model are an option on top, to be decided after the director works. Their tone follows the game's own romance scenes as the baseline: affectionate, flirty and suggestive, never more explicit than the game. The owner uses Night City Allies only for Panam, so it can be tuned for her alone.
+7. **Only Panam matters:** the owner does not need content for any other romance or companion. Hotscenes stays uninstalled. Mods that serve other romances (for example Romance Hangouts Enhanced and Hangout Romances) are only relevant for their Panam parts, which this mod takes over, so they can be removed once that is done.
 
 ## Not possible, and why
 

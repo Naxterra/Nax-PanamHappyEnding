@@ -281,6 +281,7 @@ public class PHERelationship extends ScriptableSystem {
     if !this.Enabled() {
       return;
     }
+    this.SetFactValue(n"phe_last_together", this.GameMinute() + 1);
     if this.HasGrudge() {
       let i: Int32 = 1;
       while i <= PHERelationship.GrudgeCount() {
@@ -449,13 +450,27 @@ public class PHERelationship extends ScriptableSystem {
     this.TickTexts();
   }
 
-  // A pending mood text goes out between 09:00 and 22:00, one per tick, the most serious grudge
-  // first (joytoy, another romance, absence, missed evening). A grudge text also invites V to the
-  // camp tonight. The make-up text waits for the morning after. Each thread is sent in order, and
-  // a thread that has run out sends nothing more.
+  // Between 09:00 and 22:00: while a grudge is open, an invitation to the camp once a game day.
+  // With the texts switch on, a pending mood text goes out, one per tick, the most serious grudge
+  // first (joytoy, another romance, absence, missed evening). The make-up text waits for the
+  // morning after. Each thread is sent in order, and a thread that has run out sends nothing more.
   private func TickTexts() -> Void {
     let hour: Int32 = this.Hour();
     if hour < 9 || hour >= 22 {
+      return;
+    }
+    let config: ref<PHEConfig> = PHEConfig.Get(this.GetGameInstance());
+    // While a grudge is open she asks V to the camp once a game day, also after her thread has run
+    // out or after V missed her last invitation, so there is always a way to make up.
+    let today: Int32 = this.Today();
+    let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
+    if this.HasGrudge() && config.partnerEvenings && IsDefined(partner) && this.Fact(n"phe_evening_invite_day") == 0
+      && this.Fact(n"phe_grudge_invite_day") != today + 1 {
+      this.SetFactValue(n"phe_grudge_invite_day", today + 1);
+      partner.InviteTonight("she wants to talk it out at the camp tonight");
+    }
+    // Her mood texts belong to her texts and follow the same switch.
+    if !config.partnerTexts {
       return;
     }
     let order: array<Int32> = [3, 4, 2, 1];
@@ -480,7 +495,7 @@ public class PHERelationship extends ScriptableSystem {
     let indexFact: CName = StringToName("phe_mood_thread_" + IntToString(thread));
     let sent: Int32 = this.Fact(indexFact);
     if sent >= ArraySize(ids) {
-      this.Log("no text left in her thread for " + PHERelationship.GrudgeName(thread) + ", so she waits for V to come to her.");
+      this.Log("no text left in her thread for " + PHERelationship.GrudgeName(thread) + ", so she only asks V to the camp.");
       return;
     }
     let id: String = ids[sent];
@@ -489,12 +504,6 @@ public class PHERelationship extends ScriptableSystem {
     journal.ChangeEntryState(PHERelationship.ThreadPath(thread) + "/" + id, "gameJournalPhoneMessage", gameJournalEntryState.Active, JournalNotifyOption.Notify);
     this.SetFactValue(indexFact, sent + 1);
     this.Log("Panam texted " + id + ".");
-    // Only a text she actually sent invites V, so once a thread has run out she stops asking every
-    // day. The grudge stays until V comes to the camp on one of her other invitations.
-    let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
-    if thread != PHERelationship.MakeUpThread() && IsDefined(partner) && PHEConfig.Get(this.GetGameInstance()).partnerEvenings {
-      partner.InviteTonight("she wants to talk it out at the camp tonight");
-    }
   }
 
   // ---------------------------------------------------------------- test entry points

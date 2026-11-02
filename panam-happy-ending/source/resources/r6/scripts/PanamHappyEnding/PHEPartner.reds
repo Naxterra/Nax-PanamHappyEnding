@@ -214,6 +214,8 @@ public class PHEPartner extends ScriptableSystem {
     }
     let today: Int32 = this.Today();
     this.Invite(this.Hour() < 4 ? today - 1 : today);
+    // An invitation to talk a grudge out is not one V can miss on top of the grudge.
+    this.SetFactValue(n"phe_evening_invite_grudge", 1);
     this.Log("the invitation is because " + reason + ".");
   }
 
@@ -320,6 +322,7 @@ public class PHEPartner extends ScriptableSystem {
 
   private func CloseInvitation(state: gameJournalEntryState, reason: String) -> Void {
     this.SetFactValue(n"phe_evening_invite_day", 0);
+    this.SetFactValue(n"phe_evening_invite_grudge", 0);
     this.SetEntry(PHEPartner.ObjectivePath() + "/phe_evening_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
     this.SetEntry(PHEPartner.ObjectivePath(), "gameJournalQuestObjective", state);
     this.Log(reason);
@@ -358,9 +361,10 @@ public class PHEPartner extends ScriptableSystem {
     let tonight: Bool = (today == invited && hour >= 19) || (today == invited + 1 && hour < 4);
     let over: Bool = today > invited + 1 || (today == invited + 1 && hour >= 4);
     if over {
+      let grudgeTalk: Bool = this.Fact(n"phe_evening_invite_grudge") > 0;
       this.CloseInvitation(gameJournalEntryState.Inactive, "the evening invitation passed without V coming to the camp.");
       let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
-      if IsDefined(relationship) {
+      if IsDefined(relationship) && !grudgeTalk {
         relationship.OnMissedInvitation();
       }
       return;

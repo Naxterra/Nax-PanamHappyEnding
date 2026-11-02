@@ -1,4 +1,4 @@
-"""Turns the voice selection into Audioware bank files and a generated Redscript lookup table.
+r"""Turns the voice selection into Audioware bank files and a generated Redscript lookup table.
 
 Subcommands:
   files     Prints the regular expression that matches every game voice file the selection needs.
@@ -10,6 +10,9 @@ fem/male form, because Audioware resolves that form from the speaking entity's o
 which Panam's entity does not carry ("requires gender"). When a line has a separate recording for
 male V, the male recording gets its own entry with the suffix "_m", and the mod picks the entry
 from V's gender at runtime.
+
+Lines whose id starts with "phe_new_" come from the owner's voice pack (source\voice\pack\pack.json
+and the OGG files next to it) instead of the game's recordings. They need no game export.
 """
 
 import argparse
@@ -20,6 +23,15 @@ import sys
 from pathlib import Path
 
 ENTRY_PREFIX = "phe_vo_"
+PACK_PREFIX = "phe_new_"
+PACK_DIR = Path(__file__).resolve().parent.parent / "panam-happy-ending" / "source" / "voice" / "pack"
+
+
+def pack_catalog() -> dict:
+    path = PACK_DIR / "pack.json"
+    if not path.exists():
+        return {}
+    return {line["string_id"]: dict(line, pack=True) for line in load(path)["lines"]}
 
 
 def load(path: Path):
@@ -47,11 +59,21 @@ def selected_lines(selection: dict, catalog: list, v_catalog: list) -> list:
     # Lines are Panam's unless the selection marks them "speaker": "v". V's replies come from the
     # separate V catalog and are spoken from V's own position.
     catalogs = {"panam": index_catalog(catalog, "panam"), "v": index_catalog(v_catalog, "v")}
+    pack = pack_catalog()
     lines = []
     seen = set()
     for category, entries in selection["categories"].items():
         for entry in entries:
             string_id = entry["string_id"]
+            if string_id.startswith(PACK_PREFIX):
+                if string_id not in pack:
+                    raise SystemExit(f"Selected pack line {string_id} is not in source\\voice\\pack\\pack.json.")
+                if entry.get("speaker", "panam") != pack[string_id]["speaker"]:
+                    raise SystemExit(f"Selected pack line {string_id} has the wrong speaker.")
+                if string_id not in seen:
+                    seen.add(string_id)
+                    lines.append(pack[string_id])
+                continue
             speaker = entry.get("speaker", "panam")
             if speaker not in catalogs:
                 raise SystemExit(f"Selected line {string_id} has the unknown speaker {speaker}.")
@@ -74,6 +96,8 @@ def command_files(args) -> int:
     lines = selected_lines(load(args.selection), load(args.catalog), load(args.v_catalog))
     stems = set()
     for line in lines:
+        if line.get("pack"):
+            continue
         stems.add(stem(line["file_f"]))
         if line["file_differs_by_v_gender"]:
             stems.add(stem(line["file_m"]))
@@ -93,6 +117,12 @@ def command_generate(args) -> int:
         if line["file_differs_by_v_gender"]:
             wanted.append((entry + "_m", line["file_m"]))
         for name, depot in wanted:
+            if line.get("pack"):
+                found = PACK_DIR / depot
+                if not found.exists():
+                    raise SystemExit(f"Pack audio is missing: {found}. The existing bank was not changed.")
+                sources[name] = found
+                continue
             candidates = [args.ogg_dir / (stem(depot) + ext) for ext in (".Ogg", ".ogg")]
             found = next((path for path in candidates if path.exists()), None)
             if found is None:

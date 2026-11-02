@@ -75,6 +75,7 @@ public class PHECompanion extends ScriptableSystem {
   private let m_giftLine: CName;
   private let m_giftLineUntil: Float;
   private let m_giftPending: Bool;
+  private let m_marriedTurn: Int32;
 
   private let m_cooldownKeys: array<CName>;
   private let m_cooldownUntil: array<Float>;
@@ -228,7 +229,8 @@ public class PHECompanion extends ScriptableSystem {
 
   // Picks a line from a category, avoiding the ones she said most recently.
   private func Pick(category: CName) -> String {
-    let lines: array<String> = PHEVoiceBank.Category(category);
+    let all: array<String> = PHEVoiceBank.Category(category);
+    let lines: array<String> = PHEVoice.Usable(this.GetGameInstance(), all);
     let count: Int32 = ArraySize(lines);
     if count == 0 {
       return "";
@@ -283,8 +285,9 @@ public class PHECompanion extends ScriptableSystem {
       this.Blocked(name + " skipped: she is still speaking.");
       return false;
     }
+    // Married, every other line of a situation comes from her married lines of the voice pack.
     // Her mood decides which lines she uses. Cold, her tender lines become short ones.
-    let source: CName = category;
+    let source: CName = this.MarriedVariant(category, player);
     let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
     if IsDefined(relationship) {
       source = relationship.Filter(category);
@@ -497,6 +500,42 @@ public class PHECompanion extends ScriptableSystem {
       return false;
     }
     return this.TrySpeak(category, switchOn, cooldown, panam, player);
+  }
+
+  // The married counterpart of a situation, every other time she speaks in it, while she is warm
+  // and the pack lines are on. In the Badlands, every other married road line is the desert one.
+  private func MarriedVariant(category: CName, player: ref<PlayerPuppet>) -> CName {
+    let game: GameInstance = this.GetGameInstance();
+    let relationship: ref<PHERelationship> = PHERelationship.Get(game);
+    if !PHEConfig.Get(game).packLines || !PHEPartner.IsMarried(game) || (IsDefined(relationship) && relationship.IsCold()) {
+      return category;
+    }
+    let married: CName = n"";
+    if Equals(category, n"morning") {
+      married = n"married_morning";
+    } else if Equals(category, n"night") {
+      married = n"married_night";
+    } else if Equals(category, n"reunion") {
+      married = n"married_reunion";
+    } else if Equals(category, n"after_fight") {
+      married = n"married_after_fight";
+    } else if Equals(category, n"combat_start") {
+      married = n"married_combat_start";
+    } else if Equals(category, n"combat_end") {
+      married = n"married_combat_end";
+    } else if Equals(category, n"combat_end_hard") {
+      married = n"married_combat_end_hard";
+    } else if Equals(category, n"job_done") {
+      married = n"married_job_done";
+    } else if Equals(category, n"drive_together") {
+      married = IsDefined(player) && PHEDirector.Place(player) == PHEDirector.PlaceBadlands() && this.m_marriedTurn % 4 == 1
+        ? n"married_drive_badlands" : n"married_drive";
+    }
+    if !IsNameValid(married) {
+      return category;
+    }
+    this.m_marriedTurn += 1;
+    return this.m_marriedTurn % 2 == 1 ? married : category;
   }
 
   // True while the companion Panam is within 25 m of V.

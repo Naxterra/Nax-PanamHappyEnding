@@ -128,7 +128,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 - **Stays:** Romance Hangouts Enhanced, whose facts the mod reads as events, and possibly Panam Conversations Addon.
 - Done when: each replaced moment works in game, and the old mod is removed without losing anything the owner used.
 
-### Batch 12: her new voice lines
+### Batch 12: her new voice lines (built, in test)
 
 - Import the owner's sound packs by id into the voice bank with subtitles.
 - Put each pack line into its planned moment: the vow and "I love you" by the fire, married life, raids, jealousy, love scenes, the Tower reunion.

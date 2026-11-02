@@ -390,7 +390,7 @@ Assert-True (-not ($companion -match 'RandF\(\)')) 'the companion uses random ch
 
 # Every feature switch exists in the one config.
 $config = $scripts['PHEConfig.reds']
-foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'romanceAnimations', 'faceV', 'moods', 'jealousy', 'everydayTalk', 'gifts', 'homeNights', 'verboseLog', 'debugNotifications')) {
+foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'romanceAnimations', 'faceV', 'moods', 'jealousy', 'everydayTalk', 'gifts', 'homeNights', 'packLines', 'verboseLog', 'debugNotifications')) {
     Assert-True ($config -match "public let $switch\s*:\s*Bool") "config switch $switch is missing"
 }
 
@@ -422,7 +422,7 @@ foreach ($property in $selectionCategories.PSObject.Properties) {
     $category = $property.Name
     $block = [regex]::Match($bankTable, "(?s)if Equals\(name, n`"$([regex]::Escape($category))`"\) \{(.*?)\n    \}")
     Assert-True $block.Success "voice category $category has no lines in the bank table"
-    $bankIds = @([regex]::Matches($block.Groups[1].Value, 'ArrayPush\(values, "(\d+)"\)') | ForEach-Object { $_.Groups[1].Value })
+    $bankIds = @([regex]::Matches($block.Groups[1].Value, 'ArrayPush\(values, "([^"]+)"\)') | ForEach-Object { $_.Groups[1].Value })
     $selectedIds = @($property.Value | ForEach-Object { $_.string_id })
     Assert-True (($bankIds -join ',') -eq ($selectedIds -join ',')) "voice category $category in the bank does not match selection.json. Run scripts\build-voice-bank.ps1."
 }
@@ -443,6 +443,29 @@ Assert-True (@($maleFlags | Where-Object { $_ -eq 'true' }).Count -ge 1) 'the vo
 Assert-True (-not ($textsF -contains '""') -and -not ($textsM -contains '""')) 'a voice bank line has no subtitle text'
 foreach ($testLine in @([regex]::Match($bankTable, ' TestLine\(\) -> String \{ return "(\d+)"; \}').Groups[1].Value, [regex]::Match($bankTable, 'VariantTestLine\(\) -> String \{ return "(\d+)"; \}').Groups[1].Value)) {
     Assert-True ($ids -contains $testLine) "test line $testLine is not in the voice bank"
+}
+
+# The owner's voice pack: every pack line in the selection is in pack.json and has its audio in the
+# pack folder and in the bank, gender variants have both takes, and every place that plays lines
+# respects the switch.
+$packDirectory = Join-Path $projectDirectory 'source\voice\pack'
+$packSpec = Get-Content -LiteralPath (Join-Path $packDirectory 'pack.json') -Raw | ConvertFrom-Json
+$packIds = @($packSpec.lines.string_id)
+foreach ($line in $packSpec.lines) {
+    foreach ($file in @($line.file_f, $line.file_m) | Select-Object -Unique) {
+        Assert-True (Test-Path -LiteralPath (Join-Path $packDirectory $file)) "the voice pack file $file is missing"
+    }
+    Assert-True ([bool]$line.file_differs_by_v_gender -eq ($line.file_f -ne $line.file_m)) "the voice pack line $($line.string_id) has inconsistent gender takes"
+}
+$selectionSpec = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\voice\selection.json') -Raw | ConvertFrom-Json
+foreach ($category in $selectionSpec.categories.PSObject.Properties) {
+    foreach ($entry in $category.Value | Where-Object { $_.string_id -like 'phe_new_*' }) {
+        Assert-True ($packIds -contains $entry.string_id) "the selection uses $($entry.string_id), which is not in the voice pack"
+        Assert-True (Test-Path -LiteralPath (Join-Path $bankDirectory "phe_vo_$($entry.string_id).ogg")) "the bank has no audio for $($entry.string_id)"
+    }
+}
+foreach ($user in @('PHECompanion.reds', 'PHEPartner.reds', 'PHEEpilogue.reds')) {
+    Assert-True ($scripts[$user].Contains('PHEVoice.Usable(')) "$user plays lines without respecting the voice pack switch"
 }
 
 # Happy Ending compatibility invariants: none of these resources may be shipped or replaced.

@@ -101,6 +101,10 @@ Behind the switch `gifts`, once a game day (`phe_gift_day`) after 45 minutes tog
 
 Behind the switch `homeNights`, a wrap of `TimeskipGameController.Apply` sees every time skip. A bed opens the menu from its scene without menu data, while the menu's own "Wait" passes `TimeSkipPopupData`, so only a skip without data counts as sleeping. With any Panam within 12 m of V (her tent at the camp, or V's apartment with the companion), they slept together: closeness rises by 3, she is happy for six game hours if she was calm, and once the menu has closed in the morning (05:00 to noon) she starts one of the morning conversations wherever they are (`phe_mornings_together` takes turns). A night together does not end a grudge, and while she is cold there is no morning talk. Immersive Timeskip wraps the same method for its own hub variant, which never counts as a bed.
 
+## The owner's voice pack
+
+Lines the game never recorded come from the owner's voice pack in `source\voice\pack` (OGG files and `pack.json`, ids `phe_new_*`). The voice bank build takes them from there instead of the game archives, and `-ReuseExport` rebuilds the bank without exporting the game audio again. Lines with a husband and a wife take get the usual `_m` entry for male V. Behind the switch `packLines`, `PHEVoice.Usable` leaves every pack line out wherever lines are played. Married, every other line of a situation (morning, night, reunion, after a fight, fight start and end, job done, the road) comes from its married pack category (`PHECompanion.MarriedVariant`), the evening adds her married lines and every other evening the love lines, the morning conversation starts with waking up together, and the fire conversation ends with the vow and "I love you". The table in `docs\new-voice-lines.md` lists where each line plays.
+
 ## Body language and romance animations
 
 Every line is spoken from the Panam closest to V (`PHEVoice.ClosestPanam`), so a second Panam near V (the camp's own, or one a scene placed) never speaks for the one V is with. Two Panams near V are logged with both distances.

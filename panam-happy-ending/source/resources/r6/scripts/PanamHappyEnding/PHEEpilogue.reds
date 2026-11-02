@@ -342,7 +342,9 @@ public class PHEEpilogue extends ScriptableSystem {
           PHELog.Warn(game, "epilogue", "Audioware did not play commitment line " + IntToString(progress) + ". It is retried in 30 s; the moment does not move on without it.");
         }
       }
-      let lines: array<String> = PHEVoiceBank.Category(n"commitment");
+      // Her recorded lines, then the vow and "I love you" from the owner's voice pack.
+      let recorded: array<String> = PHEVoiceBank.Category(n"commitment");
+      let lines: array<String> = PHEVoice.Usable(game, recorded);
       if progress - 1 >= ArraySize(lines) {
         this.Finish();
         return;

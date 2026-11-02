@@ -387,11 +387,20 @@ public class PHEPartner extends ScriptableSystem {
           m += 1;
         }
       }
-      let talk: array<String> = this.Conversation(n"evening", this.Fact(n"phe_evenings_together") % 3);
+      let evenings: Int32 = this.Fact(n"phe_evenings_together");
+      let talk: array<String> = this.Conversation(n"evening", evenings % 3);
       let i: Int32 = 0;
       while i < ArraySize(talk) {
         ArrayPush(plan, talk[i]);
         i += 1;
+      }
+      // From the voice pack: married, how she sees their life, and every other evening the moment
+      // she pulls V close for the night.
+      if PHEPartner.IsMarried(this.GetGameInstance()) {
+        this.AddLines(plan, n"married_evening");
+      }
+      if !cold && evenings % 2 == 0 {
+        this.AddLines(plan, n"evening_love");
       }
       this.StartTalk(n"evening", panam, plan);
     }
@@ -414,7 +423,7 @@ public class PHEPartner extends ScriptableSystem {
     let panam: ref<ScriptedPuppet>;
     if today == day && hour >= 6 && this.TogetherAtCamp(player, panam) {
       this.SetFactValue(n"phe_morning_after_day", 0);
-      this.StartTalk(n"morning", panam, this.Conversation(n"morning", this.Fact(n"phe_evenings_together") % 2));
+      this.StartTalk(n"morning", panam, this.MorningPlan(this.Fact(n"phe_evenings_together")));
     }
   }
 
@@ -489,7 +498,21 @@ public class PHEPartner extends ScriptableSystem {
     this.m_wakeTogether = false;
     let mornings: Int32 = this.Fact(n"phe_mornings_together");
     this.SetFactValue(n"phe_mornings_together", mornings + 1);
-    this.StartTalk(n"morning", panam, this.Conversation(n"morning", mornings % 2));
+    this.StartTalk(n"morning", panam, this.MorningPlan(mornings));
+  }
+
+  // Waking up together from the voice pack ("Good morning, beautiful."), then one of her recorded
+  // morning conversations.
+  private func MorningPlan(index: Int32) -> array<String> {
+    let plan: array<String>;
+    this.AddLines(plan, index % 2 == 0 ? n"morning_love_1" : n"morning_love_2");
+    let talk: array<String> = this.Conversation(n"morning", index % 2);
+    let i: Int32 = 0;
+    while i < ArraySize(talk) {
+      ArrayPush(plan, talk[i]);
+      i += 1;
+    }
+    return plan;
   }
 
   // True while one of the recorded conversations is running.
@@ -503,7 +526,9 @@ public class PHEPartner extends ScriptableSystem {
     if ArraySize(this.m_talk) > 0 || this.Cold() {
       return false;
     }
-    this.StartTalk(n"affection", panam, this.Conversation(n"affection", RandRange(0, 5)));
+    // Married, the sixth exchange ("Love you, Panam." / "Mmm. I love you too.") joins the five.
+    let count: Int32 = PHEPartner.IsMarried(this.GetGameInstance()) && PHEConfig.Get(this.GetGameInstance()).packLines ? 6 : 5;
+    this.StartTalk(n"affection", panam, this.Conversation(n"affection", RandRange(0, count)));
     return ArraySize(this.m_talk) > 0;
   }
 
@@ -511,7 +536,20 @@ public class PHEPartner extends ScriptableSystem {
   // (evening_talk_1 to 3, morning_talk_1 and 2, affection_talk_1 to 5) holding her and V's lines in
   // the order they were recorded.
   private func Conversation(kind: CName, index: Int32) -> array<String> {
-    return PHEVoiceBank.Category(StringToName(NameToString(kind) + "_talk_" + IntToString(index + 1)));
+    let lines: array<String> = PHEVoiceBank.Category(StringToName(NameToString(kind) + "_talk_" + IntToString(index + 1)));
+    return PHEVoice.Usable(this.GetGameInstance(), lines);
+  }
+
+  // Lines of the owner's voice pack added to a conversation, in their order, when the switch is
+  // on (Usable leaves them out otherwise).
+  private func AddLines(out plan: array<String>, category: CName) -> Void {
+    let all: array<String> = PHEVoiceBank.Category(category);
+    let lines: array<String> = PHEVoice.Usable(this.GetGameInstance(), all);
+    let i: Int32 = 0;
+    while i < ArraySize(lines) {
+      ArrayPush(plan, lines[i]);
+      i += 1;
+    }
   }
 
   // Any Panam close to V: the companion, or the camp's own Panam if she is not following V.

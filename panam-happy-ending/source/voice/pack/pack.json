@@ -1,0 +1,365 @@
+{
+  "about": "The owner's own voice pack for lines the game never recorded (docs/new-voice-lines.md), delivered 2 November 2026. Each line is an OGG in this folder. Lines with a separate take for male and female V have file_differs_by_v_gender set.",
+  "lines": [
+    {
+      "string_id": "phe_new_p01",
+      "speaker": "panam",
+      "text_f": "V... I'm not good with words. You know that. So I'll keep it simple.",
+      "text_m": "V... I'm not good with words. You know that. So I'll keep it simple.",
+      "file_f": "phe_new_p01.ogg",
+      "file_m": "phe_new_p01.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p02",
+      "speaker": "panam",
+      "text_f": "Stay. With me, with all of us. Not for a while. For good.",
+      "text_m": "Stay. With me, with all of us. Not for a while. For good.",
+      "file_f": "phe_new_p02.ogg",
+      "file_m": "phe_new_p02.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p03",
+      "speaker": "panam",
+      "text_f": "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.",
+      "text_m": "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.",
+      "file_f": "phe_new_p03.ogg",
+      "file_m": "phe_new_p03.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p04",
+      "speaker": "panam",
+      "text_f": "I love you, V.",
+      "text_m": "I love you, V.",
+      "file_f": "phe_new_p04.ogg",
+      "file_m": "phe_new_p04.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p10",
+      "speaker": "panam",
+      "text_f": "Morning, wife.",
+      "text_m": "Morning, husband.",
+      "file_f": "phe_new_p10_f.ogg",
+      "file_m": "phe_new_p10_m.ogg",
+      "file_differs_by_v_gender": true
+    },
+    {
+      "string_id": "phe_new_p11",
+      "speaker": "panam",
+      "text_f": "I love you. Don't let it go to your head.",
+      "text_m": "I love you. Don't let it go to your head.",
+      "file_f": "phe_new_p11.ogg",
+      "file_m": "phe_new_p11.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p12",
+      "speaker": "panam",
+      "text_f": "Still can't believe you're mine.",
+      "text_m": "Still can't believe you're mine.",
+      "file_f": "phe_new_p12.ogg",
+      "file_m": "phe_new_p12.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p13",
+      "speaker": "panam",
+      "text_f": "Come home safe tonight. That's all I ask.",
+      "text_m": "Come home safe tonight. That's all I ask.",
+      "file_f": "phe_new_p13.ogg",
+      "file_m": "phe_new_p13.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p14",
+      "speaker": "panam",
+      "text_f": "You know what? I'd marry you all over again.",
+      "text_m": "You know what? I'd marry you all over again.",
+      "file_f": "phe_new_p14.ogg",
+      "file_m": "phe_new_p14.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p15",
+      "speaker": "panam",
+      "text_f": "We're gonna grow old out here. Together. You and me.",
+      "text_m": "We're gonna grow old out here. Together. You and me.",
+      "file_f": "phe_new_p15.ogg",
+      "file_m": "phe_new_p15.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p16",
+      "speaker": "panam",
+      "text_f": "Next time you take a bullet for me, I'll shoot you myself. I love you, idiot.",
+      "text_m": "Next time you take a bullet for me, I'll shoot you myself. I love you, idiot.",
+      "file_f": "phe_new_p16.ogg",
+      "file_m": "phe_new_p16.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p17",
+      "speaker": "panam",
+      "text_f": "There you are. Missed you, wife.",
+      "text_m": "There you are. Missed you, husband.",
+      "file_f": "phe_new_p17_f.ogg",
+      "file_m": "phe_new_p17_m.ogg",
+      "file_differs_by_v_gender": true
+    },
+    {
+      "string_id": "phe_new_p18",
+      "speaker": "panam",
+      "text_f": "This. Just this. Every night.",
+      "text_m": "This. Just this. Every night.",
+      "file_f": "phe_new_p18.ogg",
+      "file_m": "phe_new_p18.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p19",
+      "speaker": "panam",
+      "text_f": "Mmm. I love you too.",
+      "text_m": "Mmm. I love you too.",
+      "file_f": "phe_new_p19.ogg",
+      "file_m": "phe_new_p19.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p20",
+      "speaker": "panam",
+      "text_f": "V? ...You came back. I told them you would.",
+      "text_m": "V? ...You came back. I told them you would.",
+      "file_f": "phe_new_p20.ogg",
+      "file_m": "phe_new_p20.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p21",
+      "speaker": "panam",
+      "text_f": "Two years. I wrote to you every week. Did you even read them?",
+      "text_m": "Two years. I wrote to you every week. Did you even read them?",
+      "file_f": "phe_new_p21.ogg",
+      "file_m": "phe_new_p21.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p22",
+      "speaker": "panam",
+      "text_f": "Come here. You're not going anywhere ever again.",
+      "text_m": "Come here. You're not going anywhere ever again.",
+      "file_f": "phe_new_p22.ogg",
+      "file_m": "phe_new_p22.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p30",
+      "speaker": "panam",
+      "text_f": "Same as always. You go left, I go loud.",
+      "text_m": "Same as always. You go left, I go loud.",
+      "file_f": "phe_new_p30.ogg",
+      "file_m": "phe_new_p30.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p31",
+      "speaker": "panam",
+      "text_f": "Nobody touches my wife. Nobody.",
+      "text_m": "Nobody touches my husband. Nobody.",
+      "file_f": "phe_new_p31_f.ogg",
+      "file_m": "phe_new_p31_m.ogg",
+      "file_differs_by_v_gender": true
+    },
+    {
+      "string_id": "phe_new_p32",
+      "speaker": "panam",
+      "text_f": "Stay close. I'm not losing you to some gonk with a gun.",
+      "text_m": "Stay close. I'm not losing you to some gonk with a gun.",
+      "file_f": "phe_new_p32.ogg",
+      "file_m": "phe_new_p32.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p33",
+      "speaker": "panam",
+      "text_f": "Still breathing? Good. Me too.",
+      "text_m": "Still breathing? Good. Me too.",
+      "file_f": "phe_new_p33.ogg",
+      "file_m": "phe_new_p33.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p34",
+      "speaker": "panam",
+      "text_f": "Hell of a way to spend a date night.",
+      "text_m": "Hell of a way to spend a date night.",
+      "file_f": "phe_new_p34.ogg",
+      "file_m": "phe_new_p34.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p35",
+      "speaker": "panam",
+      "text_f": "Don't you ever scare me like that again.",
+      "text_m": "Don't you ever scare me like that again.",
+      "file_f": "phe_new_p35.ogg",
+      "file_m": "phe_new_p35.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p36",
+      "speaker": "panam",
+      "text_f": "Job's done. Let's go home.",
+      "text_m": "Job's done. Let's go home.",
+      "file_f": "phe_new_p36.ogg",
+      "file_m": "phe_new_p36.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p37",
+      "speaker": "panam",
+      "text_f": "Best partner in the Badlands. And I married you.",
+      "text_m": "Best partner in the Badlands. And I married you.",
+      "file_f": "phe_new_p37.ogg",
+      "file_m": "phe_new_p37.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p38",
+      "speaker": "panam",
+      "text_f": "Raid's tonight. Whatever happens out there, we come back together.",
+      "text_m": "Raid's tonight. Whatever happens out there, we come back together.",
+      "file_f": "phe_new_p38.ogg",
+      "file_m": "phe_new_p38.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p39",
+      "speaker": "panam",
+      "text_f": "Where to next? Doesn't matter. As long as it's with you.",
+      "text_m": "Where to next? Doesn't matter. As long as it's with you.",
+      "file_f": "phe_new_p39.ogg",
+      "file_m": "phe_new_p39.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p40",
+      "speaker": "panam",
+      "text_f": "Roll the window down. I wanna smell the desert.",
+      "text_m": "Roll the window down. I wanna smell the desert.",
+      "file_f": "phe_new_p40.ogg",
+      "file_m": "phe_new_p40.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p50",
+      "speaker": "panam",
+      "text_f": "Come here. I've been thinking about this all day.",
+      "text_m": "Come here. I've been thinking about this all day.",
+      "file_f": "phe_new_p50.ogg",
+      "file_m": "phe_new_p50.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p51",
+      "speaker": "panam",
+      "text_f": "Stay. The camp can wait till morning.",
+      "text_m": "Stay. The camp can wait till morning.",
+      "file_f": "phe_new_p51.ogg",
+      "file_m": "phe_new_p51.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p52",
+      "speaker": "panam",
+      "text_f": "You're warm. Don't move.",
+      "text_m": "You're warm. Don't move.",
+      "file_f": "phe_new_p52.ogg",
+      "file_m": "phe_new_p52.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p53",
+      "speaker": "panam",
+      "text_f": "I could get used to waking up like this. Every day.",
+      "text_m": "I could get used to waking up like this. Every day.",
+      "file_f": "phe_new_p53.ogg",
+      "file_m": "phe_new_p53.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_p54",
+      "speaker": "panam",
+      "text_f": "You talk in your sleep, you know. Said my name. Twice.",
+      "text_m": "You talk in your sleep, you know. Said my name. Twice.",
+      "file_f": "phe_new_p54.ogg",
+      "file_m": "phe_new_p54.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_v01",
+      "speaker": "v",
+      "text_f": "For good.",
+      "text_m": "For good.",
+      "file_f": "phe_new_v01.ogg",
+      "file_m": "phe_new_v01.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_v02",
+      "speaker": "v",
+      "text_f": "I love you too, Panam.",
+      "text_m": "I love you too, Panam.",
+      "file_f": "phe_new_v02.ogg",
+      "file_m": "phe_new_v02.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_v10",
+      "speaker": "v",
+      "text_f": "Love you, Panam.",
+      "text_m": "Love you, Panam.",
+      "file_f": "phe_new_v10.ogg",
+      "file_m": "phe_new_v10.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_v20",
+      "speaker": "v",
+      "text_f": "Every one of them. They kept me going.",
+      "text_m": "Every one of them. They kept me going.",
+      "file_f": "phe_new_v20.ogg",
+      "file_m": "phe_new_v20.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_v30",
+      "speaker": "v",
+      "text_f": "Ready when you are, Panam.",
+      "text_m": "Ready when you are, Panam.",
+      "file_f": "phe_new_v30.ogg",
+      "file_m": "phe_new_v30.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_v50",
+      "speaker": "v",
+      "text_f": "Wouldn't want to be anywhere else.",
+      "text_m": "Wouldn't want to be anywhere else.",
+      "file_f": "phe_new_v50.ogg",
+      "file_m": "phe_new_v50.ogg",
+      "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_v51",
+      "speaker": "v",
+      "text_f": "Good morning, beautiful.",
+      "text_m": "Good morning, beautiful.",
+      "file_f": "phe_new_v51.ogg",
+      "file_m": "phe_new_v51.ogg",
+      "file_differs_by_v_gender": false
+    }
+  ]
+}

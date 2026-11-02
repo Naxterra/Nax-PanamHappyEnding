@@ -300,6 +300,40 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "4158112095500218368");
     ArrayPush(values, "4158112734661816320");
     ArrayPush(values, "4158114185706450944");
+    ArrayPush(values, "phe_new_p01");
+    ArrayPush(values, "phe_new_p02");
+    ArrayPush(values, "phe_new_p03");
+    ArrayPush(values, "phe_new_p04");
+    ArrayPush(values, "phe_new_p10");
+    ArrayPush(values, "phe_new_p11");
+    ArrayPush(values, "phe_new_p12");
+    ArrayPush(values, "phe_new_p13");
+    ArrayPush(values, "phe_new_p14");
+    ArrayPush(values, "phe_new_p15");
+    ArrayPush(values, "phe_new_p16");
+    ArrayPush(values, "phe_new_p17");
+    ArrayPush(values, "phe_new_p18");
+    ArrayPush(values, "phe_new_p19");
+    ArrayPush(values, "phe_new_p30");
+    ArrayPush(values, "phe_new_p31");
+    ArrayPush(values, "phe_new_p32");
+    ArrayPush(values, "phe_new_p33");
+    ArrayPush(values, "phe_new_p34");
+    ArrayPush(values, "phe_new_p35");
+    ArrayPush(values, "phe_new_p36");
+    ArrayPush(values, "phe_new_p37");
+    ArrayPush(values, "phe_new_p39");
+    ArrayPush(values, "phe_new_p40");
+    ArrayPush(values, "phe_new_p50");
+    ArrayPush(values, "phe_new_p51");
+    ArrayPush(values, "phe_new_p52");
+    ArrayPush(values, "phe_new_p53");
+    ArrayPush(values, "phe_new_p54");
+    ArrayPush(values, "phe_new_v01");
+    ArrayPush(values, "phe_new_v02");
+    ArrayPush(values, "phe_new_v10");
+    ArrayPush(values, "phe_new_v50");
+    ArrayPush(values, "phe_new_v51");
     return values;
   }
 
@@ -597,6 +631,40 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I could sit here with you all night.");
     ArrayPush(values, "I think I'd like that.");
     ArrayPush(values, "You have no idea how much I needed that.");
+    ArrayPush(values, "V... I'm not good with words. You know that. So I'll keep it simple.");
+    ArrayPush(values, "Stay. With me, with all of us. Not for a while. For good.");
+    ArrayPush(values, "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.");
+    ArrayPush(values, "I love you, V.");
+    ArrayPush(values, "Morning, wife.");
+    ArrayPush(values, "I love you. Don't let it go to your head.");
+    ArrayPush(values, "Still can't believe you're mine.");
+    ArrayPush(values, "Come home safe tonight. That's all I ask.");
+    ArrayPush(values, "You know what? I'd marry you all over again.");
+    ArrayPush(values, "We're gonna grow old out here. Together. You and me.");
+    ArrayPush(values, "Next time you take a bullet for me, I'll shoot you myself. I love you, idiot.");
+    ArrayPush(values, "There you are. Missed you, wife.");
+    ArrayPush(values, "This. Just this. Every night.");
+    ArrayPush(values, "Mmm. I love you too.");
+    ArrayPush(values, "Same as always. You go left, I go loud.");
+    ArrayPush(values, "Nobody touches my wife. Nobody.");
+    ArrayPush(values, "Stay close. I'm not losing you to some gonk with a gun.");
+    ArrayPush(values, "Still breathing? Good. Me too.");
+    ArrayPush(values, "Hell of a way to spend a date night.");
+    ArrayPush(values, "Don't you ever scare me like that again.");
+    ArrayPush(values, "Job's done. Let's go home.");
+    ArrayPush(values, "Best partner in the Badlands. And I married you.");
+    ArrayPush(values, "Where to next? Doesn't matter. As long as it's with you.");
+    ArrayPush(values, "Roll the window down. I wanna smell the desert.");
+    ArrayPush(values, "Come here. I've been thinking about this all day.");
+    ArrayPush(values, "Stay. The camp can wait till morning.");
+    ArrayPush(values, "You're warm. Don't move.");
+    ArrayPush(values, "I could get used to waking up like this. Every day.");
+    ArrayPush(values, "You talk in your sleep, you know. Said my name. Twice.");
+    ArrayPush(values, "For good.");
+    ArrayPush(values, "I love you too, Panam.");
+    ArrayPush(values, "Love you, Panam.");
+    ArrayPush(values, "Wouldn't want to be anywhere else.");
+    ArrayPush(values, "Good morning, beautiful.");
     return values;
   }
 
@@ -894,6 +962,40 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I could sit here with you all night.");
     ArrayPush(values, "I think I'd like that.");
     ArrayPush(values, "You have no idea how much I needed that.");
+    ArrayPush(values, "V... I'm not good with words. You know that. So I'll keep it simple.");
+    ArrayPush(values, "Stay. With me, with all of us. Not for a while. For good.");
+    ArrayPush(values, "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.");
+    ArrayPush(values, "I love you, V.");
+    ArrayPush(values, "Morning, husband.");
+    ArrayPush(values, "I love you. Don't let it go to your head.");
+    ArrayPush(values, "Still can't believe you're mine.");
+    ArrayPush(values, "Come home safe tonight. That's all I ask.");
+    ArrayPush(values, "You know what? I'd marry you all over again.");
+    ArrayPush(values, "We're gonna grow old out here. Together. You and me.");
+    ArrayPush(values, "Next time you take a bullet for me, I'll shoot you myself. I love you, idiot.");
+    ArrayPush(values, "There you are. Missed you, husband.");
+    ArrayPush(values, "This. Just this. Every night.");
+    ArrayPush(values, "Mmm. I love you too.");
+    ArrayPush(values, "Same as always. You go left, I go loud.");
+    ArrayPush(values, "Nobody touches my husband. Nobody.");
+    ArrayPush(values, "Stay close. I'm not losing you to some gonk with a gun.");
+    ArrayPush(values, "Still breathing? Good. Me too.");
+    ArrayPush(values, "Hell of a way to spend a date night.");
+    ArrayPush(values, "Don't you ever scare me like that again.");
+    ArrayPush(values, "Job's done. Let's go home.");
+    ArrayPush(values, "Best partner in the Badlands. And I married you.");
+    ArrayPush(values, "Where to next? Doesn't matter. As long as it's with you.");
+    ArrayPush(values, "Roll the window down. I wanna smell the desert.");
+    ArrayPush(values, "Come here. I've been thinking about this all day.");
+    ArrayPush(values, "Stay. The camp can wait till morning.");
+    ArrayPush(values, "You're warm. Don't move.");
+    ArrayPush(values, "I could get used to waking up like this. Every day.");
+    ArrayPush(values, "You talk in your sleep, you know. Said my name. Twice.");
+    ArrayPush(values, "For good.");
+    ArrayPush(values, "I love you too, Panam.");
+    ArrayPush(values, "Love you, Panam.");
+    ArrayPush(values, "Wouldn't want to be anywhere else.");
+    ArrayPush(values, "Good morning, beautiful.");
     return values;
   }
 
@@ -1189,6 +1291,40 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     return values;
@@ -1488,6 +1624,40 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
     return values;
   }
 
@@ -1581,6 +1751,12 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1882241194020065280");
       ArrayPush(values, "1817194727429951488");
       ArrayPush(values, "1825549250820960256");
+      ArrayPush(values, "phe_new_p01");
+      ArrayPush(values, "phe_new_p02");
+      ArrayPush(values, "phe_new_v01");
+      ArrayPush(values, "phe_new_p03");
+      ArrayPush(values, "phe_new_p04");
+      ArrayPush(values, "phe_new_v02");
     }
     if Equals(name, n"quiet_moment") {
       ArrayPush(values, "1760598822820114432");
@@ -1670,6 +1846,9 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1671892989878333440");
       ArrayPush(values, "1913074409953632256");
       ArrayPush(values, "1775177777418670080");
+      ArrayPush(values, "phe_new_p11");
+      ArrayPush(values, "phe_new_p12");
+      ArrayPush(values, "phe_new_p14");
     }
     if Equals(name, n"evening_invite") {
       ArrayPush(values, "1896726950230241280");
@@ -1896,6 +2075,61 @@ public abstract class PHEVoiceBank {
     if Equals(name, n"gift_drink") {
       ArrayPush(values, "2259536241056129032");
       ArrayPush(values, "1896559853504180240");
+    }
+    if Equals(name, n"married_morning") {
+      ArrayPush(values, "phe_new_p10");
+    }
+    if Equals(name, n"married_night") {
+      ArrayPush(values, "phe_new_p13");
+    }
+    if Equals(name, n"married_reunion") {
+      ArrayPush(values, "phe_new_p17");
+    }
+    if Equals(name, n"married_after_fight") {
+      ArrayPush(values, "phe_new_p16");
+    }
+    if Equals(name, n"married_combat_start") {
+      ArrayPush(values, "phe_new_p30");
+      ArrayPush(values, "phe_new_p31");
+      ArrayPush(values, "phe_new_p32");
+    }
+    if Equals(name, n"married_combat_end") {
+      ArrayPush(values, "phe_new_p33");
+      ArrayPush(values, "phe_new_p34");
+    }
+    if Equals(name, n"married_combat_end_hard") {
+      ArrayPush(values, "phe_new_p35");
+    }
+    if Equals(name, n"married_job_done") {
+      ArrayPush(values, "phe_new_p36");
+      ArrayPush(values, "phe_new_p37");
+    }
+    if Equals(name, n"married_drive") {
+      ArrayPush(values, "phe_new_p39");
+    }
+    if Equals(name, n"married_drive_badlands") {
+      ArrayPush(values, "phe_new_p40");
+    }
+    if Equals(name, n"married_evening") {
+      ArrayPush(values, "phe_new_p15");
+      ArrayPush(values, "phe_new_p18");
+    }
+    if Equals(name, n"affection_talk_6") {
+      ArrayPush(values, "phe_new_v10");
+      ArrayPush(values, "phe_new_p19");
+    }
+    if Equals(name, n"evening_love") {
+      ArrayPush(values, "phe_new_p50");
+      ArrayPush(values, "phe_new_v50");
+      ArrayPush(values, "phe_new_p51");
+    }
+    if Equals(name, n"morning_love_1") {
+      ArrayPush(values, "phe_new_v51");
+      ArrayPush(values, "phe_new_p53");
+    }
+    if Equals(name, n"morning_love_2") {
+      ArrayPush(values, "phe_new_p52");
+      ArrayPush(values, "phe_new_p54");
     }
     return values;
   }

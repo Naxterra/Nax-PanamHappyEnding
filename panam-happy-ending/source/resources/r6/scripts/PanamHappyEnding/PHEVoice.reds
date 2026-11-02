@@ -94,6 +94,28 @@ public class PHEVoice extends ScriptableSystem {
     return index >= 0 && byV[index];
   }
 
+  // True for a line of the owner's voice pack (docs\new-voice-lines.md), which the game never
+  // recorded.
+  public static func IsPackLine(stringId: String) -> Bool {
+    return StrBeginsWith(stringId, "phe_new_");
+  }
+
+  // The lines without the voice-pack lines while the switch "packLines" is off.
+  public static func Usable(game: GameInstance, lines: array<String>) -> array<String> {
+    if PHEConfig.Get(game).packLines {
+      return lines;
+    }
+    let kept: array<String>;
+    let i: Int32 = 0;
+    while i < ArraySize(lines) {
+      if !PHEVoice.IsPackLine(lines[i]) {
+        ArrayPush(kept, lines[i]);
+      }
+      i += 1;
+    }
+    return kept;
+  }
+
   // Returns false without side effects when the line cannot be started.
   public func Say(speaker: ref<GameObject>, stringId: String, category: CName) -> Bool {
     let reason: String = NameToString(category);

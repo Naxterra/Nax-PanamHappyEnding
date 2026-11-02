@@ -3,7 +3,11 @@
 param(
     [string] $GameDirectory,
     # Re-extracts the localization files even when a previous extraction exists.
-    [switch] $RefreshText
+    [switch] $RefreshText,
+    # Uses the game audio exported by the previous run instead of exporting it again (over an hour
+    # for about 350 files). For selection changes that only add or move lines that were already
+    # exported, or lines of the owner's voice pack. A line that was never exported still fails.
+    [switch] $ReuseExport
 )
 
 # Rebuilds Panam's Audioware voice bank from the installed game files:
@@ -11,7 +15,8 @@ param(
 # 2. writes the full catalogs of Panam's and V's lines to research\voice\panam_vo_catalog.json
 #    and research\voice\v_vo_catalog.json,
 # 3. extracts and converts the voice files named in source\voice\selection.json,
-# 4. writes the bank, its manifest and the generated Redscript lookup table into the mod sources.
+# 4. writes the bank, its manifest and the generated Redscript lookup table into the mod sources,
+#    taking the lines of the owner's voice pack (the folder source\voice\pack) from their OGG files.
 $ErrorActionPreference = 'Stop'
 if (-not $GameDirectory) {
     $GameDirectory = & (Join-Path $PSScriptRoot 'game-directory.ps1')
@@ -83,6 +88,9 @@ if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($regex)) {
     throw 'The voice selection could not be resolved against the catalog.'
 }
 
+if ($ReuseExport -and (Test-Path -LiteralPath $oggDirectory)) {
+    Write-Output 'Reusing the game audio exported by the previous run.'
+} else {
 Reset-WorkDirectory $wemDirectory
 Reset-WorkDirectory $oggDirectory
 Invoke-Checked { & $wkit unbundle $archives[1] --outpath $wemDirectory --regex $regex --verbosity Minimal } 'Could not extract the selected voice files.'
@@ -92,6 +100,7 @@ if ($wemFiles.Count -eq 0) {
 }
 foreach ($wem in $wemFiles) {
     Invoke-Checked { & $wkit export $wem.FullName --outpath $oggDirectory --gamepath $GameDirectory --verbosity Minimal } "Could not convert $($wem.Name)."
+}
 }
 
 Invoke-Checked { & python -I $bankScript generate $selection $catalog $vCatalog $oggDirectory $bankDirectory $generatedRedscript } 'The voice bank could not be generated.'

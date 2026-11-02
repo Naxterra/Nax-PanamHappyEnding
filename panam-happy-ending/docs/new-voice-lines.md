@@ -2,6 +2,30 @@
 
 These are the spoken lines the mod needs that do not exist in the game's recordings. Everything else Panam and V say in the mod is taken from the game's own recordings and is not listed here.
 
+## Status
+
+The owner delivered all 43 files on 2 November 2026. They live in `source\voice\pack` as OGG files with `pack.json`, and the voice bank build takes them from there. The switch "Her new lines" turns them all off.
+
+| Lines | Where they play |
+| --- | --- |
+| p01 to p04, v01, v02 | At the end of the fire conversation, after her recorded lines. |
+| p10 | Married, every other first morning line. |
+| p11, p12, p14 | Married, among her married quiet lines. |
+| p13 | Married, every other night line. |
+| p15, p18 | Married, at the end of every evening at the camp. |
+| p16 | Married, every other after-fight line. |
+| p17 | Married, every other reunion after time apart. |
+| v10, p19 | Married, a sixth affection exchange. |
+| p30 to p35 | Married, every other fight start, fight end and hard fight end. |
+| p36, p37 | Married, every other job done together. |
+| p39, p40 | Married, every other road line (p40 in the Badlands). |
+| p50, v50, p51 | Every other evening at the camp, at the end. |
+| v51, p53 and p52, p54 | At the start of the morning conversation, in turn. |
+| p38, v30 | Not used yet. They wait for the raids of batch 9. |
+| p20 to p22, v20 | Not used yet. Playing them before the Tower reunion scene needs a change to that scene. |
+
+The delivery's own speech check flagged six files for listening: p03 ("Nomad"), p19 (the opening "Mmm"), p32 ("gonk") and V saying "Panam" in v02, v10 and v30.
+
 ## How to deliver the audio
 
 - One file per line, named exactly by its id, for example `phe_new_p01.wav`.

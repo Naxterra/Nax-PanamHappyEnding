@@ -274,6 +274,32 @@
       {
         "string_id": "1825549250820960256",
         "text": "Starting today, it's not all on your back. You're no longer alone, V. You'll get used to it. It's nice."
+      },
+      {
+        "string_id": "phe_new_p01",
+        "text": "V... I'm not good with words. You know that. So I'll keep it simple."
+      },
+      {
+        "string_id": "phe_new_p02",
+        "text": "Stay. With me, with all of us. Not for a while. For good."
+      },
+      {
+        "string_id": "phe_new_v01",
+        "text": "For good.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p03",
+        "text": "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us."
+      },
+      {
+        "string_id": "phe_new_p04",
+        "text": "I love you, V."
+      },
+      {
+        "string_id": "phe_new_v02",
+        "text": "I love you too, Panam.",
+        "speaker": "v"
       }
     ],
     "quiet_moment": [
@@ -582,6 +608,18 @@
       {
         "string_id": "1775177777418670080",
         "text": "V, I know I can count on you."
+      },
+      {
+        "string_id": "phe_new_p11",
+        "text": "I love you. Don't let it go to your head."
+      },
+      {
+        "string_id": "phe_new_p12",
+        "text": "Still can't believe you're mine."
+      },
+      {
+        "string_id": "phe_new_p14",
+        "text": "You know what? I'd marry you all over again."
       }
     ],
     "evening_invite": [
@@ -1317,6 +1355,139 @@
       {
         "string_id": "1896559853504180240",
         "text": "To haboobs!"
+      }
+    ],
+    "married_morning": [
+      {
+        "string_id": "phe_new_p10",
+        "text": "Morning, husband."
+      }
+    ],
+    "married_night": [
+      {
+        "string_id": "phe_new_p13",
+        "text": "Come home safe tonight. That's all I ask."
+      }
+    ],
+    "married_reunion": [
+      {
+        "string_id": "phe_new_p17",
+        "text": "There you are. Missed you, husband."
+      }
+    ],
+    "married_after_fight": [
+      {
+        "string_id": "phe_new_p16",
+        "text": "Next time you take a bullet for me, I'll shoot you myself. I love you, idiot."
+      }
+    ],
+    "married_combat_start": [
+      {
+        "string_id": "phe_new_p30",
+        "text": "Same as always. You go left, I go loud."
+      },
+      {
+        "string_id": "phe_new_p31",
+        "text": "Nobody touches my husband. Nobody."
+      },
+      {
+        "string_id": "phe_new_p32",
+        "text": "Stay close. I'm not losing you to some gonk with a gun."
+      }
+    ],
+    "married_combat_end": [
+      {
+        "string_id": "phe_new_p33",
+        "text": "Still breathing? Good. Me too."
+      },
+      {
+        "string_id": "phe_new_p34",
+        "text": "Hell of a way to spend a date night."
+      }
+    ],
+    "married_combat_end_hard": [
+      {
+        "string_id": "phe_new_p35",
+        "text": "Don't you ever scare me like that again."
+      }
+    ],
+    "married_job_done": [
+      {
+        "string_id": "phe_new_p36",
+        "text": "Job's done. Let's go home."
+      },
+      {
+        "string_id": "phe_new_p37",
+        "text": "Best partner in the Badlands. And I married you."
+      }
+    ],
+    "married_drive": [
+      {
+        "string_id": "phe_new_p39",
+        "text": "Where to next? Doesn't matter. As long as it's with you."
+      }
+    ],
+    "married_drive_badlands": [
+      {
+        "string_id": "phe_new_p40",
+        "text": "Roll the window down. I wanna smell the desert."
+      }
+    ],
+    "married_evening": [
+      {
+        "string_id": "phe_new_p15",
+        "text": "We're gonna grow old out here. Together. You and me."
+      },
+      {
+        "string_id": "phe_new_p18",
+        "text": "This. Just this. Every night."
+      }
+    ],
+    "affection_talk_6": [
+      {
+        "string_id": "phe_new_v10",
+        "text": "Love you, Panam.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p19",
+        "text": "Mmm. I love you too."
+      }
+    ],
+    "evening_love": [
+      {
+        "string_id": "phe_new_p50",
+        "text": "Come here. I've been thinking about this all day."
+      },
+      {
+        "string_id": "phe_new_v50",
+        "text": "Wouldn't want to be anywhere else.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p51",
+        "text": "Stay. The camp can wait till morning."
+      }
+    ],
+    "morning_love_1": [
+      {
+        "string_id": "phe_new_v51",
+        "text": "Good morning, beautiful.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p53",
+        "text": "I could get used to waking up like this. Every day."
+      }
+    ],
+    "morning_love_2": [
+      {
+        "string_id": "phe_new_p52",
+        "text": "You're warm. Don't move."
+      },
+      {
+        "string_id": "phe_new_p54",
+        "text": "You talk in your sleep, you know. Said my name. Twice."
       }
     ]
   },

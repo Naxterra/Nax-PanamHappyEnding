@@ -4,7 +4,7 @@ This matrix reflects the audited installation used for development.
 
 | Mod | Relevant behavior | Strategy |
 | --- | --- | --- |
-| Non-Canon Romances Enhanced | Replaces `q203_02d_panam.scene` and adds gender-swapped animation support | Use its active scene as the Sun compatibility base |
+| Non-Canon Romances Enhanced | Replaces `q203_02d_panam.scene` and adds gender-swapped animation support | Not touched. The Sun ending stays vanilla, so the mod ships no q203 scene |
 | Path of Glory Afterlife Scene Fixes | Replaces `q203_05_afterlife.scene` | Do not replace; branch before it and preserve the normal route |
 | Path of Glory Shuttle Scene Restore | Replaces `q203_06_cosmos.scene` | Do not replace; branch before it and preserve the normal route |
 | Panam Romanced Enhanced | Modifies Panam default dialogue and apartment/camp interactions | Avoid default dialogue resources and reuse existing romance facts |
@@ -18,11 +18,13 @@ This matrix reflects the audited installation used for development.
 | StealthRunner | Prepares ending data on `q203_done` | Preserve the fact and completion timing |
 | Cyberpunk Story Quest Fixes | Detects q115/q307 ending state | Use unique facts and ArchiveXL phase injection |
 
-## Current Sun compatibility asset
+## Sun ending
 
-The initial Sun handoff deliberately replaces only `q203_02d_panam.scene`. It was generated from the currently active Non-Canon Romances Enhanced version so that mod's gender-swapped animation support remains in the resulting asset. In Vortex, Panam Happy Ending must load after Non-Canon Romances Enhanced; it must not replace `q203_05_afterlife.scene` or `q203_06_cosmos.scene`.
+The mod no longer ships a Sun hand-off scene. Its copy of `q203_02d_panam.scene` was shadowed by Non-Canon Romances Enhanced, whose archive sorts first and therefore wins, and the Sun ending stays vanilla by the owner's decision.
 
-If Non-Canon Romances Enhanced updates its q203 scene, rebuild the compatibility asset with `scripts\prepare-sun-scene.ps1` from a newly audited extraction before deploying an update.
+## Night City Allies romance routines
+
+With the switch "Her own kiss, hug and embrace" on, the mod changes Night City Allies' "Kiss" and "Hold hand" routines in memory to Panam's own clips and adds a "Hug". Night City Allies' files stay untouched, and the switch puts the original clips back. Other female companions would get the same clips, which is acceptable because the owner uses Night City Allies only for Panam.
 
 ## Existing baseline issues
 

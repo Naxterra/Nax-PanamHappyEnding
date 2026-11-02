@@ -173,6 +173,29 @@ function PHE.PartnerInvite()
   end
 end
 
+-- Romance animation helpers ----------------------------------------------------
+
+-- Shows which of her routines is playing.
+function PHE.RomanceStatus()
+  local system = system("PanamHappyEnding.PHERomance")
+  if system == nil then
+    say("[PHE][cet] the romance system is not running yet; load a save first")
+    return
+  end
+  say("[PHE][romance] " .. system:Status())
+end
+
+-- Moves V's placement for one of her routines ("kiss", "hug" or "hold") from its next start.
+-- Example: PHE.RomanceOffset("kiss", 0.55, -0.005, 0.008, 172.2)
+function PHE.RomanceOffset(tag, forward, right, up, yaw)
+  local system = system("PanamHappyEnding.PHERomance")
+  if system == nil then
+    say("[PHE][cet] the romance system is not running yet; load a save first")
+    return
+  end
+  say("[PHE][romance] " .. system:SetOffset(tag, forward, right, up, yaw))
+end
+
 -- Lists every Panam within 120 m of V with her position.
 function PHE.FindPanam()
   local system = epilogue()

@@ -96,6 +96,18 @@ public class PHEConfig {
   public let protectPanam: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Her own kiss, hug and embrace")
+  @runtimeProperty("ModSettings.description", "In the Night City Allies menu, Panam kisses, hugs and holds you with her own animations from the game instead of the generic ones. Holding her ends by itself after 20 seconds.")
+  public let romanceAnimations: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "She looks at you when she speaks")
+  @runtimeProperty("ModSettings.description", "Panam turns her head and shoulders towards you while she says a line out of combat.")
+  public let faceV: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")
   @runtimeProperty("ModSettings.displayName", "Verbose log")
   @runtimeProperty("ModSettings.description", "Also log why a line was not spoken. Useful for test sessions.")

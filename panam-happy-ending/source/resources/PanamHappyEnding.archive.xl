@@ -1,7 +1,5 @@
 quest:
   phases:
-    - path: panam_happy_ending\quest\sun_route_coordinator.questphase
-      parent: base\quest\cyberpunk2077.quest
     - path: panam_happy_ending\quest\tower_route_coordinator.questphase
       parent: base\quest\cyberpunk2077.quest
     - path: panam_happy_ending\quest\tower_reunion_quest.questphase

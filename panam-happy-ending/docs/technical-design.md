@@ -21,19 +21,9 @@ All custom facts use the `phe_` prefix.
 | `phe_intimacy_opt_in` | Player preference for optional adult intimate scenes |
 | `phe_intimacy_scene_active` | Custom intimate scene is running and overlap protection is active |
 
-## Sun injection
+## Sun ending
 
-Installed compatibility assets replace these base resources:
-
-- Non-Canon Romances Enhanced: `q203_02d_panam.scene`
-- Path of Glory Afterlife Scene Fixes: `q203_05_afterlife.scene`
-- Path of Glory Shuttle Scene Restore: `q203_06_cosmos.scene`
-
-The compatibility build uses the installed Non-Canon scene as its editing base and retains the added gender-swapped animation set. The selected Panam branch runs one added FactsDB node that sets `phe_route_selected=1`, then returns to the original scene outputs.
-
-An ArchiveXL coordinator is attached to `base\quest\cyberpunk2077.quest`. It waits for both `phe_route_selected>0` and the normal `q203_done>0`, then sets `phe_sun_epilogue_ready=1`. It does not replace q203 phases or alter the installed q203_05 and q203_06 fixes.
-
-After readiness, the coordinator activates the custom `contacts/panam/phe_sun_reconciliation` phone thread. V must select the reconciliation response; Panam's reply then sets `phe_panam_reconciled=1`.
+The Sun ending stays vanilla (decided on 2 November 2026). The earlier Sun hand-off, a copy of `q203_02d_panam.scene` with one added fact node and a coordinator phase, is no longer shipped. The game loads mod archives alphabetically and the first archive that contains a file wins, so Non-Canon Romances Enhanced's copy of the same scene (`#NonCanonRomancesEnhanced.archive`) always shadowed ours anyway. The coordinator template is still converted during the build, because the Tower coordinator is generated from it.
 
 ## Tower injection
 
@@ -86,6 +76,14 @@ Field talk lives in `PHECompanion.reds` and only runs while the Night City Allie
 The voice catalog now also lists V's recorded lines (`research\voice\v_vo_catalog.json`), and a selection entry marked `"speaker": "v"` is taken from it. The generated bank marks those lines (`PHEVoiceBank.SpokenByV`), and the fire conversation speaks them from V's own position.
 
 The switches `partnerTalk`, `partnerTexts` and `partnerEvenings` turn the three parts off separately.
+
+## Body language and romance animations
+
+Every line is spoken from the Panam closest to V (`PHEVoice.ClosestPanam`), so a second Panam near V (the camp's own, or one a scene placed) never speaks for the one V is with. Two Panams near V are logged with both distances.
+
+Out of combat, she turns her head and shoulders towards V for the length of her line (`PHEVoice.FaceV`, switch `faceV`). The look-at is the game's own `LookAtAddEvent`, separate from Night City Allies' reaction look-at, and it is removed at the end of the line, when a line fails, and before the next line starts. In a vehicle only her head turns.
+
+Night City Allies' romance routines are generic for every female companion: its kiss is a "woman leans against a wall" clip, and its "hold hand" is So Mi's Phantom Liberty clip. With the switch `romanceAnimations` on, `PHERomance` changes those routines in memory, never in Night City Allies' files: "Kiss" plays her kiss from the camp wake-up (sq027_09) and ends after V's part, "Hold hand" becomes "Hold her close" with V's arm around her from the camping night (sq027_04a, played three times, about 19 seconds), and a new "Hug" plays her goodbye hug from the camp. The clips are already in Night City Allies' workspot. The placements come from the scenes' data and can be tuned in game with `RomanceOffset`. The owner uses Night City Allies only for Panam, so another female companion would get the same clips. Turning the switch off puts the original clips back. A method wrap of Night City Allies' `NpcHandle` would have limited the change to Panam, but Redscript could not resolve the class from this mod in three attempts.
 
 ## Intimacy system
 

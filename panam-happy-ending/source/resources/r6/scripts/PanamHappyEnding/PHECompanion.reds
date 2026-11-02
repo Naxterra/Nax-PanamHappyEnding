@@ -332,6 +332,10 @@ public class PHECompanion extends ScriptableSystem {
     }
     // Runs on every tick, whether or not Panam is a companion right now.
     PHETowerArrival.Check(game, player);
+    let romance: ref<PHERomance> = PHERomance.Get(game);
+    if IsDefined(romance) {
+      romance.Tick(player);
+    }
     let epilogue: ref<PHEEpilogue> = PHEEpilogue.Get(game);
     if IsDefined(epilogue) {
       epilogue.Tick(player);
@@ -487,8 +491,8 @@ public class PHECompanion extends ScriptableSystem {
       return;
     }
 
-    // Affection: while V and Panam share an animation within 2.5 m (Night City Allies' kiss or
-    // holding hands, or sitting together), she reacts after two seconds, once per shared moment
+    // Affection: while V and Panam share an animation within 2.5 m (her kiss, hug or embrace from
+    // the Night City Allies menu, or sitting together), she reacts after two seconds, once per shared moment
     // and at most once a minute.
     let workspots: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(game);
     let sharing: Bool = Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 2.5

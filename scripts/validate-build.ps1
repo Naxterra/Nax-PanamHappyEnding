@@ -332,7 +332,7 @@ Assert-True (-not ($companion -match 'RandF\(\)')) 'the companion uses random ch
 
 # Every feature switch exists in the one config.
 $config = $scripts['PHEConfig.reds']
-foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'verboseLog', 'debugNotifications')) {
+foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'romanceAnimations', 'faceV', 'verboseLog', 'debugNotifications')) {
     Assert-True ($config -match "public let $switch\s*:\s*Bool") "config switch $switch is missing"
 }
 
@@ -393,6 +393,25 @@ foreach ($forbidden in @('mq055', 'default_dialogs', 'panam_continued', 'encore'
     Assert-True (-not ($shipped | Where-Object { $_ -match [regex]::Escape($forbidden) })) "the archive ships a protected resource matching '$forbidden'"
     Assert-True (-not $manifest.ToLowerInvariant().Contains($forbidden)) "the ArchiveXL manifest references a protected resource matching '$forbidden'"
 }
+# The Sun ending stays vanilla: the Sun hand-off scene and coordinator are no longer shipped.
+foreach ($sunAsset in @('q203_02d_panam', 'sun_route_coordinator')) {
+    Assert-True (-not ($shipped | Where-Object { $_ -match $sunAsset })) "the archive still ships the Sun asset $sunAsset"
+    Assert-True (-not $manifest.Contains($sunAsset)) "the ArchiveXL manifest still references the Sun asset $sunAsset"
+}
+
+# Body language: her look at V is always removed again, never added in combat, and her lines come
+# from the Panam closest to V. Her romance routines are changed in memory only.
+$voiceScript = $scripts['PHEVoice.reds']
+Assert-True ($voiceScript.Contains('LookAtRemoveEvent.QueueRemoveLookatEvent')) 'her look at V is never removed'
+Assert-True ([regex]::Matches($voiceScript, 'this\.ReleaseLookAt\(\);').Count -ge 3) 'her look at V is not released before a new line, after a failed line and at the end of a line'
+Assert-True ($voiceScript -match 'gamePSMCombat\.InCombat\)\s*\{\s*return;') 'she looks at V during combat'
+Assert-True ($voiceScript.Contains('PHEDeps.StartLine(source,')) 'a line is not spoken by the Panam closest to V'
+$romanceScript = $scripts['PHERomance.reds']
+foreach ($clip in @('player_kisses_panam__01_female_average', 'player_embrancing_panam__look_at_stairs__01__panam', 'v_panam_final_goodbye_hug__01__panam')) {
+    Assert-True ($romanceScript.Contains($clip)) "her romance routine clip $clip is missing"
+}
+Assert-True ($romanceScript.Contains('this.Restore(kiss, hold)')) 'switching her romance animations off does not restore the Night City Allies routines'
+
 Assert-True (-not ($allScripts -match 'SetFact\(n"sq027_panam_lover"')) 'a script changes sq027_panam_lover'
 Assert-True (-not ($allScripts -match 'SetFact\(n"q203_done"')) 'a script changes q203_done'
 Assert-True (-not ($cet -match 'setFact\("sq027_panam_lover"')) 'the CET helper changes sq027_panam_lover'

@@ -9,7 +9,11 @@ $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $projectDirectory = Join-Path $workspaceRoot "panam-happy-ending"
 $template = Join-Path $projectDirectory "source\templates\sun_route_coordinator.questphase.json"
 $destinationDirectory = Join-Path $projectDirectory "source\archive\panam_happy_ending\quest"
-$destination = Join-Path $destinationDirectory "sun_route_coordinator.questphase"
+# The Sun ending stays vanilla (decided on 2 November 2026), so the Sun coordinator is no longer
+# shipped. It is still built from its template into _build, because the Tower coordinator is
+# generated from the same template and this proves the template converts.
+$sunBuildDirectory = Join-Path $projectDirectory "_build\sun-route"
+$destination = Join-Path $sunBuildDirectory "sun_route_coordinator.questphase"
 $towerTemplate = Join-Path $projectDirectory "_build\tower-route\tower_route_coordinator.questphase.json"
 $towerDestination = Join-Path $destinationDirectory "tower_route_coordinator.questphase"
 $towerReunionTemplate = Join-Path $projectDirectory "_build\tower-reunion\tower_reunion_quest.questphase.json"
@@ -36,7 +40,8 @@ if (-not (Test-Path -LiteralPath $template)) {
 }
 
 New-Item -ItemType Directory -Force -Path $destinationDirectory | Out-Null
-& $wkit cr2w $template --deserialize --outpath $destinationDirectory --verbosity Minimal
+New-Item -ItemType Directory -Force -Path $sunBuildDirectory | Out-Null
+& $wkit cr2w $template --deserialize --outpath $sunBuildDirectory --verbosity Minimal
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $destination)) {
     throw "WolvenKit could not build the Sun route coordinator quest phase."
 }

@@ -30,6 +30,19 @@ public class PHESubtitleHideCallback extends DelayCallback {
   }
 }
 
+// Ends her look at V once the line is over, or logs the look-at the engine accepted.
+public class PHELookAtCallback extends DelayCallback {
+  public let voice: wref<PHEVoice>;
+  public let request: Int32;
+  public let release: Bool;
+
+  public func Call() -> Void {
+    if IsDefined(this.voice) {
+      this.voice.OnLookAtCallback(this.request, this.release);
+    }
+  }
+}
+
 public class PHEVoice extends ScriptableSystem {
   private let m_request: Int32;
   private let m_outcomeRequest: Int32;
@@ -47,6 +60,9 @@ public class PHEVoice extends ScriptableSystem {
   private let m_confirmedCount: Int32;
   private let m_failedCount: Int32;
   private let m_lastResult: String;
+  private let m_lookAt: ref<LookAtAddEvent>;
+  private let m_lookAtOwner: wref<GameObject>;
+  private let m_lookAtRequest: Int32;
 
   public final static func Get(game: GameInstance) -> ref<PHEVoice> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEVoice") as PHEVoice;
@@ -131,6 +147,11 @@ public class PHEVoice extends ScriptableSystem {
       this.ReportOutcome(false);
     }
 
+    // Her line always comes from the Panam closest to V, so a second Panam (the camp's own, or one
+    // a scene placed) never speaks for the one V is with, and the other way round.
+    let source: ref<GameObject> = this.ClosestPanam(speaker);
+    this.ReleaseLookAt();
+
     this.m_request += 1;
     this.m_entry = entry;
     this.m_text = text;
@@ -141,13 +162,14 @@ public class PHEVoice extends ScriptableSystem {
     // Busy until the line has ended and, for very short lines, until the last playback check
     // (1.5 s) has produced a result, so no new line can cut off an unconfirmed one.
     this.m_busyUntil = this.m_startedAt + MaxF(duration + 0.6, 1.7);
-    this.m_handle = PHEDeps.StartLine(speaker, StringToName(entry));
+    this.m_handle = PHEDeps.StartLine(source, StringToName(entry));
+    this.FaceV(source, duration);
 
     PHELog.Info(game, "voice", "requested " + entry + " for " + reason + ": \"" + text + "\" (" + FloatToStringPrec(duration, 2) + " s, "
       + (useMaleRecording ? "male V recording" : (maleV ? "shared recording, male V" : "female V recording")) + "). Waiting for Audioware to confirm.");
 
     if PHEConfig.Get(game).subtitles {
-      this.ShowSubtitle(speaker, stringId, text, duration);
+      this.ShowSubtitle(source, stringId, text, duration);
     }
     this.ScheduleCheck(0.3, 1);
     return true;
@@ -190,7 +212,113 @@ public class PHEVoice extends ScriptableSystem {
     this.m_handle = null;
     this.m_busyUntil = this.Now() + 1.0;
     this.HideSubtitle();
+    this.ReleaseLookAt();
     this.ReportOutcome(false);
+  }
+
+  // The Panam closest to V among those near V, or the given speaker when it is not Panam or no
+  // other Panam is near. Two Panams near V are logged with both distances.
+  private func ClosestPanam(speaker: ref<GameObject>) -> ref<GameObject> {
+    let puppet: ref<ScriptedPuppet> = speaker as ScriptedPuppet;
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
+    if !IsDefined(puppet) || !IsDefined(player) || puppet.GetRecordID() != t"Character.Panam" {
+      return speaker;
+    }
+    let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(this.GetGameInstance(), player, 30.0);
+    let best: ref<ScriptedPuppet> = puppet;
+    let bestDistance: Float = Vector4.Distance(player.GetWorldPosition(), puppet.GetWorldPosition());
+    let distances: String = "";
+    let i: Int32 = 0;
+    while i < ArraySize(found) {
+      let distance: Float = Vector4.Distance(player.GetWorldPosition(), found[i].GetWorldPosition());
+      distances += (i > 0 ? ", " : "") + FloatToStringPrec(distance, 1) + " m";
+      if !found[i].IsDead() && distance < bestDistance {
+        best = found[i];
+        bestDistance = distance;
+      }
+      i += 1;
+    }
+    if ArraySize(found) >= 2 {
+      PHELog.Info(this.GetGameInstance(), "voice", IntToString(ArraySize(found)) + " Panams near V (" + distances + "). The one "
+        + FloatToStringPrec(bestDistance, 1) + " m away speaks" + (Equals(best.GetEntityID(), puppet.GetEntityID()) ? "." : ", not the companion."));
+    }
+    return best;
+  }
+
+  // She turns her head and shoulders to V for the length of the line, out of combat only, so it
+  // never spoils her aim. Her own look-at is separate from Night City Allies' and is removed when
+  // the line ends or fails, or when the next line starts.
+  private func FaceV(source: ref<GameObject>, duration: Float) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let panam: ref<ScriptedPuppet> = source as ScriptedPuppet;
+    let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
+    if !IsDefined(panam) || !IsDefined(player) || panam.GetRecordID() != t"Character.Panam" || !PHEConfig.Get(game).faceV {
+      return;
+    }
+    let state: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
+    if IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat) {
+      return;
+    }
+    let look: ref<LookAtAddEvent> = new LookAtAddEvent();
+    look.SetEntityTarget(player, n"pla_default_tgt", Vector4.EmptyVector());
+    look.SetStyle(animLookAtStyle.Normal);
+    look.SetOutTransitionStyle(animLookAtStyle.Slow);
+    look.request.limits.softLimitDegrees = 360.0;
+    look.request.limits.hardLimitDegrees = 270.0;
+    look.request.limits.backLimitDegrees = 210.0;
+    look.request.limits.hardLimitDistance = GetLookAtLimitDistanceValue(animLookAtLimitDistanceType.None);
+    look.request.calculatePositionInParentSpace = true;
+    look.bodyPart = n"Eyes";
+    let parts: array<LookAtPartRequest>;
+    let head: LookAtPartRequest;
+    head.partName = n"Head";
+    head.weight = 0.1;
+    head.suppress = 1.0;
+    ArrayPush(parts, head);
+    if !VehicleComponent.IsMountedToVehicle(game, panam) {
+      let chest: LookAtPartRequest;
+      chest.partName = n"Chest";
+      chest.weight = 0.2;
+      ArrayPush(parts, chest);
+    }
+    look.SetAdditionalPartsArray(parts);
+    panam.QueueEvent(look);
+    this.m_lookAt = look;
+    this.m_lookAtOwner = panam;
+    this.m_lookAtRequest = this.m_request;
+    this.ScheduleLookAt(0.2, false);
+    this.ScheduleLookAt(duration + 0.3, true);
+  }
+
+  private func ScheduleLookAt(delay: Float, release: Bool) -> Void {
+    let callback: ref<PHELookAtCallback> = new PHELookAtCallback();
+    callback.voice = this;
+    callback.request = this.m_request;
+    callback.release = release;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(callback, delay, false);
+  }
+
+  public func OnLookAtCallback(request: Int32, release: Bool) -> Void {
+    if request != this.m_lookAtRequest || !IsDefined(this.m_lookAt) {
+      return;
+    }
+    if release {
+      this.ReleaseLookAt();
+    } else {
+      PHELog.Trace(this.GetGameInstance(), "voice", "she looks at V while she speaks (look-at " + IntToString(this.m_lookAt.outLookAtRef.id) + ").");
+    }
+  }
+
+  private func ReleaseLookAt() -> Void {
+    if !IsDefined(this.m_lookAt) {
+      return;
+    }
+    let owner: ref<GameObject> = this.m_lookAtOwner;
+    if IsDefined(owner) {
+      LookAtRemoveEvent.QueueRemoveLookatEvent(owner, this.m_lookAt);
+    }
+    this.m_lookAt = null;
+    this.m_lookAtOwner = null;
   }
 
   // The request number of the line Say started last.
@@ -223,7 +351,7 @@ public class PHEVoice extends ScriptableSystem {
     line.duration = duration;
     line.isPersistent = false;
     line.speaker = speaker;
-    line.speakerName = "Panam";
+    line.speakerName = IsDefined(speaker as PlayerPuppet) ? "V" : "Panam";
     line.text = text;
     line.type = scnDialogLineType.Regular;
     let board: ref<IBlackboard> = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);

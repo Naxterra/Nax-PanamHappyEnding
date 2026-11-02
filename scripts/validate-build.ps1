@@ -55,6 +55,8 @@ $root = $scene.Data.RootChunk
 $panam = @($root.actors | Where-Object { $_.actorId.id -eq 0 })
 Assert-True ($panam.Count -eq 1) 'Tower scene must contain exactly one Panam actor 0'
 Assert-True ($panam[0].acquisitionPlan -eq 'spawnDespawn') 'Panam must be owned by the scene'
+$johnnyActor = @($root.actors | Where-Object { $_.actorName -eq 'Johnny' })
+Assert-True ($johnnyActor.Count -eq 1 -and $johnnyActor[0].spawnDespawnParams.spawnOnStart -eq 0 -and $johnnyActor[0].spawnDespawnParams.alwaysSpawned -eq 0) 'the Tower reunion scene must not spawn Johnny, because the Relic is gone after the Tower ending'
 Assert-True ($panam[0].specCharacterRecordId.'$value' -eq 'Character.Panam') 'Panam must use Character.Panam'
 Assert-True ($panam[0].spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#sq027_09_sm_new_camp_wakeup') 'Panam spawn marker changed'
 Assert-True ($panam[0].spawnDespawnParams.spawnOnStart -eq 1) 'Panam must spawn when the scene starts'
@@ -243,10 +245,16 @@ foreach ($id in $partnerIds) {
 $textOrder = @([regex]::Matches($partnerScript, 'ArrayPush\(ids, "([^"]+)"\)') | ForEach-Object { $_.Groups[1].Value })
 Assert-True (($textOrder -join ',') -eq (@($epilogueSpec.partner_conversation.messages.id) -join ',')) 'the partner script must send her texts in the order of the conversation'
 Assert-True ($partnerScript.Contains('GetFact(n"sq027_panam_lover")') -and -not ($partnerScript -match 'SetFact\(n"sq027_panam_lover"')) 'the partner layer must start from the base game romance fact and never write it'
-foreach ($category in @('reunion', 'worried', 'drive_together', 'morning', 'night', 'quiet_moment', 'married', 'after_fight')) {
+foreach ($category in @('reunion', 'worried', 'drive_together', 'morning', 'night', 'quiet_moment', 'married', 'after_fight', 'affection')) {
     Assert-True ($companionScript.Contains("n`"$category`"")) "the companion never uses partner voice category $category"
 }
 Assert-True ($partnerScript.Contains('n"evening_invite"')) 'the partner script never uses the evening voice category'
+# The recorded conversations the partner script plays by name must all exist in the selection.
+$selectionNames = @((Get-Content -LiteralPath (Join-Path $projectDirectory 'source\voice\selection.json') -Raw | ConvertFrom-Json).categories.PSObject.Properties.Name)
+foreach ($talk in @('evening_talk_1', 'evening_talk_2', 'evening_talk_3', 'morning_talk_1', 'morning_talk_2', 'affection_talk_1', 'affection_talk_2', 'affection_talk_3', 'affection_talk_4', 'affection_talk_5')) {
+    Assert-True ($selectionNames -contains $talk) "the recorded conversation $talk is missing from the selection"
+}
+Assert-True ($partnerScript.Contains('RegisterScriptCallback(this, n"OnJournalStateChanged", gameJournalListenerType.State)') -and $partnerScript.Contains('n"job_done"') -and $partnerScript.Contains('n"celebrate"') -and $partnerScript.Contains('StrBeginsWith(quest.GetId(), "phe_")')) 'jobs together must listen for finished quests, skip the mod''s own quests and use her job lines'
 
 $reunion = Get-Content -LiteralPath (Get-OnlyFile 'tower_reunion_quest.questphase.json') -Raw | ConvertFrom-Json -Depth 100
 Assert-True ((Get-QuestNode $reunion 1).condition.Data.type.Data.factName -eq 'phe_panam_reconciled') 'reunion quest reconciliation gate changed'
@@ -324,7 +332,7 @@ Assert-True (-not ($companion -match 'RandF\(\)')) 'the companion uses random ch
 
 # Every feature switch exists in the one config.
 $config = $scripts['PHEConfig.reds']
-foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'protectPanam', 'verboseLog', 'debugNotifications')) {
+foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'verboseLog', 'debugNotifications')) {
     Assert-True ($config -match "public let $switch\s*:\s*Bool") "config switch $switch is missing"
 }
 

@@ -15,11 +15,17 @@ public class PHEPartner extends ScriptableSystem {
   private let m_apartSince: Float;
   private let m_wasWithV: Bool;
   private let m_closeTicks: Int32;
-  private let m_evening: array<String>;
-  private let m_eveningSpeaker: wref<ScriptedPuppet>;
+  private let m_talk: array<String>;
+  private let m_talkKind: CName;
+  private let m_talkSpeaker: wref<ScriptedPuppet>;
+  private let m_talkAwaySince: Float;
   private let m_lineStarted: Bool;
   private let m_lineRequest: Int32;
   private let m_lastHint: Float;
+  private let m_jobPendingUntil: Float;
+  private let m_celebrateAt: Float;
+  private let m_countedQuests: array<Uint32>;
+  private let m_celebrateInvited: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEPartner> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEPartner") as PHEPartner;
@@ -100,11 +106,97 @@ public class PHEPartner extends ScriptableSystem {
     GameInstance.GetJournalManager(this.GetGameInstance()).ChangeEntryState(path, className, state, JournalNotifyOption.Notify);
   }
 
+  // ---------------------------------------------------------------- jobs together
+
+  private func OnAttach() -> Void {
+    GameInstance.GetJournalManager(this.GetGameInstance()).RegisterScriptCallback(this, n"OnJournalStateChanged", gameJournalListenerType.State);
+  }
+
+  private func OnDetach() -> Void {
+    GameInstance.GetJournalManager(this.GetGameInstance()).UnregisterScriptCallback(this, n"OnJournalStateChanged");
+  }
+
+  // A quest, gig or NCPD job that succeeds while Panam is with V counts as a job done together. Her
+  // line comes on a later tick, when nothing else is going on, within 20 seconds. Every third job
+  // together she also suggests celebrating, and invites V to the camp tonight if no invitation is
+  // open. The mod's own quests do not count.
+  protected cb func OnJournalStateChanged(hash: Uint32, className: CName, notifyOption: JournalNotifyOption, changeType: JournalChangeType) -> Bool {
+    let game: GameInstance = this.GetGameInstance();
+    if NotEquals(className, n"gameJournalQuest") || !PHEPartner.IsPartner(game) || !PHEConfig.Get(game).partnerJobs {
+      return false;
+    }
+    let journal: ref<JournalManager> = GameInstance.GetJournalManager(game);
+    let quest: ref<JournalQuest> = journal.GetEntry(hash) as JournalQuest;
+    if !IsDefined(quest) || NotEquals(journal.GetEntryState(quest), gameJournalEntryState.Succeeded) || StrBeginsWith(quest.GetId(), "phe_") {
+      return false;
+    }
+    // A quest counts once, even if the journal reports its state more than once.
+    if ArrayContains(this.m_countedQuests, hash) {
+      return false;
+    }
+    let player: ref<PlayerPuppet> = GetPlayer(game);
+    let state: String;
+    let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
+    if !IsDefined(player) || !IsDefined(panam) || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 25.0 {
+      return false;
+    }
+    ArrayPush(this.m_countedQuests, hash);
+    let jobs: Int32 = this.Fact(n"phe_jobs_together") + 1;
+    this.SetFactValue(n"phe_jobs_together", jobs);
+    this.m_jobPendingUntil = this.Now() + 20.0;
+    if jobs % 3 == 0 {
+      this.m_celebrateAt = this.Now() + 25.0;
+    }
+    this.Log("V and Panam finished " + quest.GetId() + " together (" + IntToString(jobs) + " jobs together).");
+    return true;
+  }
+
+  private func TickJobs(withV: Bool) -> Void {
+    let now: Float = this.Now();
+    let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
+    if !IsDefined(companion) {
+      return;
+    }
+    if this.m_jobPendingUntil > 0.0 {
+      if now > this.m_jobPendingUntil {
+        this.m_jobPendingUntil = 0.0;
+      } else if withV && companion.SpeakPartnerLine(n"job_done", true, 60.0) {
+        this.m_jobPendingUntil = 0.0;
+      }
+      return;
+    }
+    if this.m_celebrateAt > 0.0 && now >= this.m_celebrateAt {
+      // The invitation does not depend on her line: it goes out when the moment comes, and the
+      // line follows if she can say it within 30 seconds.
+      if !this.m_celebrateInvited {
+        this.m_celebrateInvited = true;
+        this.InviteToCelebrate();
+      }
+      if now > this.m_celebrateAt + 30.0 || (withV && companion.SpeakPartnerLine(n"celebrate", true, 60.0)) {
+        this.m_celebrateAt = 0.0;
+        this.m_celebrateInvited = false;
+      }
+    }
+  }
+
+  // Before 04:00 the night that is still running counts as tonight.
+  private func InviteToCelebrate() -> Void {
+    if !PHEConfig.Get(this.GetGameInstance()).partnerEvenings || this.Fact(n"phe_evening_invite_day") > 0 {
+      return;
+    }
+    let today: Int32 = this.Today();
+    this.Invite(this.Hour() < 4 ? today - 1 : today);
+    PHEDeps.Notify(this.GetGameInstance(), "Panam wants to celebrate with you at the camp tonight.");
+  }
+
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_jobPendingUntil = 0.0;
+    this.m_celebrateAt = 0.0;
+    this.m_celebrateInvited = false;
     this.m_apartSince = 0.0;
     this.m_wasWithV = false;
     this.m_closeTicks = 0;
-    ArrayClear(this.m_evening);
+    ArrayClear(this.m_talk);
     this.m_lineStarted = false;
   }
 
@@ -114,7 +206,13 @@ public class PHEPartner extends ScriptableSystem {
   // companion Panam is within 25 m of V.
   public func Tick(player: ref<PlayerPuppet>, withV: Bool) -> Void {
     let game: GameInstance = this.GetGameInstance();
-    if !IsDefined(player) || !PHEPartner.IsPartner(game) {
+    if !IsDefined(player) {
+      return;
+    }
+    if !PHEPartner.IsPartner(game) {
+      if ArraySize(this.m_talk) > 0 {
+        this.DropTalk("V and Panam are no longer together");
+      }
       return;
     }
     let config: ref<PHEConfig> = PHEConfig.Get(game);
@@ -125,11 +223,20 @@ public class PHEPartner extends ScriptableSystem {
       this.m_wasWithV = false;
       this.m_apartSince = this.Now();
     }
+    // A conversation in progress comes first and runs to its end, whatever the clock says.
+    if ArraySize(this.m_talk) > 0 {
+      this.SpeakTalk(player);
+      return;
+    }
     if config.partnerTexts && !withV {
       this.TickTexts();
     }
+    if config.partnerJobs {
+      this.TickJobs(withV);
+    }
     if config.partnerEvenings {
       this.TickEvening(player);
+      this.TickMorning(player);
     }
   }
 
@@ -157,7 +264,7 @@ public class PHEPartner extends ScriptableSystem {
     }
   }
 
-  // ---------------------------------------------------------------- evenings
+  // ---------------------------------------------------------------- evenings and mornings
 
   // phe_evening_invite_day holds the invited game day + 1 (0 means no open invitation).
   private func Invite(today: Int32) -> Void {
@@ -173,9 +280,30 @@ public class PHEPartner extends ScriptableSystem {
     this.SetFactValue(n"phe_evening_invite_day", 0);
     this.SetEntry(PHEPartner.ObjectivePath() + "/phe_evening_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
     this.SetEntry(PHEPartner.ObjectivePath(), "gameJournalQuestObjective", state);
-    ArrayClear(this.m_evening);
-    this.m_lineStarted = false;
     this.Log(reason);
+  }
+
+  // True once V and a Panam have stood together at the camp for five seconds with nothing else
+  // going on. Shared by the evening and the morning after.
+  private func TogetherAtCamp(player: ref<PlayerPuppet>, out panam: ref<ScriptedPuppet>) -> Bool {
+    let atCamp: Bool = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 40.0;
+    panam = this.PanamNear(player, 6.0);
+    let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
+    let quiet: Bool = IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0;
+    if atCamp && IsDefined(panam) && !quiet && !PHEVoice.Get(this.GetGameInstance()).IsBusy() {
+      this.m_closeTicks += 1;
+    } else {
+      this.m_closeTicks = 0;
+    }
+    if atCamp && !IsDefined(panam) && this.Now() - this.m_lastHint > 120.0 {
+      this.m_lastHint = this.Now();
+      PHEDeps.Notify(this.GetGameInstance(), "Panam is somewhere in the camp. Find her and stay with her for a moment.");
+    }
+    if this.m_closeTicks >= 5 {
+      this.m_closeTicks = 0;
+      return true;
+    }
+    return false;
   }
 
   private func TickEvening(player: ref<PlayerPuppet>) -> Void {
@@ -191,32 +319,65 @@ public class PHEPartner extends ScriptableSystem {
       this.CloseInvitation(gameJournalEntryState.Inactive, "the evening invitation passed without V coming to the camp.");
       return;
     }
-    if !tonight {
+    let panam: ref<ScriptedPuppet>;
+    if tonight && this.TogetherAtCamp(player, panam) {
+      // A welcome line, then one of the three evening conversations in turn.
+      let plan: array<String>;
+      let welcome: array<String> = PHEVoiceBank.Category(n"evening_invite");
+      if ArraySize(welcome) > 0 {
+        ArrayPush(plan, welcome[RandRange(0, ArraySize(welcome))]);
+      }
+      let talk: array<String> = this.Conversation(n"evening", this.Fact(n"phe_evenings_together") % 3);
+      let i: Int32 = 0;
+      while i < ArraySize(talk) {
+        ArrayPush(plan, talk[i]);
+        i += 1;
+      }
+      this.StartTalk(n"evening", panam, plan);
+    }
+  }
+
+  // The morning after an evening together (phe_morning_after_day holds that game day + 1), from
+  // 06:00 to noon at the camp, one of the two morning conversations plays.
+  private func TickMorning(player: ref<PlayerPuppet>) -> Void {
+    let day: Int32 = this.Fact(n"phe_morning_after_day") - 1;
+    if day < 0 {
       return;
     }
-    if ArraySize(this.m_evening) > 0 {
-      this.SpeakEvening(player);
+    let today: Int32 = this.Today();
+    let hour: Int32 = this.Hour();
+    if today > day || (today == day && hour >= 12) {
+      this.SetFactValue(n"phe_morning_after_day", 0);
+      this.Log("the morning after passed without V and Panam meeting at the camp.");
       return;
     }
-    let atCamp: Bool = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 40.0;
-    let panam: ref<ScriptedPuppet> = this.PanamNear(player, 6.0);
-    let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
-    let quiet: Bool = IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0;
-    if atCamp && IsDefined(panam) && !quiet && !PHEVoice.Get(this.GetGameInstance()).IsBusy() {
-      this.m_closeTicks += 1;
-    } else {
-      this.m_closeTicks = 0;
+    let panam: ref<ScriptedPuppet>;
+    if today == day && hour >= 6 && this.TogetherAtCamp(player, panam) {
+      this.SetFactValue(n"phe_morning_after_day", 0);
+      this.StartTalk(n"morning", panam, this.Conversation(n"morning", this.Fact(n"phe_evenings_together") % 2));
     }
-    if atCamp && !IsDefined(panam) && this.Now() - this.m_lastHint > 120.0 {
-      this.m_lastHint = this.Now();
-      PHEDeps.Notify(this.GetGameInstance(), "Panam is somewhere in the camp tonight. Find her and stay with her for a moment.");
+  }
+
+  // True while one of the recorded conversations is running.
+  public func IsTalking() -> Bool {
+    return ArraySize(this.m_talk) > 0;
+  }
+
+  // Called by the companion when V and Panam share an animation (kiss, holding hands). Plays one
+  // of the five short affection exchanges unless another conversation is running.
+  public func StartAffection(panam: ref<ScriptedPuppet>) -> Bool {
+    if ArraySize(this.m_talk) > 0 {
+      return false;
     }
-    if this.m_closeTicks >= 5 {
-      this.m_closeTicks = 0;
-      this.m_eveningSpeaker = panam;
-      this.m_evening = this.PlanEvening();
-      this.Log("V and Panam spend the evening together at the camp (" + IntToString(ArraySize(this.m_evening)) + " lines).");
-    }
+    this.StartTalk(n"affection", panam, this.Conversation(n"affection", RandRange(0, 5)));
+    return ArraySize(this.m_talk) > 0;
+  }
+
+  // The recorded conversations of one kind, by number. Each is a voice category in the selection
+  // (evening_talk_1 to 3, morning_talk_1 and 2, affection_talk_1 to 5) holding her and V's lines in
+  // the order they were recorded.
+  private func Conversation(kind: CName, index: Int32) -> array<String> {
+    return PHEVoiceBank.Category(StringToName(NameToString(kind) + "_talk_" + IntToString(index + 1)));
   }
 
   // Any Panam close to V: the companion, or the camp's own Panam if she is not following V.
@@ -232,43 +393,60 @@ public class PHEPartner extends ScriptableSystem {
     return null;
   }
 
-  // One line that she is glad V came, then two quieter lines (her married lines once married).
-  private func PlanEvening() -> array<String> {
-    let plan: array<String>;
-    let welcome: array<String> = PHEVoiceBank.Category(n"evening_invite");
-    let quiet: array<String> = PHEPartner.IsMarried(this.GetGameInstance()) ? PHEVoiceBank.Category(n"married") : PHEVoiceBank.Category(n"quiet_moment");
-    if ArraySize(welcome) > 0 {
-      ArrayPush(plan, welcome[RandRange(0, ArraySize(welcome))]);
+  private func StartTalk(kind: CName, panam: ref<ScriptedPuppet>, lines: array<String>) -> Void {
+    this.m_talk = lines;
+    this.m_talkKind = kind;
+    this.m_talkSpeaker = panam;
+    this.m_talkAwaySince = 0.0;
+    this.m_lineStarted = false;
+    this.Log("a " + NameToString(kind) + " conversation with Panam starts (" + IntToString(ArraySize(lines)) + " lines).");
+    if ArraySize(lines) == 0 {
+      this.FinishTalk();
     }
-    let count: Int32 = ArraySize(quiet);
-    if count > 0 {
-      let first: Int32 = RandRange(0, count);
-      ArrayPush(plan, quiet[first]);
-      if count > 1 {
-        ArrayPush(plan, quiet[(first + 1 + RandRange(0, count - 1)) % count]);
-      }
-    }
-    return plan;
   }
 
-  // Speaks the evening lines one by one on the Panam V found. A line only counts once Audioware
-  // confirmed it; a refused line is dropped and logged, because the evening is not a story step.
-  private func SpeakEvening(player: ref<PlayerPuppet>) -> Void {
+  // Ends a conversation that cannot go on. An evening still counts as spent together, because V
+  // met her and the conversation began; the rest only logs.
+  private func DropTalk(reason: String) -> Void {
+    PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(this.m_talkKind) + " conversation stopped early: " + reason + ".");
+    this.FinishTalk();
+  }
+
+  // What a finished conversation leaves behind: an evening closes its invitation and sets up the
+  // morning after.
+  private func FinishTalk() -> Void {
+    let kind: CName = this.m_talkKind;
+    ArrayClear(this.m_talk);
+    this.m_talkKind = n"";
+    this.m_lineStarted = false;
+    if Equals(kind, n"evening") {
+      let evenings: Int32 = this.Fact(n"phe_evenings_together") + 1;
+      this.SetFactValue(n"phe_evenings_together", evenings);
+      let morning: Int32 = this.Hour() < 4 ? this.Today() : this.Today() + 1;
+      this.SetFactValue(n"phe_morning_after_day", morning + 1);
+      this.CloseInvitation(gameJournalEntryState.Succeeded, "the evening together is done (" + IntToString(evenings) + " so far). The morning after is game day " + IntToString(morning) + ".");
+    } else {
+      this.Log("the " + NameToString(kind) + " conversation is done.");
+    }
+  }
+
+  // Speaks the conversation line by line. Her lines come from the Panam V found, V's replies from
+  // V. A line only counts once Audioware confirmed it; a refused line is dropped and logged,
+  // because these moments are not story steps. She waits while V steps away or something else is
+  // going on.
+  private func SpeakTalk(player: ref<PlayerPuppet>) -> Void {
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
     if voice.IsBusy() {
       return;
     }
     if this.m_lineStarted {
       this.m_lineStarted = false;
-      let outcome: Int32 = voice.OutcomeOf(this.m_lineRequest);
-      if outcome < 0 {
-        PHELog.Warn(this.GetGameInstance(), "partner", "an evening line did not play.");
+      if voice.OutcomeOf(this.m_lineRequest) < 0 {
+        PHELog.Warn(this.GetGameInstance(), "partner", "a line of the " + NameToString(this.m_talkKind) + " conversation did not play.");
       }
-      ArrayErase(this.m_evening, 0);
-      if ArraySize(this.m_evening) == 0 {
-        let evenings: Int32 = this.Fact(n"phe_evenings_together") + 1;
-        this.SetFactValue(n"phe_evenings_together", evenings);
-        this.CloseInvitation(gameJournalEntryState.Succeeded, "the evening together is done (" + IntToString(evenings) + " so far).");
+      ArrayErase(this.m_talk, 0);
+      if ArraySize(this.m_talk) == 0 {
+        this.FinishTalk();
         return;
       }
     }
@@ -276,15 +454,33 @@ public class PHEPartner extends ScriptableSystem {
     if IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
       return;
     }
-    let speaker: ref<ScriptedPuppet> = this.m_eveningSpeaker;
-    if !IsDefined(speaker) || Vector4.Distance(player.GetWorldPosition(), speaker.GetWorldPosition()) > 10.0 {
-      return; // She waits for V to come back to her.
+    // She waits up to a minute for V to come back to her. If her puppet is gone (despawned, or
+    // Night City Allies spawned a new one) or V stays away, the conversation is dropped, so it can
+    // never keep her other lines silent.
+    let panam: ref<ScriptedPuppet> = this.m_talkSpeaker;
+    if !IsDefined(panam) || panam.IsDead() {
+      this.DropTalk("Panam is no longer there");
+      return;
     }
-    if voice.Say(speaker, this.m_evening[0], n"evening") {
+    if Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 10.0 {
+      if this.m_talkAwaySince <= 0.0 {
+        this.m_talkAwaySince = this.Now();
+      } else if this.Now() - this.m_talkAwaySince > 60.0 {
+        this.DropTalk("V stayed away from her for a minute");
+      }
+      return;
+    }
+    this.m_talkAwaySince = 0.0;
+    let line: String = this.m_talk[0];
+    let speaker: ref<GameObject> = PHEVoice.IsVLine(line) ? player : panam;
+    if voice.Say(speaker, line, StringToName("partner_" + NameToString(this.m_talkKind))) {
       this.m_lineStarted = true;
       this.m_lineRequest = voice.CurrentRequest();
     } else {
-      ArrayErase(this.m_evening, 0);
+      ArrayErase(this.m_talk, 0);
+      if ArraySize(this.m_talk) == 0 {
+        this.FinishTalk();
+      }
     }
   }
 

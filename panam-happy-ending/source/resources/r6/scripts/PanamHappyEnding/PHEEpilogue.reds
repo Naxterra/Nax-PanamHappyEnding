@@ -225,6 +225,9 @@ public class PHEEpilogue extends ScriptableSystem {
     this.SetFactValue(n"phe_married", 1);
     this.SetFactValue(n"phe_shared_epilogue_done", 1);
     this.SetFactValue(n"phe_epilogue_stage", 5);
+    // She has never recorded the words, so her vow comes in writing right after the fire, and the
+    // family makes it official.
+    this.Text("phe_road_msg_vow");
     this.Text("phe_road_msg_08");
     this.Log("finished: phe_married=1 and phe_shared_epilogue_done=1.");
     // Normally Panam is already in V's squad. After the manual fallback she may not be, so Night

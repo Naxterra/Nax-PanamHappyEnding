@@ -55,6 +55,15 @@ $panam.spawnDespawnParams.specRecordId = [pscustomobject]@{
     '$value' = 'Character.Panam'
 }
 $panam.spawnDespawnParams.validateSpawnPostion = 1
+# The native scene spawns Johnny on start for the sq027 morning. After the Tower ending the Relic
+# is gone, and the reunion path never uses him, so he must not spawn. The camp's own people
+# (spawn sets) stay as they are, because the reunion that works in game was tested with them.
+$johnny = $root.actors | Where-Object { $_.actorName -eq 'Johnny' } | Select-Object -First 1
+if (-not $johnny) {
+    throw 'The native scene template no longer has Johnny as an actor.'
+}
+$johnny.spawnDespawnParams.spawnOnStart = 0
+$johnny.spawnDespawnParams.alwaysSpawned = 0
 
 function Get-SceneNode([int] $id) {
     $node = $nodes | Where-Object { $_.Data.nodeId.id -eq $id } | Select-Object -First 1

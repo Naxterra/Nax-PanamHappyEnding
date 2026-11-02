@@ -151,6 +151,34 @@
       {
         "string_id": "1690802419239874560",
         "text": "I'm glad we met, too."
+      },
+      {
+        "string_id": "1896726949961805840",
+        "text": "Oh? And what did you have in mind?"
+      },
+      {
+        "string_id": "1896726949978583044",
+        "text": "Uh, ahem, V..."
+      },
+      {
+        "string_id": "4158114185706450944",
+        "text": "You have no idea how much I needed that."
+      },
+      {
+        "string_id": "1796536126785175556",
+        "text": "What's gotten into you?"
+      },
+      {
+        "string_id": "1883866768744402944",
+        "text": "Well, watch out, now."
+      },
+      {
+        "string_id": "1897947471387176968",
+        "text": "More like... this."
+      },
+      {
+        "string_id": "1913073515275034624",
+        "text": "Oh, yeah…"
       }
     ],
     "epilogue_leave": [
@@ -572,6 +600,342 @@
       {
         "string_id": "1947364381258543104",
         "text": "You know... You know this... this could be us, every day?"
+      }
+    ],
+    "job_done": [
+      {
+        "string_id": "1374858925541838848",
+        "text": "Now, that wasn't so bad, was it?"
+      },
+      {
+        "string_id": "1691074714831286276",
+        "text": "That was a damned tough day, but still we pulled through."
+      },
+      {
+        "string_id": "1727441356161179648",
+        "text": "THAT'S how you do it!"
+      },
+      {
+        "string_id": "1734594634526248960",
+        "text": "That was simple."
+      },
+      {
+        "string_id": "1786743840980094988",
+        "text": "Pssh, of course it did. Just as I said it would."
+      },
+      {
+        "string_id": "1898293981761839104",
+        "text": "Solid job."
+      },
+      {
+        "string_id": "1800812060849524736",
+        "text": "Good work."
+      },
+      {
+        "string_id": "1905202056250650624",
+        "text": "Not bad, wouldn't you say?"
+      },
+      {
+        "string_id": "1842054801198436352",
+        "text": "My, that was quick."
+      },
+      {
+        "string_id": "1811051739775553552",
+        "text": "Hell, yes! It worked!"
+      },
+      {
+        "string_id": "1894187775896080384",
+        "text": "An... interesting day."
+      },
+      {
+        "string_id": "1896559853269299228",
+        "text": "Today's our lucky day."
+      }
+    ],
+    "celebrate": [
+      {
+        "string_id": "1721565558993301516",
+        "text": "I need a drink, now. C'mon."
+      },
+      {
+        "string_id": "1947304713207279616",
+        "text": "Beer? Lemonade?"
+      },
+      {
+        "string_id": "1785164310250123264",
+        "text": "To what's to come."
+      },
+      {
+        "string_id": "4089864457732546560",
+        "text": "Now for some fun."
+      },
+      {
+        "string_id": "4136691981871419432",
+        "text": "Ooph, I'm starting to feel that stress go away."
+      },
+      {
+        "string_id": "1854813602862407680",
+        "text": "Come on. Everybody's waiting at camp."
+      }
+    ],
+    "good_morning": [
+      {
+        "string_id": "1756117848378318848",
+        "text": "Mmm, hey…"
+      },
+      {
+        "string_id": "1756117848378318884",
+        "text": "Do you know what time it is…?"
+      },
+      {
+        "string_id": "1756117848059551768",
+        "text": "Hmmm… You picked an interesting hour for it…"
+      },
+      {
+        "string_id": "1739172720815132672",
+        "text": "Now that is a sight I will never tire of seeing."
+      },
+      {
+        "string_id": "1896726949995360272",
+        "text": "It's really nice as is. Let's not spoil it, OK?"
+      },
+      {
+        "string_id": "1995422532343820288",
+        "text": "Mhmmm..."
+      }
+    ],
+    "evening_talk_1": [
+      {
+        "string_id": "1896726950012137476",
+        "text": "How's your whiskey, ma'am?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1896726950012137488",
+        "text": "Hmm... Pff, warm... subtle metallic aftertaste."
+      },
+      {
+        "string_id": "1896726950012137500",
+        "text": "Bold, yet smooth. Four out of five stars."
+      },
+      {
+        "string_id": "1896726949945028612",
+        "text": "Ma'am, I'm sure you'd be cozier with your shoes off.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1896726949945028624",
+        "text": "Haha, after a full day in them? I'd fear a health code violation."
+      },
+      {
+        "string_id": "1896726949961805828",
+        "text": "Nonsense, after a day as full as today, you deserve to kick back.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1825423199553843200",
+        "text": "Fuck, V, you are a sweet-talker, aren't you."
+      },
+      {
+        "string_id": "1825424023499698176",
+        "text": "But it works, doesn't it? Say it, say it works.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1825427662008086528",
+        "text": "It works. All too well."
+      }
+    ],
+    "evening_talk_2": [
+      {
+        "string_id": "1873468065030361088",
+        "text": "Grown kinda cold out here.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1873602703480606720",
+        "text": "Not true. But this is nice."
+      },
+      {
+        "string_id": "4136691981871419480",
+        "text": "See what I see?"
+      },
+      {
+        "string_id": "1873652948373622784",
+        "text": "That another area of your expertise? Got maps of the heavens in your library, too?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1873657120682692608",
+        "text": "Of course. That's the Big Dipper. And do you see the small flickering star to the right?"
+      },
+      {
+        "string_id": "1873669289415561216",
+        "text": "Uh, yeeaah...?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1873668483823980544",
+        "text": "You do? Oh dear, that means Ursa Major leak!"
+      },
+      {
+        "string_id": "4158112095500218368",
+        "text": "I could sit here with you all night.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "4158112734661816320",
+        "text": "I think I'd like that."
+      }
+    ],
+    "evening_talk_3": [
+      {
+        "string_id": "1785152807674597380",
+        "text": "I've always been fond of trains."
+      },
+      {
+        "string_id": "1785152813227855872",
+        "text": "And the stations where so many tracks converge."
+      },
+      {
+        "string_id": "1804187683987460096",
+        "text": "Mh, junctions.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1804188433710911488",
+        "text": "Yes, those. When you see them from above, you feel…"
+      },
+      {
+        "string_id": "1804201750793883648",
+        "text": "Free? Like you could set off on a thousand journeys all at once?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1804203013262610432",
+        "text": "Perhaps more simply – hopeful."
+      },
+      {
+        "string_id": "1825762974383075328",
+        "text": "Me too. We're gonna be all right.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1897947472477696016",
+        "text": "I know."
+      }
+    ],
+    "morning_talk_1": [
+      {
+        "string_id": "1873282441593614336",
+        "text": "Mornin', you.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1539042075245015040",
+        "text": "Did you sleep all right?"
+      },
+      {
+        "string_id": "1547604425691418624",
+        "text": "Can't complain.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1547610121220706304",
+        "text": "And you? Reasonably rested?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1692119838952648704",
+        "text": "Like a baby on a bumpy road."
+      },
+      {
+        "string_id": "2237516351700488192",
+        "text": "Come on, you can't stay there forever."
+      }
+    ],
+    "morning_talk_2": [
+      {
+        "string_id": "1856223289511993344",
+        "text": "Mornin'.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1897947472175706132",
+        "text": "It's too bad I better get rolling in a minute."
+      },
+      {
+        "string_id": "1897947472192483332",
+        "text": "Just not one to kick back and relax, are you?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1897947472192483344",
+        "text": "It's not my style, no."
+      }
+    ],
+    "affection_talk_1": [
+      {
+        "string_id": "1812594495686250496",
+        "text": "Hmm?"
+      },
+      {
+        "string_id": "1812595360350408704",
+        "text": "Tell ya later.",
+        "speaker": "v"
+      }
+    ],
+    "affection_talk_2": [
+      {
+        "string_id": "1874856673272418304",
+        "text": "Missed you, pretty bad.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "2231532190813057024",
+        "text": "Hahah. I did, though. I missed you."
+      },
+      {
+        "string_id": "2231532716946550784",
+        "text": "Panam…",
+        "speaker": "v"
+      }
+    ],
+    "affection_talk_3": [
+      {
+        "string_id": "4136122880702603264",
+        "text": "Slick moves, V!"
+      },
+      {
+        "string_id": "1942880318548209664",
+        "text": "Hah! What I like to hear.",
+        "speaker": "v"
+      }
+    ],
+    "affection_talk_4": [
+      {
+        "string_id": "1793778635877699588",
+        "text": "C'mere.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1947363283357528064",
+        "text": "Mhmmm."
+      }
+    ],
+    "affection_talk_5": [
+      {
+        "string_id": "1874937830269800448",
+        "text": "Oh, well... this means..."
+      },
+      {
+        "string_id": "1882095463867109376",
+        "text": "Wait, just-just wait. This is not how we usually talk."
+      },
+      {
+        "string_id": "1882129382549245952",
+        "text": "No time like the present.",
+        "speaker": "v"
       }
     ]
   },

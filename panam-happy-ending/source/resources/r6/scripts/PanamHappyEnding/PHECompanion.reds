@@ -61,6 +61,8 @@ public class PHECompanion extends ScriptableSystem {
   private let m_lowHealthSince: Float;
   private let m_protectLogged: Bool;
   private let m_pendingEnd: CName;
+  private let m_sharingSince: Float;
+  private let m_affectionSaid: Bool;
   private let m_pendingEndUntil: Float;
 
   private let m_cooldownKeys: array<CName>;
@@ -443,6 +445,22 @@ public class PHECompanion extends ScriptableSystem {
     }
   }
 
+  // Lets the partner system ask for one of her lines (for example after a finished job) through the
+  // same checks, cooldowns and outcome handling as her field lines. Only while she is with V, out
+  // of combat and stealth, and not while an end-of-fight line is still waiting.
+  public func SpeakPartnerLine(category: CName, switchOn: Bool, cooldown: Float) -> Bool {
+    let player: ref<PlayerPuppet> = this.Player();
+    let state: String;
+    let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
+    if !IsDefined(player) || !IsDefined(panam) || !this.m_withV {
+      return false;
+    }
+    if this.m_combatState != EnumInt(gamePSMCombat.OutOfCombat) || IsNameValid(this.m_pendingEnd) {
+      return false;
+    }
+    return this.TrySpeak(category, switchOn, cooldown, panam, player);
+  }
+
   // Her partner lines out of combat. Each one belongs to a situation, and at most one is tried
   // per tick. A quiet stretch only counts after two minutes together and five minutes without
   // any line, so she never talks over herself or rambles.
@@ -452,6 +470,48 @@ public class PHECompanion extends ScriptableSystem {
     let gameTime: GameTime = GameInstance.GetTimeSystem(game).GetGameTime();
     let hour: Int32 = GameTime.Hours(gameTime);
     let day: Int32 = GameTime.Days(gameTime);
+
+    // The vehicle state is followed on every tick, so a later road line is timed from the moment V
+    // got in, even if a conversation ran in between.
+    let driving: Bool = VehicleComponent.IsMountedToVehicle(game, player);
+    if driving && !this.m_driving {
+      this.m_drivingSince = now;
+    }
+    this.m_driving = driving;
+
+    // Nothing is said in between while one of the recorded conversations is running, and the
+    // pause before her next own line starts when the conversation ends.
+    let partner: ref<PHEPartner> = PHEPartner.Get(game);
+    if IsDefined(partner) && partner.IsTalking() {
+      this.m_lastLineAt = now;
+      return;
+    }
+
+    // Affection: while V and Panam share an animation within 2.5 m (Night City Allies' kiss or
+    // holding hands, or sitting together), she reacts after two seconds, once per shared moment
+    // and at most once a minute.
+    let workspots: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(game);
+    let sharing: Bool = Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 2.5
+      && workspots.IsActorInWorkspot(player) && workspots.IsActorInWorkspot(panam);
+    if !sharing {
+      this.m_sharingSince = 0.0;
+      this.m_affectionSaid = false;
+    } else {
+      if this.m_sharingSince <= 0.0 {
+        this.m_sharingSince = now;
+      }
+      // A short recorded exchange with V's reply when the partner system is free, otherwise one
+      // of her single affection lines.
+      if !this.m_affectionSaid && now - this.m_sharingSince > 2.0 && this.CooldownReady(n"affection") {
+        if IsDefined(partner) && partner.StartAffection(panam) {
+          this.m_affectionSaid = true;
+          this.SetCooldown(n"affection", 60.0);
+        } else if this.TrySpeak(n"affection", true, 60.0, panam, player) {
+          this.m_affectionSaid = true;
+        }
+      }
+      return;
+    }
 
     if this.HealthPercent(player) < 50.0 {
       if this.m_lowHealthSince <= 0.0 {
@@ -465,11 +525,6 @@ public class PHECompanion extends ScriptableSystem {
       this.m_lowHealthSince = 0.0;
     }
 
-    let driving: Bool = VehicleComponent.IsMountedToVehicle(game, player);
-    if driving && !this.m_driving {
-      this.m_drivingSince = now;
-    }
-    this.m_driving = driving;
     if driving {
       if now - this.m_drivingSince > 30.0 && now - this.m_lastLineAt > 240.0 {
         this.TrySpeak(n"drive_together", true, 360.0, panam, player);

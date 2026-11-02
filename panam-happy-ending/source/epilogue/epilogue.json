@@ -21,7 +21,8 @@
       { "id": "phe_road_msg_05", "text": "Scans came back. The Relic's gone and the damage is holding steady. Doc says you'll live a long, boring life. I told him we'll see about boring." },
       { "id": "phe_road_msg_06", "text": "Saul wants everyone at the fire tonight. You too. Especially you." },
       { "id": "phe_road_msg_07", "text": "When the others turn in, stay by the fire with me. Just you and me. I want you there." },
-      { "id": "phe_road_msg_08", "text": "Still thinking about last night by the fire? Me too. Welcome home, V." }
+      { "id": "phe_road_msg_vow", "text": "Couldn't say it out loud with the whole family listening, so here it is. Marry me, V. Nomad style. No priests, no paperwork. Just the family, the fire and us. For good." },
+      { "id": "phe_road_msg_08", "text": "Saul says it's official now. We're married, V. Me, married. Who'd have thought. Welcome home, for good." }
     ]
   },
   "vanilla_text_overrides": {

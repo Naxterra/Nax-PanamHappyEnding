@@ -1,0 +1,89 @@
+# New voice lines
+
+These are the spoken lines the mod needs that do not exist in the game's recordings. Everything else Panam and V say in the mod is taken from the game's own recordings and is not listed here.
+
+## How to deliver the audio
+
+- One file per line, named exactly by its id, for example `phe_new_p01.wav`.
+- WAV or OGG, mono, 48 kHz, no music or room noise, peaks below -1 dBFS, about 0.2 seconds of silence before and after.
+- Where a line names V's gender, deliver both versions with the suffixes `_m` (male V) and `_f` (female V), for example `phe_new_p10_m.wav` and `phe_new_p10_f.wav`. All other lines need one file.
+- Put all files in one folder. The mod's voice build picks them up by id, adds subtitles from this list and plays them like the recorded lines.
+
+## 1. The vow by the fire (end of the epilogue)
+
+This plays after her recorded fire conversation. Panam is sitting close to V at the camp fire at night, quiet, nervous and sincere.
+
+| Id | Speaker | Line | Direction |
+| --- | --- | --- | --- |
+| phe_new_p01 | Panam | V... I'm not good with words. You know that. So I'll keep it simple. | Quiet, a little nervous, almost laughing at herself. |
+| phe_new_p02 | Panam | Stay. With me, with all of us. Not for a while. For good. | Serious, steady, looking at V. |
+| phe_new_v01 | V | For good. | Calm and certain. |
+| phe_new_p03 | Panam | Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us. | Relieved, a smile in her voice. |
+| phe_new_p04 | Panam | I love you, V. | Soft, the first time she says it. |
+| phe_new_v02 | V | I love you too, Panam. | Warm. |
+
+## 2. Married life (field talk once married)
+
+Short lines for the moments the mod already uses (morning, reunion, after a fight, quiet moments, evenings, affection).
+
+| Id | Speaker | Line | Moment | Direction |
+| --- | --- | --- | --- | --- |
+| phe_new_p10_m / phe_new_p10_f | Panam | Morning, husband. / Morning, wife. | First time together in the morning | Sleepy, teasing, warm. |
+| phe_new_p11 | Panam | I love you. Don't let it go to your head. | Quiet moment | Light teasing. |
+| phe_new_p12 | Panam | Still can't believe you're mine. | Quiet moment | Half to herself. |
+| phe_new_p13 | Panam | Come home safe tonight. That's all I ask. | Night | Gentle, a little worried. |
+| phe_new_p14 | Panam | You know what? I'd marry you all over again. | Quiet moment or evening | Fond. |
+| phe_new_p15 | Panam | We're gonna grow old out here. Together. You and me. | Evening by the fire | Content, looking ahead. |
+| phe_new_p16 | Panam | Next time you take a bullet for me, I'll shoot you myself. I love you, idiot. | After a fight | Angry relief that turns tender. |
+| phe_new_p17_m / phe_new_p17_f | Panam | There you are. Missed you, husband. / There you are. Missed you, wife. | Reunion after time apart | Happy, relieved. |
+| phe_new_p18 | Panam | This. Just this. Every night. | Evening together | Quiet, satisfied. |
+| phe_new_p19 | Panam | Mmm. I love you too. | Answer to a kiss or hug | Soft, smiling. |
+| phe_new_v10 | V | Love you, Panam. | Before her answer phe_new_p19 | Casual and warm. |
+
+## 3. Adventures and raids together
+
+Lines for jobs, raids and the road as a married couple. The mod plays them on the same moments it already detects: a fight starting and ending, a finished quest, gig or NCPD job, a drive, and a hard fight in which V was badly hurt.
+
+| Id | Speaker | Line | Moment | Direction |
+| --- | --- | --- | --- | --- |
+| phe_new_p30 | Panam | Same as always. You go left, I go loud. | Fight starts | Grinning, ready. |
+| phe_new_p31 | Panam | Nobody touches my husband. Nobody. / Nobody touches my wife. Nobody. | Fight starts (two versions, _m and _f) | Fierce. |
+| phe_new_p32 | Panam | Stay close. I'm not losing you to some gonk with a gun. | Fight starts | Protective. |
+| phe_new_p33 | Panam | Still breathing? Good. Me too. | Fight ends | Out of breath, relieved. |
+| phe_new_p34 | Panam | Hell of a way to spend a date night. | Fight ends | Dry humor. |
+| phe_new_p35 | Panam | Don't you ever scare me like that again. | Hard fight ends, V was badly hurt | Shaken, close to tears. |
+| phe_new_p36 | Panam | Job's done. Let's go home. | Finished quest, gig or NCPD job | Tired and happy. |
+| phe_new_p37 | Panam | Best partner in the Badlands. And I married you. | Finished job | Proud, teasing. |
+| phe_new_p38 | Panam | Raid's tonight. Whatever happens out there, we come back together. | Before a raid (evening invitation to a raid) | Serious, determined. |
+| phe_new_p39 | Panam | Where to next? Doesn't matter. As long as it's with you. | Driving together | Relaxed, happy. |
+| phe_new_p40 | Panam | Roll the window down. I wanna smell the desert. | Driving together, Badlands | Carefree. |
+| phe_new_v30 | V | Ready when you are, Panam. | Before a raid | Confident. |
+
+## 4. Love scenes
+
+Quiet, intimate lines for the evenings and mornings at the camp. They play as part of the evening and morning conversations, next to her recorded lines.
+
+| Id | Speaker | Line | Direction |
+| --- | --- | --- | --- |
+| phe_new_p50 | Panam | Come here. I've been thinking about this all day. | Low, inviting. |
+| phe_new_p51 | Panam | Stay. The camp can wait till morning. | Soft, pulling V close. |
+| phe_new_p52 | Panam | You're warm. Don't move. | Half asleep, content. |
+| phe_new_p53 | Panam | I could get used to waking up like this. Every day. | Morning, smiling. |
+| phe_new_p54 | Panam | You talk in your sleep, you know. Said my name. Twice. | Morning, teasing. |
+| phe_new_v50 | V | Wouldn't want to be anywhere else. | Quiet, sincere. |
+| phe_new_v51 | V | Good morning, beautiful. | Morning, warm. |
+
+## 5. Tower route, waking up after the coma (optional)
+
+These would play when V reaches her at the camp after the Tower ending, before her recorded reunion scene.
+
+| Id | Speaker | Line | Direction |
+| --- | --- | --- | --- |
+| phe_new_p20 | Panam | V? ...You came back. I told them you would. | Disbelief turning into joy. |
+| phe_new_p21 | Panam | Two years. I wrote to you every week. Did you even read them? | Laughing and crying at once. |
+| phe_new_v20 | V | Every one of them. They kept me going. | Quiet, moved. |
+| phe_new_p22 | Panam | Come here. You're not going anywhere ever again. | Fierce and tender. |
+
+## 6. Texts that stay written
+
+Her phone texts (the eight epilogue texts, her vow text, the 24 texts when V is away and the replaced Tower ending texts) are text messages in the game as well, so they stay written. They are listed in `source\epilogue\epilogue.json`. If you would rather hear some of them as voicemails, name the ids and record them the same way.

@@ -91,7 +91,7 @@ The switches `partnerTalk`, `partnerTexts` and `partnerEvenings` turn the three 
 
 - Kissing and ordinary affectionate interactions unlock only after `phe_panam_reconciled=1`.
 - Adult intimate scenes require an explicit opt-in preference and a clear in-game confirmation. Romance-focused play remains the default.
-- Every custom scene uses this mod's own quest, scene, and workspot identifiers. It must not replace `mq055`, the default Panam-date scenes, or a Hotscenes resource.
+- Every custom scene uses this mod's own quest, scene, and workspot identifiers. It must not replace `mq055`, the default Panam-date scenes, or a scene of another installed romance mod.
 - Set `phe_intimacy_scene_active` only for the duration of a custom scene. Custom date and hangout triggers are suspended only while it or `phe_epilogue_active` is set, then resume normally.
 - The first implementation is fade-friendly and subtitle-led. Custom cinematics, animation, and licensed voice work can be added later without changing the route decisions.
 

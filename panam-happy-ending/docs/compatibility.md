@@ -11,8 +11,7 @@ This matrix reflects the audited installation used for development.
 | Encore | Adds `panam_continued` journal and continuation content | Use unique journal paths, IDs, and a different location |
 | Go on a Date (Panam) | Runs Panam messages, map pins, prefabs, and date events | Gate overlapping activity while the epilogue is active |
 | Romance Hangouts Enhanced | Replaces mq055 journal, scenes, and phases | Do not touch mq055 |
-| Hangout Romances | Replaces mq055 scenes and is already warned about by Hotscenes | Remain isolated from both systems |
-| Hotscenes | Adds q203 penthouse destinations and mq055 integration | Do not use the penthouse for the shared epilogue |
+| Hangout Romances | Replaces mq055 scenes, which Romance Hangouts Enhanced overrides again | Remain isolated from both systems |
 | Romance Voicemail | Adds its own Panam message/audio flow | Use unique message IDs and controlled timing |
 | Night City Allies | Hooks phone UI; English localization currently fails to load | Use native journal/localization resources rather than NCA UI |
 | Endgame Rewards Expanded | Reads `q203_done` | Preserve the fact and normal reward flow |
@@ -27,7 +26,6 @@ If Non-Canon Romances Enhanced updates its q203 scene, rebuild the compatibility
 
 ## Existing baseline issues
 
-- Hotscenes reports a known potential conflict with Hangout Romances.
 - Night City Allies fails to load its `en-us` and `de-de` ArchiveXL localization files, although the Panam module initializes.
 - The current installation contains unrelated ArchiveXL/TweakXL errors for vendor pins, cosmetics, pose packs, and item definitions.
 
@@ -53,7 +51,7 @@ The reunion scene spawns and despawns its own temporary `Character.Panam` actor.
 
 ## Romance-scene isolation
 
-Kisses, affectionate interactions, and optional adult scenes are implemented under Panam Happy Ending's own resource root. Hotscenes' locations, destinations, and controls remain untouched. Any date or hangout overlap is paused only while a Panam Happy Ending epilogue or intimacy scene is active.
+Kisses, affectionate interactions, and optional adult scenes are implemented under Panam Happy Ending's own resource root. Love scenes in the installed mods (Encore, Really Want To Stay At Your House) remain untouched until the mod replaces them. Any date or hangout overlap is paused only while a Panam Happy Ending epilogue or intimacy scene is active.
 
 ## Phone and localization isolation
 

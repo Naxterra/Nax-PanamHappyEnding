@@ -12,7 +12,7 @@ Everything the mod does serves that vision. Each part is planned, built in a bat
 
 - **Her voice:** she speaks her real recorded lines from the game wherever a fitting line exists. Lines the game never recorded (the vow, "I love you", jealousy about specific things, married life) come from the owner's sound packs, listed in `new-voice-lines.md`. Until a pack arrives, such a moment uses her closest recorded line or a written text, never silence where she should speak.
 - **V's voice:** V's replies use V's own recordings from the same scenes where possible, and the owner's packs otherwise.
-- **The companion framework:** Night City Allies spawns her, lets her follow and fight, and brings her along in vehicles. The mod adds everything that makes her a partner. Replacing Night City Allies is a separate decision (see open decisions).
+- **The companion framework:** Night City Allies spawns her, lets her follow and fight, and brings her along in vehicles. The mod adds everything that makes her a partner. The owner uses it only for Panam. A final batch makes the mod standalone.
 - **The endings:** the Tower route of Phantom Liberty is the mod's happy ending: the surgery cures V, Panam waits through the coma, they meet again, and the epilogue leads to the wedding and married life. The Star ending stays vanilla (it already shows them together), and the Sun ending stays vanilla.
 - **Safety:** every feature has its own switch, writes to the one log, compiles and validates before it reaches the owner, and follows CHECKLIST.md.
 - **Proven techniques first:** voice lines through Audioware, texts and journal entries, Night City Allies hooks, quest facts, and scene copies whose world marker is always loaded. Anything new is researched before it is promised.
@@ -38,70 +38,116 @@ Her lines are chosen by stage, mood and situation together. For example, after a
 | Field talk | Situation lines: greeting, reunion, combat, injuries, kills, stealth, driving, morning, night, quiet moments, worry, after fights, affection. | Built. Needs mood and more situations. |
 | Partner life | Texts when apart, evenings together, mornings after, jobs together, recorded conversations with V's replies. | Built, not yet tested in game. |
 | Relationship model | Stage, closeness, mood, grudges, as described above. | Planned. |
-| Events | Detects what V does: finished quests and jobs (built), joytoys, flirting with another romance, killing civilians, cyberpsychosis-level violence, long absences, sleeping, location (city, Badlands, camp, V's apartment), weather, time. | Partly built. |
+| Events | Detects what V does: finished quests and jobs (built), paid joytoys, milestones with another romance, killing civilians, cyberpsychosis-level violence, long absences, sleeping, location (city, Badlands, camp, V's apartment), weather, time. | Partly built. |
 | Story | Tower route reunion, the coma texts, the epilogue with the fire vow and the wedding. | Built. The fire conversation and wedding not yet tested in game. |
-| Home | Where they live and sleep: the camp, and V's apartments. Sleeping together, mornings, "come to bed" evenings. Uses the Hotscenes mod for love scenes rather than duplicating them. | Planned. |
-| Compatibility | Works next to Night City Allies, Hotscenes, Encore and the installed Panam hangout and date mods, without breaking or doubling them. | Partly checked. |
+| Home | Where they live and sleep: the camp, and V's apartments. Sleeping together, mornings, "come to bed" evenings. Love scenes come from Encore and Really Want To Stay At Your House until the mod takes them over. | Planned. |
+| Compatibility | Works next to Night City Allies, Encore and the installed Panam hangout and date mods, and takes over their Panam moments one by one, without breaking or doubling them. | Partly checked. |
+
+## What the research of 2 November 2026 found
+
+Four research passes ran before the batches below were planned. Their notes stay outside the repository; the findings that shape the plan are these.
+
+- **Our Sun scene is shadowed.** The game loads mod archives alphabetically and the first archive that contains a file wins. Non-Canon Romances Enhanced (`#NonCanonRomancesEnhanced.archive`) ships the same `q203_02d_panam.scene` as our `zz_` archive, so our copy is very probably never used. The Sun ending stays vanilla anyway, so the Sun hand-off assets are removed.
+- **Hotscenes is not installed.** Love scenes in this install come from Encore and the hangout mods, and the plan uses those instead.
+- **Night City Allies plays generic romance animations.** Its kiss is a "woman leans against a wall" clip with a hand-tuned offset, so without a wall it lands on her cheek. Its "hold hand" is So Mi's Phantom Liberty clip, in which V supports Songbird by the neck. No Panam hand-holding clip exists in the game. Night City Allies' own workspot already contains Panam's real kiss from the camp wake-up (sq027_09, also used by Panam Romanced Enhanced), her goodbye hug and the side-by-side embrace from the camping night (sq027_04a). Night City Allies offers public calls to register routines for one character under our own name and to play them, so the fix needs no change to its files.
+- **Body language is possible through public calls.** A look-at event turns her head and chest towards V while she speaks and can be removed again. Night City Allies' `MoveTo`, `HoldPosition` and `FollowPlayer` place her next to V, and any context change (combat, car, elevator, location) takes her back, which our code has to accept quietly. Night City Allies has no handling for a second Panam, so the mod has to pick the visible Panam as the speaker and keep the camp's own Panam out of the way.
+- **Events can be detected.** A paid joytoy is detected at the payment, by its four economic assignments (cheap or expensive, female or male), and confirmed by the joytoy's counter fact. Skye and Angel in Automatic Love pay through a different assignment, so they are excluded by design. Other romances are milestone facts (for male V: Kerry and Meredith Stout). Sleeping is the time-skip menu opened from a bed, plus `dlc6_slept_with_panam` at the camp. Killing civilians or police is the kill reward event with the victim's class and the heat level. The district comes from the prevention system, and the camp and apartments from measured coordinates.
+- **AI behind her.** The first step is a director: her 2,174 recorded lines are tagged once at build time by situation, mood, relationship stage and whether they stand on their own outside their quest, and in game a selector picks fitting lines with no runtime AI. Phone texts written by a language model are a later, optional step.
+- **Other Panam mods.** Panam Romanced Enhanced (hug, kiss, sleeping and showering in the camp trailer), Encore (a love scene with a text invitation), Really Want To Stay At Your House (she stays at V's apartments), Go on a Date (beach, shooting and bar dates), the Panam Gift mod, Romance Voicemail, Gone Away (hides her camp spawn), Panam Conversations Addon (written text conversations) and the hangout mods. None of them carries a licence, so the mod re-implements their ideas with game assets only and never copies their files, texts, photos or audio. Romance Hangouts Enhanced stays permanently, and the mod only reads its facts.
 
 ## Batches
 
-Each batch is agreed with the owner, built completely, validated, installed with one restart, and tested with a checklist. A batch is done only when its checklist passes in game.
+Each batch is agreed with the owner, built completely, validated, installed with one restart, and tested with a checklist. A batch is done only when its checklist passes in game. Every new feature has its own switch, and every switch is listed in the settings.
 
 ### Batch 4: partner life (built, in test)
 
 - Jobs together, affection on Night City Allies kiss and hold hand, three evening and two morning conversations with V's replies, the vow text, the Tower reunion without Johnny.
 - Done when: each item is heard in game and logged as confirmed.
 
-### Batch 5: the relationship model and moods
+### Batch 5: her body language and romance animations
+
+- **Kiss:** Panam's own kiss from the camp wake-up replaces Night City Allies' generic kiss for her only. It is registered as our own routine through Night City Allies' public calls, and a wrap of its routine options swaps the menu entry for Panam only, behind its own switch.
+- **Hug:** her goodbye hug from the camp becomes a new menu entry for her.
+- **Hold hands:** replaced for her by the side-by-side embrace from the camping night, which the mod ends by itself after about 20 seconds.
+- **Facing V:** she turns her head and chest towards V while she speaks out of combat. The look-at is removed at the end of the line, when a line fails, after a load and when she leaves.
+- **The right speaker:** every line is spoken from the Panam closest to V, and the log names both when two Panams are near.
+- **Sun clean-up:** the shadowed Sun hand-off scene and its coordinator phase are no longer shipped, so the Sun ending is fully vanilla.
+- Done when: in game the kiss lands on her lips and the hug and embrace look right (the owner sees them), the log shows each routine starting and ending, the embrace ends by itself, every look-at is added and removed, and no line is spoken by a Panam other than the nearest one.
+
+### Batch 6: the relationship model and moods
 
 - Stage, closeness, mood and grudges as facts, with console commands to read and set them for tests.
-- Every existing line category gets a mood filter, so an angry Panam does not say tender lines.
-- Long absence: after three game days without seeing her she is hurt, says so in a text and when they meet again, and an evening repairs it.
-- Missed invitation: she is disappointed the next day.
-- Done when: the log shows mood changes for each trigger, and the lines heard match the mood.
+- Stage comes from the game and the mod's facts: lover from the Basilisk night, partner after the Tower reunion, engaged after the fire vow, married after the epilogue.
+- Closeness rises with time together, evenings, jobs and mornings, and falls with missed invitations and long absences.
+- Every existing line category gets a mood filter, so an angry or hurt Panam does not say tender lines and says short, cold ones instead, chosen from her recorded lines.
+- Long absence: after three game days without seeing her she is hurt, says so in a text and when they meet again, and an evening at the camp repairs it.
+- Missed invitation: she is disappointed the next day, in a text and in her mood.
+- While she has a grudge, she refuses a kiss or a hug from the menu with a short line.
+- Done when: the log shows the mood change for each trigger, the lines heard match the mood, and an evening together clears each grudge.
 
-### Batch 6: jealousy and anger
+### Batch 7: jealousy and anger
 
-- Research first: how the game marks a joytoy visit (open world joytoys and the q105 jig-jig street phases), flirting with Judy, River or Kerry, and other romance scenes.
-- Her reaction: an angry text, a cold shoulder (no affection, short answers, sharp remarks), an angry line when they meet, and a make-up evening.
-- Anger from violence: killing civilians or police while she is with V makes her angry for a while.
-- Her real angry lines exist in the game (q103, sq004, the suicide-ending voicemail). Specific jealousy lines come from the sound packs.
-- Done when: each trigger is detected, logged, changes her mood, and the make-up path ends the grudge.
+- **Joytoys:** detected at the payment by the four joytoy assignments and confirmed by the joytoy's counter fact. The Skye and Angel dolls in Automatic Love are excluded by their different assignment. Joytoys added by other mods are not detected.
+- **Other romances (male V):** Kerry's and Meredith Stout's milestone facts.
+- **Violence:** killing civilians or police while she is with V, counted only when the heat rises in the city.
+- **Her reaction:** an angry text that day, a cold shoulder (no affection lines, refusals, short answers and a sharp remark when they meet), and a make-up evening at the camp that ends the grudge. She tells V plainly not to do it again. Specific jealousy lines come from the sound packs, and until then she uses her recorded angry lines and texts.
+- Done when: each trigger is detected and logged, changes her mood, Automatic Love does not count, and the make-up evening ends the grudge.
 
-### Batch 7: everyday life and chit-chat
+### Batch 8: the director and everyday life
 
-- Context: districts and the Badlands, the camp, V's apartment, rain and sandstorms, time of day, after shopping or new clothes, V's car.
-- Spontaneous moments: she comments on what she sees, teases V, swears with V, laughs, and now and then gives V something (a drink, food, ammo) through the game's inventory.
-- More recorded conversations with V's replies for the road and quiet moments.
-- Done when: an hour of play together gives regular, varied, fitting lines without repeats or silence longer than the design says.
+- **Tagging:** every one of her recorded lines is tagged once at build time (usable outside its quest or not, situation, mood, minimum stage, whether it names people or places, spoilers), and V's replies from the same scenes are paired with her lines. Lines the tagging is unsure about stay out, and the owner reviews a sample.
+- **Selector:** in game she picks a line by situation, stage, mood and place, and avoids lines heard recently. A console command blocks a line that feels wrong. If nothing fits, the hand-picked categories play as before.
+- **Context:** district and the Badlands, the camp, V's apartments, V's own car, rain and sandstorms, and time of day.
+- **Spontaneous moments:** she comments, teases and swears with V, and now and then hands V something (a drink, food or ammunition).
+- Done when: an hour of play together gives regular, varied, fitting lines without repeats and without silence longer than the design says.
 
-### Batch 8: questing and raids together
+### Batch 9: questing and raids together
 
 - Commentary for the main and side quests she can join: arriving, during, and after, keyed to the quests' own facts.
 - Gigs and NCPD jobs: she reacts to the type of job.
-- Raids: the night before, during, the celebration after, as an evening at the camp.
+- Raids: the night before, during, and the celebration after as an evening at the camp.
 - Limits are written down where Night City Allies cannot bring her into a quest.
 - Done when: a gig, an NCPD job and one story quest with her each produce the planned moments.
 
-### Batch 9: home and nights
+### Batch 10: home and nights
 
-- Research first: how to detect V sleeping (the bed interaction and the time skip) at the camp and in V's apartments.
-- Sleeping together: she joins V when V sleeps at home with her nearby, and the morning after plays.
-- Evenings at home in V's apartment as well as at the camp.
-- Love scenes: invitations that lead to the Hotscenes mod where it is installed.
-- Done when: sleeping at the camp and at one apartment with her produces the evening and morning moments.
+- **Sleeping:** detected through the time-skip menu opened from a bed, the rested effect, and `dlc6_slept_with_panam` at the camp. Waiting from the menu and story scenes that move the clock do not count.
+- **Sleeping together:** when V sleeps at the camp or at home with her nearby, she says good night, and the morning after plays.
+- **Evenings at home:** V's apartment as well as the camp, starting with one apartment.
+- **Love scenes:** her invitation leads to the installed love-scene mods (Encore, Really Want To Stay At Your House) until batch 11 replaces them.
+- Done when: sleeping at the camp and at one apartment with her produces the evening and the morning moments.
 
-### Batch 10: her new voice lines
+### Batch 11: taking over the other Panam mods
 
-- Import the owner's sound packs by id into the voice bank with subtitles and gender variants.
+- Each takeover is built, tested, and only then the owner removes the old mod. The order goes from small to large.
+- **Small:** hiding her camp spawn while she is with V (Gone Away), gifts at V's apartments (Panam Gift mod), and a worried voicemail or text when V is wanted (Romance Voicemail).
+- **Medium:** hug and kiss on request at the camp (Panam Romanced Enhanced, through batch 5), and sleeping together in the camp trailer.
+- **Large:** dates (beach, shooting practice and a bar) with her recorded lines, staying at V's apartment, and a love scene with a text invitation.
+- **Stays:** Romance Hangouts Enhanced, whose facts the mod reads as events, and possibly Panam Conversations Addon.
+- Done when: each replaced moment works in game, and the old mod is removed without losing anything the owner used.
+
+### Batch 12: her new voice lines
+
+- Import the owner's sound packs by id into the voice bank with subtitles.
 - Put each pack line into its planned moment: the vow and "I love you" by the fire, married life, raids, jealousy, love scenes, the Tower reunion.
 - Done when: every delivered line plays in its moment and is confirmed in the log.
 
-### Batch 11: the complete playthrough
+### Batch 13: phone conversations written by a language model (optional)
+
+- Only if the owner wants it after the director works. V picks one of three suggested replies, the language model writes her answer, and a prepared text plays whenever the call fails. The API key stays in an untracked local file.
+- Research first: whether a phone message's text can be set at runtime.
+- Done when: a conversation of ten messages works in game, and a failed call falls back cleanly.
+
+### Batch 14: the complete playthrough
 
 - One full test run from the Basilisk night through the Tower ending, the epilogue and a week of married life.
 - Compatibility pass with the installed Panam mods, uninstall test, and the full independent review before calling it finished.
 - Done when: the run has no broken moment, every CHECKLIST.md item is verified, and the review has no open finding.
+
+### Batch 15: standalone without Night City Allies
+
+- The mod brings Panam along on its own: spawning, following, fighting, vehicles and the romance animations.
+- Done when: a playthrough of batch 14's route works with Night City Allies removed.
 
 ## Decisions by the owner (2 November 2026)
 
@@ -110,7 +156,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 3. **Jealousy:** a cold shoulder and a make-up evening. She is clearly angry and tells V plainly not to do it. Moments the story requires do not count, for example going into the room with Skye in Automatic Love.
 4. **Female V:** not supported. The mod targets male V only.
 5. **Sound packs:** the owner is working on them. Batches use her recorded lines and texts until a pack arrives.
-6. **AI behind her:** under research, see the research notes.
+6. **AI behind her:** the owner prefers an in-game solution because it is faster and more reliable. The first step is a director that picks her recorded lines from lines tagged once at build time, with no runtime AI. Phone conversations written by a language model are an option on top, to be decided after the director works. Their tone follows the game's own romance scenes as the baseline: affectionate, flirty and suggestive, never more explicit than the game. The owner uses Night City Allies only for Panam, so it can be tuned for her alone.
 
 ## Not possible, and why
 

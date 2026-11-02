@@ -10,7 +10,11 @@ module PanamHappyEnding
 // - Once V and Panam are together (PHEPartner.IsPartner), she also talks as V's partner, again
 //   tied to a situation: a reunion after a long time apart, the road while V drives, the first
 //   time together in the morning and at night, after a fight, worry while V is hurt, and a quiet
-//   stretch of five minutes without any line. Married, every other quiet moment is a married line.
+//   stretch of five minutes without any line. With everyday talk on, PHEDirector picks the pool of
+//   each quiet line in turn: her quiet lines, the place (camp, Badlands, city), the moment (rain, a
+//   late night, teasing) and, once married, her married lines. She also swears in longer fights,
+//   says something when a ride starts, nudges V when he stands around, and hands him a gift once a
+//   game day.
 // - Every decision is logged. Whether a line actually played is decided by PHEVoice, which
 //   reports the outcome back. Cooldowns and the pending greeting are only used up by a
 //   confirmed line. A failed line may be retried after 10 seconds.
@@ -56,7 +60,6 @@ public class PHECompanion extends ScriptableSystem {
   private let m_drivingSince: Float;
   private let m_morningDay: Int32;
   private let m_nightDay: Int32;
-  private let m_marriedTurn: Bool;
   private let m_afterFightTurn: Bool;
   private let m_lowHealthSince: Float;
   private let m_protectLogged: Bool;
@@ -64,6 +67,14 @@ public class PHECompanion extends ScriptableSystem {
   private let m_sharingSince: Float;
   private let m_affectionSaid: Bool;
   private let m_pendingEndUntil: Float;
+  private let m_quietTurn: Int32;
+  private let m_fightStartedAt: Float;
+  private let m_driveGreeted: Bool;
+  private let m_stillSince: Float;
+  private let m_stillPosition: Vector4;
+  private let m_giftLine: CName;
+  private let m_giftLineUntil: Float;
+  private let m_giftPending: Bool;
 
   private let m_cooldownKeys: array<CName>;
   private let m_cooldownUntil: array<Float>;
@@ -272,7 +283,17 @@ public class PHECompanion extends ScriptableSystem {
       this.Blocked(name + " skipped: she is still speaking.");
       return false;
     }
-    let line: String = this.Pick(category);
+    // Her mood decides which lines she uses. Cold, her tender lines become short ones.
+    let source: CName = category;
+    let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+    if IsDefined(relationship) {
+      source = relationship.Filter(category);
+    }
+    if !IsNameValid(source) {
+      this.Blocked(name + " skipped: she is not in the mood (" + PHERelationship.MoodName(relationship.Mood()) + ").");
+      return false;
+    }
+    let line: String = this.Pick(source);
     if StrLen(line) == 0 {
       this.Blocked(name + " skipped: no lines in this category.");
       return false;
@@ -294,6 +315,12 @@ public class PHECompanion extends ScriptableSystem {
   public func OnLineOutcome(category: CName, confirmed: Bool) -> Void {
     let cooldown: Float = Equals(category, this.m_inFlight) ? this.m_inFlightCooldown : 30.0;
     this.m_inFlight = n"";
+    if Equals(category, n"gift") && this.m_giftPending {
+      this.m_giftPending = false;
+      if confirmed {
+        this.GiveGift();
+      }
+    }
     let greeting: Bool = Equals(category, n"greeting") || Equals(category, n"reunion");
     if confirmed {
       this.SetCooldown(category, cooldown);
@@ -335,6 +362,10 @@ public class PHECompanion extends ScriptableSystem {
     let romance: ref<PHERomance> = PHERomance.Get(game);
     if IsDefined(romance) {
       romance.Tick(player);
+    }
+    let events: ref<PHEEvents> = PHEEvents.Get(game);
+    if IsDefined(events) {
+      events.Tick(player);
     }
     let epilogue: ref<PHEEpilogue> = PHEEpilogue.Get(game);
     if IsDefined(epilogue) {
@@ -420,6 +451,9 @@ public class PHECompanion extends ScriptableSystem {
         this.TrySpeak(n"v_hurt", config.injuryCallouts, 45.0, panam, player);
       } else if this.HealthPercent(panam) < 35.0 {
         this.TrySpeak(n"panam_hurt", config.injuryCallouts, 90.0, panam, player);
+      } else if this.m_fightActive && this.Now() - this.m_fightStartedAt > 15.0 {
+        // During a longer fight she swears and taunts, at most every 40 seconds.
+        this.TrySpeak(n"combat_bark", config.combatCallouts && config.everydayTalk, 40.0, panam, player);
       }
       return;
     }
@@ -463,6 +497,23 @@ public class PHECompanion extends ScriptableSystem {
       return false;
     }
     return this.TrySpeak(category, switchOn, cooldown, panam, player);
+  }
+
+  // True while the companion Panam is within 25 m of V.
+  public func IsWithV() -> Bool {
+    return this.m_withV;
+  }
+
+  // A reaction she says at once, also during a fight, for example when V kills a passer-by in
+  // front of her. Only while she is with V.
+  public func SpeakNow(category: CName, cooldown: Float) -> Bool {
+    let player: ref<PlayerPuppet> = this.Player();
+    let state: String;
+    let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
+    if !IsDefined(player) || !IsDefined(panam) || !this.m_withV {
+      return false;
+    }
+    return this.TrySpeak(category, PHEConfig.Get(this.GetGameInstance()).jealousy, cooldown, panam, player);
   }
 
   // Her partner lines out of combat. Each one belongs to a situation, and at most one is tried
@@ -529,9 +580,32 @@ public class PHECompanion extends ScriptableSystem {
       this.m_lowHealthSince = 0.0;
     }
 
+    let config: ref<PHEConfig> = PHEConfig.Get(game);
     if driving {
+      // A word when the ride starts, then the road. In the rain she worries about the storm.
+      if !this.m_driveGreeted && now - this.m_drivingSince > 2.0 {
+        this.m_driveGreeted = true;
+        if now - this.m_drivingSince < 10.0 && this.TrySpeak(n"drive_start", config.everydayTalk, 600.0, panam, player) {
+          return;
+        }
+      }
       if now - this.m_drivingSince > 30.0 && now - this.m_lastLineAt > 240.0 {
-        this.TrySpeak(n"drive_together", true, 360.0, panam, player);
+        if config.everydayTalk && PHEDirector.Raining(game) && this.CooldownReady(n"dir_storm_drive") {
+          this.TrySpeak(n"dir_storm_drive", true, 1200.0, panam, player);
+        } else {
+          this.TrySpeak(n"drive_together", true, 360.0, panam, player);
+        }
+      }
+      return;
+    }
+    this.m_driveGreeted = false;
+
+    // The line after a gift follows as soon as she is free.
+    if IsNameValid(this.m_giftLine) {
+      if now > this.m_giftLineUntil {
+        this.m_giftLine = n"";
+      } else if !PHEVoice.Get(game).IsBusy() && this.TrySpeak(this.m_giftLine, config.gifts, 0.0, panam, player) {
+        this.m_giftLine = n"";
       }
       return;
     }
@@ -554,11 +628,72 @@ public class PHECompanion extends ScriptableSystem {
       return;
     }
 
-    if now - this.m_withVSince > 120.0 && now - this.m_lastLineAt > 300.0 {
-      let married: Bool = PHEPartner.IsMarried(game) && this.m_marriedTurn;
-      if this.TrySpeak(married ? n"married" : n"quiet_moment", true, 240.0, panam, player) {
-        this.m_marriedTurn = !this.m_marriedTurn;
+    // A gift once per game day, after three quarters of an hour together.
+    if config.gifts && now - this.m_withVSince > 2700.0 && this.TryGift(panam, player, day) {
+      return;
+    }
+
+    // V standing around for a minute and a half in the daytime away from the camp gets a nudge.
+    if Vector4.Distance(player.GetWorldPosition(), this.m_stillPosition) > 1.0 {
+      this.m_stillPosition = player.GetWorldPosition();
+      this.m_stillSince = now;
+    } else if config.everydayTalk && now - this.m_stillSince > 90.0 && hour >= 8 && hour < 22
+      && PHEDirector.Place(player) != PHEDirector.PlaceCamp() && this.TrySpeak(n"dir_nudge", true, 1200.0, panam, player) {
+      this.m_stillSince = now;
+      return;
+    }
+
+    let relationship: ref<PHERelationship> = PHERelationship.Get(game);
+    let interval: Float = IsDefined(relationship) ? relationship.QuietInterval() : 300.0;
+    if now - this.m_withVSince > 120.0 && now - this.m_lastLineAt > interval {
+      // The director picks the pool: her quiet lines, the place, the moment, her married lines.
+      let category: CName = n"quiet_moment";
+      if config.everydayTalk {
+        category = PHEDirector.QuietCategory(this.m_quietTurn, PHEPartner.IsMarried(game), PHEDirector.Place(player), PHEDirector.Raining(game), hour);
+      } else if PHEPartner.IsMarried(game) && this.m_quietTurn % 2 == 1 {
+        category = n"married";
       }
+      this.m_quietTurn += 1;
+      if this.TrySpeak(category, true, 240.0, panam, player) {
+        PHELog.Trace(game, "companion", "quiet line from " + NameToString(category) + " in " + PHEDirector.PlaceName(PHEDirector.Place(player)) + ".");
+      }
+    }
+  }
+
+  // She hands V something from her own supplies: once per game day (phe_gift_day holds that day
+  // + 1), her line first, then the item, then a remark or a toast.
+  private func TryGift(panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>, day: Int32) -> Bool {
+    let game: GameInstance = this.GetGameInstance();
+    let quests: ref<QuestsSystem> = GameInstance.GetQuestsSystem(game);
+    if quests.GetFact(n"phe_gift_day") == day + 1 {
+      return false;
+    }
+    if this.m_giftPending || !this.TrySpeak(n"gift", true, 600.0, panam, player) {
+      return false;
+    }
+    // The item follows in OnLineOutcome once Audioware confirmed her line. A refused line spends
+    // nothing, so she tries again later.
+    this.m_giftPending = true;
+    return true;
+  }
+
+  private func GiveGift() -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = this.Player();
+    if !IsDefined(player) {
+      return;
+    }
+    let quests: ref<QuestsSystem> = GameInstance.GetQuestsSystem(game);
+    let day: Int32 = GameTime.Days(GameInstance.GetTimeSystem(game).GetGameTime());
+    let index: Int32 = quests.GetFact(n"phe_gifts_given");
+    let item: TweakDBID = PHEDirector.GiftItem(index);
+    quests.SetFact(n"phe_gift_day", day + 1);
+    quests.SetFact(n"phe_gifts_given", index + 1);
+    let given: Bool = PHEDirector.Give(game, player, item);
+    PHELog.Info(game, "companion", "Panam gave V " + TDBID.ToStringDEBUG(item) + (given ? "." : ", but the game refused the item."));
+    if given {
+      this.m_giftLine = PHEDirector.GiftLine(index);
+      this.m_giftLineUntil = this.Now() + 20.0;
     }
   }
 
@@ -578,6 +713,7 @@ public class PHECompanion extends ScriptableSystem {
         return; // Back from a stealth break inside the same fight.
       }
       this.m_fightActive = true;
+      this.m_fightStartedAt = this.Now();
       this.m_hardFight = false;
       if previous == stealth {
         this.TrySpeak(n"stealth_blown", config.stealthCallouts, 60.0, panam, player);

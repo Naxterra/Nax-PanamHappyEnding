@@ -103,6 +103,36 @@ public class PHEConfig {
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Her moods")
+  @runtimeProperty("ModSettings.description", "Panam remembers how you treat her. Missed evenings and days without a word make her cold until you make up at the camp. Off, she is always calm.")
+  public let moods: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Jealousy and anger")
+  @runtimeProperty("ModSettings.description", "Panam is angry when you pay a joytoy, spend a night with another romance, or kill passers-by or police with her along. Story moments like Automatic Love do not count. Needs 'Her moods'.")
+  public let jealousy: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Everyday talk")
+  @runtimeProperty("ModSettings.description", "Her quiet lines follow the place (camp, Badlands, city), the rain and the hour. She teases you, swears in longer fights, says something when a ride starts and nudges you when you stand around.")
+  public let everydayTalk: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Her gifts")
+  @runtimeProperty("ModSettings.description", "Once a game day, after a while together, she hands you nomad food or a drink from her own supplies.")
+  public let gifts: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Nights together")
+  @runtimeProperty("ModSettings.description", "When you sleep in a bed with Panam nearby, at the camp or at home, she talks with you when you wake up in the morning.")
+  public let homeNights: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "She looks at you when she speaks")
   @runtimeProperty("ModSettings.description", "Panam turns her head and shoulders towards you while she says a line out of combat.")
   public let faceV: Bool = true;

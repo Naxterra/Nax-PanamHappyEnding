@@ -179,6 +179,14 @@
       {
         "string_id": "1913073515275034624",
         "text": "Oh, yeah…"
+      },
+      {
+        "string_id": "1935997050112569344",
+        "text": "You have no idea how much I needed that."
+      },
+      {
+        "string_id": "1896726950263795736",
+        "text": "It meant a lot to me."
       }
     ],
     "epilogue_leave": [
@@ -676,6 +684,10 @@
       {
         "string_id": "1854813602862407680",
         "text": "Come on. Everybody's waiting at camp."
+      },
+      {
+        "string_id": "4136691981871419464",
+        "text": "Fuck, V. It is awesome!"
       }
     ],
     "good_morning": [
@@ -936,6 +948,375 @@
         "string_id": "1882129382549245952",
         "text": "No time like the present.",
         "speaker": "v"
+      }
+    ],
+    "cold": [
+      {
+        "string_id": "1665041112016482304",
+        "text": "Mhm."
+      },
+      {
+        "string_id": "1692215973608288256",
+        "text": "Mhm. OK..."
+      },
+      {
+        "string_id": "1729907828588146688",
+        "text": "Sure..."
+      },
+      {
+        "string_id": "1998343528344317952",
+        "text": "Great."
+      },
+      {
+        "string_id": "1683802107090169856",
+        "text": "No. But thanks for reminding me."
+      },
+      {
+        "string_id": "1882373306073239552",
+        "text": "OK. If you say so."
+      },
+      {
+        "string_id": "1664795085317468160",
+        "text": "Don't tell me what to do."
+      },
+      {
+        "string_id": "1751853522869678080",
+        "text": "Whatever gave you that idea?"
+      },
+      {
+        "string_id": "1683792021651320832",
+        "text": "And?"
+      }
+    ],
+    "cold_greeting": [
+      {
+        "string_id": "1670588494712008704",
+        "text": "Fine. Say it. What do you want?"
+      },
+      {
+        "string_id": "1655931913009491968",
+        "text": "Mhm... So what is it you want?"
+      },
+      {
+        "string_id": "1810883058274209792",
+        "text": "Sure... Where did you get that impression? All I heard was silence."
+      }
+    ],
+    "makeup_talk_1": [
+      {
+        "string_id": "1885215143611879424",
+        "text": "Sorry. That was dumb, turned out messy.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1882357959869878272",
+        "text": "OK. Well, in any case, you've been warned."
+      }
+    ],
+    "jealous": [
+      {
+        "string_id": "1885320108200185856",
+        "text": "What the fuck are you doing?"
+      },
+      {
+        "string_id": "1822633049249165312",
+        "text": "Have you lost your damned mind?!"
+      },
+      {
+        "string_id": "1807032211182260224",
+        "text": "STOP IT! FUCK! Just shut up already!"
+      }
+    ],
+    "violence": [
+      {
+        "string_id": "1811099400440434692",
+        "text": "Hey, no firing at civilians!"
+      },
+      {
+        "string_id": "1822633049249165312",
+        "text": "Have you lost your damned mind?!"
+      },
+      {
+        "string_id": "1885320108200185856",
+        "text": "What the fuck are you doing?"
+      }
+    ],
+    "dir_badlands": [
+      {
+        "string_id": "1699732726282506240",
+        "text": "Well, time to move. Before that storm finds us."
+      },
+      {
+        "string_id": "1722977728116412416",
+        "text": "I know one thing. This fucking city – I will not miss it."
+      },
+      {
+        "string_id": "1752168369827368960",
+        "text": "There's a nice spot up there. Quiet."
+      },
+      {
+        "string_id": "1780959176158228480",
+        "text": "Not hungry. I just swallowed a pound of sand."
+      },
+      {
+        "string_id": "1795153319751708672",
+        "text": "Nomads say all sorts of shit."
+      },
+      {
+        "string_id": "1989305535668441088",
+        "text": "I know this area, back from the old routes."
+      },
+      {
+        "string_id": "2005313470813827072",
+        "text": "But we know a road less traveled."
+      },
+      {
+        "string_id": "1709537784683614208",
+        "text": "A new beginning."
+      },
+      {
+        "string_id": "2228834546517360640",
+        "text": "Hm, the car could use another once-over."
+      }
+    ],
+    "dir_city": [
+      {
+        "string_id": "1824191804764450816",
+        "text": "This city makes false promises, many of them grand, doesn't it?"
+      },
+      {
+        "string_id": "2302280138928353280",
+        "text": "Heh, truer words I've never heard... Night City chewed us up good, didn't it?"
+      },
+      {
+        "string_id": "1825414171264151552",
+        "text": "The city of endless potential, endless possibilities. The city that was a lie…"
+      },
+      {
+        "string_id": "1705580134522474496",
+        "text": "There is one thing I will miss about Night City."
+      },
+      {
+        "string_id": "1794980909027028992",
+        "text": "Night City is a cancer. Just… look what it's done to you!"
+      }
+    ],
+    "dir_storm": [
+      {
+        "string_id": "1711479453297463300",
+        "text": "I can smell the ozone, even through the air conditioning."
+      },
+      {
+        "string_id": "1896559854225600528",
+        "text": "All I hear is the fucking wind."
+      },
+      {
+        "string_id": "2259535803757993992",
+        "text": "Sounds like we're smack in the middle of the storm."
+      }
+    ],
+    "dir_storm_drive": [
+      {
+        "string_id": "1905305190059761664",
+        "text": "What are you thinking? These storms are no joke!"
+      }
+    ],
+    "dir_tease": [
+      {
+        "string_id": "1708131366235590668",
+        "text": "Oh, come the fuck on. We're all riding in the same wagon."
+      },
+      {
+        "string_id": "1796536127254937604",
+        "text": "Where are your manners?"
+      },
+      {
+        "string_id": "1796536127238160388",
+        "text": "Watch it, will you?"
+      },
+      {
+        "string_id": "1805489713255354368",
+        "text": "Gee, really consoling, thanks."
+      },
+      {
+        "string_id": "1817204489253081088",
+        "text": "You're great at hiding it."
+      },
+      {
+        "string_id": "1823974981427130368",
+        "text": "You'll not get any tearful confessions out of me."
+      },
+      {
+        "string_id": "1824343073630056448",
+        "text": "Don't you know it."
+      },
+      {
+        "string_id": "1886701044825190400",
+        "text": "Oh, please."
+      },
+      {
+        "string_id": "2302289993730813952",
+        "text": "Oh, stop."
+      },
+      {
+        "string_id": "4136385546775486464",
+        "text": "Haha, funny..."
+      },
+      {
+        "string_id": "4136128167169810432",
+        "text": "Seems we think alike!"
+      },
+      {
+        "string_id": "1795129848778846208",
+        "text": "Oh, it's a great fucking story. But a long one. Many twists and turns."
+      },
+      {
+        "string_id": "1795139860448276480",
+        "text": "Damn right you will."
+      },
+      {
+        "string_id": "1825411363160846336",
+        "text": "Of that, I have no doubt."
+      },
+      {
+        "string_id": "4136117456175685632",
+        "text": "Well you don't look like a nomad to me at all."
+      }
+    ],
+    "dir_camp": [
+      {
+        "string_id": "1947362075918069760",
+        "text": "V, look around. Look at them."
+      },
+      {
+        "string_id": "1947366248243916800",
+        "text": "They could be your family."
+      },
+      {
+        "string_id": "1947365387841171456",
+        "text": "Stay in camp. Join us."
+      },
+      {
+        "string_id": "1935993674536710144",
+        "text": "No. Let's sit here a while longer."
+      },
+      {
+        "string_id": "1896559853135081476",
+        "text": "Go on, get off your feet. It could be hours."
+      },
+      {
+        "string_id": "4136124817464418304",
+        "text": "Mmhmm... I couldn't ask for more."
+      }
+    ],
+    "dir_tired": [
+      {
+        "string_id": "1913968661252349952",
+        "text": "I would settle for a soft pillow."
+      },
+      {
+        "string_id": "4136127469036298240",
+        "text": "Yeah, it's been a long day."
+      },
+      {
+        "string_id": "1886701375269236736",
+        "text": "I just need to get away from everything, but for a minute."
+      }
+    ],
+    "dir_nudge": [
+      {
+        "string_id": "2248159135588851720",
+        "text": "C'mon, V – we have a to-do list."
+      },
+      {
+        "string_id": "2248159135622406152",
+        "text": "Our biz won't settle itself."
+      },
+      {
+        "string_id": "2248159135672737800",
+        "text": "Let's set to work."
+      },
+      {
+        "string_id": "2248159135504965640",
+        "text": "Quick feet, c'mon."
+      }
+    ],
+    "combat_bark": [
+      {
+        "string_id": "1796536126063755268",
+        "text": "Come on, limp-dicks!"
+      },
+      {
+        "string_id": "1796536126114086916",
+        "text": "Hell yeah!"
+      },
+      {
+        "string_id": "1796536126248304640",
+        "text": "See you in hell!"
+      },
+      {
+        "string_id": "2248159133827244040",
+        "text": "Eat lead, stay dead."
+      },
+      {
+        "string_id": "2248159133877575688",
+        "text": "How's that dirt taste?!"
+      },
+      {
+        "string_id": "2248159136377380872",
+        "text": "That all you got?!"
+      },
+      {
+        "string_id": "2248159136343826432",
+        "text": "You're mine!"
+      },
+      {
+        "string_id": "2248159130236919816",
+        "text": "Won't get rid of us that easily!"
+      },
+      {
+        "string_id": "2248159134213120008",
+        "text": "V, you better step it up before they do!"
+      },
+      {
+        "string_id": "2248159134246674440",
+        "text": "Shit! You aimin' at air?!"
+      },
+      {
+        "string_id": "1796536126265081860",
+        "text": "They're on their last legs!"
+      }
+    ],
+    "drive_start": [
+      {
+        "string_id": "1873425199360765952",
+        "text": "Hey. Hop on in."
+      },
+      {
+        "string_id": "1905254988635566080",
+        "text": "Let's ride!"
+      }
+    ],
+    "gift": [
+      {
+        "string_id": "1781095669984014336",
+        "text": "Now come here! I have a surprise for you!"
+      }
+    ],
+    "gift_food": [
+      {
+        "string_id": "1896559853269299216",
+        "text": "Expiration date's from before the last war, so hopefully it hasn't turned to poison."
+      }
+    ],
+    "gift_drink": [
+      {
+        "string_id": "2259536241056129032",
+        "text": "Blech…! Now that packs octane."
+      },
+      {
+        "string_id": "1896559853504180240",
+        "text": "To haboobs!"
       }
     ]
   },

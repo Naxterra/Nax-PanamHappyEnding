@@ -10,6 +10,9 @@ module PanamHappyEnding
 // - Evenings together: some of her texts invite V to the camp. That evening (19:00 to 04:00) V
 //   finds her at the camp, and once they stand together for five seconds she says a few of her
 //   own lines. The journal tracks the invitation as "Evenings with Panam".
+// - Nights together: when V sleeps in a bed (the game's time-skip menu opened from a bed, not the
+//   menu's "Wait") with Panam within 12 m, they slept together. When V wakes up in the morning, she
+//   starts one of the morning conversations wherever they are, in V's apartment as in her tent.
 // Her field talk (driving, morning, night, quiet moments, worry, reunions) lives in PHECompanion.
 public class PHEPartner extends ScriptableSystem {
   private let m_apartSince: Float;
@@ -26,6 +29,10 @@ public class PHEPartner extends ScriptableSystem {
   private let m_celebrateAt: Float;
   private let m_countedQuests: array<Uint32>;
   private let m_celebrateInvited: Bool;
+  private let m_wakeTogether: Bool;
+  private let m_wakeSpeaker: wref<ScriptedPuppet>;
+  private let m_wakeUntil: Float;
+  private let m_wakeAtMinute: Int32;
 
   public final static func Get(game: GameInstance) -> ref<PHEPartner> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEPartner") as PHEPartner;
@@ -94,6 +101,12 @@ public class PHEPartner extends ScriptableSystem {
     return GameTime.Days(GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTime());
   }
 
+  // Minutes since the start of the game clock.
+  private func GameMinute() -> Int32 {
+    let time: GameTime = GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTime();
+    return GameTime.Days(time) * 1440 + GameTime.Hours(time) * 60 + GameTime.Minutes(time);
+  }
+
   private func Hour() -> Int32 {
     return GameTime.Hours(GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTime());
   }
@@ -148,6 +161,10 @@ public class PHEPartner extends ScriptableSystem {
       this.m_celebrateAt = this.Now() + 25.0;
     }
     this.Log("V and Panam finished " + quest.GetId() + " together (" + IntToString(jobs) + " jobs together).");
+    let relationship: ref<PHERelationship> = PHERelationship.Get(game);
+    if IsDefined(relationship) {
+      relationship.OnJobTogether();
+    }
     return true;
   }
 
@@ -181,7 +198,7 @@ public class PHEPartner extends ScriptableSystem {
 
   // Before 04:00 the night that is still running counts as tonight.
   private func InviteToCelebrate() -> Void {
-    if !PHEConfig.Get(this.GetGameInstance()).partnerEvenings || this.Fact(n"phe_evening_invite_day") > 0 {
+    if !PHEConfig.Get(this.GetGameInstance()).partnerEvenings || this.Fact(n"phe_evening_invite_day") > 0 || this.Cold() {
       return;
     }
     let today: Int32 = this.Today();
@@ -189,10 +206,27 @@ public class PHEPartner extends ScriptableSystem {
     PHEDeps.Notify(this.GetGameInstance(), "Panam wants to celebrate with you at the camp tonight.");
   }
 
+  // Opens an invitation for tonight unless one is open already. Used by the relationship model
+  // when she wants to talk a grudge out.
+  public func InviteTonight(reason: String) -> Void {
+    if this.Fact(n"phe_evening_invite_day") > 0 {
+      return;
+    }
+    let today: Int32 = this.Today();
+    this.Invite(this.Hour() < 4 ? today - 1 : today);
+    this.Log("the invitation is because " + reason + ".");
+  }
+
+  private func Cold() -> Bool {
+    let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+    return IsDefined(relationship) && relationship.IsCold();
+  }
+
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_jobPendingUntil = 0.0;
     this.m_celebrateAt = 0.0;
     this.m_celebrateInvited = false;
+    this.m_wakeTogether = false;
     this.m_apartSince = 0.0;
     this.m_wasWithV = false;
     this.m_closeTicks = 0;
@@ -216,6 +250,10 @@ public class PHEPartner extends ScriptableSystem {
       return;
     }
     let config: ref<PHEConfig> = PHEConfig.Get(game);
+    let relationship: ref<PHERelationship> = PHERelationship.Get(game);
+    if IsDefined(relationship) {
+      relationship.Tick(player, withV);
+    }
     if withV {
       this.m_wasWithV = true;
       this.m_apartSince = 0.0;
@@ -228,7 +266,8 @@ public class PHEPartner extends ScriptableSystem {
       this.SpeakTalk(player);
       return;
     }
-    if config.partnerTexts && !withV {
+    // Her sweet texts wait while she is cold. Her mood texts come from the relationship model.
+    if config.partnerTexts && !withV && !this.Cold() {
       this.TickTexts();
     }
     if config.partnerJobs {
@@ -237,6 +276,9 @@ public class PHEPartner extends ScriptableSystem {
     if config.partnerEvenings {
       this.TickEvening(player);
       this.TickMorning(player);
+    }
+    if config.homeNights {
+      this.TickWake(player);
     }
   }
 
@@ -317,15 +359,29 @@ public class PHEPartner extends ScriptableSystem {
     let over: Bool = today > invited + 1 || (today == invited + 1 && hour >= 4);
     if over {
       this.CloseInvitation(gameJournalEntryState.Inactive, "the evening invitation passed without V coming to the camp.");
+      let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+      if IsDefined(relationship) {
+        relationship.OnMissedInvitation();
+      }
       return;
     }
     let panam: ref<ScriptedPuppet>;
     if tonight && this.TogetherAtCamp(player, panam) {
-      // A welcome line, then one of the three evening conversations in turn.
+      // A welcome line, then one of the three evening conversations in turn. With a grudge open,
+      // the evening starts cold and V apologises first. That is how they make up.
+      let cold: Bool = this.Cold();
       let plan: array<String>;
-      let welcome: array<String> = PHEVoiceBank.Category(n"evening_invite");
+      let welcome: array<String> = cold ? PHEVoiceBank.Category(n"cold_greeting") : PHEVoiceBank.Category(n"evening_invite");
       if ArraySize(welcome) > 0 {
         ArrayPush(plan, welcome[RandRange(0, ArraySize(welcome))]);
+      }
+      if cold {
+        let makeUp: array<String> = PHEVoiceBank.Category(n"makeup_talk_1");
+        let m: Int32 = 0;
+        while m < ArraySize(makeUp) {
+          ArrayPush(plan, makeUp[m]);
+          m += 1;
+        }
       }
       let talk: array<String> = this.Conversation(n"evening", this.Fact(n"phe_evenings_together") % 3);
       let i: Int32 = 0;
@@ -358,6 +414,80 @@ public class PHEPartner extends ScriptableSystem {
     }
   }
 
+  // ---------------------------------------------------------------- nights together
+
+  // Called from the time-skip menu when V skips time. fromBed is false for the menu's own "Wait".
+  public func OnSleep(hours: Int32, fromBed: Bool) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    if !PHEPartner.IsPartner(game) || !PHEConfig.Get(game).homeNights {
+      return;
+    }
+    if !fromBed {
+      PHELog.Trace(game, "partner", "V waited " + IntToString(hours) + " h from the menu, not in a bed.");
+      return;
+    }
+    let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
+    let panam: ref<ScriptedPuppet> = IsDefined(player) ? this.PanamNear(player, 12.0) : null;
+    if !IsDefined(panam) {
+      this.Log("V slept " + IntToString(hours) + " h in a bed without Panam nearby.");
+      return;
+    }
+    let relationship: ref<PHERelationship> = PHERelationship.Get(game);
+    let cold: Bool = IsDefined(relationship) && relationship.IsCold();
+    this.Log("V slept " + IntToString(hours) + " h next to Panam" + (cold ? ", but she is still cold, so there is no morning talk." : "."));
+    if IsDefined(relationship) {
+      relationship.OnSleptTogether();
+    }
+    if !cold {
+      // OnSleep runs before the clock moves, so the morning is judged once the skip is over.
+      this.m_wakeTogether = true;
+      this.m_wakeSpeaker = panam;
+      this.m_wakeAtMinute = this.GameMinute() + hours * 60;
+      this.m_wakeUntil = 0.0;
+    }
+  }
+
+  // After a night together, she starts a morning conversation once the skip is over, the menu
+  // and the bed scene have closed and V is free, if it is morning (05:00 to noon). She waits up to
+  // two minutes after that for V to be free; later the moment has passed.
+  private func TickWake(player: ref<PlayerPuppet>) -> Void {
+    if !this.m_wakeTogether || ArraySize(this.m_talk) > 0 {
+      return;
+    }
+    let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
+    let busy: Bool = IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0;
+    if this.GameMinute() < this.m_wakeAtMinute - 5 {
+      return;
+    }
+    if this.m_wakeUntil <= 0.0 {
+      this.m_wakeUntil = this.Now() + 120.0;
+      let hour: Int32 = this.Hour();
+      if hour < 5 || hour >= 12 {
+        this.m_wakeTogether = false;
+        this.Log("V woke up next to Panam outside the morning, so there is no morning talk.");
+        return;
+      }
+    }
+    if this.Now() > this.m_wakeUntil {
+      this.m_wakeTogether = false;
+      return;
+    }
+    if busy {
+      return;
+    }
+    let panam: ref<ScriptedPuppet> = this.m_wakeSpeaker;
+    if !IsDefined(panam) || panam.IsDead() {
+      panam = this.PanamNear(player, 12.0);
+    }
+    if !IsDefined(panam) {
+      return;
+    }
+    this.m_wakeTogether = false;
+    let mornings: Int32 = this.Fact(n"phe_mornings_together");
+    this.SetFactValue(n"phe_mornings_together", mornings + 1);
+    this.StartTalk(n"morning", panam, this.Conversation(n"morning", mornings % 2));
+  }
+
   // True while one of the recorded conversations is running.
   public func IsTalking() -> Bool {
     return ArraySize(this.m_talk) > 0;
@@ -366,7 +496,7 @@ public class PHEPartner extends ScriptableSystem {
   // Called by the companion when V and Panam share an animation (kiss, holding hands). Plays one
   // of the five short affection exchanges unless another conversation is running.
   public func StartAffection(panam: ref<ScriptedPuppet>) -> Bool {
-    if ArraySize(this.m_talk) > 0 {
+    if ArraySize(this.m_talk) > 0 || this.Cold() {
       return false;
     }
     this.StartTalk(n"affection", panam, this.Conversation(n"affection", RandRange(0, 5)));
@@ -425,6 +555,16 @@ public class PHEPartner extends ScriptableSystem {
       let morning: Int32 = this.Hour() < 4 ? this.Today() : this.Today() + 1;
       this.SetFactValue(n"phe_morning_after_day", morning + 1);
       this.CloseInvitation(gameJournalEntryState.Succeeded, "the evening together is done (" + IntToString(evenings) + " so far). The morning after is game day " + IntToString(morning) + ".");
+      let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+      if IsDefined(relationship) {
+        relationship.OnEveningTogether();
+      }
+    } else if Equals(kind, n"morning") {
+      let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+      if IsDefined(relationship) {
+        relationship.OnMorningTogether();
+      }
+      this.Log("the morning conversation is done.");
     } else {
       this.Log("the " + NameToString(kind) + " conversation is done.");
     }
@@ -506,9 +646,33 @@ public class PHEPartner extends ScriptableSystem {
     this.TickTexts();
   }
 
+  // Acts as if V had just slept in a bed: with her near, the morning conversation follows.
+  public func DebugSleep() -> Void {
+    if this.Hour() < 5 || this.Hour() >= 12 {
+      GameInstance.GetTimeSystem(this.GetGameInstance()).SetGameTimeByHMS(8, 0, 0);
+    }
+    this.OnSleep(8, true);
+  }
+
   // Opens an invitation for tonight and moves the clock to 20:00, for test sessions.
   public func DebugInvite() -> Void {
     this.Invite(this.Today());
     GameInstance.GetTimeSystem(this.GetGameInstance()).SetGameTimeByHMS(20, 0, 0);
+  }
+}
+
+// The time-skip menu. A bed opens it from its scene without menu data, the menu's own "Wait" with
+// it. The values are read before the original runs, because it disarms the menu.
+@wrapMethod(TimeskipGameController)
+private final func Apply() -> Void {
+  let armed: Bool = this.m_inputEnabled;
+  let hours: Int32 = this.m_hoursToSkip;
+  let fromBed: Bool = !IsDefined(this.m_data);
+  wrappedMethod();
+  if armed && hours > 0 {
+    let partner: ref<PHEPartner> = PHEPartner.Get(this.m_gameInstance);
+    if IsDefined(partner) {
+      partner.OnSleep(hours, fromBed);
+    }
   }
 }

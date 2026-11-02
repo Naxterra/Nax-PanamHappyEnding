@@ -256,6 +256,64 @@ foreach ($talk in @('evening_talk_1', 'evening_talk_2', 'evening_talk_3', 'morni
 }
 Assert-True ($partnerScript.Contains('RegisterScriptCallback(this, n"OnJournalStateChanged", gameJournalListenerType.State)') -and $partnerScript.Contains('n"job_done"') -and $partnerScript.Contains('n"celebrate"') -and $partnerScript.Contains('StrBeginsWith(quest.GetId(), "phe_")')) 'jobs together must listen for finished quests, skip the mod''s own quests and use her job lines'
 
+# Relationship model: her mood threads exist in the journal and are sent in their order, her cold
+# lines and the make-up exchange are in the selection and used, and a cold Panam hides kiss, hug
+# and hold from the Night City Allies menu.
+$relationshipScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHERelationship.reds') -Raw
+$moodThreads = @($epilogueSpec.mood_conversations)
+Assert-True ($moodThreads.Count -eq 5) 'the epilogue source must have the five mood threads (missed evening, absence, joytoy, another romance, make-up)'
+$moodOrder = @([regex]::Matches($relationshipScript, 'ArrayPush\(ids, "([^"]+)"\)') | ForEach-Object { $_.Groups[1].Value })
+Assert-True (($moodOrder -join ',') -eq (@($moodThreads.messages.id) -join ',')) 'the relationship model must send her mood texts in the order of their threads'
+foreach ($thread in $moodThreads) {
+    Assert-True ($journalText.Contains("`"id`": `"$($thread.id)`"")) "the journal has no mood thread $($thread.id)"
+    Assert-True ($relationshipScript.Contains("contacts/panam/$($thread.id)")) "the relationship model never opens the mood thread $($thread.id)"
+    foreach ($message in $thread.messages) {
+        Assert-True ($journalText.Contains("`"id`": `"$($message.id)`"")) "the journal has no mood text $($message.id)"
+    }
+}
+foreach ($category in @('cold', 'cold_greeting', 'makeup_talk_1')) {
+    Assert-True ($selectionNames -contains $category) "her mood lines $category are missing from the selection"
+    Assert-True (($relationshipScript + $partnerScript).Contains("n`"$category`"")) "her mood lines $category are never used"
+}
+Assert-True ($companionScript.Contains('relationship.Filter(category)')) 'her field lines do not follow her mood'
+Assert-True ((Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHERomance.reds') -Raw).Contains('relationship.RefusesAffection()')) 'a cold Panam still offers kiss, hug and hold'
+Assert-True (-not ($relationshipScript -match 'SetFact\(n"(sq027_panam_lover|phe_married)"')) 'the relationship model writes a story fact'
+
+# Jealousy and anger: only the game's four joytoy payments count (never Automatic Love), the other
+# romances are watched through their own facts and never Panam's, Meredith Stout's story quest is
+# left out, a non-lethal takedown never counts, police count only while V is wanted, and her
+# reaction lines exist.
+$eventsScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEEvents.reds') -Raw
+foreach ($assignment in @('cheap_female_prostitute', 'cheap_male_prostitute', 'expensive_female_prostitute', 'expensive_male_prostitute')) {
+    Assert-True ($eventsScript.Contains("t`"EconomicAssignment.$assignment`"")) "the joytoy payment $assignment is not detected"
+}
+Assert-True (-not ($eventsScript -match 't"DeviceContentAssignment')) 'the events treat Automatic Love as a joytoy'
+$rivalFacts = @([regex]::Matches($eventsScript, 'ArrayPush\(facts, n"([^"]+)"\)') | ForEach-Object { $_.Groups[1].Value })
+Assert-True ($rivalFacts.Count -ge 4 -and -not ($rivalFacts | Where-Object { $_ -match 'panam|q003|stout' })) 'the other-romance facts include Panam or a story quest'
+Assert-True ($eventsScript.Contains('Equals(evt.killType, gameKillType.Normal)')) 'a non-lethal takedown counts as a kill'
+Assert-True ($eventsScript.Contains('GetHeatStageAsInt() > 0u')) 'police kills count without V being wanted'
+Assert-True ($eventsScript.Contains('quests.UnregisterListener(')) 'the romance fact listeners are never removed'
+# Everyday talk: every pool the director names exists in the selection and is used, her gifts
+# are the game's own nomad items, and she gives at most one a game day.
+$directorScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEDirector.reds') -Raw
+foreach ($category in @('dir_badlands', 'dir_city', 'dir_camp', 'dir_storm', 'dir_storm_drive', 'dir_tease', 'dir_tired', 'dir_nudge', 'combat_bark', 'drive_start', 'gift', 'gift_food', 'gift_drink')) {
+    Assert-True ($selectionNames -contains $category) "her everyday lines $category are missing from the selection"
+    Assert-True (($directorScript + $companionScript).Contains("n`"$category`"")) "her everyday lines $category are never used"
+}
+foreach ($item in @([regex]::Matches($directorScript, 't"(Items\.[A-Za-z0-9]+)"') | ForEach-Object { $_.Groups[1].Value })) {
+    Assert-True ($item -match '^Items\.(PanamFood1|Nomads(Food|Drink|Alcohol)[12])$') "her gift $item is not one of the game's nomad items"
+}
+Assert-True ($companionScript.Contains('GetFact(n"phe_gift_day") == day + 1')) 'she can give more than one gift a game day'
+
+# Nights together: only a bed counts, never the menu's "Wait", and the values are read before the
+# original disarms the menu.
+Assert-True ($partnerScript -match '@wrapMethod\(TimeskipGameController\)\s*private final func Apply\(\) -> Void \{\s*let armed: Bool = this\.m_inputEnabled;' -and $partnerScript.Contains('let fromBed: Bool = !IsDefined(this.m_data);')) 'the sleep detection does not tell a bed from the menu''s Wait'
+
+foreach ($category in @('jealous', 'violence')) {
+    Assert-True ($selectionNames -contains $category) "her reaction lines $category are missing from the selection"
+    Assert-True ($eventsScript.Contains("n`"$category`"")) "her reaction lines $category are never used"
+}
+
 $reunion = Get-Content -LiteralPath (Get-OnlyFile 'tower_reunion_quest.questphase.json') -Raw | ConvertFrom-Json -Depth 100
 Assert-True ((Get-QuestNode $reunion 1).condition.Data.type.Data.factName -eq 'phe_panam_reconciled') 'reunion quest reconciliation gate changed'
 Assert-True ((Get-QuestNode $reunion 2).condition.Data.type.Data.factName -eq 'phe_tower_followup_ready') 'reunion quest Tower gate changed'
@@ -332,7 +390,7 @@ Assert-True (-not ($companion -match 'RandF\(\)')) 'the companion uses random ch
 
 # Every feature switch exists in the one config.
 $config = $scripts['PHEConfig.reds']
-foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'romanceAnimations', 'faceV', 'verboseLog', 'debugNotifications')) {
+foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'romanceAnimations', 'faceV', 'moods', 'jealousy', 'everydayTalk', 'gifts', 'homeNights', 'verboseLog', 'debugNotifications')) {
     Assert-True ($config -match "public let $switch\s*:\s*Bool") "config switch $switch is missing"
 }
 

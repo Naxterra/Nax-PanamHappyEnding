@@ -165,11 +165,120 @@ function PHE.PartnerNextText()
   end
 end
 
+-- Acts as if V had just slept in a bed (moves the clock to 08:00 if needed). With Panam within
+-- 12 m, the morning conversation follows.
+function PHE.SimulateSleep()
+  local system = partner()
+  if system ~= nil then
+    system:DebugSleep()
+  end
+end
+
 -- Opens an evening invitation for tonight and moves the clock to 20:00.
 function PHE.PartnerInvite()
   local system = partner()
   if system ~= nil then
     system:DebugInvite()
+  end
+end
+
+-- Relationship model helpers ---------------------------------------------------
+
+local function relationship()
+  local system = system("PanamHappyEnding.PHERelationship")
+  if system == nil then
+    say("[PHE][cet] the relationship model is not running yet; load a save first")
+  end
+  return system
+end
+
+-- Stage, closeness, mood, grudges and when V last saw her.
+function PHE.RelationStatus()
+  local system = relationship()
+  if system ~= nil then
+    say("[PHE][relationship] " .. system:Status())
+  end
+end
+
+-- Sets her mood for the given game hours (0 keeps it until they make up).
+-- Moods: 0 calm, 1 happy, 2 worried, 3 annoyed, 4 angry, 5 hurt.
+function PHE.SetMood(mood, hours)
+  local system = relationship()
+  if system ~= nil then
+    system:DebugSetMood(mood, hours or 2)
+    PHE.RelationStatus()
+  end
+end
+
+function PHE.SetCloseness(value)
+  local system = relationship()
+  if system ~= nil then
+    system:DebugSetCloseness(value)
+    PHE.RelationStatus()
+  end
+end
+
+-- Starts the grudge for days without seeing her. Her text arrives between 09:00 and 22:00.
+function PHE.SimulateAbsence()
+  local system = relationship()
+  if system ~= nil then
+    system:DebugAbsence()
+    PHE.RelationStatus()
+  end
+end
+
+-- Starts the grudge for a missed evening.
+function PHE.SimulateMissed()
+  local system = relationship()
+  if system ~= nil then
+    system:DebugMissed()
+    PHE.RelationStatus()
+  end
+end
+
+-- Ends every grudge as if they had made up at the camp.
+function PHE.MakeUp()
+  local system = relationship()
+  if system ~= nil then
+    system:DebugMakeUp()
+    PHE.RelationStatus()
+  end
+end
+
+-- Jealousy and anger helpers ----------------------------------------------------
+
+local function events()
+  local system = system("PanamHappyEnding.PHEEvents")
+  if system == nil then
+    say("[PHE][cet] the events system is not running yet; load a save first")
+  end
+  return system
+end
+
+-- Reacts as if V had paid a Jig-Jig Street joytoy.
+function PHE.SimulateJoytoy()
+  local system = events()
+  if system ~= nil then
+    system:DebugJoytoy()
+    PHE.RelationStatus()
+  end
+end
+
+-- Reacts as if V had spent a night with Kerry.
+function PHE.SimulateRival()
+  local system = events()
+  if system ~= nil then
+    system:DebugRival()
+    PHE.RelationStatus()
+  end
+end
+
+-- Counts one civilian killed by V with Panam along (run it twice to make her angry).
+function PHE.SimulateViolence()
+  local system = events()
+  if system ~= nil then
+    system:DebugViolence()
+    PHE.RelationStatus()
   end
 end
 

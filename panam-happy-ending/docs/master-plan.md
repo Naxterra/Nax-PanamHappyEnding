@@ -64,7 +64,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 - Jobs together, affection on Night City Allies kiss and hold hand, three evening and two morning conversations with V's replies, the vow text, the Tower reunion without Johnny.
 - Done when: each item is heard in game and logged as confirmed.
 
-### Batch 5: her body language and romance animations
+### Batch 5: her body language and romance animations (built, in test)
 
 - **Kiss:** Panam's own kiss from the camp wake-up replaces Night City Allies' generic kiss for her only. It is registered as our own routine through Night City Allies' public calls, and a wrap of its routine options swaps the menu entry for Panam only, behind its own switch.
 - **Hug:** her goodbye hug from the camp becomes a new menu entry for her.
@@ -74,7 +74,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 - **Sun clean-up:** the shadowed Sun hand-off scene and its coordinator phase are no longer shipped, so the Sun ending is fully vanilla.
 - Done when: in game the kiss lands on her lips and the hug and embrace look right (the owner sees them), the log shows each routine starting and ending, the embrace ends by itself, every look-at is added and removed, and no line is spoken by a Panam other than the nearest one.
 
-### Batch 6: the relationship model and moods
+### Batch 6: the relationship model and moods (built, in test)
 
 - Stage, closeness, mood and grudges as facts, with console commands to read and set them for tests.
 - Stage comes from the game and the mod's facts: lover from the Basilisk night, partner after the Tower reunion, engaged after the fire vow, married after the epilogue.
@@ -85,7 +85,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 - While she has a grudge, she refuses a kiss or a hug from the menu with a short line.
 - Done when: the log shows the mood change for each trigger, the lines heard match the mood, and an evening together clears each grudge.
 
-### Batch 7: jealousy and anger
+### Batch 7: jealousy and anger (built, in test)
 
 - **Joytoys:** detected at the payment by the four joytoy assignments and confirmed by the joytoy's counter fact. The Skye and Angel dolls in Automatic Love are excluded by their different assignment. Joytoys added by other mods are not detected.
 - **Other romances (male V):** Kerry's and Meredith Stout's milestone facts.
@@ -93,8 +93,9 @@ Each batch is agreed with the owner, built completely, validated, installed with
 - **Her reaction:** an angry text that day, a cold shoulder (no affection lines, refusals, short answers and a sharp remark when they meet), and a make-up evening at the camp that ends the grudge. She tells V plainly not to do it again. Specific jealousy lines come from the sound packs, and until then she uses her recorded angry lines and texts.
 - Done when: each trigger is detected and logged, changes her mood, Automatic Love does not count, and the make-up evening ends the grudge.
 
-### Batch 8: the director and everyday life
+### Batch 8: the director and everyday life (built, in test)
 
+- **Built so far:** the director takes turns between her quiet lines, the place (camp, Badlands, city), the moment (rain, late night, teasing) and her married lines, from about 70 hand-picked lines that stand on their own. She also taunts in longer fights, speaks when a ride starts, nudges V when he stands around, and gives a nomad gift once a game day. The full tagging below is the next step once the owner has heard these pools in game.
 - **Tagging:** every one of her recorded lines is tagged once at build time (usable outside its quest or not, situation, mood, minimum stage, whether it names people or places, spoilers), and V's replies from the same scenes are paired with her lines. Lines the tagging is unsure about stay out, and the owner reviews a sample.
 - **Selector:** in game she picks a line by situation, stage, mood and place, and avoids lines heard recently. A console command blocks a line that feels wrong. If nothing fits, the hand-picked categories play as before.
 - **Context:** district and the Badlands, the camp, V's apartments, V's own car, rain and sandstorms, and time of day.
@@ -109,8 +110,9 @@ Each batch is agreed with the owner, built completely, validated, installed with
 - Limits are written down where Night City Allies cannot bring her into a quest.
 - Done when: a gig, an NCPD job and one story quest with her each produce the planned moments.
 
-### Batch 10: home and nights
+### Batch 10: home and nights (sleeping together built, in test)
 
+- **Built so far:** sleeping in a bed with her within 12 m, at the camp or at home, leads to a morning conversation. Evenings at home and love-scene invitations are still open.
 - **Sleeping:** detected through the time-skip menu opened from a bed, the rested effect, and `dlc6_slept_with_panam` at the camp. Waiting from the menu and story scenes that move the clock do not count.
 - **Sleeping together:** when V sleeps at the camp or at home with her nearby, she says good night, and the morning after plays.
 - **Evenings at home:** V's apartment as well as the camp, starting with one apartment.

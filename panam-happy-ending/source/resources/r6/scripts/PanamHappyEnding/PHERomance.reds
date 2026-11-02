@@ -89,8 +89,10 @@ public class PHERomance extends ScriptableSystem {
     return IsDefined(routine) && ArraySize(routine.animations) > 0 && Equals(routine.animations[0].animation, clip);
   }
 
-  // Puts her clips into the routines, or the originals back when the switch is off. Checked every
-  // ten seconds, because Night City Allies may register its routines again after a load.
+  // Keeps the routines in one of three states: her clips (switch on), Night City Allies' own
+  // (switch off), or none at all while she refuses affection because she is cold, which hides
+  // kiss, hug and hold from the menu. Checked every ten seconds, because Night City Allies may
+  // register its routines again after a load.
   @if(ModuleExists("NightCityAllies.Npc"))
   public func Apply() -> Void {
     if this.m_lastAttempt > 0.0 && this.Now() - this.m_lastAttempt < 10.0 {
@@ -102,9 +104,22 @@ public class PHERomance extends ScriptableSystem {
     if !IsDefined(kiss) || !IsDefined(hold) {
       return;
     }
+    let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+    let refuse: Bool = IsDefined(relationship) && relationship.RefusesAffection();
     let on: Bool = PHEConfig.Get(this.GetGameInstance()).romanceAnimations;
-    let current: Bool = this.Plays(kiss, PHERomance.KissClip()) && this.Plays(hold, PHERomance.HoldClip());
-    if on && !current {
+    let hidden: Bool = ArraySize(kiss.animations) == 0 && ArraySize(hold.animations) == 0;
+    let hers: Bool = this.Plays(kiss, PHERomance.KissClip()) && this.Plays(hold, PHERomance.HoldClip());
+    if refuse {
+      if !hidden {
+        this.Save(kiss, hold);
+        ArrayClear(kiss.animations);
+        ArrayClear(hold.animations);
+        this.EnsureHug(false);
+        this.Log("she will not kiss, hug or hold V while she is cold, so the Night City Allies menu hides them.");
+      }
+      return;
+    }
+    if on && !hers {
       this.Save(kiss, hold);
       ArrayClear(kiss.animations);
       ArrayPush(kiss.animations, NCAAnimation(PHERomance.KissClip(), 6.0, "synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_man_player_1", "", ""));
@@ -122,7 +137,7 @@ public class PHERomance extends ScriptableSystem {
       this.EnsureHug(true);
       this.m_applied = true;
       this.Log("Panam's own kiss, hug and embrace are in the Night City Allies menu.");
-    } else if !on && this.m_applied {
+    } else if !on && (this.m_applied || hidden) {
       this.Restore(kiss, hold);
       this.EnsureHug(false);
       this.m_applied = false;
@@ -135,11 +150,12 @@ public class PHERomance extends ScriptableSystem {
   @if(!ModuleExists("NightCityAllies.Npc"))
   public func Apply() -> Void {}
 
-  // The originals are saved before the first change. Routines that already play her clips (for
-  // example after a load in the same game session) are never saved as originals.
+  // The originals are saved before the first change. Routines that already play her clips or
+  // were emptied (for example after a load in the same game session) are never saved as originals.
   @if(ModuleExists("NightCityAllies.Npc"))
   private func Save(kiss: ref<NCARoutine>, hold: ref<NCARoutine>) -> Void {
-    if this.Plays(kiss, PHERomance.KissClip()) || this.Plays(hold, PHERomance.HoldClip()) {
+    if this.Plays(kiss, PHERomance.KissClip()) || this.Plays(hold, PHERomance.HoldClip())
+      || ArraySize(kiss.animations) == 0 || ArraySize(hold.animations) == 0 {
       return;
     }
     this.SaveClips(kiss, this.m_kissClips, this.m_kissDurations, this.m_kissPartnerClips);
@@ -152,9 +168,22 @@ public class PHERomance extends ScriptableSystem {
     this.m_saved = true;
   }
 
+  // Without saved originals (the routines already held her clips or were empty when this system
+  // started, for example after a load), Night City Allies' own definitions from its
+  // SyncedStandingAnimationsModule are put back.
   @if(ModuleExists("NightCityAllies.Npc"))
   private func Restore(kiss: ref<NCARoutine>, hold: ref<NCARoutine>) -> Void {
     if !this.m_saved {
+      ArrayClear(kiss.animations);
+      ArrayPush(kiss.animations, NCAAnimation("synced__lean_wall_female_kiss_player__01_female_average", 6.3, "synced__lean_wall_female_kiss_player__01_man_player", "", ""));
+      kiss.SetPartnerOffset(0.75, 0.0, 0.0, 180.0);
+      kiss.playback = NCARoutinePlayback.Linear;
+      ArrayClear(hold.animations);
+      ArrayPush(hold.animations, NCAAnimation("synced__player_stand_with_somi__talk__01_somi", 9.8, "synced__player_stand_with_somi__talk__01_player", "", ""));
+      ArrayPush(hold.animations, NCAAnimation("synced__player_stand_with_somi__idle__01_somi", 5.0667, "synced__player_stand_with_somi__idle__01_player", "", ""));
+      hold.SetPartnerOffset(0.32, 0.21, 0.0, 154.5);
+      hold.playback = NCARoutinePlayback.InfiniteRandomized;
+      hold.label = n"Hold hand";
       return;
     }
     this.RestoreClips(kiss, this.m_kissClips, this.m_kissDurations, this.m_kissPartnerClips);

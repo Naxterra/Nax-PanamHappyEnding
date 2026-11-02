@@ -4,8 +4,9 @@ Usage: build-epilogue-journal.py <journal.json> <localization.json> <epilogue.js
 
 The epilogue quest ("The Open Road") goes into the folder quests/main_quest/prologue next to the Tower
 reunion, and Panam's epilogue texts become a new phone conversation under contacts/panam. The optional
-partner_quest and partner_conversation blocks (evenings with Panam and her texts when V is away) are
-added the same way, each with its own range of localization keys. The script only adds entries.
+partner_quest and partner_conversation blocks (evenings with Panam and her texts when V is away) and the
+mood_conversations list (her texts about a grudge and after making up) are added the same way, each
+with its own range of localization keys. The script only adds entries.
 PHEEpilogue.reds and PHEPartner.reds activate them one by one through the journal manager.
 """
 
@@ -19,7 +20,10 @@ KEY_BASES = {
     "conversation": 4881732005000,
     "partner_quest": 4881732006000,
     "partner_conversation": 4881732007000,
+    "mood_conversations": 4881732008000,
 }
+# Each mood conversation (her texts about a grudge or a make-up) gets 100 keys of its own.
+MOOD_KEY_STEP = 100
 QUEST_FOLDER = "quests/main_quest/prologue"
 CONTACT_FOLDER = "contacts/panam"
 
@@ -155,6 +159,9 @@ def main():
             continue
         if name.endswith("quest"):
             add_quest(epilogue[name], key_base)
+        elif name == "mood_conversations":
+            for index, conversation in enumerate(epilogue[name]):
+                add_conversation(conversation, key_base + index * MOOD_KEY_STEP)
         else:
             add_conversation(epilogue[name], key_base)
 

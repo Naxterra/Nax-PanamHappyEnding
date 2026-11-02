@@ -86,5 +86,52 @@
       { "id": "phe_partner_invite_23", "text": "Fire's warm, the beer's cold and my bed's too big without you. Come home tonight." },
       { "id": "phe_partner_msg_24", "text": "Still here. Still yours. Always." }
     ]
-  }
+  },
+  "mood_conversations": [
+    {
+      "id": "phe_mood_missed",
+      "title": "Panam",
+      "messages": [
+        { "id": "phe_mood_missed_invite_01", "text": "Waited by the fire half the night. Guess something came up. Tonight then. Don't make me wait twice." },
+        { "id": "phe_mood_missed_invite_02", "text": "You stood me up again, V. I'm not mad. Okay, I'm a little mad. Camp, tonight. We talk." },
+        { "id": "phe_mood_missed_invite_03", "text": "Third time. Saul asked if you're still alive. I didn't know what to tell him. Come tonight. Please." }
+      ]
+    },
+    {
+      "id": "phe_mood_absence",
+      "title": "Panam",
+      "messages": [
+        { "id": "phe_mood_absence_invite_01", "text": "Three days, V. Not a word. I don't need much, but I need to know you're breathing. Come home tonight." },
+        { "id": "phe_mood_absence_invite_02", "text": "Starting to feel like I'm the only one who remembers we're together. Camp. Tonight." },
+        { "id": "phe_mood_absence_invite_03", "text": "I'm done chasing you, V. You know where I am. Come tonight, or don't." }
+      ]
+    },
+    {
+      "id": "phe_mood_joytoy",
+      "title": "Panam",
+      "messages": [
+        { "id": "phe_mood_joytoy_invite_01", "text": "Jig-Jig Street, V? Really? Everyone hears everything out here. Don't you ever do that to me again. Camp, tonight. We talk." },
+        { "id": "phe_mood_joytoy_invite_02", "text": "Again? I'm not some girl you come home to between joytoys. Tonight, at the camp, or don't bother coming at all." },
+        { "id": "phe_mood_joytoy_invite_03", "text": "I keep telling myself it meant nothing. It still hurts. Come tonight. Please don't make me ask again." }
+      ]
+    },
+    {
+      "id": "phe_mood_rival",
+      "title": "Panam",
+      "messages": [
+        { "id": "phe_mood_rival_invite_01", "text": "I know about you and someone else, V. Don't lie to me. I'm not sharing you. Come to the camp tonight and tell me to my face." },
+        { "id": "phe_mood_rival_invite_02", "text": "Again. I'm angry and I'm hurt, and I still want you here. Tonight." },
+        { "id": "phe_mood_rival_invite_03", "text": "Last time I'm saying it. It's me or it's not. Come tonight if it's me." }
+      ]
+    },
+    {
+      "id": "phe_mood_makeup",
+      "title": "Panam",
+      "messages": [
+        { "id": "phe_mood_makeup_01", "text": "Last night was good. Really good. Don't make me miss you like that again." },
+        { "id": "phe_mood_makeup_02", "text": "We're okay. Better than okay. Just talk to me next time, alright?" },
+        { "id": "phe_mood_makeup_03", "text": "Woke up smiling. Blame yourself." }
+      ]
+    }
+  ]
 }

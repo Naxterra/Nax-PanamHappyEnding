@@ -103,13 +103,14 @@ Each batch is agreed with the owner, built completely, validated, installed with
 - Compatibility pass with the installed Panam mods, uninstall test, and the full independent review before calling it finished.
 - Done when: the run has no broken moment, every CHECKLIST.md item is verified, and the review has no open finding.
 
-## Open decisions for the owner
+## Decisions by the owner (2 November 2026)
 
-1. **Night City Allies:** keep it as the companion framework (recommended for now), or plan a batch that lets the mod bring Panam along on its own.
-2. **Other Panam mods:** keep the installed hangout and date mods next to this one, or let this mod take over their moments.
-3. **How far jealousy goes:** a cold shoulder and a make-up evening (recommended), or harder consequences such as her refusing to follow V for a day.
-4. **Female V:** the owner plays a male V. Female V is supported where the game has the recordings, but not tested.
-5. **Sound packs:** which sections of `new-voice-lines.md` will come, and when, so batches can plan around them.
+1. **Night City Allies:** stays the companion framework while the mod is built. Once the mod is complete, a final batch makes it standalone, so it brings Panam along on its own.
+2. **Other Panam mods:** this mod takes over their moments, so there is one mod to maintain. Their code is studied first to see what can be adapted.
+3. **Jealousy:** a cold shoulder and a make-up evening. She is clearly angry and tells V plainly not to do it. Moments the story requires do not count, for example going into the room with Skye in Automatic Love.
+4. **Female V:** not supported. The mod targets male V only.
+5. **Sound packs:** the owner is working on them. Batches use her recorded lines and texts until a pack arrives.
+6. **AI behind her:** under research, see the research notes.
 
 ## Not possible, and why
 

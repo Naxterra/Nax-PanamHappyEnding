@@ -219,7 +219,8 @@ public class PHEAffection extends ScriptableSystem {
     let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
     let near: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, 30.0);
     this.Log("request " + PHEAffection.KindName(kind) + ": Panam " + FloatToStringPrec(Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()), 2)
-      + " m from V, " + IntToString(ArraySize(near)) + " Panam(s) within 30 m.");
+      + " m from V, height V " + FloatToStringPrec(player.GetWorldPosition().Z, 2) + " Panam " + FloatToStringPrec(panam.GetWorldPosition().Z, 2)
+      + ", " + IntToString(ArraySize(near)) + " Panam(s) within 30 m.");
     if !this.TakeCompanion(panam) {
       this.Log(PHEAffection.KindName(kind) + " not started: Night City Allies did not let her go.");
       return "Night City Allies did not let her go";
@@ -275,8 +276,11 @@ public class PHEAffection extends ScriptableSystem {
     if Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 5.0 {
       return "she is more than 5 m away";
     }
-    if AbsF(player.GetWorldPosition().Z - panam.GetWorldPosition().Z) > 0.3 {
-      return "she is not on the same level as V";
+    // The scene's Panam is placed level with V anyway, so this only keeps out a companion on another
+    // floor or far down a slope.
+    let height: Float = AbsF(player.GetWorldPosition().Z - panam.GetWorldPosition().Z);
+    if height > 1.5 {
+      return "she is " + FloatToStringPrec(height, 2) + " m above or below V";
     }
     let companion: ref<PHECompanion> = PHECompanion.Get(game);
     if IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {

@@ -144,6 +144,12 @@ public class PHEConfig {
   public let faceV: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Kiss and hug as scenes")
+  @runtimeProperty("ModSettings.description", "Kiss, hug or greet Panam anywhere with the hotkeys from the Cyber Engine Tweaks bindings. They play as real scenes, the way the game plays them at the camp.")
+  public let sceneAffection: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")
   @runtimeProperty("ModSettings.displayName", "Verbose log")
   @runtimeProperty("ModSettings.description", "Also log why a line was not spoken. Useful for test sessions.")

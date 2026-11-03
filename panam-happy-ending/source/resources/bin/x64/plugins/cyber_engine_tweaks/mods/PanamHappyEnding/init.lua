@@ -282,6 +282,50 @@ function PHE.SimulateViolence()
   end
 end
 
+-- Kiss, hug and greeting as scenes ----------------------------------------------
+
+local function affection()
+  local system = system("PanamHappyEnding.PHEAffection")
+  if system == nil then
+    say("[PHE][cet] the scene moments are not running yet; load a save first")
+  end
+  return system
+end
+
+local function request(kind, name)
+  local system = affection()
+  if system ~= nil then
+    local reason = system:Request(kind)
+    if reason ~= "" then
+      say("[PHE][affection] no " .. name .. ": " .. reason)
+    end
+  end
+end
+
+function PHE.Kiss() request(1, "kiss") end
+function PHE.Hug() request(2, "hug") end
+function PHE.Greet() request(3, "greeting") end
+
+function PHE.AffectionStatus()
+  local system = affection()
+  if system ~= nil then
+    say("[PHE][affection] " .. system:Status())
+  end
+end
+
+-- Ends a stuck moment and brings the companion Panam back.
+function PHE.AffectionAbort()
+  local system = affection()
+  if system ~= nil then
+    system:DebugAbort()
+  end
+end
+
+-- Keys can be set in the Cyber Engine Tweaks overlay under Bindings, Panam Happy Ending.
+registerHotkey("phe_kiss", "Kiss Panam", function() PHE.Kiss() end)
+registerHotkey("phe_hug", "Hug Panam", function() PHE.Hug() end)
+registerHotkey("phe_greet", "Greet Panam with a kiss", function() PHE.Greet() end)
+
 -- Romance animation helpers ----------------------------------------------------
 
 -- Shows which of her routines is playing.

@@ -33,6 +33,7 @@ public class PHEPartner extends ScriptableSystem {
   private let m_wakeSpeaker: wref<ScriptedPuppet>;
   private let m_wakeUntil: Float;
   private let m_wakeAtMinute: Int32;
+  private let m_affectionTalkUntil: Float;
 
   public final static func Get(game: GameInstance) -> ref<PHEPartner> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEPartner") as PHEPartner;
@@ -282,6 +283,7 @@ public class PHEPartner extends ScriptableSystem {
     if config.homeNights {
       this.TickWake(player);
     }
+    this.TickAfterAffection(player);
   }
 
   // The next text goes out once she has been apart from V for 20 minutes, between 09:00 and 22:00,
@@ -513,6 +515,27 @@ public class PHEPartner extends ScriptableSystem {
       i += 1;
     }
     return plan;
+  }
+
+  // After a scene kiss or hug she says one of the short affection exchanges, once the companion is
+  // back next to V (within 15 seconds).
+  public func AfterAffection() -> Void {
+    this.m_affectionTalkUntil = this.Now() + 15.0;
+  }
+
+  private func TickAfterAffection(player: ref<PlayerPuppet>) -> Void {
+    if this.m_affectionTalkUntil <= 0.0 {
+      return;
+    }
+    if this.Now() > this.m_affectionTalkUntil {
+      this.m_affectionTalkUntil = 0.0;
+      PHELog.Trace(this.GetGameInstance(), "partner", "no affection talk after the moment: Panam was not within 3 m of V in time.");
+      return;
+    }
+    let panam: ref<ScriptedPuppet> = this.PanamNear(player, 3.0);
+    if IsDefined(panam) && this.StartAffection(panam) {
+      this.m_affectionTalkUntil = 0.0;
+    }
   }
 
   // True while one of the recorded conversations is running.

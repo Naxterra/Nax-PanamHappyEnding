@@ -370,6 +370,10 @@ public class PHECompanion extends ScriptableSystem {
     if IsDefined(events) {
       events.Tick(player);
     }
+    let affection: ref<PHEAffection> = PHEAffection.Get(game);
+    if IsDefined(affection) {
+      affection.Tick(player);
+    }
     let epilogue: ref<PHEEpilogue> = PHEEpilogue.Get(game);
     if IsDefined(epilogue) {
       epilogue.Tick(player);

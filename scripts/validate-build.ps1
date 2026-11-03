@@ -390,7 +390,7 @@ Assert-True (-not ($companion -match 'RandF\(\)')) 'the companion uses random ch
 
 # Every feature switch exists in the one config.
 $config = $scripts['PHEConfig.reds']
-foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'experimentalRomanceAnimations', 'faceV', 'moods', 'jealousy', 'everydayTalk', 'gifts', 'homeNights', 'packLines', 'verboseLog', 'debugNotifications')) {
+foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'experimentalRomanceAnimations', 'faceV', 'sceneAffection', 'moods', 'jealousy', 'everydayTalk', 'gifts', 'homeNights', 'packLines', 'verboseLog', 'debugNotifications')) {
     Assert-True ($config -match "public let $switch\s*:\s*Bool") "config switch $switch is missing"
 }
 
@@ -479,6 +479,12 @@ foreach ($sunAsset in @('q203_02d_panam', 'sun_route_coordinator')) {
     Assert-True (-not ($shipped | Where-Object { $_ -match $sunAsset })) "the archive still ships the Sun asset $sunAsset"
     Assert-True (-not $manifest.Contains($sunAsset)) "the ArchiveXL manifest still references the Sun asset $sunAsset"
 }
+
+# Kiss, hug and greeting as scenes: the script needs its scene and quest phase, and the phase must
+# be attached, or every request would despawn the companion for nothing.
+Assert-True ([bool]($shipped | Where-Object { $_ -match 'panam_happy_ending.scenes.phe_affection\.scene$' })) 'the archive does not ship the affection scene phe_affection.scene'
+Assert-True ([bool]($shipped | Where-Object { $_ -match 'panam_happy_ending.quest.phe_affection\.questphase$' })) 'the archive does not ship the affection quest phase phe_affection.questphase'
+Assert-True ($manifest.Contains('phe_affection.questphase')) 'the ArchiveXL manifest does not attach the affection quest phase'
 
 # Body language: her look at V is always removed again, never added in combat, and her lines come
 # from the Panam closest to V. Her romance routines are changed in memory only.

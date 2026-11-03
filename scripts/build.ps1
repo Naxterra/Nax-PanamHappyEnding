@@ -14,6 +14,7 @@ $archiveOutput = Join-Path $packedDirectory "archive\pc\mod"
 $wkit = Join-Path $PSScriptRoot "wkit.ps1"
 $generateQuestAssets = Join-Path $PSScriptRoot "generate-quest-assets.ps1"
 $prepareTowerReunionScene = Join-Path $PSScriptRoot "prepare-tower-reunion-scene.ps1"
+$prepareAffectionScene = Join-Path $PSScriptRoot "prepare-affection-scene.ps1"
 $validateBuild = Join-Path $PSScriptRoot "validate-build.ps1"
 $buildLipmap = Join-Path $PSScriptRoot "build-lipmap.ps1"
 
@@ -28,6 +29,11 @@ if (Test-Path -LiteralPath $packedDirectory) {
 New-Item -ItemType Directory -Force -Path $sourceArchive, $sourceResources, $archiveOutput | Out-Null
 
 & $prepareTowerReunionScene
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+& $prepareAffectionScene
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }

@@ -106,7 +106,7 @@ public class PHERomance extends ScriptableSystem {
     }
     let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
     let refuse: Bool = IsDefined(relationship) && relationship.RefusesAffection();
-    let on: Bool = PHEConfig.Get(this.GetGameInstance()).romanceAnimations;
+    let on: Bool = PHEConfig.Get(this.GetGameInstance()).experimentalRomanceAnimations;
     let hidden: Bool = ArraySize(kiss.animations) == 0 && ArraySize(hold.animations) == 0;
     let hers: Bool = this.Plays(kiss, PHERomance.KissClip()) && this.Plays(hold, PHERomance.HoldClip());
     if refuse {
@@ -326,7 +326,7 @@ public class PHERomance extends ScriptableSystem {
   }
 
   public func Status() -> String {
-    return "romance animations " + (PHEConfig.Get(this.GetGameInstance()).romanceAnimations ? "on" : "off")
+    return "romance animations " + (PHEConfig.Get(this.GetGameInstance()).experimentalRomanceAnimations ? "on" : "off")
       + ", her clips " + (this.m_applied ? "in place" : "not in place (Night City Allies not ready, or switched off)")
       + ", shared animation " + (this.m_performing ? "running for " + FloatToStringPrec(this.Now() - this.m_startedAt, 1) + " s" : "none");
   }

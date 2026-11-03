@@ -97,9 +97,9 @@ public class PHEConfig {
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
-  @runtimeProperty("ModSettings.displayName", "Her own kiss, hug and embrace")
-  @runtimeProperty("ModSettings.description", "In the Night City Allies menu, Panam kisses, hugs and holds you with her own animations from the game instead of the generic ones. Holding her ends by itself after 20 seconds.")
-  public let romanceAnimations: Bool = true;
+  @runtimeProperty("ModSettings.displayName", "Experimental kiss, hug and embrace")
+  @runtimeProperty("ModSettings.description", "Uses the experimental Panam routines in the Night City Allies menu. The kiss and embrace were made for different poses and can clip. Leave this off for the standard routines.")
+  public let experimentalRomanceAnimations: Bool = false;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")

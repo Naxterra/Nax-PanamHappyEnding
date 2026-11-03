@@ -24,7 +24,7 @@ The mod no longer ships a Sun hand-off scene. Its copy of `q203_02d_panam.scene`
 
 ## Night City Allies romance routines
 
-With the switch "Her own kiss, hug and embrace" on, the mod changes Night City Allies' "Kiss" and "Hold hand" routines in memory to Panam's own clips and adds a "Hug". Night City Allies' files stay untouched, and the switch puts the original clips back. Other female companions would get the same clips, which is acceptable because the owner uses Night City Allies only for Panam.
+Only with the switch "Experimental kiss, hug and embrace" on (off by default since 3 November 2026, because the clips were made for other poses and clip in game), the mod changes Night City Allies' "Kiss" and "Hold hand" routines in memory to Panam's own clips and adds a "Hug". Night City Allies' files stay untouched, and the switch puts the original clips back. Other female companions would get the same clips, which is acceptable because the owner uses Night City Allies only for Panam.
 
 ## Existing baseline issues
 

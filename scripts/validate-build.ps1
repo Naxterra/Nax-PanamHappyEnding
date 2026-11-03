@@ -405,6 +405,8 @@ $bankTable = $scripts['PHEVoiceBank.reds']
 # empty array. Array results must be stored in a local before an array function or an index
 # touches them, so neither form may appear in the mod's scripts.
 Assert-True (-not ($allScripts -match 'Array\w+\(\s*[\w.]+\([^)]*\)')) 'an array function is applied directly to a call result, which saw an empty array in game'
+# A field read straight off a call result (for example GetWorldPosition().Z) read garbage in game.
+Assert-True (-not ($allScripts -match '\)\.[XYZW]\b')) 'a vector field is read directly from a call result, which read garbage in game'
 Assert-True (-not ($allScripts -match '\w\([^()]*\)\[')) 'a call result is indexed directly, which may see an empty array in game'
 function Get-BankValues([string] $name) {
     $body = [regex]::Match($bankTable, "(?s)func $name\(\) -> array<\w+> \{(.*?)return values;").Groups[1].Value

@@ -20,8 +20,10 @@ import NightCityAllies.Npc.*
 // 2. The request fact starts the scene, which fades out and spawns its own Panam
 //    ("phe_affection_panam"). A quarter second later, behind the fade, Night City Allies' Panam is
 //    despawned (her handle and squad place stay).
-// 3. The scene's Panam is moved to stand in front of V, facing him, at the distance the clip needs,
-//    and wears the companion's outfit. Then phe_affection_go lets the moment play.
+// 3. The scene spawns its Panam at V and the game does not let a script move her (seen in game on
+//    4 November 2026), so V is moved instead: behind the fade he stands in front of her, facing
+//    her, at the distance the clip needs, and she wears the companion's outfit. Once V is there,
+//    phe_affection_go lets the moment play.
 // 4. As soon as the scene stops running, Night City Allies' Panam is spawned again where the
 //    scene's Panam stood.
 // Timeouts end the scene and bring her back if anything goes wrong. Every step is logged, including
@@ -57,6 +59,9 @@ public class PHEAffection extends ScriptableSystem {
   private let m_restoreCheck: Bool;
   private let m_returnCheckAt: Float;
   private let m_companionTaken: Bool;
+  private let m_target: Vector4;
+  private let m_facing: EulerAngles;
+  private let m_placeTries: Int32;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEAffection") as PHEAffection;
@@ -66,6 +71,7 @@ public class PHEAffection extends ScriptableSystem {
   public static func Idle() -> Int32 { return 0; }
   public static func WaitingForScene() -> Int32 { return 1; }
   public static func Playing() -> Int32 { return 2; }
+  public static func PlacingV() -> Int32 { return 3; }
 
   public static func KindName(kind: Int32) -> String {
     switch kind {
@@ -334,16 +340,40 @@ public class PHEAffection extends ScriptableSystem {
       }
       let panam: ref<ScriptedPuppet> = this.FindScenePanam(player);
       if IsDefined(panam) {
-        this.Place(panam, player);
         this.m_scenePanam = panam;
-        this.m_phase = PHEAffection.Playing();
+        this.Aim(panam);
+        this.m_placeTries = 0;
+        this.MoveV(player);
+        this.m_phase = PHEAffection.PlacingV();
         this.m_phaseAt = now;
-        this.SetFactValue(n"phe_affection_go", 1);
+        let at: Vector4 = panam.GetWorldPosition();
+        let vAt: Vector4 = player.GetWorldPosition();
         this.Log("the scene owns its Panam after " + FloatToStringPrec(now - this.m_startedAt, 1) + " s, V "
-          + (this.InScene(player) ? "is" : "is not") + " in the scene. The " + PHEAffection.KindName(this.m_kind) + " plays now.");
+          + (this.InScene(player) ? "is" : "is not") + " in the scene. She stands " + FloatToStringPrec(Vector4.Distance(at, vAt), 2)
+          + " m from V; V is moved in front of her.");
       } else if now - this.m_startedAt > 5.0 {
         this.Fail("the scene did not spawn its Panam within 5 s");
         return;
+      }
+    } else if this.m_phase == PHEAffection.PlacingV() {
+      // V counts as in place within 0.25 m of the spot. Up to three moves, then the moment plays
+      // anyway, so it can never hang here.
+      let vAt: Vector4 = player.GetWorldPosition();
+      let off: Float = Vector4.Distance(vAt, this.m_target);
+      if off <= 0.25 || this.m_placeTries >= 3 {
+        if off > 0.25 {
+          PHELog.Warn(this.GetGameInstance(), "affection", "V is still " + FloatToStringPrec(off, 2) + " m from his spot after three moves. The moment plays anyway.");
+        }
+        let panam: ref<ScriptedPuppet> = this.m_scenePanam;
+        if IsDefined(panam) && IsNameValid(this.m_appearance) && NotEquals(panam.GetCurrentAppearanceName(), this.m_appearance) {
+          panam.ScheduleAppearanceChange(this.m_appearance);
+        }
+        this.m_phase = PHEAffection.Playing();
+        this.m_phaseAt = now;
+        this.SetFactValue(n"phe_affection_go", 1);
+        this.Log("V stands " + FloatToStringPrec(off, 2) + " m from his spot in front of her. The " + PHEAffection.KindName(this.m_kind) + " plays now.");
+      } else if now - this.m_phaseAt > 0.3 * Cast<Float>(this.m_placeTries) {
+        this.MoveV(player);
       }
     } else {
       // The scene's Panam vanishes with the scene, so the companion returns as soon as it stops.
@@ -384,20 +414,22 @@ public class PHEAffection extends ScriptableSystem {
     return null;
   }
 
-  // Stands her in front of V, facing him, at the distance the clip expects, on V's level, in the
-  // companion's outfit.
-  private func Place(panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Void {
-    let forward: Vector4 = player.GetWorldForward();
+  // The spot in front of her where V's clip starts, facing her. The clip's own offset then needs
+  // almost no blend.
+  private func Aim(panam: ref<ScriptedPuppet>) -> Void {
+    let forward: Vector4 = panam.GetWorldForward();
     forward.Z = 0.0;
     forward = Vector4.Normalize(forward);
-    let spot: Vector4 = player.GetWorldPosition() + forward * PHEAffection.Distance(this.m_kind);
-    let facing: EulerAngles = Vector4.ToRotation(-forward);
-    GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(panam, spot, facing);
-    if IsNameValid(this.m_appearance) && NotEquals(panam.GetCurrentAppearanceName(), this.m_appearance) {
-      panam.ScheduleAppearanceChange(this.m_appearance);
-    }
-    this.m_lastPosition = spot;
-    this.m_lastOrientation = EulerAngles.ToQuat(facing);
+    let at: Vector4 = panam.GetWorldPosition();
+    this.m_target = at + forward * PHEAffection.Distance(this.m_kind);
+    this.m_facing = Vector4.ToRotation(-forward);
+    this.m_lastPosition = at;
+    this.m_lastOrientation = panam.GetWorldOrientation();
+  }
+
+  private func MoveV(player: ref<PlayerPuppet>) -> Void {
+    this.m_placeTries += 1;
+    GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(player, this.m_target, this.m_facing);
   }
 
   // Twice a second: how far the camera is from her head and how far off the view's centre she is.
@@ -449,7 +481,7 @@ public class PHEAffection extends ScriptableSystem {
 
   public func Status() -> String {
     return "scene moments " + (PHEConfig.Get(this.GetGameInstance()).sceneAffection ? "on" : "off")
-      + ", now " + (this.m_phase == PHEAffection.Idle() ? "idle" : PHEAffection.KindName(this.m_kind) + (this.m_phase == PHEAffection.WaitingForScene() ? " waiting for the scene" : " running"))
+      + ", now " + (this.m_phase == PHEAffection.Idle() ? "idle" : PHEAffection.KindName(this.m_kind) + (this.m_phase == PHEAffection.WaitingForScene() ? " waiting for the scene" : (this.m_phase == PHEAffection.PlacingV() ? " moving V into place" : " running")))
       + ", facts request " + IntToString(this.Fact(n"phe_affection_request")) + " running " + IntToString(this.Fact(n"phe_affection_running"))
       + " go " + IntToString(this.Fact(n"phe_affection_go")) + " done " + IntToString(this.Fact(n"phe_affection_done"));
   }

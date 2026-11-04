@@ -62,6 +62,8 @@ public class PHEAffection extends ScriptableSystem {
   private let m_target: Vector4;
   private let m_facing: EulerAngles;
   private let m_placeTries: Int32;
+  private let m_vStart: Vector4;
+  private let m_vStartFacing: EulerAngles;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEAffection") as PHEAffection;
@@ -242,6 +244,7 @@ public class PHEAffection extends ScriptableSystem {
     this.m_doneBefore = this.Fact(n"phe_affection_done");
     this.m_closestCamera = 99.0;
     this.m_scenePanam = null;
+    this.m_placeTries = 0;
     // Every Panam already near V belongs to someone else (the camp, another mod's scene), so only a
     // Panam that appears after this moment started and is owned by a scene can be the scene's own.
     ArrayClear(this.m_otherPanams);
@@ -285,8 +288,8 @@ public class PHEAffection extends ScriptableSystem {
     if Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 5.0 {
       return "she is more than 5 m away";
     }
-    // The scene's Panam is placed level with V anyway, so this only keeps out a companion on another
-    // floor or far down a slope.
+    // The scene spawns its Panam at V and V is moved to her, so this only keeps out a companion on
+    // another floor or far down a slope.
     // A field of a call result reads garbage in Redscript (seen in game), so positions are stored first.
     let vPosition: Vector4 = player.GetWorldPosition();
     let pPosition: Vector4 = panam.GetWorldPosition();
@@ -308,7 +311,25 @@ public class PHEAffection extends ScriptableSystem {
     if GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) {
       return "V is in another animation";
     }
+    // The scene's Panam spawns at V, so V will stand about this far in front of where he stands now.
+    let ahead: Vector4 = player.GetWorldForward();
+    ahead.Z = 0.0;
+    ahead = Vector4.Normalize(ahead);
+    if !this.SpotIsFree(player, vPosition, vPosition + ahead * PHEAffection.Distance(kind)) {
+      return "there is no free floor " + FloatToStringPrec(PHEAffection.Distance(kind), 2) + " m in front of V (a wall, an edge or an object)";
+    }
     return "";
+  }
+
+  // True when the spot is on the walkable navmesh and no wall stands between V and it, so moving
+  // V there can never put him inside geometry or over an edge.
+  private func SpotIsFree(player: ref<PlayerPuppet>, from: Vector4, spot: Vector4) -> Bool {
+    let navigation: ref<AINavigationSystem> = GameInstance.GetAINavigationSystem(this.GetGameInstance());
+    if !IsDefined(navigation) || !navigation.IsPointOnNavmesh(player, spot, 0.3) {
+      return false;
+    }
+    let wall: ref<NavigationFindWallResult> = navigation.FindWallInLineForCharacter(from, spot, 0.3, player);
+    return !IsDefined(wall) || !wall.isHit;
   }
 
   // ---------------------------------------------------------------- the moment
@@ -343,6 +364,13 @@ public class PHEAffection extends ScriptableSystem {
         this.m_scenePanam = panam;
         this.Aim(panam);
         this.m_placeTries = 0;
+        this.m_vStart = player.GetWorldPosition();
+        let startRotation: Quaternion = player.GetWorldOrientation();
+        this.m_vStartFacing = Quaternion.ToEulerAngles(startRotation);
+        if !this.SpotIsFree(player, this.m_vStart, this.m_target) {
+          this.Fail("there is no free floor in front of the scene's Panam");
+          return;
+        }
         this.MoveV(player);
         this.m_phase = PHEAffection.PlacingV();
         this.m_phaseAt = now;
@@ -356,8 +384,17 @@ public class PHEAffection extends ScriptableSystem {
         return;
       }
     } else if this.m_phase == PHEAffection.PlacingV() {
-      // V counts as in place within 0.25 m of the spot. Up to three moves, then the moment plays
-      // anyway, so it can never hang here.
+      if this.Fact(n"phe_affection_running") == 0 {
+        this.Fail("the scene stopped while V was moved into place");
+        return;
+      }
+      // Each move gets 0.3 s to take effect before V's position is judged. V counts as in place
+      // within 0.25 m of the spot. Up to three moves, then the moment plays anyway, so it can never
+      // hang here.
+      if now - this.m_phaseAt < 0.3 {
+        this.Schedule(0.1);
+        return;
+      }
       let vAt: Vector4 = player.GetWorldPosition();
       let off: Float = Vector4.Distance(vAt, this.m_target);
       if off <= 0.25 || this.m_placeTries >= 3 {
@@ -372,7 +409,8 @@ public class PHEAffection extends ScriptableSystem {
         this.m_phaseAt = now;
         this.SetFactValue(n"phe_affection_go", 1);
         this.Log("V stands " + FloatToStringPrec(off, 2) + " m from his spot in front of her. The " + PHEAffection.KindName(this.m_kind) + " plays now.");
-      } else if now - this.m_phaseAt > 0.3 * Cast<Float>(this.m_placeTries) {
+      } else {
+        this.m_phaseAt = now;
         this.MoveV(player);
       }
     } else {
@@ -472,6 +510,12 @@ public class PHEAffection extends ScriptableSystem {
     // stuck phase can never lock the moments for the rest of the save.
     this.SetFactValue(n"phe_affection_request", 0);
     this.SetFactValue(n"phe_affection_go", 0);
+    // A V moved for a moment that did not play goes back to where he stood.
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
+    if this.m_placeTries > 0 && IsDefined(player) {
+      GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(player, this.m_vStart, this.m_vStartFacing);
+    }
+    this.m_placeTries = 0;
     this.m_phase = PHEAffection.Idle();
     this.m_generation += 1;
     if this.m_companionTaken {

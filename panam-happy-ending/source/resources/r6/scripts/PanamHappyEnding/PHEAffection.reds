@@ -126,7 +126,9 @@ public class PHEAffection extends ScriptableSystem {
         PHELog.Warn(this.GetGameInstance(), "affection", "V is still in a scene, so he is left where it put him.");
       }
     }
-    if this.m_returnPending && (overdue || this.Fact(n"phe_affection_running") == 0 && !this.InScene(player)) {
+    // V's own scene state is not used here, because the game reports V as in a scene even while
+    // he stands around freely. The phase's running fact and the scene's Panam decide.
+    if this.m_returnPending && (overdue || this.Fact(n"phe_affection_running") == 0) {
       if !overdue && IsDefined(this.m_scenePanam) && this.InScene(this.m_scenePanam) {
         return;
       }
@@ -140,7 +142,7 @@ public class PHEAffection extends ScriptableSystem {
         this.ReturnCompanion();
       }
     }
-    if this.m_restoreCheck && this.Fact(n"phe_affection_running") == 0 && !this.InScene(player) {
+    if this.m_restoreCheck && this.Fact(n"phe_affection_running") == 0 {
       this.m_restoreCheck = false;
       let back: Vector4 = player.GetWorldPosition() - player.GetWorldForward() * 1.5;
       this.m_lastPosition = back;

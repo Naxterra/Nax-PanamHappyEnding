@@ -202,9 +202,9 @@ public class PHECompanion extends ScriptableSystem {
     if tier > 2 {
       return "a scene is running (scene tier " + IntToString(tier) + ")";
     }
-    if GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID()) {
-      return "a scene owns V";
-    }
+    // IsEntityInScene(player) is not a usable signal: in game it reported V as owned by a scene
+    // while he stood around freely (9 November 2026), which silenced her and refused every moment.
+    // The scene tier above is the check that matches what the player sees.
     if this.InBraindance() {
       return "a braindance is running";
     }

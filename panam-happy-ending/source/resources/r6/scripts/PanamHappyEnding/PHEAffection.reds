@@ -6,6 +6,9 @@ import NightCityAllies.*
 @if(ModuleExists("NightCityAllies.Npc"))
 import NightCityAllies.Npc.*
 
+@if(ModuleExists("NightCityAllies.Npc"))
+import NightCityAllies.Persistence.*
+
 // Affection uses synchronized native pairs in one immutable scene-local frame. The scene places
 // both actors; script teleports never compete with scene ownership. Navigation is checked against
 // the exact same native offsets before the go signal. The companion is swapped behind the fade
@@ -98,7 +101,6 @@ public class PHEAffection extends ScriptableSystem {
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_allowReturnSpawn = false;
-    this.SetFactValue(n"phe_affection_handoff", 0);
     this.m_returnRetryAt = 0.0;
     this.m_returnAttempts = 0;
     this.m_afterAffectionPending = false;
@@ -294,7 +296,7 @@ public class PHEAffection extends ScriptableSystem {
     forward = Vector4.Normalize(forward);
     let right: Vector4 = Vector4.Cross(forward, new Vector4(0.0, 0.0, 1.0, 0.0));
     // Prefer the performed ending, with room for both actors' gameplay capsules. The last pose
-    // is frozen by the scene's handoff fact before unmount resets its entity transform.
+    // is frozen before unmount resets its entity transform.
     let endDirection: Vector4 = this.m_lastPosition - at;
     endDirection.Z = 0.0;
     let endDistance: Float = Vector4.Length(endDirection);
@@ -375,9 +377,22 @@ public class PHEAffection extends ScriptableSystem {
   @if(ModuleExists("NightCityAllies.Npc"))
   private func ReturnCompanion() -> Void {
     let handle: ref<NpcHandle> = this.Handle();
+    // Restricted-tier entry calls NCA.DespawnAll(true), which clears its handle array while
+    // preserving Squad in persistence. Recreate only a persisted squad member that we owe back.
+    if !IsDefined(handle) && this.CompanionInSquad() {
+      handle = NCA.NPC().GetHandle(t"Character.Panam");
+      this.Log("recreated Panam's companion handle from the persisted squad.");
+    }
     if !IsDefined(handle) {
+      this.m_afterAffectionPending = false;
       this.SetFactValue(n"phe_affection_return", 0);
       PHELog.Warn(this.GetGameInstance(), "affection", "Night City Allies has no Panam handle any more, so she cannot be put back.");
+      return;
+    }
+    if !handle.IsSquad() {
+      this.m_afterAffectionPending = false;
+      this.SetFactValue(n"phe_affection_return", 0);
+      this.Log("Panam is no longer in the squad, so the scene does not call her back.");
       return;
     }
     let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
@@ -411,8 +426,11 @@ public class PHEAffection extends ScriptableSystem {
 
   @if(ModuleExists("NightCityAllies.Npc"))
   private func CompanionInSquad() -> Bool {
-    let handle: ref<NpcHandle> = this.Handle();
-    return IsDefined(handle) && handle.IsSquad();
+    let persistence = NCA.Persistence();
+    if !IsDefined(persistence) { return false; }
+    let index: Int32 = persistence.GetIndex(t"Character.Panam");
+    if index < 0 { return false; }
+    return Equals(persistence.m_companionRegistry[index].spawnState, CompanionSpawnState.Squad);
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
@@ -488,7 +506,6 @@ public class PHEAffection extends ScriptableSystem {
     }
     this.SetFactValue(n"phe_affection_go", 0);
     this.SetFactValue(n"phe_affection_abort", 0);
-    this.SetFactValue(n"phe_affection_handoff", 0);
     this.SetFactValue(n"phe_affection_request", kind);
     this.Schedule(0.1);
     return "";
@@ -658,7 +675,7 @@ public class PHEAffection extends ScriptableSystem {
         this.KeepCompanionAway();
       }
       let panam: ref<ScriptedPuppet> = this.m_scenePanam;
-      if !stopped && this.Fact(n"phe_affection_handoff") == 0 && IsDefined(panam) && this.InScene(panam) {
+      if !stopped && this.BeforeHandoff(now) && IsDefined(panam) && this.InScene(panam) {
         this.m_lastPosition = panam.GetWorldPosition();
         this.m_lastOrientation = panam.GetWorldOrientation();
         this.LogFraming(player, panam, now);
@@ -681,6 +698,19 @@ public class PHEAffection extends ScriptableSystem {
 
   private func InScene(entity: ref<GameObject>) -> Bool {
     return GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(entity.GetEntityID());
+  }
+
+  // Stop sampling before the native body/gameplay transitions can reset the actor transform.
+  // This controls only the cached return position; it never changes scene flow or screen fades.
+  private func BeforeHandoff(now: Float) -> Bool {
+    let until: Float;
+    switch this.m_kind {
+      case 1: until = 5.5; break;
+      case 2: until = 6.7; break;
+      case 3: until = 6.4; break;
+      default: until = 15.0;
+    }
+    return now - this.m_phaseAt < until;
   }
 
   // The Panam the scene spawned: a Panam near V that did not exist when the moment started and that

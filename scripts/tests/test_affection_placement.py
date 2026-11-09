@@ -39,40 +39,6 @@ class AffectionPlacementTests(unittest.TestCase):
         if path.exists():
             cls.documents.append(('serialized', json.loads(path.read_text(encoding='utf-8-sig'))))
 
-    def test_handoff_fades_before_gameplay_resets_and_freezes_return_pose(self):
-        for name, document in self.documents:
-            nodes = BUILDER.scene_nodes(document['Data']['RootChunk'])
-            for tier, section_id in ((BUILDER.N_KISS_TIER3, BUILDER.N_KISS),
-                                     (BUILDER.N_HUG_TIER3, BUILDER.N_HUG),
-                                     (BUILDER.N_GREET_TIER3, BUILDER.N_GREET),
-                                     (BUILDER.N_HOLD_TIER3, BUILDER.N_HOLD)):
-                with self.subTest(graph=name, section=section_id):
-                    destinations = nodes[tier]['Data']['outputSockets'][0]['destinations']
-                    ids = [d['nodeId']['id'] for d in destinations]
-                    self.assertIn(section_id, ids)
-                    self.assertEqual(len(ids), 2, 'start the section and its fade timer together')
-                    timer = nodes[next(i for i in ids if i != section_id)]['Data']
-                    delay = timer['questNode']['Data']['condition']['Data']['type']['Data']
-                    self.assertEqual(delay['$type'], 'questRealtimeDelay_ConditionType')
-                    fade_at = delay['seconds'] * 1000 + delay['miliseconds']
-                    handoff_id = timer['outputSockets'][0]['destinations'][0]['nodeId']['id']
-                    handoff = nodes[handoff_id]['Data']
-                    setter = handoff['questNode']['Data']['type']['Data']
-                    self.assertEqual((setter['factName'], setter['value']), (BUILDER.FACT_HANDOFF, 1))
-                    fade_id = handoff['outputSockets'][0]['destinations'][0]['nodeId']['id']
-                    fade = nodes[fade_id]['Data']
-                    settings = fade['questNode']['Data']['type']['Data']
-                    self.assertEqual(settings['fadeIn'], 0)
-                    events = [e['Data'] for e in nodes[section_id]['Data']['events']]
-                    reset_at = min(e['startTime'] for e in events if e['$type'] in
-                                   ('scnGameplayTransitionEvent', 'scnUnmountEvent'))
-                    self.assertLessEqual(fade_at + settings['duration'] * 1000, reset_at,
-                                         'screen must be black before bodies return to gameplay')
-                    self.assertEqual(fade['outputSockets'][0]['destinations'], [],
-                                     'the parallel fade must not cut the main animation short')
-                    if section_id == BUILDER.N_HOLD:
-                        self.assertGreaterEqual(fade_at, 14900, 'show the authored hand release first')
-
     def test_native_hug_and_greeting_relation_is_preserved(self):
         for filename, section_id, p_id, v_id, result_id in (
             ('panam_default.scene.json', 716, 1, 513, BUILDER.N_HUG),

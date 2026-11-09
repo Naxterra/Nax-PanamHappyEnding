@@ -313,10 +313,14 @@ local function request(kind, name)
     local acquiredMenu = false
     local acquiredBody = false
     if bodyLease == nil and GetMod ~= nil then
-      local ok, api = pcall(GetMod, "ImmersiveFirstPerson")
+      local ok, module = pcall(GetMod, "ImmersiveFirstPerson")
+      local api = ok and module and (module.api or module) or nil
       if ok and api ~= nil and type(api.Disable) == "function" and type(api.Enable) == "function" then
         local called, accepted = pcall(api.Disable, "PanamHappyEnding")
-        if called and accepted then bodyLease = api; acquiredBody = true end
+        if called and accepted then
+          bodyLease = api; acquiredBody = true
+          log("[PHE][affection] first-person body suspended for the scene")
+        end
       end
     end
     if menuLease == nil then
@@ -351,10 +355,28 @@ releaseMenu = function()
   -- The named API lease does not alter IFP's user toggle or another mod's suspension.
   local body = bodyLease
   bodyLease = nil
-  if body ~= nil then pcall(body.Enable, "PanamHappyEnding") end
+  if body ~= nil then
+    local ok, accepted = pcall(body.Enable, "PanamHappyEnding")
+    log(ok and accepted and "[PHE][affection] first-person body suspension released"
+      or "[PHE][affection] first-person body suspension release failed")
+  end
 end
 
 installMenuBridge = function()
+  local spawnOk, spawnError = pcall(function()
+    Override("NightCityAllies.Npc.NpcHandle", "SpawnAt", function(npc, position, rotation, wrapped)
+      if npc:GetRecordID() == TweakDBID.new("Character.Panam") then
+        local scene = system("PanamHappyEnding.PHEAffection")
+        if scene ~= nil and scene:SuppressesCompanionSpawn() then
+          log("[PHE][affection] companion spawn deferred until the scene handoff")
+          return
+        end
+      end
+      return wrapped(position, rotation)
+    end)
+  end)
+  log(spawnOk and "[PHE][cet] Panam scene spawn guard registered"
+    or "[PHE][cet] Panam scene spawn guard unavailable: " .. tostring(spawnError))
   local ok, err = pcall(function()
     Override("NightCityAllies.Npc.NpcHandle", "PlayRoutine", function(npc, routine, wrapped)
       local kind, name

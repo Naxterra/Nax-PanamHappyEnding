@@ -21,6 +21,7 @@ local function fresh(withBodyApi)
     return self.reason
   end
   function scene:DebugAbort() facts.phe_affection_request = 0 end
+  function scene:SuppressesCompanionSpawn() return self.suppressSpawn == true end
   local systems = {
     ["PanamHappyEnding.PHEAffection"] = scene,
     ["NightCityAllies.UI.NCAInteractionMenu"] = menu
@@ -37,7 +38,12 @@ local function fresh(withBodyApi)
     print = function(text) messages[#messages+1] = text end,
     io = {open=function() return {write=function() end,close=function() end} end},
     spdlog = {info=function() end},
-    GetMod = function(name) if body.available and name=="ImmersiveFirstPerson" then return body end end,
+    GetMod = function(name)
+      if body.available and name=="ImmersiveFirstPerson" then
+        if body.flat then return body end
+        return {version="2.2.0",api=body}
+      end
+    end,
     Game = {
       GetScriptableSystemsContainer=function() return {Get=function(_, name) return systems[name] end} end,
       GetQuestsSystem=function() return {
@@ -56,7 +62,7 @@ local function fresh(withBodyApi)
   end
   cases = cases + 1
   return {events=events,keys=keys,npc=npc,menu=menu,scene=scene,facts=facts,requests=requests,
-          route=route,mod=mod,messages=messages,systems=systems,body=body}
+          route=route,mod=mod,messages=messages,systems=systems,body=body,hooks=hooks}
 end
 
 for tag, kind in pairs({kiss_pm=1,talk_pm=4,phe_hug=2}) do
@@ -136,5 +142,25 @@ do
   local s=fresh(true);s.systems["NightCityAllies.UI.NCAInteractionMenu"]=nil
   s.keys.phe_kiss();local accepted=s.route("talk_pm")
   assert(not accepted and s.body.suspensions.PanamHappyEnding and #s.requests==1)
+end
+do
+  local s=fresh(true);s.body.flat=true;s.keys.phe_kiss()
+  assert(s.body.suspensions.PanamHappyEnding)
+  s.events.onShutdown();assert(not s.body.suspensions.PanamHappyEnding)
+end
+do
+  local s=fresh();local spawn=s.hooks['NightCityAllies.Npc.NpcHandle.SpawnAt']
+  local count=0
+  local function original(position,rotation)
+    assert(position=='position' and rotation=='rotation');count=count+1
+  end
+  s.scene.suppressSpawn=true
+  spawn(s.npc,'position','rotation',original);assert(count==0)
+  s.npc.record='Character.Judy'
+  spawn(s.npc,'position','rotation',original);assert(count==1)
+  s.npc.record='Character.Panam';s.scene.suppressSpawn=false
+  spawn(s.npc,'position','rotation',original);assert(count==2)
+  s.systems['PanamHappyEnding.PHEAffection']=nil
+  spawn(s.npc,'position','rotation',original);assert(count==3)
 end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

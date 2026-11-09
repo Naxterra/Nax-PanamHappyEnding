@@ -31,7 +31,9 @@ FACT_GO = 'phe_affection_go'
 FACT_RUNNING = 'phe_affection_running'
 FACT_ABORT = 'phe_affection_abort'
 FACT_DONE = 'phe_affection_done'
-ALL_FACTS = {FACT_REQUEST, FACT_GO, FACT_RUNNING, FACT_ABORT, FACT_DONE}
+FACT_HANDOFF = 'phe_affection_handoff'
+FACT_RETURN = 'phe_affection_return'
+ALL_FACTS = {FACT_REQUEST, FACT_GO, FACT_RUNNING, FACT_ABORT, FACT_DONE, FACT_HANDOFF, FACT_RETURN}
 
 PANAM_ACTOR = 0
 HOLO_ACTOR = 1
@@ -54,9 +56,13 @@ N_KISS_TIER3, N_KISS, N_KISS_TIER1 = 1010, 1011, 1012
 N_HUG_TIER3, N_HUG, N_HUG_TIER1 = 1020, 1021, 1022
 N_GREET_TIER3, N_GREET, N_GREET_TIER1 = 1030, 1031, 1032
 N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1 = 1040, 1041, 1042
+N_KISS_FADE_WAIT, N_HUG_FADE_WAIT, N_GREET_FADE_WAIT, N_HOLD_FADE_WAIT = 1050, 1051, 1052, 1053
+N_HANDOFF, N_EXIT_FADE = 1054, 1055
+HANDOFF_TIMES = {N_KISS: 5500, N_HUG: 6700, N_GREET: 6400, N_HOLD: 15000}
 NEW_NODE_IDS = [N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET,
                 N_KISS_TIER3, N_KISS, N_KISS_TIER1, N_HUG_TIER3, N_HUG, N_HUG_TIER1,
-                N_GREET_TIER3, N_GREET, N_GREET_TIER1, N_IS_HOLD, N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1]
+                N_GREET_TIER3, N_GREET, N_GREET_TIER1, N_IS_HOLD, N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1,
+                N_KISS_FADE_WAIT, N_HUG_FADE_WAIT, N_GREET_FADE_WAIT, N_HOLD_FADE_WAIT, N_HANDOFF, N_EXIT_FADE]
 
 SQ027_FEMALE = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__female_average.anims'
 SQ027_PLAYER = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__player_male.anims'
@@ -125,6 +131,11 @@ def noderef(value):
 
 def tweakdbid(value):
     return {'$type': 'TweakDBID', '$storage': 'string', '$value': value}
+
+
+def realtime_delay(milliseconds):
+    return {'$type': 'questRealtimeDelay_ConditionType', 'hours': 0, 'minutes': 0,
+            'seconds': milliseconds // 1000, 'miliseconds': milliseconds % 1000}
 
 
 # ------------------------------------------------------------------ handles
@@ -571,7 +582,8 @@ def build_scene(research):
     # ---- templates from vanilla nodes
     kinds = {node_id: node['Data']['$type'] for node_id, node in nodes.items()}
     for node_id in (N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET, N_IS_HOLD,
-                    N_KISS_TIER3, N_KISS_TIER1, N_HUG_TIER3, N_HUG_TIER1, N_GREET_TIER3, N_GREET_TIER1, N_HOLD_TIER3, N_HOLD_TIER1):
+                    N_KISS_TIER3, N_KISS_TIER1, N_HUG_TIER3, N_HUG_TIER1, N_GREET_TIER3, N_GREET_TIER1, N_HOLD_TIER3, N_HOLD_TIER1,
+                    N_KISS_FADE_WAIT, N_HUG_FADE_WAIT, N_GREET_FADE_WAIT, N_HOLD_FADE_WAIT, N_HANDOFF, N_EXIT_FADE):
         kinds[node_id] = 'scnQuestNode'
     for node_id in (N_KISS, N_HUG, N_GREET, N_HOLD):
         kinds[node_id] = 'scnSectionNode'
@@ -613,8 +625,11 @@ def build_scene(research):
         node['Data']['questNode']['Data']['type']['Data'].update({'fadeIn': fade_in, 'duration': duration})
         return node
 
-    def tier(node_id, template, next_node):
-        return make_quest_node(template, base_handles, node_id, [output_socket(0, 0, [input_of(next_node, kinds)])])
+    def tier(node_id, template, next_node, parallel=None):
+        destinations = [input_of(next_node, kinds)]
+        if parallel is not None:
+            destinations.append(input_of(parallel, kinds))
+        return make_quest_node(template, base_handles, node_id, [output_socket(0, 0, destinations)])
 
     new_nodes = [
         fade(N_FADE_OUT, fade_out_template, sq027_handles, 0, 0.3, N_WAIT_GO),
@@ -624,15 +639,33 @@ def build_scene(research):
         fact_branch(N_IS_HUG, FACT_REQUEST, 2, N_HUG_TIER3, N_IS_GREET),
         fact_branch(N_IS_GREET, FACT_REQUEST, 3, N_GREET_TIER3, N_IS_HOLD),
         fact_branch(N_IS_HOLD, FACT_REQUEST, 4, N_HOLD_TIER3, N_END),
-        tier(N_KISS_TIER3, tier3_template, N_KISS),
+        tier(N_KISS_TIER3, tier3_template, N_KISS, N_KISS_FADE_WAIT),
         tier(N_KISS_TIER1, tier1_template, N_END),
-        tier(N_HUG_TIER3, tier3_template, N_HUG),
+        tier(N_HUG_TIER3, tier3_template, N_HUG, N_HUG_FADE_WAIT),
         tier(N_HUG_TIER1, tier1_template, N_END),
-        tier(N_GREET_TIER3, tier3_template, N_GREET),
+        tier(N_GREET_TIER3, tier3_template, N_GREET, N_GREET_FADE_WAIT),
         tier(N_GREET_TIER1, tier1_template, N_END),
-        tier(N_HOLD_TIER3, tier3_template, N_HOLD),
+        tier(N_HOLD_TIER3, tier3_template, N_HOLD, N_HOLD_FADE_WAIT),
         tier(N_HOLD_TIER1, tier1_template, N_END),
     ]
+    # Run a native delay beside each section. Fade before IdleStand/unmount can reset bodies,
+    # freeze the last performed transform, and leave the phase to reveal the resolved companion.
+    # Cutting this scene also cancels its pending delay, so an interrupted scene owns its fade.
+    for wait_id, section_id in ((N_KISS_FADE_WAIT, N_KISS), (N_HUG_FADE_WAIT, N_HUG),
+                                (N_GREET_FADE_WAIT, N_GREET), (N_HOLD_FADE_WAIT, N_HOLD)):
+        wait = fact_pause(wait_id, FACT_GO, 1, N_HANDOFF)
+        wait['Data']['questNode']['Data']['condition'] = fresh_copy(
+            {'HandleId': 'delay', 'Data': {'$type': 'questTimeCondition',
+             'type': {'HandleId': 'delay_type', 'Data': realtime_delay(HANDOFF_TIMES[section_id])}}}, Handles({}))
+        new_nodes.append(wait)
+    handoff = make_quest_node(nodes[73], base_handles, N_HANDOFF,
+                             [output_socket(0, 0, [input_of(N_EXIT_FADE, kinds)])])
+    handoff['Data']['questNode']['Data']['type']['Data'].update(
+        {'factName': FACT_HANDOFF, 'setExactValue': 1, 'value': 1})
+    exit_fade = fade(N_EXIT_FADE, fade_out_template, sq027_handles, 0, 0.3, N_END)
+    # A side branch must never end the scene before the main section relinquishes its actors.
+    exit_fade['Data']['outputSockets'][0]['destinations'] = []
+    new_nodes.extend((handoff, exit_fade))
 
     # ---- shared events
     hug_section = find_section(root, 716)
@@ -877,10 +910,10 @@ def validate_scene(document, catalog):
         if data['$type'] == 'scnEndNode':
             continue
         outs = [d for s in data.get('outputSockets', []) for d in s['destinations']]
-        check(outs, f'reachable node {node_id} leads nowhere, so the scene could hang there')
+        check(outs or node_id == N_EXIT_FADE, f'reachable node {node_id} leads nowhere, so the scene could hang there')
         if data['$type'] == 'scnQuestNode':
             quest = data['questNode']['Data']
-            if 'condition' in quest:
+            if 'condition' in quest and quest['condition']['Data']['$type'] == 'questFactsDBCondition':
                 comparison = quest['condition']['Data']['type']['Data']
                 facts.add(comparison['factName'])
         if data['$type'] == 'scnSectionNode':
@@ -1039,6 +1072,18 @@ def build_phase(research):
     fade_in = copy.deepcopy(fade_template)
     fade_in.update({'fadeIn': 1, 'duration': 0.5})
     s_fade = node(8, 'questRenderFxManagerNodeDefinition', {'type': ('HANDLE', fade_in)}, std(cut, ('In', 'Input'), ('Out', 'Output')))
+    # Reveal only after the replacement has resolved and settled. The timeout also releases a
+    # black screen if the companion framework or script fails to acknowledge the return.
+    return_condition = ('HANDLE', {'$type': 'questLogicalCondition', 'operation': 'OR', 'conditions': [
+        fact_comparison(FACT_RETURN, 'Equal', 0),
+        ('HANDLE', {'$type': 'questTimeCondition', 'type': ('HANDLE', realtime_delay(5000))})]})
+    s_return = node(14, 'questPauseConditionNodeDefinition', {'condition': return_condition}, std(cut, ('In', 'Input'), ('Out', 'Output')))
+    # Recheck native scene ownership when the wait ends, including its timeout. An incoming quest
+    # may have taken V after our scene completed, when Default INT can no longer report it.
+    reveal_condition = ('HANDLE', {'$type': 'questSceneCondition', 'type': ('HANDLE', {
+        '$type': 'questSceneTier_ConditionType', 'tier': 'Tier1_FullGameplay', 'isInverted': 0})})
+    s_reveal = node(26, 'questConditionNodeDefinition', {'condition': reveal_condition},
+                    std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
     s_interrupt = node(15, 'questCutControlNodeDefinition', {'permanent': 0}, std(cut, ('In', 'Input'), ('Out', 'Output'), ('CutSource', 'CutSource')))
     s_interrupt_abort = node(16, 'questCutControlNodeDefinition', {'permanent': 0}, std(cut, ('In', 'Input'), ('Out', 'Output'), ('CutSource', 'CutSource')))
     # One cleanup per moment: the abort path clears the running fact before it cuts the scene, and
@@ -1056,13 +1101,18 @@ def build_phase(research):
                           std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
     resets = []
     for node_id, fact, exact, value in ((9, FACT_REQUEST, 1, 0), (10, FACT_RUNNING, 1, 0), (11, FACT_GO, 1, 0),
-                                         (12, FACT_ABORT, 1, 0)):
+                                         (12, FACT_ABORT, 1, 0), (24, FACT_HANDOFF, 1, 0)):
         resets.append(node(node_id, 'questFactsDBManagerNodeDefinition',
                            {'type': ('HANDLE', {'$type': 'questSetVar_NodeType', 'factName': fact, 'setExactValue': exact, 'value': value})},
                            std(cut, ('In', 'Input'), ('Out', 'Output'))))
     s_done = node(13, 'questFactsDBManagerNodeDefinition',
                   {'type': ('HANDLE', {'$type': 'questSetVar_NodeType', 'factName': FACT_DONE, 'setExactValue': 0, 'value': 1})},
                   std(cut, ('In', 'Input'), ('Out', 'Output')))
+    interrupt_resets = []
+    for node_id, fact in ((20, FACT_REQUEST), (21, FACT_RUNNING), (22, FACT_GO), (23, FACT_ABORT), (25, FACT_HANDOFF)):
+        interrupt_resets.append(node(node_id, 'questFactsDBManagerNodeDefinition',
+            {'type': ('HANDLE', {'$type': 'questSetVar_NodeType', 'factName': fact, 'setExactValue': 1, 'value': 0})},
+            std(cut, ('In', 'Input'), ('Out', 'Output'))))
 
     Connection(s_input['Out'], s_wait['In'])
     Connection(s_wait['Out'], s_running['In'])
@@ -1079,12 +1129,17 @@ def build_phase(research):
     Connection(s_cut_scene['CutSource'], s_scene['CutDestination'])
     Connection(s_cut_scene['Out'], s_cut_abort['In'])
     # A cut scene cannot run its own fade in, so the phase makes sure the screen is never left black.
-    Connection(s_hub['Out1'], s_fade['In'])
-    previous = s_fade['Out']
+    Connection(s_hub['Out1'], resets[0]['In'])
+    previous = None
     for reset in resets:
-        Connection(previous, reset['In'])
+        if previous is not None:
+            Connection(previous, reset['In'])
         previous = reset['Out']
-    Connection(previous, s_wait['In'])
+    Connection(previous, s_return['In'])
+    Connection(s_return['Out'], s_reveal['In'])
+    Connection(s_reveal['True'], s_fade['In'])
+    Connection(s_reveal['False'], s_wait['In'])
+    Connection(s_fade['Out'], s_wait['In'])
     # An incoming quest owns presentation after external interruption. Release our actors and
     # abort watcher, then reset only our facts, without overriding its tier or fade.
     Connection(s_scene['Default INT'], s_interrupt_guard['In'])
@@ -1094,7 +1149,11 @@ def build_phase(research):
     Connection(s_interrupt['CutSource'], s_scene['CutDestination'])
     Connection(s_interrupt['Out'], s_interrupt_abort['In'])
     Connection(s_interrupt_abort['CutSource'], s_abort['CutDestination'])
-    Connection(s_interrupt_abort['Out'], resets[0]['In'])
+    previous = s_interrupt_abort['Out']
+    for reset in interrupt_resets:
+        Connection(previous, reset['In'])
+        previous = reset['Out']
+    Connection(previous, s_wait['In'])
 
     writer = PhaseWriter()
 
@@ -1195,15 +1254,24 @@ EXPECTED_EDGES = {
     (15, 'CutSource', 3, 'CutDestination'),
     (15, 'Out', 16, 'In'),
     (16, 'CutSource', 4, 'CutDestination'),
-    (16, 'Out', 9, 'In'),
+    (16, 'Out', 20, 'In'),
+    (20, 'Out', 21, 'In'),
+    (21, 'Out', 22, 'In'),
+    (22, 'Out', 23, 'In'),
+    (23, 'Out', 25, 'In'),
+    (25, 'Out', 1, 'In'),
     (5, 'CutSource', 3, 'CutDestination'),
     (5, 'Out', 6, 'In'),
-    (7, 'Out1', 8, 'In'),
-    (8, 'Out', 9, 'In'),
+    (7, 'Out1', 9, 'In'),
+    (8, 'Out', 1, 'In'),
     (9, 'Out', 10, 'In'),
     (10, 'Out', 11, 'In'),
     (11, 'Out', 12, 'In'),
-    (12, 'Out', 1, 'In'),
+    (12, 'Out', 24, 'In'),
+    (24, 'Out', 14, 'In'),
+    (14, 'Out', 26, 'In'),
+    (26, 'True', 8, 'In'),
+    (26, 'False', 1, 'In'),
 }
 
 
@@ -1220,16 +1288,29 @@ def validate_phase(document):
             setter = data['type']['Data']
             writes[node_id] = (setter['factName'], setter['setExactValue'], setter['value'])
         if data['$type'] in ('questPauseConditionNodeDefinition', 'questConditionNodeDefinition'):
-            comparison = data['condition']['Data']['type']['Data']
-            reads.add((comparison['factName'], comparison['comparisonType'], comparison['value']))
+            condition = data['condition']['Data']
+            if condition['$type'] == 'questFactsDBCondition':
+                comparison = condition['type']['Data']
+                reads.add((comparison['factName'], comparison['comparisonType'], comparison['value']))
     check(writes == {2: (FACT_RUNNING, 1, 1), 9: (FACT_REQUEST, 1, 0), 10: (FACT_RUNNING, 1, 0), 11: (FACT_GO, 1, 0),
-                     12: (FACT_ABORT, 1, 0), 13: (FACT_DONE, 0, 1), 17: (FACT_RUNNING, 1, 0)}, f'the phase writes unexpected facts: {writes}')
+                     12: (FACT_ABORT, 1, 0), 13: (FACT_DONE, 0, 1), 17: (FACT_RUNNING, 1, 0),
+                     20: (FACT_REQUEST, 1, 0), 21: (FACT_RUNNING, 1, 0), 22: (FACT_GO, 1, 0),
+                     23: (FACT_ABORT, 1, 0), 24: (FACT_HANDOFF, 1, 0), 25: (FACT_HANDOFF, 1, 0)}, f'the phase writes unexpected facts: {writes}')
     check(reads == {(FACT_REQUEST, 'Greater', 0), (FACT_ABORT, 'Equal', 1), (FACT_RUNNING, 'Equal', 1), (FACT_GO, 'Equal', 1)},
           f'the phase reads unexpected facts: {reads}')
     for fact, _, _ in writes.values():
         text_facts.add(fact)
     check(text_facts <= ALL_FACTS, 'the phase writes a fact outside phe_affection_*')
     check(nodes[8]['$type'] == 'questRenderFxManagerNodeDefinition' and nodes[8]['type']['Data']['fadeIn'] == 1, 'the safety fade in is missing')
+    condition = nodes[14]['condition']['Data']
+    check(condition['$type'] == 'questLogicalCondition' and condition['operation'] == 'OR', 'return reveal must have a timeout')
+    conditions = condition['conditions']
+    check(conditions[0]['Data']['type']['Data'] == {'$type': 'questVarComparison_ConditionType',
+          'comparisonType': 'Equal', 'factName': FACT_RETURN, 'value': 0}, 'return reveal must wait for the companion')
+    check(conditions[1]['Data']['type']['Data'] == realtime_delay(5000), 'return reveal timeout must be five seconds')
+    check(nodes[26]['condition']['Data']['type']['Data'] == {
+        '$type': 'questSceneTier_ConditionType', 'tier': 'Tier1_FullGameplay', 'isInverted': 0},
+        'return reveal must yield to an incoming cinematic, including after the timeout')
     check(not any(n['$type'] == 'questSceneManagerNodeDefinition' for n in nodes.values()), 'phase cleanup must not override another scene tier')
 
 

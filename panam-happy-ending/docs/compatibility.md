@@ -1,60 +1,68 @@
 # Installed-mod compatibility
 
-This matrix reflects the audited installation used for development.
+Last audited: 10 November 2026, runtime build `23d6c02`.
 
-| Mod | Relevant behavior | Strategy |
+No unconditional launch blocker was found in the audited installation. Compatibility is conditional when another mod is actively directing Panam or V. This was an installed-file and source audit, not a simultaneous gameplay test of every mod combination.
+
+## Verified coverage
+
+- Compared the resource hashes of all 12 Panam Happy Ending archive entries against all 731 installed legacy mod archives. No other archive contains any of those 12 resources, including resources whose names could not be resolved.
+- The project uses its own `panam_happy_ending` depot root. It does not replace mq055, default dialogue, Encore, or the base ending scene resources.
+- The installed script set passed compilation for this build. Shared Redscript hooks found in the audit use wrappers rather than competing replacements; compilation does not prove every runtime interaction.
+- The latest inspected ArchiveXL log registered the project's localization, journal, lip map, and all five quest phases without a project-specific loading error. That log predates the latest runtime-only handoff change, which passed a separate full installed-set compile.
+- The four affection hotkeys have distinct, nonzero CET bindings. None shares an identical saved binding with another CET action. This does not rule out a base-game or other input system using the same physical keys.
+
+## Relevant installed mods
+
+| Mod | Finding | Compatibility limit |
 | --- | --- | --- |
-| Non-Canon Romances Enhanced | Replaces `q203_02d_panam.scene` and adds gender-swapped animation support | Not touched. The Sun ending stays vanilla, so the mod ships no q203 scene |
-| Path of Glory Afterlife Scene Fixes | Replaces `q203_05_afterlife.scene` | Do not replace; branch before it and preserve the normal route |
-| Path of Glory Shuttle Scene Restore | Replaces `q203_06_cosmos.scene` | Do not replace; branch before it and preserve the normal route |
-| Panam Romanced Enhanced | Modifies Panam default dialogue and apartment/camp interactions | Avoid default dialogue resources and reuse existing romance facts |
-| Encore | Adds `panam_continued` journal and continuation content | Use unique journal paths, IDs, and a different location |
-| Go on a Date (Panam) | Runs Panam messages, map pins, prefabs, and date events | Gate overlapping activity while the epilogue is active |
-| Romance Hangouts Enhanced | Replaces mq055 journal, scenes, and phases | Do not touch mq055 |
-| Hangout Romances | Replaces mq055 scenes, which Romance Hangouts Enhanced overrides again | Remain isolated from both systems |
-| Romance Voicemail | Adds its own Panam message/audio flow | Use unique message IDs and controlled timing |
-| Night City Allies | Hooks phone UI; English localization currently fails to load | Use native journal/localization resources rather than NCA UI |
-| Endgame Rewards Expanded | Reads `q203_done` | Preserve the fact and normal reward flow |
-| StealthRunner | Prepares ending data on `q203_done` | Preserve the fact and completion timing |
-| Cyberpunk Story Quest Fixes | Detects q115/q307 ending state | Use unique facts and ArchiveXL phase injection |
+| Night City Allies | Required companion integration. The CET bridge routes Panam's standing kiss, hand-holding, and hug selections to this project's scenes and coordinates the companion handoff. | Depends on the installed NCA API and its current companion ownership. The latest return-pop repair still needs visual confirmation. |
+| Panam Romanced Enhanced | No direct resource collision with this project. Its changes to default dialogue remain separate from the affection scene. | Separate Panam interactions can still compete for attention if triggered together. |
+| Encore and Deceptious Quest Core | No direct resource collision with this project. The reunion uses its own journal and a different scene marker. | Their shared core quest-phase resource is an existing integration overlap, not evidence of a new conflict. |
+| Romance Hangouts Enhanced, Hangout Romances, Really Want To Stay At Your House Panam | This project does not replace their mq055 resources. | These mods already share scenes, phases, or journal resources with each other. Their features are not necessarily additive. |
+| Go on a Date (Panam) | Uses separate resources and its own Lua date state. | Its update loop and delayed callbacks do not check this project's scene state. An active date can still teleport V, change prefabs, or play dialogue during an affection scene. Avoid running both activities together. |
+| Romance Voicemail | Separate message/audio flow. | Its Lua voicemail/call UI and playback do not check this project's scene state. Answering a call or voicemail can overlap an affection scene's audio/UI. |
+| Panam Gift | Separate gift prefabs and romance checks. | No direct conflict found in the inspected files; full gameplay combinations were not tested. |
+| Panam Conversations Addon and Panam Initiative Addon | Separate quest, journal, and localization resource paths. | Resource isolation is verified; complete quest-state behavior and global localization-key interactions were not exhaustively audited. |
+| Panam Privacy | Alters curtains and related world presentation. | No direct actor, animation, or project resource collision found. |
+| Panam Enhanced Hyst Body | Replaces Panam's appearance and body/clothing meshes. No project resource collision or replacement rig was found. | Changed mesh proportions can clip in otherwise aligned paired animations. This is a visual-fit risk, not a proven cause of every reported clipping artifact. |
+| Panam selfie / Panam photo edit | Share in-game encyclopedia images with each other, not with this project. | Cosmetic overlap; no affection-scene conflict found. |
+| Non-Canon Romances Enhanced | Changes original romance/ending resources and provides gender-swapped support. | The project remains male V only and ships no q203 scene. |
+| Immersive First Person | The CET bridge takes and releases a named body-suspension lease during affection. | Current source preserves its user toggle and other suspension leases. Visual clipping still requires game observation. |
 
-## Sun ending
+The experimental NCA romance-animation setting remains off by default. It is an older workspot path, separate from the normal paired-scene bridge. Enabling it changes shared female NCA routines in memory and can affect other female companions.
 
-The mod no longer ships a Sun hand-off scene. Its copy of `q203_02d_panam.scene` was shadowed by Non-Canon Romances Enhanced, whose archive sorts first and therefore wins, and the Sun ending stays vanilla by the owner's decision.
+## Existing third-party resource overlaps
 
-## Night City Allies romance routines
+These are overlaps in the installed stack. Panam Happy Ending is not a participant:
 
-Only with the switch "Experimental kiss, hug and embrace" on (off by default since 3 November 2026, because the clips were made for other poses and clip in game), the mod changes Night City Allies' "Kiss" and "Hold hand" routines in memory to Panam's own clips and adds a "Hug". Night City Allies' files stay untouched, and the switch puts the original clips back. Other female companions would get the same clips, which is acceptable because the owner uses Night City Allies only for Panam.
+- Romance Hangouts Enhanced and Hangout Romances both ship all five mq055 apartment scenes.
+- Really Want To Stay At Your House Panam and Romance Hangouts Enhanced both ship `mq055_message_panam.questphase` and `stayatyourhouse_panam.journal`.
+- Romance Hangouts Enhanced, Immersive Shower, and TV Volume Control share several apartment interaction scenes. Hangout Romances also shares the original apartment scene.
+- Encore and Deceptious Quest Core share `deceptious_quest_07.questphase`. This may be an intentional core/content slot.
+- Deceptious Bug Fixes and Panam Romanced Enhanced both ship `saul_default.scene`.
+- The two Panam photo mods share in-game encyclopedia textures.
 
-## Existing baseline issues
+An overlap alone does not prove breakage. The audit identified the resource providers but did not verify the effective native load-order winner or compare every overlapping binary's content.
 
-- Night City Allies fails to load its `en-us` and `de-de` ArchiveXL localization files, although the Panam module initializes.
-- The current installation contains unrelated ArchiveXL/TweakXL errors for vendor pins, cosmetics, pose packs, and item definitions.
+## Scene and companion ownership
 
-These issues predate this project and must remain distinguishable in regression-test logs.
+The affection scene uses a temporary Panam actor. NCA's companion is separately prepared and restored around the end of that scene. The handoff tracks an exact entity ID and suppresses competing NCA spawns while it owns the transition.
 
-## Verified alpha loader baseline
+The request guard rejects higher scene tiers, tier-two dialogue ownership, menus, braindances, and another active affection request or return. It does not recognize every Lua-managed date or hangout as a scene. Other mods are not automatically paused, and their own Panam prefabs can coexist with NCA's companion. Avoid starting affection while one of those mods is staging another activity.
 
-The direct alpha deployment was tested on July 11, 2026 against game version 2.31 and the audited mod stack:
+The Tower reunion uses `quests/main_quest/prologue/phe_tower_reunion` and `#sq027_09_sm_new_camp_wakeup`, rather than Encore's journal or scene markers. It does not change `panam_default_on`.
 
-- RED4ext loaded all eight plugins and invoked the script compiler successfully.
-- Redscript registered `PanamHappyEnding\PanamHappyEnding.reds` and completed compilation.
-- ArchiveXL loaded `zz_PanamHappyEnding_alpha.archive.xl` with zero Panam Happy Ending errors.
-- The Sun and Tower coordinator phases each merged once per base-quest load cycle. Two matching merge pairs in the validation log reflected two normal load cycles in the same game process, not duplicate manifest registrations.
-- The pre-existing ArchiveXL errors remained unrelated to Panam Happy Ending.
-- The later message-flow alpha also registered the custom English localization and journal resources with zero project-specific errors. The complete choice/reply graphs compiled and loaded; their runtime timing remains scheduled for q203/q307 ending-state save tests.
-- The Tower message, player choice, and Panam reply were subsequently validated end-to-end in the phone UI. All temporary debug phases and CET triggers were then removed from the clean alpha.
+## Phone and ending isolation
 
-## Tower reunion objective isolation
+The project uses its own journal and `contacts/panam/phe_*` message paths. The approved exception to localization isolation is the set of Panam's Tower coma-message text replacements, registered by their existing game keys. Another mod replacing those same keys could compete even if its localization resource has a different path. A complete global localization-key comparison was outside this audit.
 
-The Tower reunion uses `quests/main_quest/prologue/phe_tower_reunion` and the native Aldecaldo new-camp scene marker `#sq027_09_sm_new_camp_wakeup`. It does not reuse Encore's `nq_panam_sex`, `re_panam_sex`, `#encore_quest_door_tr`, or Kerry-villa scene marker. The later conversation scene remains under the `panam_happy_ending` depot root.
+The Sun and Star endings remain vanilla. The project must not change `q203_done` or `sq027_panam_lover`; ending-state gameplay compatibility was not retested in this audit.
 
-The reunion scene spawns and despawns its own temporary `Character.Panam` actor. It does not require the persistent `#panam` spawn set to be visible and does not change `panam_default_on`, preventing the installed Panam romance/date mods from hiding or relocating the reunion actor.
+## Current launch guidance
 
-## Romance-scene isolation
+The installed build can be tested with NCA Panam during ordinary free roam, with no other Panam date, hangout, call, or voicemail in progress. Keep the Hyst body replacement's possible contribution to clothing/body clipping separate from actor placement and return timing. The latest companion return repair has passed source review, compilation, packaging, and installation checks, but its visual result remains unverified.
 
-Kisses, affectionate interactions, and optional adult scenes are implemented under Panam Happy Ending's own resource root. Love scenes in the installed mods (Encore, Really Want To Stay At Your House) remain untouched until the mod replaces them. Any date or hangout overlap is paused only while a Panam Happy Ending epilogue or intimacy scene is active.
+Immersive Third Person was previously disabled at the owner's request and remains outside the active mod loaders. This audit did not disable or alter any other installed mod.
 
-## Phone and localization isolation
-
-The Sun and Tower phone threads live under unique `contacts/panam/phe_*` paths in `panam_happy_ending\journal\panam_happy_ending.journal`. They do not extend Encore's `panam_continued.journal` and do not reuse Romance Voicemail or Night City Allies message IDs. Only the new English localization resource is registered.
+Historical loader observations from July are not evidence of current NCA localization failures. The current audit found no basis to carry that old claim forward as an active compatibility defect.

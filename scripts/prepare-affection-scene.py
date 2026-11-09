@@ -49,12 +49,14 @@ N_FADE_IN = 1003
 N_IS_KISS = 1004
 N_IS_HUG = 1005
 N_IS_GREET = 1006
+N_IS_HOLD = 1007
 N_KISS_TIER3, N_KISS, N_KISS_TIER1 = 1010, 1011, 1012
 N_HUG_TIER3, N_HUG, N_HUG_TIER1 = 1020, 1021, 1022
 N_GREET_TIER3, N_GREET, N_GREET_TIER1 = 1030, 1031, 1032
+N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1 = 1040, 1041, 1042
 NEW_NODE_IDS = [N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET,
                 N_KISS_TIER3, N_KISS, N_KISS_TIER1, N_HUG_TIER3, N_HUG, N_HUG_TIER1,
-                N_GREET_TIER3, N_GREET, N_GREET_TIER1]
+                N_GREET_TIER3, N_GREET, N_GREET_TIER1, N_IS_HOLD, N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1]
 
 SQ027_FEMALE = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__female_average.anims'
 SQ027_PLAYER = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__player_male.anims'
@@ -75,6 +77,10 @@ CLIP_GREET_V = 'synced__panam_greeting_apartment_player'
 CLIP_FACIAL_KISS = 'other_gesture__kiss__female__01'
 CLIP_FPP_IDLE = 'fpp_idle_stand'
 PANAM_IDLE = 'stand__rh_on_hip__01'
+HOLD_FEMALE = r'panam_happy_ending\animations\phe_holdhands_panam.anims'
+HOLD_PLAYER = r'panam_happy_ending\animations\phe_holdhands_player.anims'
+CLIP_HOLD_PANAM = 'phe_holdhands_panam'
+CLIP_HOLD_PLAYER = 'phe_holdhands_player'
 
 # All actor poses are derived from the untouched native pair, not hand-tuned distances.
 # Both actors use the same scene-local coordinate frame. The scene owns placement, avoiding a
@@ -306,13 +312,17 @@ def native_layouts(research):
     # The native kiss already expresses V's pose relative to Panam's car workspot; the two
     # source mods that re-anchor it to Panam use that exact offset. Hug and greeting use a
     # shared world marker, so invert Panam's transform before composing V's transform.
-    return {
+    layouts = {
         N_KISS: pose_of(find_event(kiss, 'scnPlaySkAnimEvent', performer=2049, clip=CLIP_KISS_V)),
         N_HUG: relative_pose(pose_of(find_event(hug, 'scnPlaySkAnimEvent', performer=PANAM, clip=CLIP_HUG_PANAM)),
                              pose_of(find_event(hug, 'scnPlaySkAnimEvent', performer=PLAYER, clip=CLIP_HUG_V))),
         N_GREET: relative_pose(pose_of(find_event(greet, 'scnPlaySkAnimEvent', performer=513, clip=CLIP_GREET_PANAM)),
                                pose_of(find_event(greet, 'scnPlaySkAnimEvent', performer=1537, clip=CLIP_GREET_V))),
     }
+    workspace = os.path.dirname(os.path.dirname(research))
+    hold = load(os.path.join(workspace, 'panam-happy-ending', '_build', 'handholding', 'layout.json'))
+    layouts[N_HOLD] = tuple(hold['position']), tuple(hold['orientation'])
+    return layouts
 
 
 def place_in_scene(data, offset):
@@ -440,6 +450,7 @@ def build_scene(research):
     mq055 = mq055_doc['Data']['RootChunk']
     q203 = q203_doc['Data']['RootChunk']
     layouts = native_layouts(research)
+    hold_duration = int(round(load(os.path.join(os.path.dirname(os.path.dirname(research)), 'panam-happy-ending', '_build', 'handholding', 'layout.json'))['duration'] * 1000))
     base_doc['Header']['ArchiveFileName'] = SCENE_DEPOT
 
     nodes = scene_nodes(root)
@@ -546,6 +557,12 @@ def build_scene(research):
     add_cinematic(source_cinematic(mq055, MQ055_FEMALE), [CLIP_GREET_PANAM], panam)
     add_cinematic(source_cinematic(root, Q203_PLAYER), [CLIP_HUG_V], player)
     add_cinematic(source_cinematic(root, Q203_FEMALE), [CLIP_HUG_PANAM], panam)
+    for depot, source_root, source_depot, clip, actor in (
+            (HOLD_FEMALE, sq027, SQ027_FEMALE, CLIP_HOLD_PANAM, panam),
+            (HOLD_PLAYER, sq027, SQ027_PLAYER, CLIP_HOLD_PLAYER, player)):
+        entry = source_cinematic(source_root, source_depot)
+        entry['asyncAnimSet']['DepotPath']['$value'] = depot
+        add_cinematic(entry, [clip], actor)
     # fpp_idle_stand is V's gameplay stand pose; vanilla sq027_09 and mq055_01 list it this way.
     add_gameplay(LOCO_FEMALE, [CLIP_FPP_IDLE])
     add_gameplay(LOCO_MALE, [CLIP_FPP_IDLE])
@@ -553,10 +570,10 @@ def build_scene(research):
 
     # ---- templates from vanilla nodes
     kinds = {node_id: node['Data']['$type'] for node_id, node in nodes.items()}
-    for node_id in (N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET,
-                    N_KISS_TIER3, N_KISS_TIER1, N_HUG_TIER3, N_HUG_TIER1, N_GREET_TIER3, N_GREET_TIER1):
+    for node_id in (N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET, N_IS_HOLD,
+                    N_KISS_TIER3, N_KISS_TIER1, N_HUG_TIER3, N_HUG_TIER1, N_GREET_TIER3, N_GREET_TIER1, N_HOLD_TIER3, N_HOLD_TIER1):
         kinds[node_id] = 'scnQuestNode'
-    for node_id in (N_KISS, N_HUG, N_GREET):
+    for node_id in (N_KISS, N_HUG, N_GREET, N_HOLD):
         kinds[node_id] = 'scnSectionNode'
 
     tier3_template = nodes[855]
@@ -605,13 +622,16 @@ def build_scene(research):
         fade(N_FADE_IN, fade_in_template, sq027_handles, 1, 0.5, N_IS_KISS),
         fact_branch(N_IS_KISS, FACT_REQUEST, 1, N_KISS_TIER3, N_IS_HUG),
         fact_branch(N_IS_HUG, FACT_REQUEST, 2, N_HUG_TIER3, N_IS_GREET),
-        fact_branch(N_IS_GREET, FACT_REQUEST, 3, N_GREET_TIER3, N_END),
+        fact_branch(N_IS_GREET, FACT_REQUEST, 3, N_GREET_TIER3, N_IS_HOLD),
+        fact_branch(N_IS_HOLD, FACT_REQUEST, 4, N_HOLD_TIER3, N_END),
         tier(N_KISS_TIER3, tier3_template, N_KISS),
         tier(N_KISS_TIER1, tier1_template, N_END),
         tier(N_HUG_TIER3, tier3_template, N_HUG),
         tier(N_HUG_TIER1, tier1_template, N_END),
         tier(N_GREET_TIER3, tier3_template, N_GREET),
         tier(N_GREET_TIER1, tier1_template, N_END),
+        tier(N_HOLD_TIER3, tier3_template, N_HOLD),
+        tier(N_HOLD_TIER1, tier1_template, N_END),
     ]
 
     # ---- shared events
@@ -702,10 +722,41 @@ def build_scene(research):
     greet_events.append(finish_event(greet_pleased, N_GREET, 4, 897 - 587))
     greet_events += transition_events(q203_section, q203_handles, N_GREET, 5, 7433)
 
+    # Bounded standing hand-holding: the authored pair includes approach, slowed contact, release
+    # and settling. The male clip has target-rig IK and its own camera bones and float tracks.
+    hold_events = []
+    for index, template, clip, performer, offset in (
+            (0, panam_hug, CLIP_HOLD_PANAM, PANAM, ((0, 0, 0), (0, 0, 0, 1))),
+            (1, v_hug, CLIP_HOLD_PLAYER, PLAYER, layouts[N_HOLD])):
+        event = fresh_copy(template, Handles(template))
+        data = event['Data']
+        set_clip(data, clip, PANAM_IDLE if performer == PANAM else CLIP_FPP_IDLE)
+        place_in_scene(data, offset)
+        data['rootMotionData']['trajectoryLOD'] = []
+        data['animData']['basic'].update({'blendIn': 0.65, 'blendOut': 0.65, 'clipEnd': 0, 'clipFront': 0, 'stretch': 1})
+        data['cameraBlendInDuration'] = 0.65
+        data['cameraBlendOutDuration'] = 0.65
+        if performer == PLAYER:
+            player_settings(data)
+            data['cameraParallaxSpace'] = 'Trajectory'
+            for params in data['genderSpecificParams']:
+                for key, value in params.items():
+                    if isinstance(value, dict) and value.get('$type') == 'EulerAngles':
+                        value.update({'Pitch': 0, 'Roll': 0, 'Yaw': 0})
+                    elif isinstance(value, list):
+                        for sample in value:
+                            if isinstance(sample, dict) and sample.get('$type') == 'EulerAngles':
+                                sample.update({'Pitch': 0, 'Roll': 0, 'Yaw': 0})
+        hold_events.append(finish_event(event, N_HOLD, index, 0, hold_duration))
+    # The usual hand-back to gameplay runs after the explicit release, with a half-second section
+    # tail so the final unmount cannot be lost at a section boundary.
+    hold_events += transition_events(q203_section, q203_handles, N_HOLD, 2, hold_duration)
+
     new_nodes += [
         build_section(section_template, base_handles, N_KISS, kiss_events, 7000, N_KISS_TIER1, kinds),
         build_section(section_template, base_handles, N_HUG, hug_events, 7900, N_HUG_TIER1, kinds),
         build_section(section_template, base_handles, N_GREET, greet_events, 7500, N_GREET_TIER1, kinds),
+        build_section(section_template, base_handles, N_HOLD, hold_events, hold_duration + 500, N_HOLD_TIER1, kinds),
     ]
     root['sceneGraph']['Data']['graph'].extend(new_nodes)
 
@@ -718,7 +769,7 @@ def build_scene(research):
     renumber_handles(base_doc)
     check(len(root['actors']) == vanilla_actor_count, 'an actor was removed')
     check(vanilla_ids <= set(scene_nodes(root)), 'a vanilla node was removed')
-    validate_scene(base_doc, load(os.path.join(research, 'anim_catalog.json')))
+    validate_scene(base_doc, animation_catalog(research))
     return base_doc
 
 
@@ -741,6 +792,16 @@ def reachable_nodes(root):
             for destination in socket['destinations']:
                 stack.append(destination['nodeId']['id'])
     return seen
+
+
+def animation_catalog(research):
+    catalog = load(os.path.join(research, 'anim_catalog.json'))
+    build = os.path.join(os.path.dirname(os.path.dirname(research)), 'panam-happy-ending', '_build', 'handholding')
+    for depot, name in ((HOLD_FEMALE, 'panam'), (HOLD_PLAYER, 'player')):
+        resource = load(os.path.join(build, 'roundtrip', f'phe_holdhands_{name}.anims.json'))['Data']['RootChunk']
+        catalog[depot] = {entry['Data']['animation']['Data']['name']['$value']: entry['Data']['animation']['Data']['duration']
+                          for entry in resource['animations']}
+    return catalog
 
 
 def validate_scene(document, catalog):
@@ -796,7 +857,7 @@ def validate_scene(document, catalog):
     # Events of every reachable node.
     reachable = reachable_nodes(root)
     check(N_END in reachable, 'the scene end cannot be reached')
-    check({N_KISS, N_HUG, N_GREET} <= reachable, 'a section cannot be reached from the scene start')
+    check({N_KISS, N_HUG, N_GREET, N_HOLD} <= reachable, 'a section cannot be reached from the scene start')
     event_ids = set()
     facts = set()
     for node_id in reachable:
@@ -861,7 +922,7 @@ def validate_scene(document, catalog):
           'two new events share an id')
     check(facts == {FACT_REQUEST, FACT_GO}, f'the scene reads unexpected facts: {sorted(facts)}')
     # Every new V clip must reach his hand-back to gameplay.
-    for node_id in (N_KISS, N_HUG, N_GREET):
+    for node_id in (N_KISS, N_HUG, N_GREET, N_HOLD):
         kinds = [e['Data']['$type'] for e in nodes[node_id]['Data']['events']]
         check('scnUnmountEvent' in kinds and 'scnGameplayTransitionEvent' in kinds, f'section {node_id} does not hand V back to gameplay')
 
@@ -963,6 +1024,8 @@ def build_phase(research):
     fade_in = copy.deepcopy(fade_template)
     fade_in.update({'fadeIn': 1, 'duration': 0.5})
     s_fade = node(8, 'questRenderFxManagerNodeDefinition', {'type': ('HANDLE', fade_in)}, std(cut, ('In', 'Input'), ('Out', 'Output')))
+    s_interrupt = node(15, 'questCutControlNodeDefinition', {'permanent': 0}, std(cut, ('In', 'Input'), ('Out', 'Output'), ('CutSource', 'CutSource')))
+    s_interrupt_abort = node(16, 'questCutControlNodeDefinition', {'permanent': 0}, std(cut, ('In', 'Input'), ('Out', 'Output'), ('CutSource', 'CutSource')))
     resets = []
     for node_id, fact, exact, value in ((9, FACT_REQUEST, 1, 0), (10, FACT_RUNNING, 1, 0), (11, FACT_GO, 1, 0),
                                          (12, FACT_ABORT, 1, 0)):
@@ -984,7 +1047,6 @@ def build_phase(research):
     Connection(s_cut_abort['Out'], s_hub['In1'])
     # Abort: cut the scene (vanilla default_dialogs ends panam_default the same way), then reset.
     Connection(s_abort['Out'], s_cut_scene['In'])
-    Connection(s_scene['Default INT'], s_cut_scene['In'])
     Connection(s_cut_scene['CutSource'], s_scene['CutDestination'])
     Connection(s_cut_scene['Out'], s_cut_abort['In'])
     # A cut scene cannot run its own fade in, so the phase makes sure the screen is never left black.
@@ -994,6 +1056,13 @@ def build_phase(research):
         Connection(previous, reset['In'])
         previous = reset['Out']
     Connection(previous, s_wait['In'])
+    # An incoming quest owns presentation after external interruption. Release our actors and
+    # abort watcher, then reset only our facts, without overriding its tier or fade.
+    Connection(s_scene['Default INT'], s_interrupt['In'])
+    Connection(s_interrupt['CutSource'], s_scene['CutDestination'])
+    Connection(s_interrupt['Out'], s_interrupt_abort['In'])
+    Connection(s_interrupt_abort['CutSource'], s_abort['CutDestination'])
+    Connection(s_interrupt_abort['Out'], resets[0]['In'])
 
     writer = PhaseWriter()
 
@@ -1086,7 +1155,11 @@ EXPECTED_EDGES = {
     (6, 'CutSource', 4, 'CutDestination'),
     (6, 'Out', 7, 'In1'),
     (4, 'Out', 5, 'In'),
-    (3, 'Default INT', 5, 'In'),
+    (3, 'Default INT', 15, 'In'),
+    (15, 'CutSource', 3, 'CutDestination'),
+    (15, 'Out', 16, 'In'),
+    (16, 'CutSource', 4, 'CutDestination'),
+    (16, 'Out', 9, 'In'),
     (5, 'CutSource', 3, 'CutDestination'),
     (5, 'Out', 6, 'In'),
     (7, 'Out1', 8, 'In'),
@@ -1120,6 +1193,7 @@ def validate_phase(document):
         text_facts.add(fact)
     check(text_facts <= ALL_FACTS, 'the phase writes a fact outside phe_affection_*')
     check(nodes[8]['$type'] == 'questRenderFxManagerNodeDefinition' and nodes[8]['type']['Data']['fadeIn'] == 1, 'the safety fade in is missing')
+    check(not any(n['$type'] == 'questSceneManagerNodeDefinition' for n in nodes.values()), 'phase cleanup must not override another scene tier')
 
 
 # ------------------------------------------------------------------ round-trip comparison
@@ -1247,7 +1321,7 @@ def compare(name, built, roundtrip):
 def verify(workspace):
     build_dir = os.path.join(workspace, 'panam-happy-ending', '_build', 'affection')
     roundtrip_dir = os.path.join(build_dir, 'roundtrip')
-    catalog = load(os.path.join(workspace, 'research', 'scenes', 'anim_catalog.json'))
+    catalog = animation_catalog(os.path.join(workspace, 'research', 'scenes'))
     built_scene = float32(load(os.path.join(build_dir, 'phe_affection.scene.json')))
     read_scene = float32(load(os.path.join(roundtrip_dir, 'phe_affection.scene.json')))
     validate_scene(read_scene, catalog)
@@ -1281,7 +1355,7 @@ def build(workspace):
              '// Navigation and scene placement use the same coordinates.',
              'public abstract class PHEAffectionLayout {',
              '  public static func Offset(kind: Int32) -> Vector4 {', '    switch kind {']
-    for kind, node_id in ((1, N_KISS), (2, N_HUG), (3, N_GREET)):
+    for kind, node_id in ((1, N_KISS), (2, N_HUG), (3, N_GREET), (4, N_HOLD)):
         p, q = layouts[node_id]
         xyz = ', '.join(format(v, '.10f') for v in p)
         lines.append(f'      case {kind}: return new Vector4({xyz}, 0.0);')

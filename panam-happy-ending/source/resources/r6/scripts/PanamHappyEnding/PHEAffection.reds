@@ -61,6 +61,7 @@ public class PHEAffection extends ScriptableSystem {
       case 1: return "kiss";
       case 2: return "hug";
       case 3: return "greeting";
+      case 4: return "hand-holding";
       default: return "nothing";
     }
   }
@@ -207,7 +208,7 @@ public class PHEAffection extends ScriptableSystem {
 
   // ---------------------------------------------------------------- start
 
-  // Starts a moment: 1 kiss, 2 hug, 3 greeting. Returns why it did not start, or "".
+  // Starts a moment: 1 kiss, 2 hug, 3 greeting, 4 hand-holding. Returns why it did not start, or "".
   public func Request(kind: Int32) -> String {
     let game: GameInstance = this.GetGameInstance();
     let reason: String = this.Refusal(kind);
@@ -262,11 +263,17 @@ public class PHEAffection extends ScriptableSystem {
 
   private func Refusal(kind: Int32) -> String {
     let game: GameInstance = this.GetGameInstance();
-    if kind < 1 || kind > 3 {
+    if kind < 1 || kind > 4 {
       return "unknown moment";
     }
     if !PHEConfig.Get(game).sceneAffection {
       return "the switch is off";
+    }
+    if kind == 4 && !PHEConfig.Get(game).handHolding {
+      return "hand-holding is switched off";
+    }
+    if !PHEVoice.IsMaleV(game) {
+      return "these synchronized scenes require male V";
     }
     if !PHEPartner.IsPartner(game) {
       return "V and Panam are not together yet";
@@ -315,7 +322,7 @@ public class PHEAffection extends ScriptableSystem {
     ahead.Z = 0.0;
     ahead = Vector4.Normalize(ahead);
     if !this.SpotIsFree(player, vPosition, this.SpotTarget(vPosition, ahead, kind)) {
-      return "there is no free floor " + FloatToStringPrec(PHEAffection.Distance(kind), 2) + " m in front of V (a wall, an edge or an object)";
+      return "there is no free floor " + FloatToStringPrec(PHEAffection.Distance(kind), 2) + " m from V at the paired start pose (a wall, an edge or an object)";
     }
     return "";
   }
@@ -403,7 +410,7 @@ public class PHEAffection extends ScriptableSystem {
         return;
       }
       if stopped {
-        this.Fail("the scene stopped without completing the moment");
+        this.Fail("the scene stopped without completing the moment", true);
         return;
       }
       if now - this.m_phaseAt > 25.0 {
@@ -483,7 +490,7 @@ public class PHEAffection extends ScriptableSystem {
     }
   }
 
-  private func Fail(reason: String) -> Void {
+  private func Fail(reason: String, opt preservePlayerPosition: Bool) -> Void {
     PHELog.Warn(this.GetGameInstance(), "affection", "the " + PHEAffection.KindName(this.m_kind) + " was stopped: " + reason + ".");
     this.SetFactValue(n"phe_affection_abort", 1);
     // The quest phase resets these when it ends the scene. Reset here as well, so a missing or
@@ -491,7 +498,9 @@ public class PHEAffection extends ScriptableSystem {
     this.SetFactValue(n"phe_affection_request", 0);
     this.SetFactValue(n"phe_affection_go", 0);
     // Tick restores V and the companion after the scene has relinquished them.
-    this.m_restorePlayer = this.m_phase == PHEAffection.Playing();
+    // An external interruption may hand V to a quest that moves him elsewhere. Never undo that
+    // quest's movement later when it gives control back.
+    this.m_restorePlayer = this.m_phase == PHEAffection.Playing() && !preservePlayerPosition;
     this.m_returnPending = this.m_companionTaken || this.m_restorePlayer;
     this.m_phase = PHEAffection.Idle();
     this.m_generation += 1;

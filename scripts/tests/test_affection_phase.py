@@ -35,6 +35,7 @@ class AffectionPhaseTests(unittest.TestCase):
         events = [output]
         cuts = set()
         rearmed = False
+        fades = 0
         steps = 0
         while events:
             source, socket = events.pop(0)
@@ -62,10 +63,13 @@ class AffectionPhaseTests(unittest.TestCase):
                     events.append((target, "Out1"))
                 elif kind == "questRenderFxManagerNodeDefinition":
                     self.assertEqual(node["type"]["Data"]["fadeIn"], 1)
+                    fades += 1
                     events.append((target, "Out"))
                 else:
                     self.fail(f"Unexpected node in terminal cleanup: {kind}")
         self.assertTrue(rearmed, "next affection request must be armed again")
+        self.assertEqual(fades,0 if output == (3,"Default INT") else 1,
+                         "external interruption must leave the incoming scene's fade alone")
         for flag in (AFFECTION.FACT_REQUEST, AFFECTION.FACT_RUNNING, AFFECTION.FACT_GO, AFFECTION.FACT_ABORT):
             self.assertEqual(facts[flag], 0, f"{flag} must be reset")
         self.assertIn(4, cuts, "the abort watcher must not survive cleanup")

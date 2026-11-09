@@ -305,6 +305,7 @@ end
 function PHE.Kiss() request(1, "kiss") end
 function PHE.Hug() request(2, "hug") end
 function PHE.Greet() request(3, "greeting") end
+function PHE.HoldHands() request(4, "hand-holding") end
 
 function PHE.AffectionStatus()
   local system = affection()
@@ -325,6 +326,7 @@ end
 registerHotkey("phe_kiss", "Kiss Panam", function() PHE.Kiss() end)
 registerHotkey("phe_hug", "Hug Panam", function() PHE.Hug() end)
 registerHotkey("phe_greet", "Greet Panam with a kiss", function() PHE.Greet() end)
+registerHotkey("phe_hold_hands", "Hold Panam's hands", function() PHE.HoldHands() end)
 
 -- Romance animation helpers ----------------------------------------------------
 

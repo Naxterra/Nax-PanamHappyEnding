@@ -1,0 +1,124 @@
+"""Verify the actual imported animation resources before they enter the mod package."""
+import importlib.util
+import json
+import math
+from pathlib import Path
+import sys
+import unittest
+
+sys.dont_write_bytecode=True
+ROOT=Path(__file__).resolve().parents[2]
+SPEC=importlib.util.spec_from_file_location('handholding',ROOT/'scripts/handholding_animation.py')
+H=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(H)
+
+class HandHoldingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.inputs=ROOT/'research/handholding';cls.build=ROOT/'panam-happy-ending/_build/handholding'
+        for name in ('player','panam'):
+            for suffix in ('json','glb'):
+                if not (cls.build/f'roundtrip/phe_holdhands_{name}.anims.{suffix}').is_file():
+                    raise AssertionError(f'Missing mandatory {name} verification {suffix}; build the animations first')
+        cls.source=H.Gltf(cls.inputs/'source_female.glb');cls.target=H.Gltf(cls.inputs/'source_player.glb')
+        cls.v=H.Gltf(cls.build/'roundtrip/phe_holdhands_player.anims.glb');cls.p=H.Gltf(cls.build/'roundtrip/phe_holdhands_panam.anims.glb')
+        cls.raw_v=H.Gltf(cls.build/'raw/phe_holdhands_player.anims.glb');cls.raw_p=H.Gltf(cls.build/'raw/phe_holdhands_panam.anims.glb')
+        cls.roots=json.loads((cls.inputs/'root-motion.json').read_text(encoding='utf-8-sig'))
+        data=json.loads((cls.build/'layout.json').read_text());p=data['position'];q=data['orientation']
+        cls.frame=((p[0],p[2],-p[1]),(q[0],q[2],-q[1],q[3]))
+        cls.vposes=[cls.v.sample(H.PLAYER_CLIP,i/H.FPS) for i in range(int(H.DURATION*H.FPS)+1)]
+        cls.pposes=[cls.p.sample(H.PANAM_CLIP,i/H.FPS) for i in range(int(H.DURATION*H.FPS)+1)]
+
+    def test_rest_pose_retarget_preserves_male_rest_and_limb_lengths(self):
+        result=H.retarget(self.source,self.target,self.source.rest)
+        for node in self.target.joints:
+            self.assertLess(H.length(H.sub(result[node][0],self.target.rest[node][0])),1e-6)
+            self.assertGreater(abs(H.dot(result[node][1],self.target.rest[node][1])),.999999)
+        for local in self.vposes:
+            for side in ('Left','Right'):
+                for name in ('Arm','ForeArm','Hand','UpLeg','Leg','Foot'):
+                    node=self.v.names[side+name]
+                    self.assertAlmostEqual(H.length(local[node][0]),H.length(self.target.rest[node][0]),places=5)
+
+    def test_imported_fk_matches_authored_both_rigs(self):
+        for model,raw,clip,poses in ((self.v,self.raw_v,H.PLAYER_CLIP,self.vposes),(self.p,self.raw_p,H.PANAM_CLIP,self.pposes)):
+            for i,local in enumerate(poses):
+                actual=model.world(local);expected=raw.world(raw.sample(clip,i/H.FPS))
+                for name in model.names:
+                    self.assertLess(H.length(H.sub(actual[model.names[name]][0],expected[raw.names[name]][0])),.001)
+                    self.assertGreater(abs(H.dot(actual[model.names[name]][1],expected[raw.names[name]][1])),.9999)
+
+    def test_palm_contact_tracks_native_pair_after_import(self):
+        for i in range(int(H.CONTACT_START*H.FPS),int(H.CONTACT_END*H.FPS)+1):
+            time=i/H.FPS;v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i])
+            native=self.source.world(H.native_pose(self.source,self.roots,H.SOURCE_B,H.source_time(time)))
+            native_p=self.source.world(H.native_pose(self.source,self.roots,H.SOURCE_A,H.source_time(time)))
+            for side,other in (('Left','Right'),('Right','Left')):
+                expected=H.grip(self.source,native,side);actual=H.grip(self.v,v,side)
+                self.assertLess(H.length(H.sub(expected,actual)),.003)
+                # Check the actual paired separation vector, rather than forcing wrist centers together.
+                paired=H.sub(H.in_frame(self.frame,actual),H.grip(self.p,p,other))
+                native_paired=H.sub(H.in_frame(self.frame,expected),H.grip(self.source,native_p,other))
+                self.assertLess(H.length(H.sub(paired,native_paired)),.003)
+                for finger in ('Index','Middle','Ring'):
+                    name=side+'Hand'+finger+'1'
+                    self.assertLess(H.length(H.sub(self.v.point(v,name),self.source.point(native,name))),.018)
+
+    def test_camera_centers_contact_and_returns_to_face(self):
+        for i in range(int(H.CONTACT_START*H.FPS),int(H.CONTACT_END*H.FPS)+1):
+            v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i]);cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
+            camera=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1))
+            for side in ('Left','Right'):
+                point=H.grip(self.p,p,side);distance=H.length(H.sub(point,camera))
+                angle=math.degrees(math.acos(max(-1,min(1,H.dot(forward,H.unit(H.sub(point,camera)))))))
+                self.assertLess(angle,18)
+                self.assertGreater(distance,.2)
+        for i in (0,int(H.DURATION*H.FPS)):
+            v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i]);cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
+            camera=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1));face=H.add(self.p.point(p,'Head'),(0,.08,0))
+            self.assertGreater(H.dot(forward,H.unit(H.sub(face,camera))),.999)
+        # The animation graph also reads the target/up tripod, not only Aim's quaternion.
+        for local in self.vposes:
+            w=self.v.world(local);camera,q=w[self.v.names['Torso_fppCamera_Aim_JNT']]
+            control=w[self.v.names['Torso_fppCamera_Control_GRP']][0]
+            target=w[self.v.names['Torso_fppCamera_Target_JNT']][0]
+            up=w[self.v.names['Torso_fppCamera_Up_GRP']][0]
+            f=H.unit(H.sub(target,camera));u=H.unit(H.sub(up,target))
+            self.assertLess(H.length(H.sub(control,camera)),.001)
+            self.assertGreater(H.dot(f,H.rotate(q,(0,0,-1))),.999)
+            self.assertGreater(H.dot(u,H.rotate(q,(0,1,0))),.999)
+            self.assertLess(abs(H.dot(f,u)),.001)
+
+    def test_no_joint_flips_camera_jumps_or_departure_tail(self):
+        for poses,model in ((self.vposes,self.v),(self.pposes,self.p)):
+            for i,local in enumerate(poses):
+                for node in model.joints:
+                    self.assertTrue(all(math.isfinite(x) for x in (*local[node][0],*local[node][1])))
+                    self.assertAlmostEqual(H.length(local[node][1]),1,places=4)
+                self.assertLess(H.length(local[model.names['Root']][0]),.4)
+                if i:
+                    for name in ('LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','Head'):
+                        node=model.names[name];angle=2*math.degrees(math.acos(min(1,abs(H.dot(local[node][1],poses[i-1][node][1])))))
+                        self.assertLess(angle,25,f'{name} at {i/H.FPS:g}s')
+            if model is self.v:
+                for i in range(1,len(poses)):
+                    a=model.world(poses[i-1])[model.names['Torso_fppCamera_Aim_JNT']];b=model.world(poses[i])[model.names['Torso_fppCamera_Aim_JNT']]
+                    self.assertLess(H.length(H.sub(a[0],b[0])),.04)
+                    self.assertLess(2*math.degrees(math.acos(min(1,abs(H.dot(a[1],b[1]))))),8)
+        for boundary in (13.5,H.SETTLE_AT):
+            epsilon=1e-5
+            left=(H.source_time(boundary)-H.source_time(boundary-epsilon))/epsilon
+            right=(H.source_time(boundary+epsilon)-H.source_time(boundary))/epsilon
+            self.assertAlmostEqual(left,right,places=3)
+
+    def test_resources_have_correct_rigs_clean_events_and_single_root_motion(self):
+        for name,joints,rig in (('player',152,'base\\characters\\entities\\player\\player_man_skeleton.rig'),('panam',71,'base\\characters\\base_entities\\woman_base\\woman_base.rig')):
+            root=json.loads((self.build/f'roundtrip/phe_holdhands_{name}.anims.json').read_text())['Data']['RootChunk']
+            self.assertEqual(root['rig']['DepotPath']['$value'],rig)
+            self.assertEqual(len(root['animations']),1)
+            entry=root['animations'][0]['Data'];animation=entry['animation']['Data']
+            self.assertEqual(animation['animBuffer']['Data']['numJoints'],joints)
+            self.assertEqual(animation['duration'],H.DURATION)
+            self.assertEqual(animation['motionExtraction'].get('HandleRefId'),'-1')
+            self.assertEqual(entry['events'].get('HandleRefId'),'-1')
+
+if __name__=='__main__':unittest.main(verbosity=2)

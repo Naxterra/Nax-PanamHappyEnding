@@ -150,6 +150,12 @@ public class PHEConfig {
   public let sceneAffection: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Standing hand-holding")
+  @runtimeProperty("ModSettings.description", "A standing interaction with an approach, a sustained hold and a release. Requires male V and the scene-affection switch.")
+  public let handHolding: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")
   @runtimeProperty("ModSettings.displayName", "Verbose log")
   @runtimeProperty("ModSettings.description", "Also log why a line was not spoken. Useful for test sessions.")

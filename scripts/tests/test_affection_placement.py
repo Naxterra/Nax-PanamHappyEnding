@@ -108,6 +108,40 @@ class AffectionPlacementTests(unittest.TestCase):
                     self.assertEqual(d['cameraParallaxSpace'], 'Trajectory')
                     self.assertEqual(d['cameraBlendOutDuration'], 1)
 
+    def test_handholding_uses_own_pair_and_finishes_camera_handback(self):
+        duration = round(json.loads((ROOT / 'panam-happy-ending/_build/handholding/layout.json').read_text())['duration']*1000)
+        for name, document in self.documents:
+            root = document['Data']['RootChunk']
+            nodes = BUILDER.scene_nodes(root)
+            branch = nodes[BUILDER.N_IS_HOLD]['Data']
+            comparison = branch['questNode']['Data']['condition']['Data']['type']['Data']
+            self.assertEqual((comparison['factName'],comparison['value']), (BUILDER.FACT_REQUEST,4))
+            section = BUILDER.find_section(root,BUILDER.N_HOLD)
+            self.assertEqual(section['sectionDuration']['stu'],duration+500)
+            events = [e['Data'] for e in section['events']]
+            pair = [e for e in events if e['$type']=='scnPlaySkAnimEvent']
+            self.assertEqual(len(pair),2)
+            self.assertEqual({tuple(BUILDER.clip_of(e)) for e in pair},
+                             {(BUILDER.CLIP_HOLD_PANAM,),(BUILDER.CLIP_HOLD_PLAYER,)})
+            for event in pair:
+                self.assertEqual((event['startTime'],event['duration']),(0,duration))
+                self.assertEqual(event['rootMotionData']['trajectoryLOD'],[])
+                self.assertEqual(event['animData']['basic']['stretch'],1)
+            player = next(e for e in pair if e['performer']['id']==BUILDER.PLAYER)
+            self.assertEqual(player['FPPControlActive'],1)
+            self.assertEqual(player['playerData']['tierData']['Data']['tier'],'Tier4_FPPCinematic')
+            def check_angles(value):
+                if isinstance(value,dict):
+                    if value.get('$type')=='EulerAngles':
+                        self.assertEqual([value[k] for k in ('Pitch','Roll','Yaw')],[0,0,0])
+                    for item in value.values():check_angles(item)
+                elif isinstance(value,list):
+                    for item in value:check_angles(item)
+            check_angles(player['genderSpecificParams'])
+            self.assertTrue(any(e['$type']=='scnUnmountEvent' and e['startTime']==duration for e in events))
+            tier = nodes[BUILDER.N_HOLD_TIER1]['Data']['questNode']['Data']['type']['Data']
+            self.assertEqual(tier['tier'],'Tier1_FullGameplay')
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

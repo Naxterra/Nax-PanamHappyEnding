@@ -33,6 +33,11 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+& (Join-Path $PSScriptRoot 'prepare-handholding.ps1')
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
 & $prepareAffectionScene
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE

@@ -390,7 +390,7 @@ Assert-True (-not ($companion -match 'RandF\(\)')) 'the companion uses random ch
 
 # Every feature switch exists in the one config.
 $config = $scripts['PHEConfig.reds']
-foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'experimentalRomanceAnimations', 'faceV', 'sceneAffection', 'moods', 'jealousy', 'everydayTalk', 'gifts', 'homeNights', 'packLines', 'verboseLog', 'debugNotifications')) {
+foreach ($switch in @('companionVoice', 'greeting', 'combatCallouts', 'injuryCallouts', 'killReactions', 'stealthCallouts', 'subtitles', 'towerArrival', 'epilogue', 'rejoinAfterCommitment', 'partnerTalk', 'partnerTexts', 'partnerEvenings', 'partnerJobs', 'protectPanam', 'experimentalRomanceAnimations', 'faceV', 'sceneAffection', 'handHolding', 'moods', 'jealousy', 'everydayTalk', 'gifts', 'homeNights', 'packLines', 'verboseLog', 'debugNotifications')) {
     Assert-True ($config -match "public let $switch\s*:\s*Bool") "config switch $switch is missing"
 }
 
@@ -487,6 +487,13 @@ foreach ($sunAsset in @('q203_02d_panam', 'sun_route_coordinator')) {
 Assert-True ([bool]($shipped | Where-Object { $_ -match 'panam_happy_ending.scenes.phe_affection\.scene$' })) 'the archive does not ship the affection scene phe_affection.scene'
 Assert-True ([bool]($shipped | Where-Object { $_ -match 'panam_happy_ending.quest.phe_affection\.questphase$' })) 'the archive does not ship the affection quest phase phe_affection.questphase'
 Assert-True ($manifest.Contains('phe_affection.questphase')) 'the ArchiveXL manifest does not attach the affection quest phase'
+
+foreach ($actor in @('panam', 'player')) {
+    $asset = Join-Path $sourceArchive "panam_happy_ending\animations\phe_holdhands_$actor.anims"
+    $verified = Join-Path $projectDirectory "_build\handholding\compiled\phe_holdhands_$actor.anims"
+    Assert-True ((Test-Path -LiteralPath $asset) -and (Test-Path -LiteralPath $verified)) "hand-holding $actor animation is missing"
+    Assert-True ((Get-FileHash -LiteralPath $asset).Hash -eq (Get-FileHash -LiteralPath $verified).Hash) "hand-holding $actor animation differs from verified import"
+}
 
 & python -I (Join-Path $PSScriptRoot 'tests\test_affection_phase.py')
 if ($LASTEXITCODE -ne 0) {

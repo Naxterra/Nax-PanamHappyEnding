@@ -615,15 +615,14 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkSpeaker = null;
     this.m_lineStarted = false;
     this.m_closeTicks = 0;
-    // A dropped evening may start again while V stays with her, but after the second drop on the
-    // same invitation it counts as spent, so a line that keeps failing can never restart the
-    // conversation all night.
+    // A dropped evening may start again while V stays with her, but after the second drop the
+    // invitation is closed, so a line that keeps failing can never restart the conversation all
+    // night. It closes without the evening's reward: no evening counted, no morning after, and an
+    // open grudge stays open, because the conversation (and any apology) never finished.
     if Equals(kind, n"evening") {
       this.m_eveningDrops += 1;
       if this.m_eveningDrops >= 2 {
-        this.Log("the evening conversation stopped twice, so the evening counts as spent together.");
-        this.m_talkKind = kind;
-        this.FinishTalk();
+        this.CloseInvitation(gameJournalEntryState.Inactive, "the evening conversation stopped twice, so tonight's invitation is closed without counting the evening.");
       }
     }
   }

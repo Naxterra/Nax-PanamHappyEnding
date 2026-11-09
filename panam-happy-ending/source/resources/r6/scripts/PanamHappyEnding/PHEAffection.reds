@@ -116,6 +116,15 @@ public class PHEAffection extends ScriptableSystem {
     let overdue: Bool = this.m_returnPending && this.Now() - this.m_returnPendingSince > 30.0;
     if overdue {
       PHELog.Warn(this.GetGameInstance(), "affection", "the scene still held its actors after 30 s, so Panam is brought back anyway.");
+      // A stuck phase must not refuse every later moment either.
+      this.SetFactValue(n"phe_affection_running", 0);
+      this.SetFactValue(n"phe_affection_request", 0);
+      this.SetFactValue(n"phe_affection_go", 0);
+      // V is only moved back when no scene holds him, so the overdue path never breaks a scene.
+      if this.m_restorePlayer && this.InScene(player) {
+        this.m_restorePlayer = false;
+        PHELog.Warn(this.GetGameInstance(), "affection", "V is still in a scene, so he is left where it put him.");
+      }
     }
     if this.m_returnPending && (overdue || this.Fact(n"phe_affection_running") == 0 && !this.InScene(player)) {
       if !overdue && IsDefined(this.m_scenePanam) && this.InScene(this.m_scenePanam) {
@@ -139,11 +148,14 @@ public class PHEAffection extends ScriptableSystem {
       if !this.CompanionSpawned() {
         this.Log("the save was made during a moment, so Panam is put back next to V.");
         this.ReturnCompanion();
+      } else {
+        this.SetFactValue(n"phe_affection_return", 0);
       }
     }
     if this.m_returnCheckAt > 0.0 && this.Now() >= this.m_returnCheckAt {
       this.m_returnCheckAt = 0.0;
       if this.CompanionSpawned() {
+        this.SetFactValue(n"phe_affection_return", 0);
         this.Log("Panam is back as your companion.");
       } else {
         PHELog.Warn(this.GetGameInstance(), "affection", "Night City Allies did not spawn Panam again within 3 s. Call her with the phone if she stays away.");
@@ -185,6 +197,7 @@ public class PHEAffection extends ScriptableSystem {
       handle.Despawn(true);
     }
     this.m_companionTaken = true;
+    this.SetFactValue(n"phe_affection_return", 1);
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))

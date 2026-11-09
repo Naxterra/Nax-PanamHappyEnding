@@ -48,6 +48,7 @@ public class PHEAffection extends ScriptableSystem {
   private let m_returnPendingSince: Float;
   private let m_overdueClearAt: Float;
   private let m_restoreUntil: Float;
+  private let m_keptAway: Int32;
   private let m_restorePlayer: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
@@ -234,6 +235,25 @@ public class PHEAffection extends ScriptableSystem {
   @if(!ModuleExists("NightCityAllies.Npc"))
   private func ReleaseCompanion() -> Void {}
 
+  // In game Night City Allies brought the companion back while the scene's Panam was kissing V
+  // (9 November 2026), so two Panams stood there. During the whole moment this runs every 0.1 s
+  // and sends her away again whenever Night City Allies has spawned her. A companion that is still
+  // spawning is caught on a later step, once Night City Allies has resolved her.
+  @if(ModuleExists("NightCityAllies.Npc"))
+  private func KeepCompanionAway() -> Void {
+    let handle: ref<NpcHandle> = this.Handle();
+    if !IsDefined(handle) || !handle.IsSpawned() || !handle.IsResolved() {
+      return;
+    }
+    handle.Despawn(true);
+    this.m_keptAway += 1;
+    PHELog.Info(this.GetGameInstance(), "affection", "Night City Allies brought the companion back during the "
+      + PHEAffection.KindName(this.m_kind) + ", so she was sent away again (" + IntToString(this.m_keptAway) + " time(s)).");
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  private func KeepCompanionAway() -> Void {}
+
   // Puts the companion back where the scene's Panam stood last.
   @if(ModuleExists("NightCityAllies.Npc"))
   private func ReturnCompanion() -> Void {
@@ -303,6 +323,7 @@ public class PHEAffection extends ScriptableSystem {
     }
     this.m_kind = kind;
     this.m_overdueClearAt = 0.0;
+    this.m_keptAway = 0;
     this.m_vStart = player.GetWorldPosition();
     this.m_originForward = player.GetWorldForward();
     this.m_originForward.Z = 0.0;
@@ -349,6 +370,9 @@ public class PHEAffection extends ScriptableSystem {
     }
     if !PHEPartner.IsPartner(game) {
       return "V and Panam are not together yet";
+    }
+    if this.m_returnCheckAt > 0.0 {
+      return "Panam is still coming back from the last moment";
     }
     if this.m_restoreCheck || this.m_returnPending || this.m_phase != PHEAffection.Idle() || this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 {
       return "a moment is already running";
@@ -438,6 +462,7 @@ public class PHEAffection extends ScriptableSystem {
         this.Schedule(0.1);
         return;
       }
+      this.KeepCompanionAway();
       let panam: ref<ScriptedPuppet> = this.FindScenePanam(player);
       if IsDefined(panam) {
         this.m_scenePanam = panam;
@@ -478,6 +503,9 @@ public class PHEAffection extends ScriptableSystem {
     } else {
       // The scene's Panam vanishes with the scene, so the companion returns as soon as it stops.
       let stopped: Bool = this.Fact(n"phe_affection_running") == 0 && now - this.m_phaseAt > 0.5;
+      if !stopped {
+        this.KeepCompanionAway();
+      }
       let panam: ref<ScriptedPuppet> = this.m_scenePanam;
       if IsDefined(panam) {
         this.m_lastPosition = panam.GetWorldPosition();

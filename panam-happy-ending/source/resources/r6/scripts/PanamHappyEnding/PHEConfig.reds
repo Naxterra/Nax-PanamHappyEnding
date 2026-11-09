@@ -152,8 +152,8 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Standing hand-holding")
-  @runtimeProperty("ModSettings.description", "A standing interaction with an approach, a sustained hold and a release. Requires male V and the scene-affection switch.")
-  public let handHolding: Bool = true;
+  @runtimeProperty("ModSettings.description", "Experimental and off: in game the converted animation pointed V's camera at the floor (9 November 2026). Requires male V and the scene-affection switch.")
+  public let handHolding: Bool = false;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")

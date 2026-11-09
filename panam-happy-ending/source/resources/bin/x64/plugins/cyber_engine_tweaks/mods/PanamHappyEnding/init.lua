@@ -326,7 +326,8 @@ end
 registerHotkey("phe_kiss", "Kiss Panam", function() PHE.Kiss() end)
 registerHotkey("phe_hug", "Hug Panam", function() PHE.Hug() end)
 registerHotkey("phe_greet", "Greet Panam with a kiss", function() PHE.Greet() end)
-registerHotkey("phe_hold_hands", "Hold Panam's hands", function() PHE.HoldHands() end)
+-- Hand-holding has no hotkey while its animation is broken in game (camera at the floor). It can
+-- still be tried from the console with the experimental switch on.
 
 -- Romance animation helpers ----------------------------------------------------
 

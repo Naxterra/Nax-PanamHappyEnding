@@ -46,6 +46,7 @@ public class PHEAffection extends ScriptableSystem {
   private let m_originForward: Vector4;
   private let m_returnPending: Bool;
   private let m_returnPendingSince: Float;
+  private let m_overdueClearAt: Float;
   private let m_restorePlayer: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
@@ -116,14 +117,28 @@ public class PHEAffection extends ScriptableSystem {
     let overdue: Bool = this.m_returnPending && this.Now() - this.m_returnPendingSince > 30.0;
     if overdue {
       PHELog.Warn(this.GetGameInstance(), "affection", "the scene still held its actors after 30 s, so Panam is brought back anyway.");
-      // A stuck phase must not refuse every later moment either.
-      this.SetFactValue(n"phe_affection_running", 0);
-      this.SetFactValue(n"phe_affection_request", 0);
-      this.SetFactValue(n"phe_affection_go", 0);
-      // V is only moved back when no scene holds him, so the overdue path never breaks a scene.
-      if this.m_restorePlayer && this.InScene(player) {
+      // The phase gets the abort and runs its own cleanup. Only if it still reports running 15 s
+      // later are its facts cleared from here, so a stuck phase cannot refuse every later moment.
+      this.SetFactValue(n"phe_affection_abort", 1);
+      this.m_overdueClearAt = this.Now() + 15.0;
+    }
+    if this.m_overdueClearAt > 0.0 && this.Now() >= this.m_overdueClearAt {
+      this.m_overdueClearAt = 0.0;
+      if this.Fact(n"phe_affection_running") > 0 {
+        PHELog.Warn(this.GetGameInstance(), "affection", "the quest phase did not clean up after its abort, so its facts are reset from the script.");
+        this.SetFactValue(n"phe_affection_running", 0);
+        this.SetFactValue(n"phe_affection_request", 0);
+        this.SetFactValue(n"phe_affection_go", 0);
+        this.SetFactValue(n"phe_affection_abort", 0);
+      }
+    }
+    // V is never moved while a dialogue scene holds him, so no return breaks another scene.
+    if this.m_restorePlayer && this.DialogueHoldsV(player) {
+      if overdue {
         this.m_restorePlayer = false;
-        PHELog.Warn(this.GetGameInstance(), "affection", "V is still in a scene, so he is left where it put him.");
+        PHELog.Warn(this.GetGameInstance(), "affection", "V is still in a dialogue scene, so he is left where it put him.");
+      } else if this.m_returnPending {
+        return;
       }
     }
     // V's own scene state is not used here, because the game reports V as in a scene even while
@@ -147,10 +162,12 @@ public class PHEAffection extends ScriptableSystem {
       let back: Vector4 = player.GetWorldPosition() - player.GetWorldForward() * 1.5;
       this.m_lastPosition = back;
       this.m_lastOrientation = player.GetWorldOrientation();
-      if !this.CompanionSpawned() {
+      if !this.CompanionSpawned() && this.CompanionInSquad() {
         this.Log("the save was made during a moment, so Panam is put back next to V.");
         this.ReturnCompanion();
       } else {
+        // Already back, or Night City Allies no longer has her in the squad (left at the camp or
+        // sent away): nothing to return.
         this.SetFactValue(n"phe_affection_return", 0);
       }
     }
@@ -160,6 +177,8 @@ public class PHEAffection extends ScriptableSystem {
         this.SetFactValue(n"phe_affection_return", 0);
         this.Log("Panam is back as your companion.");
       } else {
+        // The return was attempted. It is resolved either way, so a later load never pulls her to V.
+        this.SetFactValue(n"phe_affection_return", 0);
         PHELog.Warn(this.GetGameInstance(), "affection", "Night City Allies did not spawn Panam again within 3 s. Call her with the phone if she stays away.");
       }
     }
@@ -210,6 +229,7 @@ public class PHEAffection extends ScriptableSystem {
   private func ReturnCompanion() -> Void {
     let handle: ref<NpcHandle> = this.Handle();
     if !IsDefined(handle) {
+      this.SetFactValue(n"phe_affection_return", 0);
       PHELog.Warn(this.GetGameInstance(), "affection", "Night City Allies has no Panam handle any more, so she cannot be put back.");
       return;
     }
@@ -220,6 +240,23 @@ public class PHEAffection extends ScriptableSystem {
 
   @if(!ModuleExists("NightCityAllies.Npc"))
   private func ReturnCompanion() -> Void {}
+
+  @if(ModuleExists("NightCityAllies.Npc"))
+  private func CompanionInSquad() -> Bool {
+    let handle: ref<NpcHandle> = this.Handle();
+    return IsDefined(handle) && handle.IsSquad();
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  private func CompanionInSquad() -> Bool = false;
+
+  // True while a dialogue scene holds V: owned by a scene and above full gameplay. Ownership alone
+  // is reported even while V stands around freely, so it is never used on its own.
+  private func DialogueHoldsV(player: ref<PlayerPuppet>) -> Bool {
+    let state: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
+    let tier: Int32 = IsDefined(state) ? state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) : 0;
+    return tier >= 2 && this.InScene(player);
+  }
 
   @if(ModuleExists("NightCityAllies.Npc"))
   private func CompanionSpawned() -> Bool {

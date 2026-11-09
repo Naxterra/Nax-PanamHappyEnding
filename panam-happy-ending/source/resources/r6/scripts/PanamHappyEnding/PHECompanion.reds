@@ -202,9 +202,12 @@ public class PHECompanion extends ScriptableSystem {
     if tier > 2 {
       return "a scene is running (scene tier " + IntToString(tier) + ")";
     }
-    // IsEntityInScene(player) is not a usable signal: in game it reported V as owned by a scene
-    // while he stood around freely (9 November 2026), which silenced her and refused every moment.
-    // The scene tier above is the check that matches what the player sees.
+    // IsEntityInScene(player) alone reported V as owned by a scene while he stood around freely
+    // (9 November 2026), which silenced her and refused every moment. Together with a scene tier
+    // above full gameplay it still catches dialogues at tier 2 that the tier check above lets through.
+    if tier >= 2 && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID()) {
+      return "a dialogue scene owns V (scene tier " + IntToString(tier) + ")";
+    }
     if this.InBraindance() {
       return "a braindance is running";
     }

@@ -47,6 +47,7 @@ public class PHEAffection extends ScriptableSystem {
   private let m_returnPending: Bool;
   private let m_returnPendingSince: Float;
   private let m_overdueClearAt: Float;
+  private let m_restoreUntil: Float;
   private let m_restorePlayer: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
@@ -94,14 +95,17 @@ public class PHEAffection extends ScriptableSystem {
     // A save made during a moment must not keep the scene waiting or the companion missing.
     this.m_generation += 1;
     this.m_phase = PHEAffection.Idle();
+    this.m_overdueClearAt = 0.0;
     // phe_affection_return stays set from the moment the companion is despawned until she has been
     // spawned again, so a save made in between (also just after the scene ended) brings her back.
     if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 || this.Fact(n"phe_affection_return") > 0 {
       this.SetFactValue(n"phe_affection_abort", 1);
       this.SetFactValue(n"phe_affection_request", 0);
       this.SetFactValue(n"phe_affection_go", 0);
-      // The companion was despawned when the save was made. Tick puts her back once V exists.
+      // The companion was despawned when the save was made. Tick puts her back once V exists, and
+      // gives Night City Allies up to ten seconds to restore her squad place first.
       this.m_restoreCheck = true;
+      this.m_restoreUntil = 0.0;
     }
   }
 
@@ -158,6 +162,12 @@ public class PHEAffection extends ScriptableSystem {
       }
     }
     if this.m_restoreCheck && this.Fact(n"phe_affection_running") == 0 {
+      if this.m_restoreUntil <= 0.0 {
+        this.m_restoreUntil = this.Now() + 10.0;
+      }
+      if !this.CompanionSpawned() && !this.CompanionInSquad() && this.Now() < this.m_restoreUntil {
+        return;
+      }
       this.m_restoreCheck = false;
       let back: Vector4 = player.GetWorldPosition() - player.GetWorldForward() * 1.5;
       this.m_lastPosition = back;
@@ -255,7 +265,7 @@ public class PHEAffection extends ScriptableSystem {
   private func DialogueHoldsV(player: ref<PlayerPuppet>) -> Bool {
     let state: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
     let tier: Int32 = IsDefined(state) ? state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) : 0;
-    return tier >= 2 && this.InScene(player);
+    return tier >= 3 || tier == 2 && this.InScene(player);
   }
 
   @if(ModuleExists("NightCityAllies.Npc"))
@@ -292,6 +302,7 @@ public class PHEAffection extends ScriptableSystem {
       return "Night City Allies did not let her go";
     }
     this.m_kind = kind;
+    this.m_overdueClearAt = 0.0;
     this.m_vStart = player.GetWorldPosition();
     this.m_originForward = player.GetWorldForward();
     this.m_originForward.Z = 0.0;
@@ -546,6 +557,7 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   private func Finish() -> Void {
+    this.m_overdueClearAt = 0.0;
     this.m_phase = PHEAffection.Idle();
     this.m_generation += 1;
     this.Log("the " + PHEAffection.KindName(this.m_kind) + " ended after " + FloatToStringPrec(this.Now() - this.m_phaseAt, 1)

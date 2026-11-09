@@ -1026,6 +1026,19 @@ def build_phase(research):
     s_fade = node(8, 'questRenderFxManagerNodeDefinition', {'type': ('HANDLE', fade_in)}, std(cut, ('In', 'Input'), ('Out', 'Output')))
     s_interrupt = node(15, 'questCutControlNodeDefinition', {'permanent': 0}, std(cut, ('In', 'Input'), ('Out', 'Output'), ('CutSource', 'CutSource')))
     s_interrupt_abort = node(16, 'questCutControlNodeDefinition', {'permanent': 0}, std(cut, ('In', 'Input'), ('Out', 'Output'), ('CutSource', 'CutSource')))
+    # One cleanup per moment: the abort path clears the running fact before it cuts the scene, and
+    # the interruption path only cleans up while that fact is still set. A cut that also makes the
+    # scene report an interruption can then never run the cleanup a second time and arm two waits.
+    s_abort_mark = node(17, 'questFactsDBManagerNodeDefinition',
+                        {'type': ('HANDLE', {'$type': 'questSetVar_NodeType', 'factName': FACT_RUNNING, 'setExactValue': 1, 'value': 0})},
+                        std(cut, ('In', 'Input'), ('Out', 'Output')))
+    s_interrupt_guard = node(18, 'questConditionNodeDefinition', {'condition': fact_comparison(FACT_RUNNING, 'Equal', 1)},
+                             std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
+    # Before go the scene's own fade out has blackened the screen and its fade in has not run yet, so
+    # an interruption then takes the abort path, which ends with the phase's safety fade in. After
+    # go the incoming quest owns presentation and its fade is left alone.
+    s_interrupt_go = node(19, 'questConditionNodeDefinition', {'condition': fact_comparison(FACT_GO, 'Equal', 1)},
+                          std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
     resets = []
     for node_id, fact, exact, value in ((9, FACT_REQUEST, 1, 0), (10, FACT_RUNNING, 1, 0), (11, FACT_GO, 1, 0),
                                          (12, FACT_ABORT, 1, 0)):
@@ -1046,7 +1059,8 @@ def build_phase(research):
     Connection(s_cut_abort['CutSource'], s_abort['CutDestination'])
     Connection(s_cut_abort['Out'], s_hub['In1'])
     # Abort: cut the scene (vanilla default_dialogs ends panam_default the same way), then reset.
-    Connection(s_abort['Out'], s_cut_scene['In'])
+    Connection(s_abort['Out'], s_abort_mark['In'])
+    Connection(s_abort_mark['Out'], s_cut_scene['In'])
     Connection(s_cut_scene['CutSource'], s_scene['CutDestination'])
     Connection(s_cut_scene['Out'], s_cut_abort['In'])
     # A cut scene cannot run its own fade in, so the phase makes sure the screen is never left black.
@@ -1058,7 +1072,10 @@ def build_phase(research):
     Connection(previous, s_wait['In'])
     # An incoming quest owns presentation after external interruption. Release our actors and
     # abort watcher, then reset only our facts, without overriding its tier or fade.
-    Connection(s_scene['Default INT'], s_interrupt['In'])
+    Connection(s_scene['Default INT'], s_interrupt_guard['In'])
+    Connection(s_interrupt_guard['True'], s_interrupt_go['In'])
+    Connection(s_interrupt_go['True'], s_interrupt['In'])
+    Connection(s_interrupt_go['False'], s_abort_mark['In'])
     Connection(s_interrupt['CutSource'], s_scene['CutDestination'])
     Connection(s_interrupt['Out'], s_interrupt_abort['In'])
     Connection(s_interrupt_abort['CutSource'], s_abort['CutDestination'])
@@ -1154,8 +1171,12 @@ EXPECTED_EDGES = {
     (13, 'Out', 6, 'In'),
     (6, 'CutSource', 4, 'CutDestination'),
     (6, 'Out', 7, 'In1'),
-    (4, 'Out', 5, 'In'),
-    (3, 'Default INT', 15, 'In'),
+    (4, 'Out', 17, 'In'),
+    (17, 'Out', 5, 'In'),
+    (3, 'Default INT', 18, 'In'),
+    (18, 'True', 19, 'In'),
+    (19, 'True', 15, 'In'),
+    (19, 'False', 17, 'In'),
     (15, 'CutSource', 3, 'CutDestination'),
     (15, 'Out', 16, 'In'),
     (16, 'CutSource', 4, 'CutDestination'),
@@ -1183,12 +1204,13 @@ def validate_phase(document):
         if data['$type'] == 'questFactsDBManagerNodeDefinition':
             setter = data['type']['Data']
             writes[node_id] = (setter['factName'], setter['setExactValue'], setter['value'])
-        if data['$type'] == 'questPauseConditionNodeDefinition':
+        if data['$type'] in ('questPauseConditionNodeDefinition', 'questConditionNodeDefinition'):
             comparison = data['condition']['Data']['type']['Data']
             reads.add((comparison['factName'], comparison['comparisonType'], comparison['value']))
     check(writes == {2: (FACT_RUNNING, 1, 1), 9: (FACT_REQUEST, 1, 0), 10: (FACT_RUNNING, 1, 0), 11: (FACT_GO, 1, 0),
-                     12: (FACT_ABORT, 1, 0), 13: (FACT_DONE, 0, 1)}, f'the phase writes unexpected facts: {writes}')
-    check(reads == {(FACT_REQUEST, 'Greater', 0), (FACT_ABORT, 'Equal', 1)}, f'the phase waits on unexpected facts: {reads}')
+                     12: (FACT_ABORT, 1, 0), 13: (FACT_DONE, 0, 1), 17: (FACT_RUNNING, 1, 0)}, f'the phase writes unexpected facts: {writes}')
+    check(reads == {(FACT_REQUEST, 'Greater', 0), (FACT_ABORT, 'Equal', 1), (FACT_RUNNING, 'Equal', 1), (FACT_GO, 'Equal', 1)},
+          f'the phase reads unexpected facts: {reads}')
     for fact, _, _ in writes.values():
         text_facts.add(fact)
     check(text_facts <= ALL_FACTS, 'the phase writes a fact outside phe_affection_*')

@@ -31,7 +31,7 @@ class AffectionPlacementTests(unittest.TestCase):
     def setUpClass(cls):
         cls.research = ROOT / 'research/scenes'
         if not (cls.research / 'panam_default.scene.json').exists():
-            raise unittest.SkipTest('Native scene exports required by the build are unavailable')
+            raise AssertionError('Native scene exports required by the build are unavailable, so nothing could be checked')
         cls.generated = BUILDER.build_scene(str(cls.research))
         cls.layouts = BUILDER.native_layouts(str(cls.research))
         cls.documents = [('generated', cls.generated)]

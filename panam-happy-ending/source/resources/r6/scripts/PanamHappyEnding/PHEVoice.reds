@@ -275,6 +275,13 @@ public class PHEVoice extends ScriptableSystem {
     this.ReleaseLookAt();
     this.m_lastResult = "INTERRUPTED " + this.m_entry;
     PHELog.Info(this.GetGameInstance(), "voice", this.m_lastResult + " (" + this.m_reason + ").");
+    // A line Audioware already confirmed has reported its outcome once. Its interruption is only
+    // recorded for OutcomeOf, so the companion's cooldowns and greeting count are not overwritten.
+    if this.m_confirmed {
+      this.m_outcomeRequest = this.m_request;
+      this.m_outcomeValue = -1;
+      return;
+    }
     this.ReportOutcome(false);
   }
 

@@ -45,6 +45,7 @@ public class PHEAffection extends ScriptableSystem {
   private let m_vStartFacing: EulerAngles;
   private let m_originForward: Vector4;
   private let m_returnPending: Bool;
+  private let m_returnPendingSince: Float;
   private let m_restorePlayer: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
@@ -92,7 +93,9 @@ public class PHEAffection extends ScriptableSystem {
     // A save made during a moment must not keep the scene waiting or the companion missing.
     this.m_generation += 1;
     this.m_phase = PHEAffection.Idle();
-    if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 {
+    // phe_affection_return stays set from the moment the companion is despawned until she has been
+    // spawned again, so a save made in between (also just after the scene ended) brings her back.
+    if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 || this.Fact(n"phe_affection_return") > 0 {
       this.SetFactValue(n"phe_affection_abort", 1);
       this.SetFactValue(n"phe_affection_request", 0);
       this.SetFactValue(n"phe_affection_go", 0);
@@ -108,8 +111,14 @@ public class PHEAffection extends ScriptableSystem {
       return;
     }
     // Let the quest cut its actor and restore gameplay before restoring V or spawning a companion.
-    if this.m_returnPending && this.Fact(n"phe_affection_running") == 0 && !this.InScene(player) {
-      if IsDefined(this.m_scenePanam) && this.InScene(this.m_scenePanam) {
+    // After 30 seconds she comes back anyway, so another scene that holds V or the old actor can
+    // never keep her away or lock the moments for the session.
+    let overdue: Bool = this.m_returnPending && this.Now() - this.m_returnPendingSince > 30.0;
+    if overdue {
+      PHELog.Warn(this.GetGameInstance(), "affection", "the scene still held its actors after 30 s, so Panam is brought back anyway.");
+    }
+    if this.m_returnPending && (overdue || this.Fact(n"phe_affection_running") == 0 && !this.InScene(player)) {
+      if !overdue && IsDefined(this.m_scenePanam) && this.InScene(this.m_scenePanam) {
         return;
       }
       this.m_returnPending = false;
@@ -375,8 +384,15 @@ public class PHEAffection extends ScriptableSystem {
         let actualForward: Vector4 = panam.GetWorldForward();
         actualForward.Z = 0.0;
         actualForward = Vector4.Normalize(actualForward);
-        if Vector4.Distance(actualOrigin, this.m_vStart) > 0.05 || Vector4.Dot(actualForward, this.m_originForward) < 0.999 {
-          this.Fail("the scene origin differs from the checked player origin");
+        // V keeps control until the scene owns him, so a small step or turn in that time is normal.
+        // The placement below is measured from her actual spawn anyway; only a spawn far away from V
+        // means the scene used another origin.
+        let originOffset: Float = Vector4.Distance(actualOrigin, this.m_vStart);
+        let originTurn: Float = Vector4.GetAngleBetween(actualForward, this.m_originForward);
+        this.Log("the scene's Panam spawned " + FloatToStringPrec(originOffset, 2) + " m and " + FloatToStringPrec(originTurn, 0)
+          + " degrees from where V stood when the moment was asked for.");
+        if originOffset > 0.75 || originTurn > 25.0 {
+          this.Fail("the scene origin is " + FloatToStringPrec(originOffset, 2) + " m and " + FloatToStringPrec(originTurn, 0) + " degrees away from V");
           return;
         }
         this.Aim(panam);
@@ -484,6 +500,7 @@ public class PHEAffection extends ScriptableSystem {
       + " s. The camera came within " + FloatToStringPrec(this.m_closestCamera, 2) + " m of her head.");
     this.m_restorePlayer = false;
     this.m_returnPending = this.m_companionTaken;
+    this.m_returnPendingSince = this.Now();
     let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
     if IsDefined(partner) && this.m_kind != 3 {
       partner.AfterAffection();
@@ -502,6 +519,7 @@ public class PHEAffection extends ScriptableSystem {
     // quest's movement later when it gives control back.
     this.m_restorePlayer = this.m_phase == PHEAffection.Playing() && !preservePlayerPosition;
     this.m_returnPending = this.m_companionTaken || this.m_restorePlayer;
+    this.m_returnPendingSince = this.Now();
     this.m_phase = PHEAffection.Idle();
     this.m_generation += 1;
   }

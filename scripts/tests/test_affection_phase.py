@@ -23,7 +23,7 @@ class AffectionPhaseTests(unittest.TestCase):
     def setUpClass(cls):
         research = ROOT / "research/scenes"
         if not (research / "default_dialogs.questphase.json").exists():
-            raise unittest.SkipTest("The vanilla scene exports required by the build are unavailable")
+            raise AssertionError("The vanilla scene exports required by the build are unavailable, so nothing could be checked")
         cls.documents = [("generated", AFFECTION.build_phase(str(research)))]
         roundtrip = ROOT / "panam-happy-ending/_build/affection/roundtrip/phe_affection.questphase.json"
         if roundtrip.exists():
@@ -32,6 +32,8 @@ class AffectionPhaseTests(unittest.TestCase):
     def follow(self, document, output, facts):
         """Deliver a terminal scene/abort event and execute its actual cleanup connections."""
         nodes, edges = AFFECTION.phase_graph(document)
+        # After go an interruption leaves the incoming quest's fade alone, before go it fades in.
+        expected_fades = 0 if output == (3, "Default INT") and facts.get(AFFECTION.FACT_GO, 0) == 1 else 1
         events = [output]
         cuts = set()
         rearmed = False
@@ -61,6 +63,11 @@ class AffectionPhaseTests(unittest.TestCase):
                     events.extend(((target, "CutSource"), (target, "Out")))
                 elif kind == "questLogicalHubNodeDefinition":
                     events.append((target, "Out1"))
+                elif kind == "questConditionNodeDefinition":
+                    condition = node["condition"]["Data"]["type"]["Data"]
+                    holds = facts.get(condition["factName"], 0) == condition["value"]
+                    self.assertEqual(condition["comparisonType"], "Equal")
+                    events.append((target, "True" if holds else "False"))
                 elif kind == "questRenderFxManagerNodeDefinition":
                     self.assertEqual(node["type"]["Data"]["fadeIn"], 1)
                     fades += 1
@@ -68,8 +75,8 @@ class AffectionPhaseTests(unittest.TestCase):
                 else:
                     self.fail(f"Unexpected node in terminal cleanup: {kind}")
         self.assertTrue(rearmed, "next affection request must be armed again")
-        self.assertEqual(fades,0 if output == (3,"Default INT") else 1,
-                         "external interruption must leave the incoming scene's fade alone")
+        self.assertEqual(fades, expected_fades,
+                         "an interruption after go must leave the incoming scene's fade alone, and one before go must fade in")
         for flag in (AFFECTION.FACT_REQUEST, AFFECTION.FACT_RUNNING, AFFECTION.FACT_GO, AFFECTION.FACT_ABORT):
             self.assertEqual(facts[flag], 0, f"{flag} must be reset")
         self.assertIn(4, cuts, "the abort watcher must not survive cleanup")
@@ -102,6 +109,32 @@ class AffectionPhaseTests(unittest.TestCase):
                 cuts = self.follow(document, (3, "Default INT"), facts)
                 self.assertIn(3, cuts)
                 self.assertEqual(facts[AFFECTION.FACT_DONE], 17)
+
+    def test_interruption_before_go_fades_the_screen_back_in(self):
+        for name, document in self.documents:
+            with self.subTest(graph=name):
+                facts = self.initial_facts()
+                facts[AFFECTION.FACT_GO] = 0
+                cuts = self.follow(document, (3, "Default INT"), facts)
+                self.assertIn(3, cuts)
+                self.assertEqual(facts[AFFECTION.FACT_DONE], 17)
+
+    def test_interruption_reported_after_an_abort_does_not_clean_up_twice(self):
+        for name, document in self.documents:
+            with self.subTest(graph=name):
+                facts = self.initial_facts()
+                facts[AFFECTION.FACT_ABORT] = 1
+                self.follow(document, (4, "Out"), facts)
+                nodes, edges = AFFECTION.phase_graph(document)
+                guard = [e for e in edges if e[:2] == (3, "Default INT")]
+                self.assertEqual(len(guard), 1)
+                node = nodes[guard[0][2]]
+                self.assertEqual(node["$type"], "questConditionNodeDefinition")
+                condition = node["condition"]["Data"]["type"]["Data"]
+                self.assertNotEqual(facts.get(condition["factName"], 0), condition["value"],
+                                    "after an abort the interruption guard must stop a second cleanup")
+                self.assertFalse([e for e in edges if e[:2] == (guard[0][2], "False")],
+                                 "the guard's False output must lead nowhere")
 
     def test_aborted_attempt_can_be_followed_by_success(self):
         for name, document in self.documents:

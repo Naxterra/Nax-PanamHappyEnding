@@ -19,21 +19,37 @@ foreach($item in @(
         $pattern='(^|[\\/])'+[regex]::Escape($item.File)+'$'
         & $wkit unbundle (Join-Path $game 'archive\pc\content') (Join-Path $game 'archive\pc\ep1') --outpath (Join-Path $inputs 'extracted') --regex $pattern --verbosity Minimal
         if($LASTEXITCODE -ne 0){throw 'Native hand-holding resource extraction failed.'}
-        $found=Get-ChildItem -LiteralPath (Join-Path $inputs 'extracted') -Recurse -File -Filter $item.File | Select-Object -First 1
-        if(-not $found){throw "Missing source animation: $($item.File)"}
-        Copy-Item -LiteralPath $found.FullName -Destination $native
+        # Copies kept under a versions folder are not the game's current files, and more than one
+        # remaining candidate would make the source ambiguous, so both stop the build.
+        $found=@(Get-ChildItem -LiteralPath (Join-Path $inputs 'extracted') -Recurse -File -Filter $item.File | Where-Object FullName -NotMatch '[\\/]versions[\\/]')
+        if($found.Count -eq 0){throw "Missing source animation: $($item.File)"}
+        if($found.Count -gt 1){throw "More than one source animation named $($item.File) was extracted: $($found.FullName -join ', ')"}
+        # Every cache file is written under a temporary name and renamed only after success, so a
+        # failed or cancelled build never leaves a partial cache that a later build would trust.
+        Copy-Item -LiteralPath $found[0].FullName -Destination ($native+'.part')
+        Move-Item -LiteralPath ($native+'.part') -Destination $native
     }
     if(-not(Test-Path -LiteralPath ($native+'.json'))){
-        & $wkit cr2w $native --serialize --outpath $inputs --verbosity Minimal
-        if($LASTEXITCODE -ne 0 -or -not(Test-Path -LiteralPath ($native+'.json'))){throw 'Native animation serialization failed.'}
+        $staging=Join-Path $inputs 'staging'
+        if(Test-Path -LiteralPath $staging){Remove-Item -LiteralPath $staging -Recurse -Force}
+        New-Item -ItemType Directory -Force -Path $staging | Out-Null
+        & $wkit cr2w $native --serialize --outpath $staging --verbosity Minimal
+        $serialized=Join-Path $staging (Split-Path -Leaf ($native+'.json'))
+        if($LASTEXITCODE -ne 0 -or -not(Test-Path -LiteralPath $serialized)){throw 'Native animation serialization failed.'}
+        Move-Item -LiteralPath $serialized -Destination ($native+'.json')
+        Remove-Item -LiteralPath $staging -Recurse -Force
     }
     $glb=Join-Path $inputs ($item.Name+'.glb')
     if(-not(Test-Path -LiteralPath $glb)){
-        & $wkit export $native --outpath $inputs --gamepath $game --verbosity Minimal
+        $staging=Join-Path $inputs 'staging'
+        if(Test-Path -LiteralPath $staging){Remove-Item -LiteralPath $staging -Recurse -Force}
+        New-Item -ItemType Directory -Force -Path $staging | Out-Null
+        & $wkit export $native --outpath $staging --gamepath $game --verbosity Minimal
         if($LASTEXITCODE -ne 0){throw 'Native animation export failed.'}
-        $exported=$native+'.glb'
-        if(-not(Test-Path -LiteralPath $exported)){throw 'Native skeleton export was not produced.'}
-        Move-Item -LiteralPath $exported -Destination $glb
+        $exported=@(Get-ChildItem -LiteralPath $staging -Recurse -File -Filter '*.glb')
+        if($exported.Count -ne 1){throw 'Native skeleton export was not produced.'}
+        Move-Item -LiteralPath $exported[0].FullName -Destination $glb
+        Remove-Item -LiteralPath $staging -Recurse -Force
     }
 }
 if(-not(Test-Path -LiteralPath (Join-Path $inputs 'source.scene.json'))){
@@ -41,9 +57,14 @@ if(-not(Test-Path -LiteralPath (Join-Path $inputs 'source.scene.json'))){
     if($LASTEXITCODE -ne 0){throw 'Native hand-holding scene extraction failed.'}
     $scene=Get-ChildItem -LiteralPath (Join-Path $inputs 'extracted') -Recurse -File -Filter sts_ep1_03_mourner.scene | Where-Object FullName -NotMatch '[\\/]versions[\\/]' | Select-Object -First 1
     if(-not $scene){throw 'Native hand-holding scene was not found.'}
-    & $wkit cr2w $scene.FullName --serialize --outpath $inputs --verbosity Minimal
-    if($LASTEXITCODE -ne 0){throw 'Native hand-holding scene serialization failed.'}
-    Move-Item -LiteralPath (Join-Path $inputs 'sts_ep1_03_mourner.scene.json') -Destination (Join-Path $inputs 'source.scene.json')
+    $staging=Join-Path $inputs 'staging'
+    if(Test-Path -LiteralPath $staging){Remove-Item -LiteralPath $staging -Recurse -Force}
+    New-Item -ItemType Directory -Force -Path $staging | Out-Null
+    & $wkit cr2w $scene.FullName --serialize --outpath $staging --verbosity Minimal
+    $serializedScene=Join-Path $staging 'sts_ep1_03_mourner.scene.json'
+    if($LASTEXITCODE -ne 0 -or -not(Test-Path -LiteralPath $serializedScene)){throw 'Native hand-holding scene serialization failed.'}
+    Move-Item -LiteralPath $serializedScene -Destination (Join-Path $inputs 'source.scene.json')
+    Remove-Item -LiteralPath $staging -Recurse -Force
 }
 & (Join-Path $PSScriptRoot 'decode-handholding-root.ps1') -InputFile (Join-Path $inputs 'source_female.anims') -OutputFile (Join-Path $inputs 'root-motion.json')
 & python -B -I (Join-Path $PSScriptRoot 'handholding_animation.py') $workspace

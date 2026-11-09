@@ -34,6 +34,7 @@ public class PHEPartner extends ScriptableSystem {
   private let m_wakeUntil: Float;
   private let m_wakeAtMinute: Int32;
   private let m_affectionTalkUntil: Float;
+  private let m_eveningDrops: Int32;
 
   public final static func Get(game: GameInstance) -> ref<PHEPartner> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEPartner") as PHEPartner;
@@ -323,6 +324,7 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func CloseInvitation(state: gameJournalEntryState, reason: String) -> Void {
+    this.m_eveningDrops = 0;
     this.SetFactValue(n"phe_evening_invite_day", 0);
     this.SetFactValue(n"phe_evening_invite_grudge", 0);
     this.SetEntry(PHEPartner.ObjectivePath() + "/phe_evening_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
@@ -603,7 +605,8 @@ public class PHEPartner extends ScriptableSystem {
   // Interrupted conversations leave the invitation open for another try and grant no relationship
   // rewards. In particular, meeting her without finishing the apology must not clear her grudges.
   private func DropTalk(reason: String) -> Void {
-    PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(this.m_talkKind) + " conversation stopped early: " + reason + ".");
+    let kind: CName = this.m_talkKind;
+    PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(kind) + " conversation stopped early: " + reason + ".");
     if this.m_lineStarted {
       PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_lineRequest);
     }
@@ -612,6 +615,17 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkSpeaker = null;
     this.m_lineStarted = false;
     this.m_closeTicks = 0;
+    // A dropped evening may start again while V stays with her, but after the second drop on the
+    // same invitation it counts as spent, so a line that keeps failing can never restart the
+    // conversation all night.
+    if Equals(kind, n"evening") {
+      this.m_eveningDrops += 1;
+      if this.m_eveningDrops >= 2 {
+        this.Log("the evening conversation stopped twice, so the evening counts as spent together.");
+        this.m_talkKind = kind;
+        this.FinishTalk();
+      }
+    }
   }
 
   // What a finished conversation leaves behind: an evening closes its invitation and sets up the

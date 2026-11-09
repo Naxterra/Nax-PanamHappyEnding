@@ -57,6 +57,12 @@ public class PHEAffection extends ScriptableSystem {
   private let m_returnAttempts: Int32;
   private let m_restorePlayer: Bool;
   private let m_allowReturnSpawn: Bool;
+  private let m_warmAttempted: Bool;
+  private let m_warmStarted: Bool;
+  private let m_warmPaused: Bool;
+  private let m_warmEntityID: EntityID;
+  private let m_warmHandle: ref<IScriptable>;
+  private let m_homeHolding: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEAffection") as PHEAffection;
@@ -100,6 +106,10 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_warmAttempted = false;
+    this.m_warmStarted = false;
+    this.m_warmPaused = false;
+    this.m_warmHandle = null;
     this.m_allowReturnSpawn = false;
     this.m_returnRetryAt = 0.0;
     this.m_returnAttempts = 0;
@@ -126,6 +136,11 @@ public class PHEAffection extends ScriptableSystem {
   public func Tick(player: ref<PlayerPuppet>) -> Void {
     if !IsDefined(player) {
       return;
+    }
+    this.PauseWarmReturn();
+    if this.m_warmStarted && this.m_phase == PHEAffection.Idle() && !this.m_returnPending
+      && this.m_returnRetryAt <= 0.0 && this.m_returnCheckAt <= 0.0 {
+      this.ReleaseWarmReturn();
     }
     if this.m_returnRetryAt > 0.0 && this.Now() >= this.m_returnRetryAt {
       this.m_returnRetryAt = 0.0;
@@ -207,6 +222,11 @@ public class PHEAffection extends ScriptableSystem {
         this.Log("the returned companion is not on reachable nearby ground; trying another position.");
         this.RetryReturn();
       } else if this.CompanionSpawned() {
+        this.ReleaseWarmReturn();
+        if this.m_warmStarted {
+          this.m_returnCheckAt = this.Now() + 0.5;
+          return;
+        }
         this.SetFactValue(n"phe_affection_return", 0);
         this.Log("Panam is back as your companion.");
         if this.m_afterAffectionPending {
@@ -238,6 +258,7 @@ public class PHEAffection extends ScriptableSystem {
       return false;
     }
     this.m_appearance = panam.GetCurrentAppearanceName();
+    this.m_homeHolding = handle.IsHoldingPosition();
     this.m_homePosition = panam.GetWorldPosition();
     this.m_homeOrientation = panam.GetWorldOrientation();
     this.m_lastPosition = this.m_homePosition;
@@ -270,6 +291,9 @@ public class PHEAffection extends ScriptableSystem {
     if !IsDefined(handle) || !handle.IsSpawned() || !handle.IsResolved() {
       return;
     }
+    if this.m_warmStarted && Equals(handle.entityID, this.m_warmEntityID) {
+      return;
+    }
     handle.Despawn(true);
     this.m_keptAway += 1;
     PHELog.Info(this.GetGameInstance(), "affection", "Night City Allies brought the companion back during the "
@@ -283,8 +307,152 @@ public class PHEAffection extends ScriptableSystem {
   // duplicate before the polling fallback sees it. Keep the persisted squad state unchanged.
   public func SuppressesCompanionSpawn() -> Bool {
     return !this.m_allowReturnSpawn && (this.m_phase != PHEAffection.Idle() || this.m_companionTaken
-      || this.m_returnPending || this.m_restoreCheck || this.m_returnRetryAt > 0.0 || this.m_returnCheckAt > 0.0);
+      || this.m_returnPending || this.m_restoreCheck || this.m_warmStarted || this.m_returnRetryAt > 0.0 || this.m_returnCheckAt > 0.0);
   }
+
+  // Prepare the companion during the existing settling tail. This does not add a scene wait,
+  // change camera ownership, or hold up the native end when preparation is unavailable.
+  private func WarmReturnAt() -> Float {
+    switch this.m_kind {
+      case 1: return 6.0;
+      case 2: return 7.0;
+      case 3: return 6.5;
+      default: return 15.5;
+    }
+  }
+
+  private func GroundReturnPoint(player: ref<PlayerPuppet>, navPoint: Vector4, minimum: Float, maximum: Float, out point: Vector4) -> Bool {
+    let game: GameInstance = this.GetGameInstance();
+    let from: Vector4 = navPoint;
+    let to: Vector4 = navPoint;
+    from.Z += 0.45;
+    to.Z -= 0.55;
+    let queries = GameInstance.GetSpatialQueriesSystem(game);
+    let groups: array<CName> = [n"Static", n"Terrain"];
+    let hit: TraceResult;
+    let ground: Vector4;
+    let normal: Vector4;
+    let found: Bool = false;
+    let i: Int32 = 0;
+    while i < ArraySize(groups) {
+      if queries.SyncRaycastByCollisionGroup(from, to, groups[i], hit, true, false) {
+        if !found || hit.position.Z > ground.Z {
+          ground = new Vector4(hit.position.X, hit.position.Y, hit.position.Z, 1.0);
+          normal = new Vector4(hit.normal.X, hit.normal.Y, hit.normal.Z, 0.0);
+          found = true;
+        }
+      }
+      i += 1;
+    }
+    if !found || Vector4.Length(normal) < 0.001 { return false; }
+    normal = Vector4.Normalize(normal);
+    let at: Vector4 = player.GetWorldPosition();
+    let horizontal: Vector4 = ground - at;
+    horizontal.Z = 0.0;
+    let distance: Float = Vector4.Length(horizontal);
+    if normal.Z < 0.65 || AbsF(ground.Z - at.Z) > 0.5
+      || distance < minimum || distance > maximum || !this.SpotIsFree(player, at, ground)
+      || !AINavigationSystem.HasPathFromAtoB(player, game, at, navPoint) {
+      return false;
+    }
+    point = ground;
+    return true;
+  }
+
+  private func FindWarmPoint(player: ref<PlayerPuppet>, out point: Vector4) -> Bool {
+    let navigation = GameInstance.GetAINavigationSystem(this.GetGameInstance());
+    let cameras = GameInstance.GetCameraSystem(this.GetGameInstance());
+    let transform: Transform;
+    if !IsDefined(navigation) || !cameras.GetActiveCameraWorldTransform(transform) { return false; }
+    let camera: Vector4 = Transform.GetPosition(transform);
+    let view: Vector4 = cameras.GetActiveCameraForward();
+    let forward: Vector4 = view;
+    forward.Z = 0.0;
+    if Vector4.Length(forward) < 0.2 { return false; }
+    forward = Vector4.Normalize(forward);
+    let right: Vector4 = Vector4.Cross(forward, new Vector4(0.0, 0.0, 1.0, 0.0));
+    let at: Vector4 = player.GetWorldPosition();
+    let probe: Vector4;
+    let i: Int32 = 0;
+    while i < 3 {
+      probe = at - forward * 3.0;
+      if i == 1 { probe += right; }
+      if i == 2 { probe -= right; }
+      let found = navigation.FindPointInSphereForCharacter(probe, 0.75, player);
+      if Equals(found.status, worldNavigationRequestStatus.OK) && this.GroundReturnPoint(player, found.point, 2.0, 4.0, point)
+        && Vector4.GetAngleBetween(view, point - camera) > 105.0 {
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
+  @if(ModuleExists("NightCityAllies.Npc"))
+  private func PrepareWarmReturn(player: ref<PlayerPuppet>) -> Void {
+    if this.m_warmAttempted || !this.m_companionTaken || !this.CompanionInSquad() { return; }
+    this.m_warmAttempted = true;
+    let position: Vector4;
+    if !this.FindWarmPoint(player, position) { return; }
+    let handle: ref<NpcHandle> = this.Handle();
+    if !IsDefined(handle) { handle = NCA.NPC().GetHandle(t"Character.Panam"); }
+    if !IsDefined(handle) || handle.IsSpawned() { return; }
+    let direction: Vector4 = player.GetWorldPosition() - position;
+    direction.Z = 0.0;
+    this.m_allowReturnSpawn = true;
+    handle.SpawnAt(position, Quaternion.BuildFromDirectionVector(Vector4.Normalize(direction)));
+    this.m_allowReturnSpawn = false;
+    if !handle.IsSpawned() || !EntityID.IsDefined(handle.entityID) { return; }
+    this.m_warmHandle = handle;
+    this.m_warmEntityID = handle.entityID;
+    this.m_warmStarted = true;
+    this.Log("preparing the companion behind the camera before the " + PHEAffection.KindName(this.m_kind) + " ends.");
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  private func PrepareWarmReturn(player: ref<PlayerPuppet>) -> Void {}
+
+  @if(ModuleExists("NightCityAllies.Npc"))
+  private func PauseWarmReturn() -> Void {
+    if !this.m_warmStarted { return; }
+    let handle: ref<NpcHandle> = this.m_warmHandle as NpcHandle;
+    if !IsDefined(handle) || NotEquals(handle.entityID, this.m_warmEntityID)
+      || !handle.IsResolved() || !IsDefined(handle.GetEntity()) { return; }
+    if this.InScene(handle.GetEntity()) { return; }
+    if !handle.IsHoldingPosition() { handle.SetHoldPositionBehavior(); }
+    handle.PauseBehavior();
+    if !this.m_warmPaused {
+      this.Log("the prepared companion resolved and is holding position until the scene releases Panam.");
+    }
+    this.m_warmPaused = true;
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  private func PauseWarmReturn() -> Void {}
+
+  @if(ModuleExists("NightCityAllies.Npc"))
+  private func ReleaseWarmReturn() -> Void {
+    let handle: ref<NpcHandle> = this.m_warmHandle as NpcHandle;
+    let current: ref<NpcHandle> = this.Handle();
+    if this.m_warmStarted && IsDefined(handle) && Equals(handle.entityID, this.m_warmEntityID)
+      && handle.IsResolved() && IsDefined(handle.GetEntity()) {
+      if this.InScene(handle.GetEntity()) { return; }
+      if !IsDefined(current) || NotEquals(current.entityID, this.m_warmEntityID) {
+        // Only the entity this request created may be removed as an orphan. Never touch a scene's
+        // actor or the newer NCA companion if another system replaced the managed handle.
+        GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_warmEntityID);
+      } else {
+        handle.ResumeBehavior();
+        if this.m_homeHolding { handle.SetHoldPositionBehavior(); } else { handle.DetermineBehavior(); }
+      }
+    }
+    this.m_warmStarted = false;
+    this.m_warmPaused = false;
+    this.m_warmHandle = null;
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  private func ReleaseWarmReturn() -> Void {}
 
   private func FindReturnPoint(player: ref<PlayerPuppet>, out point: Vector4) -> Bool {
     let game: GameInstance = this.GetGameInstance();
@@ -301,12 +469,9 @@ public class PHEAffection extends ScriptableSystem {
     endDirection.Z = 0.0;
     let endDistance: Float = Vector4.Length(endDirection);
     if this.m_returnAttempts == 1 && endDistance > 0.1 && endDistance < 3.0 {
-      let endProbe: Vector4 = at + Vector4.Normalize(endDirection) * MaxF(endDistance, 1.1);
+      let endProbe: Vector4 = at + Vector4.Normalize(endDirection) * MaxF(endDistance, 0.9);
       let endPoint = navigation.FindPointInSphereForCharacter(endProbe, 0.35, player);
-      if Equals(endPoint.status, worldNavigationRequestStatus.OK) && AbsF(endPoint.point.Z - at.Z) < 0.5
-        && Vector4.Distance(at, endPoint.point) >= 0.95 && Vector4.Distance(at, endPoint.point) <= 3.0
-        && AINavigationSystem.HasPathFromAtoB(player, game, at, endPoint.point) && this.SpotIsFree(player, at, endPoint.point) {
-        point = endPoint.point;
+      if Equals(endPoint.status, worldNavigationRequestStatus.OK) && this.GroundReturnPoint(player, endPoint.point, 0.85, 3.0, point) {
         return true;
       }
     }
@@ -321,10 +486,7 @@ public class PHEAffection extends ScriptableSystem {
         default: probe = at + forward * 1.5;
       }
       let found = navigation.FindPointInSphereForCharacter(probe, 1.5, player);
-      if Equals(found.status, worldNavigationRequestStatus.OK) && AbsF(found.point.Z - at.Z) < 0.5
-        && Vector4.Distance(at, found.point) >= 0.95 && Vector4.Distance(at, found.point) <= 3.0
-        && AINavigationSystem.HasPathFromAtoB(player, game, at, found.point) && this.SpotIsFree(player, at, found.point) {
-        point = found.point;
+      if Equals(found.status, worldNavigationRequestStatus.OK) && this.GroundReturnPoint(player, found.point, 0.85, 3.0, point) {
         return true;
       }
       i += 1;
@@ -341,6 +503,7 @@ public class PHEAffection extends ScriptableSystem {
         this.RemoveUnsafeReturn();
       }
       this.m_afterAffectionPending = false;
+      this.ReleaseWarmReturn();
       this.SetFactValue(n"phe_affection_return", 0);
       PHELog.Warn(this.GetGameInstance(), "affection", "no safe companion return was confirmed; call Panam with the phone.");
     }
@@ -352,10 +515,9 @@ public class PHEAffection extends ScriptableSystem {
     if !IsDefined(handle) || !handle.IsResolved() { return false; }
     let entity: ref<ScriptedPuppet> = handle.GetEntity();
     if !IsDefined(entity) { return false; }
-    let at: Vector4 = player.GetWorldPosition();
     let position: Vector4 = entity.GetWorldPosition();
-    return AbsF(position.Z - at.Z) < 0.6 && Vector4.Distance(position, at) >= 0.85 && Vector4.Distance(position, at) <= 4.0
-      && this.SpotIsFree(player, at, position);
+    let ground: Vector4;
+    return this.GroundReturnPoint(player, position, 0.8, 4.0, ground) && AbsF(position.Z - ground.Z) < 0.15;
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
@@ -385,12 +547,14 @@ public class PHEAffection extends ScriptableSystem {
     }
     if !IsDefined(handle) {
       this.m_afterAffectionPending = false;
+      this.ReleaseWarmReturn();
       this.SetFactValue(n"phe_affection_return", 0);
       PHELog.Warn(this.GetGameInstance(), "affection", "Night City Allies has no Panam handle any more, so she cannot be put back.");
       return;
     }
     if !handle.IsSquad() {
       this.m_afterAffectionPending = false;
+      this.ReleaseWarmReturn();
       this.SetFactValue(n"phe_affection_return", 0);
       this.Log("Panam is no longer in the squad, so the scene does not call her back.");
       return;
@@ -400,12 +564,25 @@ public class PHEAffection extends ScriptableSystem {
       this.m_returnRetryAt = this.Now() + 1.0;
       return;
     }
+    if this.m_warmStarted && Equals(handle.entityID, this.m_warmEntityID) && handle.IsResolved()
+      && IsDefined(handle.GetEntity()) && this.InScene(handle.GetEntity()) {
+      this.m_returnRetryAt = this.Now() + 1.0;
+      return;
+    }
     this.m_returnAttempts += 1;
     let position: Vector4;
     if !this.FindReturnPoint(player, position) || handle.IsSpawned() && !handle.IsResolved() {
       this.RetryReturn();
       return;
     }
+    if this.m_warmStarted && Equals(handle.entityID, this.m_warmEntityID) && handle.IsResolved() && IsDefined(handle.GetEntity()) {
+      let rotation: Quaternion = this.m_lastOrientation;
+      GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(handle.GetEntity(), position, Quaternion.ToEulerAngles(rotation));
+      this.Log("the prepared companion moved to the scene ending on physical ground, height " + FloatToStringPrec(position.Z, 2) + " m.");
+      this.m_returnCheckAt = this.Now() + 0.4;
+      return;
+    }
+    this.ReleaseWarmReturn();
     if handle.IsSpawned() && !this.ReturnPositionIsSafe(player) {
       handle.Despawn(true);
     }
@@ -488,6 +665,10 @@ public class PHEAffection extends ScriptableSystem {
     let startRotation: Quaternion = player.GetWorldOrientation();
     this.m_vStartFacing = Quaternion.ToEulerAngles(startRotation);
     this.m_restorePlayer = false;
+    this.m_warmAttempted = false;
+    this.m_warmStarted = false;
+    this.m_warmPaused = false;
+    this.m_warmHandle = null;
     this.m_generation += 1;
     this.m_phase = PHEAffection.WaitingForScene();
     this.m_startedAt = this.Now();
@@ -528,7 +709,7 @@ public class PHEAffection extends ScriptableSystem {
     if !PHEPartner.IsPartner(game) {
       return "V and Panam are not together yet";
     }
-    if this.m_returnCheckAt > 0.0 || this.m_returnRetryAt > 0.0 {
+    if this.m_returnCheckAt > 0.0 || this.m_returnRetryAt > 0.0 || this.m_warmStarted {
       return "Panam is still coming back from the last moment";
     }
     let speaking: ref<PHEPartner> = PHEPartner.Get(game);
@@ -673,6 +854,8 @@ public class PHEAffection extends ScriptableSystem {
       let stopped: Bool = this.Fact(n"phe_affection_running") == 0 && now - this.m_phaseAt > 0.5;
       if !stopped {
         this.KeepCompanionAway();
+        if now - this.m_phaseAt >= this.WarmReturnAt() { this.PrepareWarmReturn(player); }
+        this.PauseWarmReturn();
       }
       let panam: ref<ScriptedPuppet> = this.m_scenePanam;
       if !stopped && this.BeforeHandoff(now) && IsDefined(panam) && this.InScene(panam) {

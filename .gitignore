@@ -9,3 +9,4 @@ _backups/
 **/.projectFiles/
 *.log
 local.settings.json
+__pycache__/

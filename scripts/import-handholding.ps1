@@ -38,13 +38,15 @@ try {
     $options.ImportFormat = [WolvenKit.Common.Model.Arguments.GltfImportAsFormat]::Anims
     foreach ($name in @('panam','player')) {
         $animation = Join-Path $BuildDirectory "compiled\phe_holdhands_$name.anims"
-        $raw = Join-Path $BuildDirectory "raw\phe_holdhands_$name.anims.glb"
-        $stream = [IO.File]::Open($animation, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite)
-        try {
-            if (-not $modTools.ImportAnims([IO.FileInfo]::new($raw), $stream, $options)) {
-                throw "WolvenKit rejected the $name hand-holding animation."
-            }
-        } finally { $stream.Dispose() }
+        foreach($pass in @('raw','pose')) {
+            $raw = Join-Path $BuildDirectory "$pass\phe_holdhands_$name.anims.glb"
+            $stream = [IO.File]::Open($animation, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite)
+            try {
+                if (-not $modTools.ImportAnims([IO.FileInfo]::new($raw), $stream, $options)) {
+                    throw "WolvenKit rejected the $name hand-holding animation ($pass)."
+                }
+            } finally { $stream.Dispose() }
+        }
         Write-Output "Imported target-rig hand-holding animation: $name"
     }
 } finally { [AppDomain]::CurrentDomain.remove_AssemblyResolve($resolve) }

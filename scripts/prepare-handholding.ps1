@@ -99,6 +99,9 @@ if($LASTEXITCODE -ne 0){throw 'Hand-holding animation serialization failed.'}
 & $wkit export (Join-Path $build 'compiled') --outpath (Join-Path $build 'roundtrip') --gamepath $game --verbosity Minimal
 if($LASTEXITCODE -ne 0){throw 'Hand-holding verification export failed.'}
 foreach($name in @('panam','player')){
+    & (Join-Path $PSScriptRoot 'decode-handholding-root.ps1') -InputFile (Join-Path $build "compiled\phe_holdhands_$name.anims") -OutputFile (Join-Path $build "roundtrip\motion_$name.json") -ClipPattern 'phe_holdhands_*' -ExpectedCount 1
+}
+foreach($name in @('panam','player')){
     foreach($suffix in @('json','glb')){
         if(-not(Test-Path -LiteralPath (Join-Path $build "roundtrip\phe_holdhands_$name.anims.$suffix"))){throw "Missing fresh $name verification $suffix."}
     }

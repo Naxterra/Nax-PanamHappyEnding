@@ -10,6 +10,7 @@ local PHE = {}
 
 local sinceKick = 0
 local menuRequest, menuLease
+local bodyLease
 local menuLeaseAge = 0
 local tickMenuRequest, installMenuBridge, releaseMenu
 
@@ -304,7 +305,20 @@ local function request(kind, name)
   end
   local system = affection()
   if system ~= nil then
+    if (menuLease ~= nil or bodyLease ~= nil) and (getFact("phe_affection_request") > 0
+      or getFact("phe_affection_running") > 0 or getFact("phe_affection_return") > 0) then
+      say("[PHE][affection] a moment is already running or returning Panam")
+      return false
+    end
     local acquiredMenu = false
+    local acquiredBody = false
+    if bodyLease == nil and GetMod ~= nil then
+      local ok, api = pcall(GetMod, "ImmersiveFirstPerson")
+      if ok and api ~= nil and type(api.Disable) == "function" and type(api.Enable) == "function" then
+        local called, accepted = pcall(api.Disable, "PanamHappyEnding")
+        if called and accepted then bodyLease = api; acquiredBody = true end
+      end
+    end
     if menuLease == nil then
       local container = Game.GetScriptableSystemsContainer()
       local menu = container and container:Get(CName.new("NightCityAllies.UI.NCAInteractionMenu")) or nil
@@ -319,7 +333,7 @@ local function request(kind, name)
     local reason = system:Request(kind)
     if reason ~= "" then
       say("[PHE][affection] no " .. name .. ": " .. reason)
-      if acquiredMenu then releaseMenu() end
+      if acquiredMenu or acquiredBody then releaseMenu() end
     end
     return reason == ""
   end
@@ -334,6 +348,10 @@ releaseMenu = function()
   menuLease = nil
   menuLeaseAge = 0
   if menu ~= nil then pcall(function() menu:SetSuppressed(false) end) end
+  -- The named API lease does not alter IFP's user toggle or another mod's suspension.
+  local body = bodyLease
+  bodyLease = nil
+  if body ~= nil then pcall(body.Enable, "PanamHappyEnding") end
 end
 
 installMenuBridge = function()
@@ -347,7 +365,7 @@ installMenuBridge = function()
         elseif routine.tag == CName.new("phe_hug") then kind, name = 2, "hug" end
       end
       if kind == nil then return wrapped(routine) end
-      if menuRequest ~= nil or menuLease ~= nil then return false end
+      if menuRequest ~= nil or menuLease ~= nil or bodyLease ~= nil then return false end
       if affection() == nil then return false end
       local menu = system("NightCityAllies.UI.NCAInteractionMenu")
       -- Hide before suppression: suppressed HideHub intentionally retains its NPC's hold.
@@ -364,7 +382,7 @@ installMenuBridge = function()
 end
 
 tickMenuRequest = function(delta)
-  if menuRequest == nil and menuLease == nil then return end
+  if menuRequest == nil and menuLease == nil and bodyLease == nil then return end
   local ok, err = pcall(function()
     menuLeaseAge = menuLeaseAge + delta
     if menuLeaseAge > 50 then releaseMenu(); return end

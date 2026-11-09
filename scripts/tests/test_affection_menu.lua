@@ -1,7 +1,7 @@
 -- Execute with a Lua 5.1-compatible runtime. Mocks exercise routing and cleanup, not CET itself.
 local source = assert(arg[1], "Pass the path to the CET init.lua")
 local cases = 0
-local function fresh()
+local function fresh(withBodyApi)
   local events, keys, hooks, facts, requests, messages = {}, {}, {}, {}, {}, {}
   local npc = { record = "Character.Panam", performing = false, held = true }
   function npc:GetRecordID() return self.record end
@@ -25,6 +25,9 @@ local function fresh()
     ["PanamHappyEnding.PHEAffection"] = scene,
     ["NightCityAllies.UI.NCAInteractionMenu"] = menu
   }
+  local body = {available=withBodyApi,userEnabled=false,suspensions={OtherMod=true},disabled=0,enabled=0}
+  function body.Disable(name) body.suspensions[name]=true;body.disabled=body.disabled+1;return true end
+  function body.Enable(name) body.suspensions[name]=nil;body.enabled=body.enabled+1;return true end
   local env = setmetatable({
     CName = {new=function(x) return x end}, TweakDBID = {new=function(x) return x end},
     Observe = function() end,
@@ -34,6 +37,7 @@ local function fresh()
     print = function(text) messages[#messages+1] = text end,
     io = {open=function() return {write=function() end,close=function() end} end},
     spdlog = {info=function() end},
+    GetMod = function(name) if body.available and name=="ImmersiveFirstPerson" then return body end end,
     Game = {
       GetScriptableSystemsContainer=function() return {Get=function(_, name) return systems[name] end} end,
       GetQuestsSystem=function() return {
@@ -52,7 +56,7 @@ local function fresh()
   end
   cases = cases + 1
   return {events=events,keys=keys,npc=npc,menu=menu,scene=scene,facts=facts,requests=requests,
-          route=route,mod=mod,messages=messages,systems=systems}
+          route=route,mod=mod,messages=messages,systems=systems,body=body}
 end
 
 for tag, kind in pairs({kiss_pm=1,talk_pm=4,phe_hug=2}) do
@@ -79,6 +83,7 @@ do
   local s=fresh()
   for id,kind in pairs({phe_kiss=1,phe_hug=2,phe_greet=3,phe_hold_hands=4}) do
     assert(s.keys[id],id);s.keys[id]();assert(s.requests[#s.requests]==kind)
+    s.facts.phe_affection_request=0;s.events.onUpdate(.1)
   end
 end
 do
@@ -100,5 +105,36 @@ do
   assert(#s.requests==0 and s.menu.suppressed)
   s.events.onUpdate(.3)
   assert(#s.requests==1 and s.requests[1]==1 and s.menu.suppressed)
+end
+do
+  local s=fresh(true);s.keys.phe_kiss()
+  assert(s.body.suspensions.PanamHappyEnding and s.body.disabled==1)
+  s.scene.reason="a moment is already running";s.keys.phe_hug()
+  assert(s.body.suspensions.PanamHappyEnding and s.body.enabled==0)
+  s.facts.phe_affection_request=0;s.events.onUpdate(.1)
+  assert(s.body.suspensions.PanamHappyEnding==nil and s.body.suspensions.OtherMod and not s.body.userEnabled)
+end
+do
+  local s=fresh(true);s.scene.reason="Panam is speaking";s.keys.phe_kiss()
+  assert(s.body.disabled==1 and s.body.enabled==1 and not s.body.suspensions.PanamHappyEnding)
+end
+do
+  local s=fresh(true);s.keys.phe_kiss();s.events.onShutdown()
+  assert(not s.body.suspensions.PanamHappyEnding and s.body.suspensions.OtherMod)
+end
+do
+  local s=fresh(true);s.systems["NightCityAllies.UI.NCAInteractionMenu"]=nil
+  s.keys.phe_kiss();assert(s.body.suspensions.PanamHappyEnding)
+  s.facts.phe_affection_request=0;s.events.onUpdate(.1)
+  assert(not s.body.suspensions.PanamHappyEnding)
+end
+do
+  local s=fresh();s.keys.phe_kiss();s.body.available=true;s.keys.phe_hug()
+  assert(s.menu.suppressed and s.body.disabled==0 and s.facts.phe_affection_request==1)
+end
+do
+  local s=fresh(true);s.systems["NightCityAllies.UI.NCAInteractionMenu"]=nil
+  s.keys.phe_kiss();local accepted=s.route("talk_pm")
+  assert(not accepted and s.body.suspensions.PanamHappyEnding and #s.requests==1)
 end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

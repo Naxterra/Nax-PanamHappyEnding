@@ -1,5 +1,6 @@
 #Requires -Version 7
-param([Parameter(Mandatory)][string]$InputFile, [Parameter(Mandatory)][string]$OutputFile)
+param([Parameter(Mandatory)][string]$InputFile, [Parameter(Mandatory)][string]$OutputFile,
+      [string]$ClipPattern='synced__briana_holds_marias_hands__01__female_average*', [int]$ExpectedCount=2)
 $ErrorActionPreference = 'Stop'
 $tool = Get-Command cp77tools -ErrorAction Stop
 $library = Get-ChildItem -LiteralPath (Join-Path (Split-Path $tool.Source) '.store\wolvenkit.cli') -Recurse -File -Filter WolvenKit.Modkit.dll | Sort-Object FullName | Select-Object -Last 1
@@ -24,7 +25,7 @@ try {
         foreach($entry in $file.RootChunk.Animations){
             $animation=$entry.Chunk.Animation.Chunk
             $name=$animation.Name.ToString()
-            if($name -notlike 'synced__briana_holds_marias_hands__01__female_average*'){continue}
+            if($name -notlike $ClipPattern){continue}
             $parameters=[object[]]@($null,$null,$animation.MotionExtraction.Chunk,$null)
             $kind=$decode.Invoke($null,$parameters)
             $positions=@();$rotations=@()
@@ -40,7 +41,7 @@ try {
             }
             $result[$name]=@{kind=$kind.ToString();duration=[WolvenKit.RED4.Types.CFloat]::op_Implicit($animation.Duration);positions=$positions;rotations=$rotations}
         }
-        if($result.Count -ne 2){throw 'The native standing hand-holding pair is incomplete.'}
+        if($result.Count -ne $ExpectedCount){throw 'The requested standing hand-holding animations are incomplete.'}
         $result|ConvertTo-Json -Depth 10|Set-Content -LiteralPath $OutputFile -Encoding utf8
     }finally{$stream.Dispose()}
 }finally{[AppDomain]::CurrentDomain.remove_AssemblyResolve($resolver)}

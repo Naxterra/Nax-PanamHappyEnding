@@ -24,10 +24,17 @@ class HandHoldingTests(unittest.TestCase):
         cls.v=H.Gltf(cls.build/'roundtrip/phe_holdhands_player.anims.glb');cls.p=H.Gltf(cls.build/'roundtrip/phe_holdhands_panam.anims.glb')
         cls.raw_v=H.Gltf(cls.build/'raw/phe_holdhands_player.anims.glb');cls.raw_p=H.Gltf(cls.build/'raw/phe_holdhands_panam.anims.glb')
         cls.roots=json.loads((cls.inputs/'root-motion.json').read_text(encoding='utf-8-sig'))
+        cls.actor_motion={name:json.loads((cls.build/f'roundtrip/motion_{name}.json').read_text(encoding='utf-8-sig'))
+                          for name in ('player','panam')}
         data=json.loads((cls.build/'layout.json').read_text());p=data['position'];q=data['orientation']
         cls.frame=((p[0],p[2],-p[1]),(q[0],q[2],-q[1],q[3]))
         cls.vposes=[cls.v.sample(H.PLAYER_CLIP,i/H.FPS) for i in range(int(H.DURATION*H.FPS)+1)]
         cls.pposes=[cls.p.sample(H.PANAM_CLIP,i/H.FPS) for i in range(int(H.DURATION*H.FPS)+1)]
+        # Represent the scene's moving ACTOR frame as the outer Root for world-space checks.
+        # The real skeleton Root stays identity; the game consumes motionExtraction separately.
+        for model,name,clip,poses in ((cls.v,'player',H.PLAYER_CLIP,cls.vposes),(cls.p,'panam',H.PANAM_CLIP,cls.pposes)):
+            for i,pose in enumerate(poses):
+                pose[model.names['Root']]=H.motion(cls.actor_motion[name][clip],i/H.FPS)
 
     def test_rest_pose_retarget_preserves_male_rest_and_limb_lengths(self):
         result=H.retarget(self.source,self.target,self.source.rest)
@@ -170,7 +177,23 @@ class HandHoldingTests(unittest.TestCase):
             entry=root['animations'][0]['Data'];animation=entry['animation']['Data']
             self.assertEqual(animation['animBuffer']['Data']['numJoints'],joints)
             self.assertEqual(animation['duration'],H.DURATION)
-            self.assertEqual(animation['motionExtraction'].get('HandleRefId'),'-1')
+            self.assertEqual(animation['motionExtraction']['Data']['$type'],'animLinearCompressedMotionExtraction')
             self.assertEqual(entry['events'].get('HandleRefId'),'-1')
+
+    def test_native_actor_motion_is_preserved_once_with_neutral_skeleton_root(self):
+        for model,raw,name,clip in ((self.v,self.raw_v,'player',H.PLAYER_CLIP),(self.p,self.raw_p,'panam',H.PANAM_CLIP)):
+            motion=self.actor_motion[name][clip]
+            self.assertEqual(motion['kind'],'TransformLinearSparseFrames')
+            for frame in range(int(H.DURATION*H.FPS)+1):
+                time=frame/H.FPS
+                root=model.sample(clip,time)[model.names['Root']]
+                self.assertLess(H.length(root[0]),1e-6)
+                self.assertGreater(abs(H.dot(root[1],H.IDENTITY)),.999999)
+                expected=raw.sample(clip,time)[raw.names['Root']]
+                actual=H.motion(motion,time)
+                self.assertLess(H.length(H.sub(actual[0],expected[0])),.0005)
+                self.assertGreater(abs(H.dot(actual[1],expected[1])),.99999)
+        turn=H.motion(self.actor_motion['panam'][H.PANAM_CLIP],6.5)[1]
+        self.assertGreater(2*math.degrees(math.acos(min(1,abs(turn[3])))),70)
 
 if __name__=='__main__':unittest.main(verbosity=2)

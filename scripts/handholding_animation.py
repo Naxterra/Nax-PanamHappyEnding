@@ -1,7 +1,7 @@
 """Build a bounded standing hand-holding pair from native performance and target-rig poses.
 
 The generated clips contain explicit approach, contact, release and settling poses. Root motion
-is baked once into ordinary Root channels, with extraction disabled. No walk-away tail or source
+is stored as native actor-motion extraction with neutral skeleton Root channels. No walk-away tail or source
 sound events are retained. All calculations use glTF's Y-up coordinates.
 """
 import bisect
@@ -287,7 +287,7 @@ def extras(model):
         out['constTrackKeys'].append({'trackIndex':i,'time':0,'value':value})
     return out
 
-def write_animation(model,frames,name,path):
+def write_animation(model,frames,name,path,root_motion='TransformLinearSparseFrames',neutral_root=False):
     doc=copy.deepcopy(model.doc);binary=bytearray(model.binary);doc['animations']=[]
     def accessor(values,kind):
         while len(binary)%4:binary.append(0)
@@ -299,9 +299,12 @@ def write_animation(model,frames,name,path):
         doc['accessors'].append(a);return index
     times=accessor([(i/FPS,) for i in range(len(frames))],'SCALAR')
     animation={'name':name,'extras':extras(model),'channels':[],'samplers':[]}
+    animation['extras']['rootMotionType']=root_motion
     for node in model.joints:
         for field,component,kind in (('translation',0,'VEC3'),('rotation',1,'VEC4')):
             values=[pose[node][component] for pose in frames]
+            if neutral_root and node==model.names['Root']:
+                values=[(0,0,0) if component==0 else IDENTITY for _ in frames]
             if component==1:
                 for i in range(1,len(values)):
                     if dot(values[i-1],values[i])<0:values[i]=scale(values[i],-1)
@@ -345,6 +348,10 @@ def build(workspace):
     out.mkdir(parents=True,exist_ok=True)
     write_animation(source,female,PANAM_CLIP,out/'raw/phe_holdhands_panam.anims.glb')
     write_animation(target,male,PLAYER_CLIP,out/'raw/phe_holdhands_player.anims.glb')
+    # WolvenKit's current extraction encoder retains ordinary Root transforms. A second import
+    # replaces them with identity while Unknown preserves the first pass's extracted actor motion.
+    write_animation(source,female,PANAM_CLIP,out/'pose/phe_holdhands_panam.anims.glb','Unknown',True)
+    write_animation(target,male,PLAYER_CLIP,out/'pose/phe_holdhands_player.anims.glb','Unknown',True)
     # Store shared-frame origin in game Z-up coordinates for the scene and navigation generator.
     p,q=frame;layout={'position':[p[0],-p[2],p[1]],'orientation':[q[0],-q[2],q[1],q[3]],'duration':DURATION}
     (out/'layout.json').write_text(json.dumps(layout,indent=2)+'\n')

@@ -50,6 +50,8 @@ public class PHEAffection extends ScriptableSystem {
   private let m_restoreUntil: Float;
   private let m_keptAway: Int32;
   private let m_afterAffectionPending: Bool;
+  private let m_returnRetryAt: Float;
+  private let m_returnAttempts: Int32;
   private let m_restorePlayer: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
@@ -94,6 +96,8 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_returnRetryAt = 0.0;
+    this.m_returnAttempts = 0;
     this.m_afterAffectionPending = false;
     // A save made during a moment must not keep the scene waiting or the companion missing.
     this.m_generation += 1;
@@ -117,6 +121,10 @@ public class PHEAffection extends ScriptableSystem {
   public func Tick(player: ref<PlayerPuppet>) -> Void {
     if !IsDefined(player) {
       return;
+    }
+    if this.m_returnRetryAt > 0.0 && this.Now() >= this.m_returnRetryAt {
+      this.m_returnRetryAt = 0.0;
+      this.ReturnCompanion();
     }
     // Let the quest cut its actor and restore gameplay before restoring V or spawning a companion.
     // After 30 seconds she comes back anyway, so another scene that holds V or the old actor can
@@ -185,8 +193,15 @@ public class PHEAffection extends ScriptableSystem {
       }
     }
     if this.m_returnCheckAt > 0.0 && this.Now() >= this.m_returnCheckAt {
+      if this.DialogueHoldsV(player) {
+        this.m_returnCheckAt = this.Now() + 1.0;
+        return;
+      }
       this.m_returnCheckAt = 0.0;
-      if this.CompanionSpawned() {
+      if this.CompanionSpawned() && !this.ReturnPositionIsSafe(player) {
+        this.Log("the returned companion is not on reachable nearby ground; trying another position.");
+        this.RetryReturn();
+      } else if this.CompanionSpawned() {
         this.SetFactValue(n"phe_affection_return", 0);
         this.Log("Panam is back as your companion.");
         if this.m_afterAffectionPending {
@@ -197,10 +212,7 @@ public class PHEAffection extends ScriptableSystem {
           }
         }
       } else {
-        this.m_afterAffectionPending = false;
-        // The return was attempted. It is resolved either way, so a later load never pulls her to V.
-        this.SetFactValue(n"phe_affection_return", 0);
-        PHELog.Warn(this.GetGameInstance(), "affection", "Night City Allies did not spawn Panam again within 3 s. Call her with the phone if she stays away.");
+        this.RetryReturn();
       }
     }
   }
@@ -264,7 +276,79 @@ public class PHEAffection extends ScriptableSystem {
   @if(!ModuleExists("NightCityAllies.Npc"))
   private func KeepCompanionAway() -> Void {}
 
-  // Puts the companion back where the scene's Panam stood last.
+  private func FindReturnPoint(player: ref<PlayerPuppet>, out point: Vector4) -> Bool {
+    let game: GameInstance = this.GetGameInstance();
+    let navigation: ref<AINavigationSystem> = GameInstance.GetAINavigationSystem(game);
+    if !IsDefined(navigation) { return false; }
+    let at: Vector4 = player.GetWorldPosition();
+    let forward: Vector4 = player.GetWorldForward();
+    forward.Z = 0.0;
+    forward = Vector4.Normalize(forward);
+    let right: Vector4 = Vector4.Cross(forward, new Vector4(0.0, 0.0, 1.0, 0.0));
+    let i: Int32 = 0;
+    let probe: Vector4;
+    while i < 4 {
+      let candidate: Int32 = (i + this.m_returnAttempts - 1) % 4;
+      switch candidate {
+        case 0: probe = at - forward * 1.5; break;
+        case 1: probe = at + right * 1.5; break;
+        case 2: probe = at - right * 1.5; break;
+        default: probe = at + forward * 1.5;
+      }
+      let found = navigation.FindPointInSphereForCharacter(probe, 1.5, player);
+      if Equals(found.status, worldNavigationRequestStatus.OK) && AbsF(found.point.Z - at.Z) < 0.5
+        && Vector4.Distance(at, found.point) >= 0.8 && Vector4.Distance(at, found.point) <= 3.0
+        && AINavigationSystem.HasPathFromAtoB(player, game, at, found.point) && this.SpotIsFree(player, at, found.point) {
+        point = found.point;
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
+  private func RetryReturn() -> Void {
+    if this.m_returnAttempts < 4 {
+      this.m_returnRetryAt = this.Now() + 1.0;
+    } else {
+      let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
+      if IsDefined(player) && !this.DialogueHoldsV(player) && this.CompanionSpawned() && !this.ReturnPositionIsSafe(player) {
+        this.RemoveUnsafeReturn();
+      }
+      this.m_afterAffectionPending = false;
+      this.SetFactValue(n"phe_affection_return", 0);
+      PHELog.Warn(this.GetGameInstance(), "affection", "no safe companion return was confirmed; call Panam with the phone.");
+    }
+  }
+
+  @if(ModuleExists("NightCityAllies.Npc"))
+  private func ReturnPositionIsSafe(player: ref<PlayerPuppet>) -> Bool {
+    let handle: ref<NpcHandle> = this.Handle();
+    if !IsDefined(handle) || !handle.IsResolved() { return false; }
+    let entity: ref<ScriptedPuppet> = handle.GetEntity();
+    if !IsDefined(entity) { return false; }
+    let at: Vector4 = player.GetWorldPosition();
+    let position: Vector4 = entity.GetWorldPosition();
+    return AbsF(position.Z - at.Z) < 0.6 && Vector4.Distance(position, at) <= 4.0
+      && this.SpotIsFree(player, at, position);
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  private func ReturnPositionIsSafe(player: ref<PlayerPuppet>) -> Bool = true;
+
+  @if(ModuleExists("NightCityAllies.Npc"))
+  private func RemoveUnsafeReturn() -> Void {
+    let handle: ref<NpcHandle> = this.Handle();
+    if IsDefined(handle) && handle.IsSquad() && handle.IsSpawned() && handle.IsResolved() {
+      handle.Despawn(true);
+    }
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  private func RemoveUnsafeReturn() -> Void {}
+
+  // SpawnAt does not ground an entity and is a no-op if NCA already respawned it. Validate both
+  // the chosen navmesh point and the resolved entity, instead of preserving a car-roof position.
   @if(ModuleExists("NightCityAllies.Npc"))
   private func ReturnCompanion() -> Void {
     let handle: ref<NpcHandle> = this.Handle();
@@ -273,7 +357,25 @@ public class PHEAffection extends ScriptableSystem {
       PHELog.Warn(this.GetGameInstance(), "affection", "Night City Allies has no Panam handle any more, so she cannot be put back.");
       return;
     }
-    handle.SpawnAt(this.m_lastPosition, this.m_lastOrientation);
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
+    if !IsDefined(player) || this.DialogueHoldsV(player) {
+      this.m_returnRetryAt = this.Now() + 1.0;
+      return;
+    }
+    this.m_returnAttempts += 1;
+    let position: Vector4;
+    if !this.FindReturnPoint(player, position) || handle.IsSpawned() && !handle.IsResolved() {
+      this.RetryReturn();
+      return;
+    }
+    if handle.IsSpawned() && !this.ReturnPositionIsSafe(player) {
+      handle.Despawn(true);
+    }
+    if !handle.IsSpawned() {
+      let direction: Vector4 = player.GetWorldPosition() - position;
+      direction.Z = 0.0;
+      handle.SpawnAt(position, Quaternion.BuildFromDirectionVector(Vector4.Normalize(direction)));
+    }
     // Success is only logged once Tick sees her spawned.
     this.m_returnCheckAt = this.Now() + 3.0;
   }
@@ -332,6 +434,7 @@ public class PHEAffection extends ScriptableSystem {
       return "Night City Allies did not let her go";
     }
     this.m_kind = kind;
+    this.m_returnAttempts = 0;
     this.m_overdueClearAt = 0.0;
     this.m_keptAway = 0;
     this.m_vStart = player.GetWorldPosition();
@@ -381,7 +484,7 @@ public class PHEAffection extends ScriptableSystem {
     if !PHEPartner.IsPartner(game) {
       return "V and Panam are not together yet";
     }
-    if this.m_returnCheckAt > 0.0 {
+    if this.m_returnCheckAt > 0.0 || this.m_returnRetryAt > 0.0 {
       return "Panam is still coming back from the last moment";
     }
     let speaking: ref<PHEPartner> = PHEPartner.Get(game);
@@ -595,6 +698,13 @@ public class PHEAffection extends ScriptableSystem {
       this.m_lastFramingLog = now;
       PHELog.Trace(this.GetGameInstance(), "affection", "framing at " + FloatToStringPrec(now - this.m_phaseAt, 1) + " s: camera "
         + FloatToStringPrec(distance, 2) + " m from her head, " + FloatToStringPrec(angle, 0) + " degrees off the view's centre.");
+      if this.m_kind == 4 {
+        let feet: Vector4 = panam.GetWorldPosition();
+        let playerFeet: Vector4 = player.GetWorldPosition();
+        let turn: Float = Vector4.GetAngleBetween(this.m_originForward, panam.GetWorldForward());
+        PHELog.Trace(this.GetGameInstance(), "affection", "holding actor motion: Panam turned " + FloatToStringPrec(turn, 1)
+          + " degrees from the scene origin, height relative to V " + FloatToStringPrec(feet.Z - playerFeet.Z, 2) + " m.");
+      }
     }
   }
 

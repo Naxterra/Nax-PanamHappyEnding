@@ -488,6 +488,15 @@ Assert-True ([bool]($shipped | Where-Object { $_ -match 'panam_happy_ending.scen
 Assert-True ([bool]($shipped | Where-Object { $_ -match 'panam_happy_ending.quest.phe_affection\.questphase$' })) 'the archive does not ship the affection quest phase phe_affection.questphase'
 Assert-True ($manifest.Contains('phe_affection.questphase')) 'the ArchiveXL manifest does not attach the affection quest phase'
 
+& python -I (Join-Path $PSScriptRoot 'tests\test_affection_phase.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Affection lifecycle regression checks failed.'
+}
+& python -I (Join-Path $PSScriptRoot 'tests\test_affection_placement.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Affection placement regression checks failed.'
+}
+
 # Body language: her look at V is always removed again, never added in combat, and her lines come
 # from the Panam closest to V. Her romance routines are changed in memory only.
 $voiceScript = $scripts['PHEVoice.reds']

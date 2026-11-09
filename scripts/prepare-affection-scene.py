@@ -76,12 +76,9 @@ CLIP_FACIAL_KISS = 'other_gesture__kiss__female__01'
 CLIP_FPP_IDLE = 'fpp_idle_stand'
 PANAM_IDLE = 'stand__rh_on_hip__01'
 
-# V's pose relative to Panam for each moment (position X, Y, Z and quaternion i, j, k, r).
-# Kiss: vanilla sq027_09 node 600. Hug and greeting: converted from the shared world markers of
-# vanilla panam_default node 716 and mq055_01 node 1171 (see _work\research-night\scene-romance.md).
-OFFSET_KISS = ((-0.00537109375, 0.55078125, 0.00836181641), (0.0, 0.0, -0.997690082, -0.0679303631))
-OFFSET_HUG = ((-0.0839, 0.9487, 0.0268), (-0.00034, -0.00004, -0.99261, 0.12133))
-OFFSET_GREET = ((0.1842, 1.8356, 0.0), (0.0, 0.0, 0.99670, 0.08119))
+# All actor poses are derived from the untouched native pair, not hand-tuned distances.
+# Both actors use the same scene-local coordinate frame. The scene owns placement, avoiding a
+# teleport request competing with the scene's ownership of the player.
 
 
 class BuildError(Exception):
@@ -270,18 +267,71 @@ def set_clip(data, clip, gameplay):
     data['gameplayAnimName']['Data']['unk1'] = [cname(gameplay)]
 
 
-def anchor_on_panam(data, offset, blend_in_time):
-    """Anchors V's root motion to the scene-spawned Panam with the vanilla relative offset."""
+def qmul(a, b):
+    x, y, z, w = a
+    i, j, k, r = b
+    return (w*i+x*r+y*k-z*j, w*j-x*k+y*r+z*i, w*k+x*j-y*i+z*r, w*r-x*i-y*j-z*k)
+
+
+def qinverse(q):
+    length2 = sum(v*v for v in q)
+    check(length2 > 0.99, 'invalid native origin quaternion')
+    return tuple((-v if i < 3 else v) / length2 for i, v in enumerate(q))
+
+
+def qrotate(q, v):
+    return qmul(qmul(q, (*v, 0.0)), qinverse(q))[:3]
+
+
+def pose_of(event):
+    offset = event['Data']['rootMotionData']['originOffset']
+    return (tuple(offset['position'][k] for k in ('X', 'Y', 'Z')),
+            tuple(offset['orientation'][k] for k in ('i', 'j', 'k', 'r')))
+
+
+def relative_pose(reference, target):
+    p, q = reference
+    at, rotation = target
+    inverse = qinverse(q)
+    return qrotate(inverse, tuple(b-a for a, b in zip(p, at))), qmul(inverse, rotation)
+
+
+def native_layouts(research):
+    sq027 = load(os.path.join(research, 'sq027_09_new_camp_wakeup.scene.json'))['Data']['RootChunk']
+    panam = load(os.path.join(research, 'panam_default.scene.json'))['Data']['RootChunk']
+    mq055 = load(os.path.join(research, 'mq055_01_megabuilding.scene.json'))['Data']['RootChunk']
+    kiss = find_section(sq027, 600)
+    hug = find_section(panam, 716)
+    greet = find_section(mq055, 1171)
+    # The native kiss already expresses V's pose relative to Panam's car workspot; the two
+    # source mods that re-anchor it to Panam use that exact offset. Hug and greeting use a
+    # shared world marker, so invert Panam's transform before composing V's transform.
+    return {
+        N_KISS: pose_of(find_event(kiss, 'scnPlaySkAnimEvent', performer=2049, clip=CLIP_KISS_V)),
+        N_HUG: relative_pose(pose_of(find_event(hug, 'scnPlaySkAnimEvent', performer=PANAM, clip=CLIP_HUG_PANAM)),
+                             pose_of(find_event(hug, 'scnPlaySkAnimEvent', performer=PLAYER, clip=CLIP_HUG_V))),
+        N_GREET: relative_pose(pose_of(find_event(greet, 'scnPlaySkAnimEvent', performer=513, clip=CLIP_GREET_PANAM)),
+                               pose_of(find_event(greet, 'scnPlaySkAnimEvent', performer=1537, clip=CLIP_GREET_V))),
+    }
+
+
+def place_in_scene(data, offset):
+    """Places a performer in the shared scene origin, using the native paired transform.
+
+    Local markers with no localMarkerId use the scene origin, as the locomotive event in native
+    sq027_04 node 4192 does. Human TeleportToStart placement comes from mq055 node 1171.
+    Here these mechanisms are composed so both performers resolve the same immutable frame.
+    """
     motion = data['rootMotionData']
     marker = motion['originMarker']
-    marker['type'] = 'Entity'
-    marker['isMounted'] = 0
+    marker['type'] = 'Local'
+    marker['isMounted'] = 1
     marker['nodeRef'] = noderef(None)
     marker['localMarkerId'] = cname('None')
     marker['slotName'] = cname('None')
     entity = marker['entityRef']
     entity['type'] = 'EntityRef'
-    entity['dynamicEntityUniqueName'] = cname(PANAM_UNIQUE_NAME)
+    entity['dynamicEntityUniqueName'] = cname('None')
     entity['names'] = []
     entity['reference'] = noderef(None)
     entity['sceneActorContextName'] = cname('None')
@@ -289,16 +339,17 @@ def anchor_on_panam(data, offset, blend_in_time):
     (x, y, z), (i, j, k, r) = offset
     motion['originOffset']['position'].update({'X': x, 'Y': y, 'Z': z, 'W': 0})
     motion['originOffset']['orientation'].update({'i': i, 'j': j, 'k': k, 'r': r})
-    motion['placementMode'] = 'Blend'
+    motion['placementMode'] = 'TeleportToStart'
     motion['removePitchRollRotation'] = 1
-    motion['customBlendInTime'] = blend_in_time
+    motion['customBlendInTime'] = -1
 
 
 def play_at_panam_position(data):
-    """Panam plays where she stands: no world marker and no blend-out workspot at the camp."""
+    """Panam's origin is the shared scene origin, not a separately sampled actor transform."""
+    place_in_scene(data, ((0, 0, 0), (0, 0, 0, 1)))
     motion = data['rootMotionData']
     marker = motion['originMarker']
-    marker['type'] = 'Global'
+    marker['type'] = 'Local'
     marker['isMounted'] = 1
     marker['nodeRef'] = noderef(None)
     marker['localMarkerId'] = cname('None')
@@ -312,7 +363,7 @@ def play_at_panam_position(data):
     entity['slotName'] = cname('None')
     motion['originOffset']['position'].update({'X': 0, 'Y': 0, 'Z': 0, 'W': 0})
     motion['originOffset']['orientation'].update({'i': 0, 'j': 0, 'k': 0, 'r': 1})
-    motion['placementMode'] = 'PlayAtActorPosition'
+    motion['placementMode'] = 'TeleportToStart'
     data['poseBlendOutWorkspot'] = None
 
 
@@ -388,6 +439,7 @@ def build_scene(research):
     sq027 = sq027_doc['Data']['RootChunk']
     mq055 = mq055_doc['Data']['RootChunk']
     q203 = q203_doc['Data']['RootChunk']
+    layouts = native_layouts(research)
     base_doc['Header']['ArchiveFileName'] = SCENE_DEPOT
 
     nodes = scene_nodes(root)
@@ -589,7 +641,10 @@ def build_scene(research):
     kiss_events.append(finish_event(panam_kiss, N_KISS, 1, 0, 5800))
     v_kiss = fresh_copy(find_event(kiss_source, 'scnPlaySkAnimEvent', performer=2049, clip=CLIP_KISS_V), sq027_handles)
     player_settings(v_kiss['Data'])
-    anchor_on_panam(v_kiss['Data'], OFFSET_KISS, 1)
+    place_in_scene(v_kiss['Data'], layouts[N_KISS])
+    # PRE and Deceptious both use the clip's trajectory camera frame for the entity-relative kiss.
+    v_kiss['Data']['cameraParallaxSpace'] = 'Trajectory'
+    v_kiss['Data']['cameraBlendOutDuration'] = 1
     kiss_events.append(finish_event(v_kiss, N_KISS, 2, 0, 13800))
     # V's stand pose after the cut kiss: the same event, so it keeps the anchor, the tier and the
     # camera curves, with new handles of its own.
@@ -611,8 +666,15 @@ def build_scene(research):
     hug_events.append(finish_event(panam_hug, N_HUG, 1, 1, 7500))
     v_hug = fresh_copy(find_event(hug_section, 'scnPlaySkAnimEvent', performer=PLAYER, clip=CLIP_HUG_V), base_handles)
     player_settings(v_hug['Data'])
-    anchor_on_panam(v_hug['Data'], OFFSET_HUG, -1)
+    place_in_scene(v_hug['Data'], layouts[N_HUG])
     hug_events.append(finish_event(v_hug, N_HUG, 2, 1332, 6400))
+    # V's hug clip starts 1.332 s after Panam's. Stage him at its start pose immediately under the
+    # fade, keeping the native clip timing without leaving him inside Panam until his clip starts.
+    v_hug_wait = fresh_copy(v_hug, Handles(v_hug))
+    set_clip(v_hug_wait['Data'], CLIP_FPP_IDLE, CLIP_FPP_IDLE)
+    v_hug_wait['Data']['rootMotionData']['trajectoryLOD'] = []
+    v_hug_wait['Data']['animData']['basic'].update({'blendIn': 0, 'blendOut': 0, 'clipEnd': 0, 'clipFront': 0})
+    hug_events.append(finish_event(v_hug_wait, N_HUG, 7, 0, 1332))
     hug_events.append(pleased(N_HUG, 3, 6618))
     hug_events += transition_events(q203_section, q203_handles, N_HUG, 4, 1332 + 6400)
 
@@ -628,7 +690,7 @@ def build_scene(research):
     greet_events.append(finish_event(panam_greet, N_GREET, 1, 0, 7433))
     v_greet = fresh_copy(find_event(greet_source, 'scnPlaySkAnimEvent', performer=mq055_player, clip=CLIP_GREET_V), mq055_handles)
     player_settings(v_greet['Data'])
-    anchor_on_panam(v_greet['Data'], OFFSET_GREET, 1)
+    place_in_scene(v_greet['Data'], layouts[N_GREET])
     v_greet['Data']['animData']['basic']['blendIn'] = 0.5
     greet_events.append(finish_event(v_greet, N_GREET, 2, 0, 7433))
     facial_kiss = fresh_copy(find_event(greet_source, 'scnPlaySkAnimEvent', performer=mq055_panam, clip=CLIP_FACIAL_KISS), mq055_handles)
@@ -781,19 +843,20 @@ def validate_scene(document, catalog):
                              and clip in [n['$value'] for n in refs['cinematicAnimNames'][i]['animationNames']]]
                     check(found, f'{clip} in {node_id} is in no anim set linked to performer {performer}')
                 if performer == PANAM and component == 'body':
-                    check(motion['placementMode'] == 'PlayAtActorPosition' and motion['originMarker']['nodeRef']['$value'] == '0'
-                          and e['poseBlendOutWorkspot'] is None, f'Panam in {node_id} does not play where she stands')
+                    check(motion['placementMode'] == 'TeleportToStart' and motion['originMarker']['type'] == 'Local'
+                          and motion['originMarker']['nodeRef']['$value'] == '0'
+                          and e['poseBlendOutWorkspot'] is None, f'Panam in {node_id} lost the shared scene origin')
                 if performer == PLAYER:
                     marker = motion['originMarker']
-                    check(marker['type'] == 'Entity' and marker['entityRef']['dynamicEntityUniqueName']['$value'] == PANAM_UNIQUE_NAME,
-                          f'V in {node_id} is not anchored to the scene Panam')
+                    check(marker['type'] == 'Local' and marker['entityRef']['dynamicEntityUniqueName']['$value'] == 'None',
+                          f'V in {node_id} does not share Panam\'s scene origin')
                     tier = e['playerData']['tierData']['Data']
                     check(tier['tier'] == 'Tier4_FPPCinematic' and tier['emptyHands'] == 1 and e['FPPControlActive'] == 1
                           and e['playerData']['useZSnapping'] == 1 and e['blendOverride'] == 'CopyPitch_CopyYaw'
                           and motion['removePitchRollRotation'] == 1 and len(e['genderSpecificParams']) == 2,
                           f'V in {node_id} lost a first-person cinematic setting')
                     if clip != CLIP_FPP_IDLE:
-                        check(motion['placementMode'] == 'Blend', f'V in {node_id} does not blend onto his pose')
+                        check(motion['placementMode'] == 'TeleportToStart', f'V in {node_id} is not placed by the scene')
     check(len(event_ids) == sum(len(nodes[n]['Data']['events']) for n in reachable if nodes[n]['Data']['$type'] == 'scnSectionNode'),
           'two new events share an id')
     check(facts == {FACT_REQUEST, FACT_GO}, f'the scene reads unexpected facts: {sorted(facts)}')
@@ -902,23 +965,28 @@ def build_phase(research):
     s_fade = node(8, 'questRenderFxManagerNodeDefinition', {'type': ('HANDLE', fade_in)}, std(cut, ('In', 'Input'), ('Out', 'Output')))
     resets = []
     for node_id, fact, exact, value in ((9, FACT_REQUEST, 1, 0), (10, FACT_RUNNING, 1, 0), (11, FACT_GO, 1, 0),
-                                         (12, FACT_ABORT, 1, 0), (13, FACT_DONE, 0, 1)):
+                                         (12, FACT_ABORT, 1, 0)):
         resets.append(node(node_id, 'questFactsDBManagerNodeDefinition',
                            {'type': ('HANDLE', {'$type': 'questSetVar_NodeType', 'factName': fact, 'setExactValue': exact, 'value': value})},
                            std(cut, ('In', 'Input'), ('Out', 'Output'))))
+    s_done = node(13, 'questFactsDBManagerNodeDefinition',
+                  {'type': ('HANDLE', {'$type': 'questSetVar_NodeType', 'factName': FACT_DONE, 'setExactValue': 0, 'value': 1})},
+                  std(cut, ('In', 'Input'), ('Out', 'Output')))
 
     Connection(s_input['Out'], s_wait['In'])
     Connection(s_wait['Out'], s_running['In'])
     Connection(s_running['Out'], s_scene[ENTRY_NAME])
     Connection(s_running['Out'], s_abort['In'])
     # Normal end: stop waiting for an abort, then reset.
-    Connection(s_scene[EXIT_NAME], s_cut_abort['In'])
+    Connection(s_scene[EXIT_NAME], s_done['In'])
+    Connection(s_done['Out'], s_cut_abort['In'])
     Connection(s_cut_abort['CutSource'], s_abort['CutDestination'])
     Connection(s_cut_abort['Out'], s_hub['In1'])
     # Abort: cut the scene (vanilla default_dialogs ends panam_default the same way), then reset.
     Connection(s_abort['Out'], s_cut_scene['In'])
+    Connection(s_scene['Default INT'], s_cut_scene['In'])
     Connection(s_cut_scene['CutSource'], s_scene['CutDestination'])
-    Connection(s_cut_scene['Out'], s_hub['In2'])
+    Connection(s_cut_scene['Out'], s_cut_abort['In'])
     # A cut scene cannot run its own fade in, so the phase makes sure the screen is never left black.
     Connection(s_hub['Out1'], s_fade['In'])
     previous = s_fade['Out']
@@ -1013,19 +1081,20 @@ EXPECTED_EDGES = {
     (1, 'Out', 2, 'In'),
     (2, 'Out', 3, ENTRY_NAME),
     (2, 'Out', 4, 'In'),
-    (3, EXIT_NAME, 6, 'In'),
+    (3, EXIT_NAME, 13, 'In'),
+    (13, 'Out', 6, 'In'),
     (6, 'CutSource', 4, 'CutDestination'),
     (6, 'Out', 7, 'In1'),
     (4, 'Out', 5, 'In'),
+    (3, 'Default INT', 5, 'In'),
     (5, 'CutSource', 3, 'CutDestination'),
-    (5, 'Out', 7, 'In2'),
+    (5, 'Out', 6, 'In'),
     (7, 'Out1', 8, 'In'),
     (8, 'Out', 9, 'In'),
     (9, 'Out', 10, 'In'),
     (10, 'Out', 11, 'In'),
     (11, 'Out', 12, 'In'),
-    (12, 'Out', 13, 'In'),
-    (13, 'Out', 1, 'In'),
+    (12, 'Out', 1, 'In'),
 }
 
 
@@ -1206,6 +1275,22 @@ def build(workspace):
     phase = build_phase(research)
     save(os.path.join(out_dir, 'phe_affection.scene.json'), scene)
     save(os.path.join(out_dir, 'phe_affection.questphase.json'), phase)
+    layouts = native_layouts(research)
+    lines = ['module PanamHappyEnding', '',
+             '// Generated from the native synchronized scene pairs by prepare-affection-scene.py.',
+             '// Navigation and scene placement use the same coordinates.',
+             'public abstract class PHEAffectionLayout {',
+             '  public static func Offset(kind: Int32) -> Vector4 {', '    switch kind {']
+    for kind, node_id in ((1, N_KISS), (2, N_HUG), (3, N_GREET)):
+        p, q = layouts[node_id]
+        xyz = ', '.join(format(v, '.10f') for v in p)
+        lines.append(f'      case {kind}: return new Vector4({xyz}, 0.0);')
+    lines += ['      default: return Vector4.EmptyVector();', '    }', '  }', '}', '']
+    path = os.path.join(workspace, 'panam-happy-ending', 'source', 'resources', 'r6', 'scripts',
+                        'PanamHappyEnding', 'PHEAffectionLayout.reds')
+    with open(path, 'w', encoding='utf-8', newline='\n') as handle:
+        handle.write('\n'.join(lines))
+    save(os.path.join(out_dir, 'native-layouts.json'), {str(k): {'position': p, 'orientation': q} for k, (p, q) in layouts.items()})
     print(f'Affection scene JSON written: {os.path.join(out_dir, "phe_affection.scene.json")}')
     print(f'Affection quest phase JSON written: {os.path.join(out_dir, "phe_affection.questphase.json")}')
 

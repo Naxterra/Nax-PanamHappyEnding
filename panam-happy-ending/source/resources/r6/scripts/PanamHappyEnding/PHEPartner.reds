@@ -491,7 +491,7 @@ public class PHEPartner extends ScriptableSystem {
       return;
     }
     let panam: ref<ScriptedPuppet> = this.m_wakeSpeaker;
-    if !IsDefined(panam) || panam.IsDead() {
+    if !IsDefined(panam) || panam.IsDead() || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 12.0 {
       panam = this.PanamNear(player, 12.0);
     }
     if !IsDefined(panam) {
@@ -596,15 +596,22 @@ public class PHEPartner extends ScriptableSystem {
     this.m_lineStarted = false;
     this.Log("a " + NameToString(kind) + " conversation with Panam starts (" + IntToString(ArraySize(lines)) + " lines).");
     if ArraySize(lines) == 0 {
-      this.FinishTalk();
+      this.DropTalk("there are no usable lines");
     }
   }
 
-  // Ends a conversation that cannot go on. An evening still counts as spent together, because V
-  // met her and the conversation began; the rest only logs.
+  // Interrupted conversations leave the invitation open for another try and grant no relationship
+  // rewards. In particular, meeting her without finishing the apology must not clear her grudges.
   private func DropTalk(reason: String) -> Void {
     PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(this.m_talkKind) + " conversation stopped early: " + reason + ".");
-    this.FinishTalk();
+    if this.m_lineStarted {
+      PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_lineRequest);
+    }
+    ArrayClear(this.m_talk);
+    this.m_talkKind = n"";
+    this.m_talkSpeaker = null;
+    this.m_lineStarted = false;
+    this.m_closeTicks = 0;
   }
 
   // What a finished conversation leaves behind: an evening closes its invitation and sets up the
@@ -636,9 +643,8 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   // Speaks the conversation line by line. Her lines come from the Panam V found, V's replies from
-  // V. A line only counts once Audioware confirmed it; a refused line is dropped and logged,
-  // because these moments are not story steps. She waits while V steps away or something else is
-  // going on.
+  // V. Every line must be confirmed; a failed or interrupted line cancels the conversation rather
+  // than granting the rewards for an unheard exchange. She waits while V steps away or is busy.
   private func SpeakTalk(player: ref<PlayerPuppet>) -> Void {
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
     if voice.IsBusy() {
@@ -646,8 +652,9 @@ public class PHEPartner extends ScriptableSystem {
     }
     if this.m_lineStarted {
       this.m_lineStarted = false;
-      if voice.OutcomeOf(this.m_lineRequest) < 0 {
-        PHELog.Warn(this.GetGameInstance(), "partner", "a line of the " + NameToString(this.m_talkKind) + " conversation did not play.");
+      if voice.OutcomeOf(this.m_lineRequest) <= 0 {
+        this.DropTalk("a line did not play to its end");
+        return;
       }
       ArrayErase(this.m_talk, 0);
       if ArraySize(this.m_talk) == 0 {
@@ -682,10 +689,7 @@ public class PHEPartner extends ScriptableSystem {
       this.m_lineStarted = true;
       this.m_lineRequest = voice.CurrentRequest();
     } else {
-      ArrayErase(this.m_talk, 0);
-      if ArraySize(this.m_talk) == 0 {
-        this.FinishTalk();
-      }
+      this.DropTalk("a line could not be started");
     }
   }
 
@@ -717,6 +721,8 @@ public class PHEPartner extends ScriptableSystem {
       GameInstance.GetTimeSystem(this.GetGameInstance()).SetGameTimeByHMS(8, 0, 0);
     }
     this.OnSleep(8, true);
+    // This helper simulates an already completed night rather than advancing the clock.
+    this.m_wakeAtMinute = this.GameMinute();
   }
 
   // Opens an invitation for tonight and moves the clock to 20:00, for test sessions.
@@ -733,11 +739,11 @@ private final func Apply() -> Void {
   let armed: Bool = this.m_inputEnabled;
   let hours: Int32 = this.m_hoursToSkip;
   let fromBed: Bool = !IsDefined(this.m_data);
-  wrappedMethod();
   if armed && hours > 0 {
     let partner: ref<PHEPartner> = PHEPartner.Get(this.m_gameInstance);
     if IsDefined(partner) {
       partner.OnSleep(hours, fromBed);
     }
   }
+  wrappedMethod();
 }

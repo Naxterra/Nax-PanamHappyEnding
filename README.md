@@ -1,6 +1,8 @@
 # Nax-PanamHappyEnding
 
-A private Cyberpunk 2077 mod by Naxterra that gives Panam Palmer and V a proper ending together. It adds a Sun route and a Tower route that both lead into a shared epilogue ("The Open Road"), a commitment scene and a permanent married state. Panam also speaks in the field with her own recorded voice lines.
+A private Cyberpunk 2077 mod by Naxterra for male V and Panam Palmer. It adds a Tower route leading into a shared epilogue ("The Open Road"), a commitment conversation and a persistent married state. The Star and Sun endings stay vanilla. Panam's partner systems add recorded field dialogue, conversations, moods and shared evenings.
+
+This is an alpha. Compilation and archive validation do not establish that a feature works in game. Affection framing, scene recovery and the complete ending-to-married-life flow still need in-game verification. Night City Allies remains the companion framework.
 
 ## Requirements
 

@@ -48,6 +48,7 @@ public class PHEVoice extends ScriptableSystem {
   private let m_outcomeRequest: Int32;
   private let m_outcomeValue: Int32;
   private let m_handle: ref<Event>;
+  private let m_confirmed: Bool;
   private let m_entry: String;
   private let m_text: String;
   private let m_reason: String;
@@ -120,6 +121,11 @@ public class PHEVoice extends ScriptableSystem {
   public func Say(speaker: ref<GameObject>, stringId: String, category: CName) -> Bool {
     let reason: String = NameToString(category);
     let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
+    let companion: ref<PHECompanion> = PHECompanion.Get(game);
+    if !IsDefined(player) || IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
+      return false;
+    }
     if !PHEDeps.HasAudioware() {
       PHELog.Warn(game, "voice", "Audioware is not installed, so " + reason + " cannot be spoken.");
       return false;
@@ -162,11 +168,13 @@ public class PHEVoice extends ScriptableSystem {
     if IsDefined(this.m_handle) {
       PHEDeps.StopLine(this.m_handle);
       this.HideSubtitle();
-      this.m_failedCount += 1;
-      this.m_lastResult = "FAILED " + this.m_entry;
-      PHELog.Warn(game, "voice", "FAILED " + this.m_entry + " (" + this.m_reason + "): replaced by a new line before Audioware confirmed it.");
+      if !this.m_confirmed {
+        this.m_failedCount += 1;
+        this.m_lastResult = "FAILED " + this.m_entry;
+        PHELog.Warn(game, "voice", "FAILED " + this.m_entry + " (" + this.m_reason + "): replaced by a new line before Audioware confirmed it.");
+        this.ReportOutcome(false);
+      }
       this.m_handle = null;
-      this.ReportOutcome(false);
     }
 
     // Her line always comes from the Panam closest to V, so a second Panam (the camp's own, or one
@@ -175,6 +183,7 @@ public class PHEVoice extends ScriptableSystem {
     this.ReleaseLookAt();
 
     this.m_request += 1;
+    this.m_confirmed = false;
     this.m_entry = entry;
     this.m_text = text;
     this.m_reason = reason;
@@ -210,14 +219,30 @@ public class PHEVoice extends ScriptableSystem {
       return;
     }
     let game: GameInstance = this.GetGameInstance();
+    if this.m_confirmed && this.Now() >= this.m_busyUntil {
+      PHEDeps.StopLine(this.m_handle);
+      this.m_handle = null;
+      return;
+    }
+    let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
+    let companion: ref<PHECompanion> = PHECompanion.Get(game);
+    if !IsDefined(player) || IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
+      this.Cancel(request);
+      return;
+    }
+    if this.m_confirmed {
+      this.ScheduleCheck(0.1, attempt);
+      return;
+    }
     let position: Float = PHEDeps.Position(this.m_handle);
     if position > 0.0 {
       this.m_confirmedCount += 1;
       this.m_lastResult = "CONFIRMED " + this.m_entry;
       PHELog.Info(game, "voice", "CONFIRMED " + this.m_entry + " is playing: Audioware reports position " + FloatToStringPrec(position, 2)
         + " s of " + FloatToStringPrec(this.m_duration, 2) + " s (check " + IntToString(attempt) + ").");
-      this.m_handle = null;
+      this.m_confirmed = true;
       this.ReportOutcome(true);
+      this.ScheduleCheck(0.1, attempt);
       return;
     }
     if attempt < 5 {
@@ -235,6 +260,21 @@ public class PHEVoice extends ScriptableSystem {
     this.m_busyUntil = this.Now() + 1.0;
     this.HideSubtitle();
     this.ReleaseLookAt();
+    this.ReportOutcome(false);
+  }
+
+  // Retain the handle after confirmation so a new scene can silence an already playing line.
+  public func Cancel(request: Int32) -> Void {
+    if request != this.m_request || !IsDefined(this.m_handle) {
+      return;
+    }
+    PHEDeps.StopLine(this.m_handle);
+    this.m_handle = null;
+    this.m_busyUntil = this.Now();
+    this.HideSubtitle();
+    this.ReleaseLookAt();
+    this.m_lastResult = "INTERRUPTED " + this.m_entry;
+    PHELog.Info(this.GetGameInstance(), "voice", this.m_lastResult + " (" + this.m_reason + ").");
     this.ReportOutcome(false);
   }
 

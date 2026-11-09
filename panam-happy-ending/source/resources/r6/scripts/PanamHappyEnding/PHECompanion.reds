@@ -202,6 +202,9 @@ public class PHECompanion extends ScriptableSystem {
     if tier > 2 {
       return "a scene is running (scene tier " + IntToString(tier) + ")";
     }
+    if GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID()) {
+      return "a scene owns V";
+    }
     if this.InBraindance() {
       return "a braindance is running";
     }
@@ -287,7 +290,7 @@ public class PHECompanion extends ScriptableSystem {
     }
     // Married, every other line of a situation comes from her married lines of the voice pack.
     // Her mood decides which lines she uses. Cold, her tender lines become short ones.
-    let source: CName = this.MarriedVariant(category, player);
+    let source: CName = category;
     let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
     if IsDefined(relationship) {
       source = relationship.Filter(category);
@@ -295,6 +298,9 @@ public class PHECompanion extends ScriptableSystem {
     if !IsNameValid(source) {
       this.Blocked(name + " skipped: she is not in the mood (" + PHERelationship.MoodName(relationship.Mood()) + ").");
       return false;
+    }
+    if Equals(source, category) {
+      source = this.MarriedVariant(category, player);
     }
     let line: String = this.Pick(source);
     if StrLen(line) == 0 {

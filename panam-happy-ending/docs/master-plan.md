@@ -64,15 +64,15 @@ Each batch is agreed with the owner, built completely, validated, installed with
 - Jobs together, affection on Night City Allies kiss and hold hand, three evening and two morning conversations with V's replies, the vow text, the Tower reunion without Johnny.
 - Done when: each item is heard in game and logged as confirmed.
 
-### Batch 5: her body language and romance animations (built, in test)
+### Batch 5: her body language and romance animations (scene rebuild, game verification pending)
 
-- **Kiss:** Panam's own kiss from the camp wake-up replaces Night City Allies' generic kiss for her only. It is registered as our own routine through Night City Allies' public calls, and a wrap of its routine options swaps the menu entry for Panam only, behind its own switch.
-- **Hug:** her goodbye hug from the camp becomes a new menu entry for her.
-- **Hold hands:** replaced for her by the side-by-side embrace from the camping night, which the mod ends by itself after about 20 seconds.
+- **Kiss:** Panam's own camp kiss plays through this mod's scene and CET command. Both actors are placed by the scene in one shared frame; the first-person camera uses the trajectory settings of the installed romance scenes. Offline geometry checks pass; the rendered game result remains unverified.
+- **Hug:** her native goodbye hug plays through the same scene system. The original paired transforms and delayed player-clip start are preserved. The earlier Night City Allies workspot experiment remains off by default; its menu is separate from these commands.
+- **Hold hands:** no substitute gesture counts as hand-holding. A genuine standing pair was identified in Phantom Liberty's `sts_ep1_03_mourner` scene: `synced__briana_holds_marias_hands__01__female_average` and `synced__briana_holds_marias_hands__01__female_average_1`. Both use the standard female rig; adapting one to male V needs retargeting and first-person camera authoring. The clips include release and departure, so they do not provide continuous walking hand-in-hand. This feature is not implemented.
 - **Facing V:** she turns her head and chest towards V while she speaks out of combat. The look-at is removed at the end of the line, when a line fails, after a load and when she leaves.
 - **The right speaker:** every line is spoken from the Panam closest to V, and the log names both when two Panams are near.
 - **Sun clean-up:** the shadowed Sun hand-off scene and its coordinator phase are no longer shipped, so the Sun ending is fully vanilla.
-- Done when: in game the kiss lands on her lips and the hug and embrace look right (the owner sees them), the log shows each routine starting and ending, the embrace ends by itself, every look-at is added and removed, and no line is spoken by a Panam other than the nearest one.
+- Done when: the kiss and hug align visibly in game, the log shows each scene starting and ending, cancellation restores gameplay and the companion, every look-at is added and removed, and no line is spoken by a Panam other than the nearest one. Hand-holding requires its own implemented and verified interaction before it counts as delivered.
 
 ### Batch 6: the relationship model and moods (built, in test)
 

@@ -6,29 +6,10 @@ import NightCityAllies.*
 @if(ModuleExists("NightCityAllies.Npc"))
 import NightCityAllies.Npc.*
 
-// A kiss, a hug or the greeting kiss with Panam anywhere, played as a real scene.
-//
-// Night City Allies plays romance clips as workspots on V's body, which leaves V's camera and
-// framing wrong. The game's own scenes drive V properly (cinematic first-person tier, camera
-// blending, V anchored to Panam's entity), which is why the installed Panam mods' scene kisses look
-// right. So this file starts the mod's own scene panam_happy_ending\scenes\phe_affection.scene
-// through the quest phase phe_affection.questphase, which plays around V wherever he is.
-//
-// A scene cannot take over Night City Allies' Panam, so the companion is swapped for the scene's
-// Panam and back:
-// 1. Checks: she is in V's squad and near, nothing else is going on, no scene is running.
-// 2. The request fact starts the scene, which fades out and spawns its own Panam
-//    ("phe_affection_panam"). A quarter second later, behind the fade, Night City Allies' Panam is
-//    despawned (her handle and squad place stay).
-// 3. The scene spawns its Panam at V and the game does not let a script move her (seen in game on
-//    4 November 2026), so V is moved instead: behind the fade he stands in front of her, facing
-//    her, at the distance the clip needs, and she wears the companion's outfit. Once V is there,
-//    phe_affection_go lets the moment play.
-// 4. As soon as the scene stops running, Night City Allies' Panam is spawned again where the
-//    scene's Panam stood.
-// Timeouts end the scene and bring her back if anything goes wrong. Every step is logged, including
-// whether the scene owns its Panam, how many Panams are near, and the camera's distance to her head
-// during the moment, which shows in numbers whether V and Panam share the screen.
+// Affection uses synchronized native pairs in one immutable scene-local frame. The scene places
+// both actors; script teleports never compete with scene ownership. Navigation is checked against
+// the exact same native offsets before the go signal. The companion is swapped behind the fade
+// and returned only after the scene has relinquished its actors.
 public class PHEAffectionCallback extends DelayCallback {
   public let system: wref<PHEAffection>;
   public let generation: Int32;
@@ -60,10 +41,11 @@ public class PHEAffection extends ScriptableSystem {
   private let m_returnCheckAt: Float;
   private let m_companionTaken: Bool;
   private let m_target: Vector4;
-  private let m_facing: EulerAngles;
-  private let m_placeTries: Int32;
   private let m_vStart: Vector4;
   private let m_vStartFacing: EulerAngles;
+  private let m_originForward: Vector4;
+  private let m_returnPending: Bool;
+  private let m_restorePlayer: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEAffection") as PHEAffection;
@@ -73,7 +55,6 @@ public class PHEAffection extends ScriptableSystem {
   public static func Idle() -> Int32 { return 0; }
   public static func WaitingForScene() -> Int32 { return 1; }
   public static func Playing() -> Int32 { return 2; }
-  public static func PlacingV() -> Int32 { return 3; }
 
   public static func KindName(kind: Int32) -> String {
     switch kind {
@@ -84,13 +65,10 @@ public class PHEAffection extends ScriptableSystem {
     }
   }
 
-  // How far in front of V the scene's Panam stands, so V's clip barely has to move him.
+  // The same generated offsets are used by the scene resource and its navigation check.
   public static func Distance(kind: Int32) -> Float {
-    switch kind {
-      case 2: return 0.95;
-      case 3: return 1.84;
-      default: return 0.55;
-    }
+    let offset: Vector4 = PHEAffectionLayout.Offset(kind);
+    return Vector4.Length(offset);
   }
 
   private func Now() -> Float {
@@ -128,7 +106,22 @@ public class PHEAffection extends ScriptableSystem {
     if !IsDefined(player) {
       return;
     }
-    if this.m_restoreCheck {
+    // Let the quest cut its actor and restore gameplay before restoring V or spawning a companion.
+    if this.m_returnPending && this.Fact(n"phe_affection_running") == 0 && !this.InScene(player) {
+      if IsDefined(this.m_scenePanam) && this.InScene(this.m_scenePanam) {
+        return;
+      }
+      this.m_returnPending = false;
+      if this.m_restorePlayer {
+        GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(player, this.m_vStart, this.m_vStartFacing);
+        this.m_restorePlayer = false;
+      }
+      if this.m_companionTaken {
+        this.m_companionTaken = false;
+        this.ReturnCompanion();
+      }
+    }
+    if this.m_restoreCheck && this.Fact(n"phe_affection_running") == 0 && !this.InScene(player) {
       this.m_restoreCheck = false;
       let back: Vector4 = player.GetWorldPosition() - player.GetWorldForward() * 1.5;
       this.m_lastPosition = back;
@@ -206,7 +199,7 @@ public class PHEAffection extends ScriptableSystem {
   @if(ModuleExists("NightCityAllies.Npc"))
   private func CompanionSpawned() -> Bool {
     let handle: ref<NpcHandle> = this.Handle();
-    return !IsDefined(handle) || handle.IsSpawned();
+    return IsDefined(handle) && handle.IsSpawned() && IsDefined(handle.GetEntity());
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
@@ -237,6 +230,13 @@ public class PHEAffection extends ScriptableSystem {
       return "Night City Allies did not let her go";
     }
     this.m_kind = kind;
+    this.m_vStart = player.GetWorldPosition();
+    this.m_originForward = player.GetWorldForward();
+    this.m_originForward.Z = 0.0;
+    this.m_originForward = Vector4.Normalize(this.m_originForward);
+    let startRotation: Quaternion = player.GetWorldOrientation();
+    this.m_vStartFacing = Quaternion.ToEulerAngles(startRotation);
+    this.m_restorePlayer = false;
     this.m_generation += 1;
     this.m_phase = PHEAffection.WaitingForScene();
     this.m_startedAt = this.Now();
@@ -244,7 +244,6 @@ public class PHEAffection extends ScriptableSystem {
     this.m_doneBefore = this.Fact(n"phe_affection_done");
     this.m_closestCamera = 99.0;
     this.m_scenePanam = null;
-    this.m_placeTries = 0;
     // Every Panam already near V belongs to someone else (the camp, another mod's scene), so only a
     // Panam that appears after this moment started and is owned by a scene can be the scene's own.
     ArrayClear(this.m_otherPanams);
@@ -272,7 +271,7 @@ public class PHEAffection extends ScriptableSystem {
     if !PHEPartner.IsPartner(game) {
       return "V and Panam are not together yet";
     }
-    if this.m_phase != PHEAffection.Idle() || this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 {
+    if this.m_restoreCheck || this.m_returnPending || this.m_phase != PHEAffection.Idle() || this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 {
       return "a moment is already running";
     }
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
@@ -315,7 +314,7 @@ public class PHEAffection extends ScriptableSystem {
     let ahead: Vector4 = player.GetWorldForward();
     ahead.Z = 0.0;
     ahead = Vector4.Normalize(ahead);
-    if !this.SpotIsFree(player, vPosition, vPosition + ahead * PHEAffection.Distance(kind)) {
+    if !this.SpotIsFree(player, vPosition, this.SpotTarget(vPosition, ahead, kind)) {
       return "there is no free floor " + FloatToStringPrec(PHEAffection.Distance(kind), 2) + " m in front of V (a wall, an edge or an object)";
     }
     return "";
@@ -329,7 +328,7 @@ public class PHEAffection extends ScriptableSystem {
       return false;
     }
     let wall: ref<NavigationFindWallResult> = navigation.FindWallInLineForCharacter(from, spot, 0.3, player);
-    return !IsDefined(wall) || !wall.isHit;
+    return IsDefined(wall) && Equals(wall.status, worldNavigationRequestStatus.OK) && !wall.isHit;
   }
 
   // ---------------------------------------------------------------- the moment
@@ -348,6 +347,7 @@ public class PHEAffection extends ScriptableSystem {
     let game: GameInstance = this.GetGameInstance();
     let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
     if !IsDefined(player) {
+      this.Schedule(0.1);
       return;
     }
     let now: Float = this.Now();
@@ -362,68 +362,48 @@ public class PHEAffection extends ScriptableSystem {
       let panam: ref<ScriptedPuppet> = this.FindScenePanam(player);
       if IsDefined(panam) {
         this.m_scenePanam = panam;
-        this.Aim(panam);
-        this.m_placeTries = 0;
-        this.m_vStart = player.GetWorldPosition();
-        let startRotation: Quaternion = player.GetWorldOrientation();
-        this.m_vStartFacing = Quaternion.ToEulerAngles(startRotation);
-        if !this.SpotIsFree(player, this.m_vStart, this.m_target) {
-          this.Fail("there is no free floor in front of the scene's Panam");
+        // The captured around-player origin must agree with the scene's identity-offset spawn.
+        // Refuse an adjusted/rotated spawn instead of checking one frame and playing in another.
+        let actualOrigin: Vector4 = panam.GetWorldPosition();
+        let actualForward: Vector4 = panam.GetWorldForward();
+        actualForward.Z = 0.0;
+        actualForward = Vector4.Normalize(actualForward);
+        if Vector4.Distance(actualOrigin, this.m_vStart) > 0.05 || Vector4.Dot(actualForward, this.m_originForward) < 0.999 {
+          this.Fail("the scene origin differs from the checked player origin");
           return;
         }
-        this.MoveV(player);
-        this.m_phase = PHEAffection.PlacingV();
-        this.m_phaseAt = now;
-        let at: Vector4 = panam.GetWorldPosition();
-        let vAt: Vector4 = player.GetWorldPosition();
-        this.Log("the scene owns its Panam after " + FloatToStringPrec(now - this.m_startedAt, 1) + " s, V "
-          + (this.InScene(player) ? "is" : "is not") + " in the scene. She stands " + FloatToStringPrec(Vector4.Distance(at, vAt), 2)
-          + " m from V; V is moved in front of her.");
-      } else if now - this.m_startedAt > 5.0 {
-        this.Fail("the scene did not spawn its Panam within 5 s");
-        return;
-      }
-    } else if this.m_phase == PHEAffection.PlacingV() {
-      if this.Fact(n"phe_affection_running") == 0 {
-        this.Fail("the scene stopped while V was moved into place");
-        return;
-      }
-      // Each move gets 0.3 s to take effect before V's position is judged. V counts as in place
-      // within 0.25 m of the spot. Up to three moves, then the moment plays anyway, so it can never
-      // hang here.
-      if now - this.m_phaseAt < 0.3 {
-        this.Schedule(0.1);
-        return;
-      }
-      let vAt: Vector4 = player.GetWorldPosition();
-      let off: Float = Vector4.Distance(vAt, this.m_target);
-      if off <= 0.25 || this.m_placeTries >= 3 {
-        if off > 0.25 {
-          PHELog.Warn(this.GetGameInstance(), "affection", "V is still " + FloatToStringPrec(off, 2) + " m from his spot after three moves. The moment plays anyway.");
+        this.Aim(panam);
+        if !this.SpotIsFree(player, player.GetWorldPosition(), this.m_target) {
+          this.Fail("there is no free floor at the native synchronized start pose");
+          return;
         }
-        let panam: ref<ScriptedPuppet> = this.m_scenePanam;
-        if IsDefined(panam) && IsNameValid(this.m_appearance) && NotEquals(panam.GetCurrentAppearanceName(), this.m_appearance) {
+        if IsNameValid(this.m_appearance) && NotEquals(panam.GetCurrentAppearanceName(), this.m_appearance) {
           panam.ScheduleAppearanceChange(this.m_appearance);
         }
         this.m_phase = PHEAffection.Playing();
         this.m_phaseAt = now;
         this.SetFactValue(n"phe_affection_go", 1);
-        this.Log("V stands " + FloatToStringPrec(off, 2) + " m from his spot in front of her. The " + PHEAffection.KindName(this.m_kind) + " plays now.");
-      } else {
-        this.m_phaseAt = now;
-        this.MoveV(player);
+        this.Log("the scene acquired Panam after " + FloatToStringPrec(now - this.m_startedAt, 1)
+          + " s; both actors use the native paired scene-local placement for the " + PHEAffection.KindName(this.m_kind) + ".");
+      } else if now - this.m_startedAt > 5.0 {
+        this.Fail("the scene did not spawn its Panam within 5 s");
+        return;
       }
     } else {
       // The scene's Panam vanishes with the scene, so the companion returns as soon as it stops.
-      let done: Bool = this.Fact(n"phe_affection_done") != this.m_doneBefore || this.Fact(n"phe_affection_running") == 0 && now - this.m_phaseAt > 0.5;
+      let stopped: Bool = this.Fact(n"phe_affection_running") == 0 && now - this.m_phaseAt > 0.5;
       let panam: ref<ScriptedPuppet> = this.m_scenePanam;
       if IsDefined(panam) {
         this.m_lastPosition = panam.GetWorldPosition();
         this.m_lastOrientation = panam.GetWorldOrientation();
         this.LogFraming(player, panam, now);
       }
-      if done {
+      if stopped && this.Fact(n"phe_affection_done") != this.m_doneBefore {
         this.Finish();
+        return;
+      }
+      if stopped {
+        this.Fail("the scene stopped without completing the moment");
         return;
       }
       if now - this.m_phaseAt > 25.0 {
@@ -452,22 +432,21 @@ public class PHEAffection extends ScriptableSystem {
     return null;
   }
 
-  // The spot in front of her where V's clip starts, facing her. The clip's own offset then needs
-  // almost no blend.
-  private func Aim(panam: ref<ScriptedPuppet>) -> Void {
-    let forward: Vector4 = panam.GetWorldForward();
+  private func SpotTarget(origin: Vector4, forward: Vector4, kind: Int32) -> Vector4 {
     forward.Z = 0.0;
     forward = Vector4.Normalize(forward);
-    let at: Vector4 = panam.GetWorldPosition();
-    this.m_target = at + forward * PHEAffection.Distance(this.m_kind);
-    this.m_facing = Vector4.ToRotation(-forward);
-    this.m_lastPosition = at;
-    this.m_lastOrientation = panam.GetWorldOrientation();
+    let right: Vector4 = Vector4.Cross(forward, new Vector4(0.0, 0.0, 1.0, 0.0));
+    let offset: Vector4 = PHEAffectionLayout.Offset(kind);
+    let spot: Vector4 = origin + right * offset.X + forward * offset.Y;
+    spot.Z += offset.Z;
+    return spot;
   }
 
-  private func MoveV(player: ref<PlayerPuppet>) -> Void {
-    this.m_placeTries += 1;
-    GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(player, this.m_target, this.m_facing);
+  private func Aim(panam: ref<ScriptedPuppet>) -> Void {
+    let at: Vector4 = panam.GetWorldPosition();
+    this.m_target = this.SpotTarget(at, panam.GetWorldForward(), this.m_kind);
+    this.m_lastPosition = at;
+    this.m_lastOrientation = panam.GetWorldOrientation();
   }
 
   // Twice a second: how far the camera is from her head and how far off the view's centre she is.
@@ -496,7 +475,8 @@ public class PHEAffection extends ScriptableSystem {
     this.m_generation += 1;
     this.Log("the " + PHEAffection.KindName(this.m_kind) + " ended after " + FloatToStringPrec(this.Now() - this.m_phaseAt, 1)
       + " s. The camera came within " + FloatToStringPrec(this.m_closestCamera, 2) + " m of her head.");
-    this.ReturnCompanion();
+    this.m_restorePlayer = false;
+    this.m_returnPending = this.m_companionTaken;
     let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
     if IsDefined(partner) && this.m_kind != 3 {
       partner.AfterAffection();
@@ -510,22 +490,16 @@ public class PHEAffection extends ScriptableSystem {
     // stuck phase can never lock the moments for the rest of the save.
     this.SetFactValue(n"phe_affection_request", 0);
     this.SetFactValue(n"phe_affection_go", 0);
-    // A V moved for a moment that did not play goes back to where he stood.
-    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
-    if this.m_placeTries > 0 && IsDefined(player) {
-      GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(player, this.m_vStart, this.m_vStartFacing);
-    }
-    this.m_placeTries = 0;
+    // Tick restores V and the companion after the scene has relinquished them.
+    this.m_restorePlayer = this.m_phase == PHEAffection.Playing();
+    this.m_returnPending = this.m_companionTaken || this.m_restorePlayer;
     this.m_phase = PHEAffection.Idle();
     this.m_generation += 1;
-    if this.m_companionTaken {
-      this.ReturnCompanion();
-    }
   }
 
   public func Status() -> String {
     return "scene moments " + (PHEConfig.Get(this.GetGameInstance()).sceneAffection ? "on" : "off")
-      + ", now " + (this.m_phase == PHEAffection.Idle() ? "idle" : PHEAffection.KindName(this.m_kind) + (this.m_phase == PHEAffection.WaitingForScene() ? " waiting for the scene" : (this.m_phase == PHEAffection.PlacingV() ? " moving V into place" : " running")))
+      + ", now " + (this.m_phase == PHEAffection.Idle() ? "idle" : PHEAffection.KindName(this.m_kind) + (this.m_phase == PHEAffection.WaitingForScene() ? " waiting for the scene" : " running"))
       + ", facts request " + IntToString(this.Fact(n"phe_affection_request")) + " running " + IntToString(this.Fact(n"phe_affection_running"))
       + " go " + IntToString(this.Fact(n"phe_affection_go")) + " done " + IntToString(this.Fact(n"phe_affection_done"));
   }

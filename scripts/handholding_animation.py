@@ -177,6 +177,61 @@ def correct_hands(source,target,source_local,target_local):
         wrist=sub(source_grip,rotate(correction,sub(target_grip,world[i][0])))
         solve_arm(target,target_local,side,wrist,source.point(source_world,side+'ForeArm'),rotation)
 
+def author_player_controls(model,local,solver):
+    """Keep the player control rig consistent with the retargeted deform skeleton.
+
+    The native player hug stores wrist/foot targets as well as FK joints. Leaving these extra
+    player-only bones in bind pose produces a valid export but a different pose in the game.
+    Use the rig's own bind offsets for poles and body drivers, without stretching limbs.
+    """
+    pose=model.world(local)
+    def follow(control,bone,rotation=True):
+        ci,bi=model.names[control],model.names[bone]
+        offset=relative(model.rest_world[bi],model.rest_world[ci])
+        point=in_frame(pose[bi],offset[0])
+        q=qmul(pose[bi][1],offset[1]) if rotation else None
+        model.set_world(local,ci,position=point,rotation=q)
+    root=pose[model.names['Root']]
+    cog_rest=relative(model.rest_world[model.names['Root']],model.rest_world[model.names['Torso_COG_Control_JNT']])
+    model.set_world(local,'Torso_COG_Control_JNT',position=pose[model.names['Hips']][0],rotation=qmul(root[1],cog_rest[1]))
+    # These Aim/float-track constraints run before the input offset controls are consumed.
+    # Convert desired driver poses against their evaluated parents, not the bind parents.
+    solver.apply(model,local,99,89)
+    for control,bone in (('Torso_Hips_Offset_JNT','Hips'),('Torso_Chest_Offset_JNT','Spine3'),
+                         ('Torso_Hips_Driver_GRP','Hips'),('Torso_Chest_Driver_GRP','Spine3')):
+        follow(control,bone)
+    # Invert the graph's two spline point equations. Bind-pose spline inputs can fold the
+    # spine during a lean, even while the final chest anchor still looks correct.
+    p1,p2,c=(pose[model.names[n]][0] for n in ('Spine1','Spine2','Spine3'))
+    rhs1=sub(p1,scale(c,.069696));rhs2=sub(p2,scale(c,.34928))
+    determinant=.541696*.48344-.388608*.16728
+    a=scale(sub(scale(rhs1,.48344),scale(rhs2,.388608)),1/determinant)
+    b=scale(sub(scale(rhs2,.541696),scale(rhs1,.16728)),1/determinant)
+    model.set_world(local,'Torso_Hips_SpineDriverOffset_GRP',position=a)
+    # This parent is recomputed from a driver under A, so update it before converting B to local.
+    solver.apply(model,local,88,88)
+    model.set_world(local,'Torso_Spine_Driver_GRP',position=b)
+    u1=add(p1,scale(rotate(pose[model.names['Spine1']][1],(0,0,-1)),.2))
+    u2=add(p2,scale(rotate(pose[model.names['Spine2']][1],(0,0,-1)),.2))
+    # Graph spine up is +Y in game coordinates, which is -Z in glTF.
+    model.set_world(local,'Torso_Hips_UpOffset_GRP',position=sub(scale(u1,3),scale(u2,2)))
+    model.set_world(local,'Torso_Chest_UpOffset_GRP',position=sub(scale(u2,2),u1))
+    # Up0 reads Up1 before the graph rewrites it, so include the coherent baked input.
+    model.set_world(local,'Torso_Spine1_Up_GRP',position=u1)
+    solver.apply(model,local,88,67)
+    pose=model.world(local)
+    for side in ('Left','Right'):
+        wrist=pose[model.names[side+'Hand']];foot=pose[model.names[side+'Foot']]
+        for control in (f'Torso_World_{side}Arm_Hand_IK_JNT',f'Torso_{side}Arm_Hand_IK_JNT',
+                        f'arm_{side.lower()}_ik',f'arm_{side.lower()}_ik_offset'):
+            model.set_world(local,control,position=wrist[0],rotation=wrist[1])
+        for control in (f'Torso_World_{side}Arm_PoleVector_JNT',f'Torso_{side}Arm_PoleVector_JNT'):
+            follow(control,side+'ForeArm')
+        for control in (f'Torso_World_{side}Leg_Foot_IK_JNT',f'Torso_{side}Leg_Foot_IK_JNT',f'leg_{side.lower()}_ik'):
+            model.set_world(local,control,position=foot[0],rotation=foot[1])
+        for control in (f'Torso_World_{side}Leg_PoleVector_JNT',f'Torso_{side}Leg_PoleVector_JNT'):
+            follow(control,side+'Leg')
+
 def event_pose(root,clip):
     section=next(n['Data'] for n in root['sceneGraph']['Data']['graph'] if n['Data']['nodeId']['id']==723)
     event=next(e['Data'] for e in section['events'] if e['Data'].get('animName',{}).get('Data',{}).get('unk1',[{}])[0].get('$value')==clip)
@@ -258,9 +313,17 @@ def write_animation(model,frames,name,path):
     raw=struct.pack('<III',0x46546c67,2,12+8+len(encoded)+8+len(binary))+struct.pack('<II',len(encoded),0x4e4f534a)+encoded+struct.pack('<II',len(binary),0x004e4942)+binary
     Path(path).parent.mkdir(parents=True,exist_ok=True);Path(path).write_bytes(raw)
 
+def load_solver(workspace):
+    import importlib.util
+    from types import SimpleNamespace
+    spec=importlib.util.spec_from_file_location('player_controls',Path(__file__).with_name('player_animation_controls.py'))
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    return module.PlayerControls(Path(workspace)/'research/player-graphs/json/player_interaction.animgraph.json',SimpleNamespace(**globals()))
+
 def build(workspace):
     root=Path(workspace);inputs=root/'research/handholding';out=root/'panam-happy-ending/_build/handholding'
     source=Gltf(inputs/'source_female.glb');target=Gltf(inputs/'source_player.glb')
+    solver=load_solver(root)
     roots=json.loads((inputs/'root-motion.json').read_text(encoding='utf-8-sig'))
     scene=json.loads((inputs/'source.scene.json').read_text(encoding='utf-8-sig'))['Data']['RootChunk']
     frame=relative(event_pose(scene,SOURCE_A),event_pose(scene,SOURCE_B));female=[];male=[]
@@ -276,6 +339,7 @@ def build(workspace):
             # Settle at the final standing root rather than sliding back to the spawn point.
             a[source.names['Root']]=last_a[source.names['Root']];b[source.names['Root']]=last_b[source.names['Root']]
         v=retarget(source,target,b);correct_hands(source,target,b,v)
+        author_player_controls(target,v,solver)
         aw=source.world(a);author_camera(target,v,aw,source,frame,time)
         female.append(a);male.append(v)
     out.mkdir(parents=True,exist_ok=True)

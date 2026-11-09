@@ -9,6 +9,20 @@ $game=& (Join-Path $PSScriptRoot 'game-directory.ps1')
 $wkit=Join-Path $PSScriptRoot 'wkit.ps1'
 New-Item -ItemType Directory -Force -Path $inputs,$build,(Join-Path $inputs 'extracted') | Out-Null
 
+# The player consumes its Maya control rig after sampling a cinematic clip. Read the owning
+# graph for control-space evaluation; no game graph is changed or included in the package.
+$graphCache=Join-Path $workspace 'research\player-graphs'
+$graphJson=Join-Path $graphCache 'json\player_interaction.animgraph.json'
+if(-not(Test-Path -LiteralPath $graphJson)){
+    New-Item -ItemType Directory -Force -Path $graphCache,(Join-Path $graphCache 'json') | Out-Null
+    & $wkit unbundle (Join-Path $game 'archive\pc\content') --outpath $graphCache --regex 'base[\\/]gameplay[\\/]anim_graphs[\\/]player_interaction\.animgraph$' --verbosity Minimal
+    if($LASTEXITCODE -ne 0){throw 'Player control graph extraction failed.'}
+    $graph=Join-Path $graphCache 'base\gameplay\anim_graphs\player_interaction.animgraph'
+    if(-not(Test-Path -LiteralPath $graph)){throw 'The player control graph was not extracted.'}
+    & $wkit cr2w $graph --serialize --outpath (Join-Path $graphCache 'json') --verbosity Minimal
+    if($LASTEXITCODE -ne 0 -or -not(Test-Path -LiteralPath $graphJson)) {throw 'Player control graph serialization failed.'}
+}
+
 # Cache untouched source resources in the excluded research directory. Only this mod's authored
 # animations are copied to the package. Archive lookup uses exact source basenames.
 foreach($item in @(

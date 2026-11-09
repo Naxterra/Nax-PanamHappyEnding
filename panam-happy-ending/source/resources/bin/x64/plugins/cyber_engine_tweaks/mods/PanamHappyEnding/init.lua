@@ -9,6 +9,9 @@
 local PHE = {}
 
 local sinceKick = 0
+local menuRequest, menuLease
+local menuLeaseAge = 0
+local tickMenuRequest, installMenuBridge, releaseMenu
 
 -- CET's own spdlog file keeps recent lines in memory, so a test could not be read until the
 -- game closed. Each line is appended and the file closed again, which writes it out at once.
@@ -76,11 +79,13 @@ registerForEvent("onInit", function()
     end
   end)
   log("[PHE][cet] helper loaded")
+  installMenuBridge()
 end)
 
 -- Every 5 seconds: collect the start-up backlog once, and let the companion's watchdog restart
 -- its tick loop if it ever stopped.
 registerForEvent("onUpdate", function(delta)
+  tickMenuRequest(delta)
   sinceKick = sinceKick + delta
   if sinceKick < 5 then
     return
@@ -293,14 +298,98 @@ local function affection()
 end
 
 local function request(kind, name)
+  if menuRequest ~= nil then
+    say("[PHE][affection] a menu request is already queued")
+    return false
+  end
   local system = affection()
   if system ~= nil then
+    local acquiredMenu = false
+    if menuLease == nil then
+      local container = Game.GetScriptableSystemsContainer()
+      local menu = container and container:Get(CName.new("NightCityAllies.UI.NCAInteractionMenu")) or nil
+      if menu ~= nil then
+        menu:HideHub()
+        menu:SetSuppressed(true)
+        menuLease = menu
+        menuLeaseAge = 0
+        acquiredMenu = true
+      end
+    end
     local reason = system:Request(kind)
     if reason ~= "" then
       say("[PHE][affection] no " .. name .. ": " .. reason)
+      if acquiredMenu then releaseMenu() end
     end
+    return reason == ""
+  end
+  return false
+end
+
+-- NCA's generic workspots do not load this mod's paired scene clips. Replace only Panam's
+-- affection selections, leaving every other companion and routine with its original handler.
+releaseMenu = function()
+  menuRequest = nil
+  local menu = menuLease
+  menuLease = nil
+  menuLeaseAge = 0
+  if menu ~= nil then pcall(function() menu:SetSuppressed(false) end) end
+end
+
+installMenuBridge = function()
+  local ok, err = pcall(function()
+    Override("NightCityAllies.Npc.NpcHandle", "PlayRoutine", function(npc, routine, wrapped)
+      local kind, name
+      if npc:GetRecordID() == TweakDBID.new("Character.Panam") and routine ~= nil
+        and routine.type == CName.new("standing") then
+        if routine.tag == CName.new("kiss_pm") then kind, name = 1, "kiss"
+        elseif routine.tag == CName.new("talk_pm") then kind, name = 4, "hand-holding"
+        elseif routine.tag == CName.new("phe_hug") then kind, name = 2, "hug" end
+      end
+      if kind == nil then return wrapped(routine) end
+      if menuRequest ~= nil or menuLease ~= nil then return false end
+      if affection() == nil then return false end
+      local menu = system("NightCityAllies.UI.NCAInteractionMenu")
+      -- Hide before suppression: suppressed HideHub intentionally retains its NPC's hold.
+      if menu ~= nil then menu:HideHub(); menu:SetSuppressed(true) end
+      menuLease = menu
+      menuLeaseAge = 0
+      if npc:IsPerformingWithPlayer() then npc:StopPerformanceWithPlayer() end
+      menuRequest = { npc = npc, kind = kind, name = name, age = 0 }
+      say("[PHE][affection] " .. name .. " queued from Night City Allies menu")
+      return true
+    end)
+  end)
+  log(ok and "[PHE][cet] Panam menu routing registered" or "[PHE][cet] Panam menu routing unavailable: " .. tostring(err))
+end
+
+tickMenuRequest = function(delta)
+  if menuRequest == nil and menuLease == nil then return end
+  local ok, err = pcall(function()
+    menuLeaseAge = menuLeaseAge + delta
+    if menuLeaseAge > 50 then releaseMenu(); return end
+    local pending = menuRequest
+    if pending ~= nil then
+      pending.age = pending.age + delta
+      if pending.age < 0.25 then return end
+      -- ConfirmSelection reopens the root page after PlayRoutine returns. Release that hold too.
+      if menuLease ~= nil then menuLease:HideHub() end
+      pending.npc:SetInteractionHold(false)
+      if pending.npc:IsPerformingWithPlayer() and pending.age < 2 then return end
+      menuRequest = nil
+      if not request(pending.kind, pending.name) then releaseMenu() end
+    elseif getFact("phe_affection_request") == 0 and getFact("phe_affection_running") == 0
+      and getFact("phe_affection_return") == 0 then
+      releaseMenu()
+    end
+  end)
+  if not ok then
+    say("[PHE][affection] menu routing failed: " .. tostring(err))
+    releaseMenu()
   end
 end
+
+registerForEvent("onShutdown", function() releaseMenu() end)
 
 function PHE.Kiss() request(1, "kiss") end
 function PHE.Hug() request(2, "hug") end
@@ -316,6 +405,7 @@ end
 
 -- Ends a stuck moment and brings the companion Panam back.
 function PHE.AffectionAbort()
+  releaseMenu()
   local system = affection()
   if system ~= nil then
     system:DebugAbort()
@@ -323,11 +413,10 @@ function PHE.AffectionAbort()
 end
 
 -- Keys can be set in the Cyber Engine Tweaks overlay under Bindings, Panam Happy Ending.
-registerHotkey("phe_kiss", "Kiss Panam", function() PHE.Kiss() end)
-registerHotkey("phe_hug", "Hug Panam", function() PHE.Hug() end)
-registerHotkey("phe_greet", "Greet Panam with a kiss", function() PHE.Greet() end)
--- Hand-holding has no hotkey while its animation is broken in game (camera at the floor). It can
--- still be tried from the console with the experimental switch on.
+registerHotkey("phe_kiss", "Kiss Panam", function() log("[PHE][input] kiss hotkey"); PHE.Kiss() end)
+registerHotkey("phe_hug", "Hug Panam", function() log("[PHE][input] hug hotkey"); PHE.Hug() end)
+registerHotkey("phe_greet", "Greet Panam with a kiss", function() log("[PHE][input] greeting hotkey"); PHE.Greet() end)
+registerHotkey("phe_hold_hands", "Hold Panam's hands", function() log("[PHE][input] hand-holding hotkey"); PHE.HoldHands() end)
 
 -- Romance animation helpers ----------------------------------------------------
 

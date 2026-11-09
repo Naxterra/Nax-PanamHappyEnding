@@ -1,0 +1,104 @@
+-- Execute with a Lua 5.1-compatible runtime. Mocks exercise routing and cleanup, not CET itself.
+local source = assert(arg[1], "Pass the path to the CET init.lua")
+local cases = 0
+local function fresh()
+  local events, keys, hooks, facts, requests, messages = {}, {}, {}, {}, {}, {}
+  local npc = { record = "Character.Panam", performing = false, held = true }
+  function npc:GetRecordID() return self.record end
+  function npc:IsPerformingWithPlayer() return self.performing end
+  function npc:StopPerformanceWithPlayer() self.performing = false end
+  function npc:SetInteractionHold(value) self.held = value end
+  local menu = { suppressed = false, hides = 0 }
+  function menu:HideHub()
+    self.hides = self.hides + 1
+    if not self.suppressed then npc.held = false end
+  end
+  function menu:SetSuppressed(value) self.suppressed = value end
+  local scene = { reason = "" }
+  function scene:Request(kind)
+    requests[#requests+1] = kind
+    if self.reason == "" then facts.phe_affection_request = kind end
+    return self.reason
+  end
+  function scene:DebugAbort() facts.phe_affection_request = 0 end
+  local systems = {
+    ["PanamHappyEnding.PHEAffection"] = scene,
+    ["NightCityAllies.UI.NCAInteractionMenu"] = menu
+  }
+  local env = setmetatable({
+    CName = {new=function(x) return x end}, TweakDBID = {new=function(x) return x end},
+    Observe = function() end,
+    Override = function(class, method, callback) hooks[class.."."..method] = callback end,
+    registerForEvent = function(event, callback) assert(events[event] == nil); events[event] = callback end,
+    registerHotkey = function(id, _, callback) assert(keys[id] == nil); keys[id] = callback end,
+    print = function(text) messages[#messages+1] = text end,
+    io = {open=function() return {write=function() end,close=function() end} end},
+    spdlog = {info=function() end},
+    Game = {
+      GetScriptableSystemsContainer=function() return {Get=function(_, name) return systems[name] end} end,
+      GetQuestsSystem=function() return {
+        GetFactStr=function(_, name) return facts[name] or 0 end,
+        SetFactStr=function(_, name, value) facts[name] = value end
+      } end
+    }
+  }, {__index=_G})
+  local chunk = assert(loadfile(source)); setfenv(chunk,env)
+  local mod = chunk(); events.onInit()
+  local function route(tag, type)
+    local delegated = 0
+    local result = hooks["NightCityAllies.Npc.NpcHandle.PlayRoutine"](npc,
+      {type=type or "standing",tag=tag},function() delegated=delegated+1;return "original-result" end)
+    return result, delegated
+  end
+  cases = cases + 1
+  return {events=events,keys=keys,npc=npc,menu=menu,scene=scene,facts=facts,requests=requests,
+          route=route,mod=mod,messages=messages,systems=systems}
+end
+
+for tag, kind in pairs({kiss_pm=1,talk_pm=4,phe_hug=2}) do
+  local s=fresh();local ok, delegated=s.route(tag)
+  assert(ok and delegated==0 and #s.requests==0 and not s.npc.held)
+  s.npc.held=true -- NCA ConfirmSelection reopens its root page after the override returns.
+  s.events.onUpdate(.1);assert(#s.requests==0)
+  s.events.onUpdate(.2);assert(s.requests[1]==kind and not s.npc.held)
+  assert(s.menu.suppressed)
+  s.facts.phe_affection_request=0;s.facts.phe_affection_return=1
+  s.events.onUpdate(.1);assert(s.menu.suppressed)
+  s.facts.phe_affection_return=0;s.events.onUpdate(.1);assert(not s.menu.suppressed)
+end
+do local s=fresh();s.npc.record="Character.Judy";local r,n=s.route("kiss_pm");assert(r=="original-result" and n==1) end
+do local s=fresh();local r,n=s.route("dance");assert(r=="original-result" and n==1) end
+do local s=fresh();local r,n=s.route("kiss_pm","sitting");assert(r=="original-result" and n==1) end
+do local s=fresh();s.scene.reason="a scene is running (scene tier 4)";s.route("kiss_pm");s.events.onUpdate(.3);assert(not s.menu.suppressed) end
+do local s=fresh();s.route("kiss_pm");local ok=s.route("talk_pm");assert(not ok);s.events.onUpdate(.3);assert(#s.requests==1) end
+do local s=fresh();s.route("kiss_pm");s.events.onUpdate(51);assert(not s.menu.suppressed and #s.requests==0) end
+do local s=fresh();s.route("kiss_pm");s.events.onShutdown();assert(not s.menu.suppressed) end
+do local s=fresh();s.route("kiss_pm");s.scene.Request=function() error("request failed") end;s.events.onUpdate(.3);assert(not s.menu.suppressed) end
+do local s=fresh();s.route("kiss_pm");s.mod.AffectionAbort();s.events.onUpdate(.3);assert(not s.menu.suppressed and #s.requests==0) end
+do
+  local s=fresh()
+  for id,kind in pairs({phe_kiss=1,phe_hug=2,phe_greet=3,phe_hold_hands=4}) do
+    assert(s.keys[id],id);s.keys[id]();assert(s.requests[#s.requests]==kind)
+  end
+end
+do
+  local s=fresh();s.keys.phe_kiss()
+  assert(s.menu.suppressed and not s.npc.held)
+  s.facts.phe_affection_request=0;s.events.onUpdate(.1);assert(not s.menu.suppressed)
+end
+do
+  local s=fresh();s.scene.reason="Panam is speaking";s.keys.phe_hug()
+  assert(not s.menu.suppressed)
+end
+do
+  local s=fresh();s.keys.phe_kiss();s.scene.reason="a moment is already running"
+  s.keys.phe_hug()
+  assert(s.menu.suppressed and s.facts.phe_affection_request==1)
+end
+do
+  local s=fresh();s.route("kiss_pm");s.keys.phe_hug()
+  assert(#s.requests==0 and s.menu.suppressed)
+  s.events.onUpdate(.3)
+  assert(#s.requests==1 and s.requests[1]==1 and s.menu.suppressed)
+end
+print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

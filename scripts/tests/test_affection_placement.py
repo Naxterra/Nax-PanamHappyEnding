@@ -108,6 +108,21 @@ class AffectionPlacementTests(unittest.TestCase):
                     self.assertEqual(d['cameraParallaxSpace'], 'Trajectory')
                     self.assertEqual(d['cameraBlendOutDuration'], 1)
 
+    def test_kiss_uses_its_native_eye_preset_without_hug_head_tracking(self):
+        source=BUILDER.load(str(self.research/'sq027_09_new_camp_wakeup.scene.json'))['Data']['RootChunk']
+        native=BUILDER.find_event(BUILDER.find_section(source,600),'scnLookAtEvent')['Data']
+        for _,document in self.documents:
+            section=BUILDER.find_section(document['Data']['RootChunk'],BUILDER.N_KISS)
+            actual=BUILDER.find_event(section,'scnLookAtEvent')['Data']
+            self.assertEqual(actual['basicData']['requests'],native['basicData']['requests'])
+            face=BUILDER.find_event(section,'scnPlaySkAnimEvent',performer=BUILDER.PANAM,clip=BUILDER.CLIP_FACIAL_KISS)['Data']
+            self.assertEqual(face['actorComponent']['$value'],'head')
+            self.assertEqual((face['startTime'],face['duration']),(3000,2219))
+            self.assertAlmostEqual(face['animData']['basic']['stretch'],.53256005)
+            stops=[e['Data'] for e in section['events'] if e['Data']['$type']=='scnIKEvent']
+            self.assertEqual({e['ikData']['chainName']['$value'] for e in stops},{'ikLeftArm','ikRightArm'})
+            self.assertTrue(all(e['ikData']['basic']['isStart']==0 for e in stops))
+
     def test_handholding_uses_own_pair_and_finishes_camera_handback(self):
         duration = round(json.loads((ROOT / 'panam-happy-ending/_build/handholding/layout.json').read_text())['duration']*1000)
         for name, document in self.documents:

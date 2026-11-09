@@ -529,6 +529,10 @@ public class PHEPartner extends ScriptableSystem {
     if this.m_affectionTalkUntil <= 0.0 {
       return;
     }
+    let facts: ref<QuestsSystem> = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    if facts.GetFact(n"phe_affection_request") > 0 || facts.GetFact(n"phe_affection_running") > 0 || facts.GetFact(n"phe_affection_return") > 0 {
+      return;
+    }
     if this.Now() > this.m_affectionTalkUntil {
       this.m_affectionTalkUntil = 0.0;
       PHELog.Trace(this.GetGameInstance(), "partner", "no affection talk after the moment: Panam was not within 3 m of V in time.");

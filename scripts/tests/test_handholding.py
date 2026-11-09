@@ -20,6 +20,7 @@ class HandHoldingTests(unittest.TestCase):
                 if not (cls.build/f'roundtrip/phe_holdhands_{name}.anims.{suffix}').is_file():
                     raise AssertionError(f'Missing mandatory {name} verification {suffix}; build the animations first')
         cls.source=H.Gltf(cls.inputs/'source_female.glb');cls.target=H.Gltf(cls.inputs/'source_player.glb')
+        cls.solver=H.load_solver(ROOT)
         cls.v=H.Gltf(cls.build/'roundtrip/phe_holdhands_player.anims.glb');cls.p=H.Gltf(cls.build/'roundtrip/phe_holdhands_panam.anims.glb')
         cls.raw_v=H.Gltf(cls.build/'raw/phe_holdhands_player.anims.glb');cls.raw_p=H.Gltf(cls.build/'raw/phe_holdhands_panam.anims.glb')
         cls.roots=json.loads((cls.inputs/'root-motion.json').read_text(encoding='utf-8-sig'))
@@ -46,6 +47,57 @@ class HandHoldingTests(unittest.TestCase):
                 for name in model.names:
                     self.assertLess(H.length(H.sub(actual[model.names[name]][0],expected[raw.names[name]][0])),.001)
                     self.assertGreater(abs(H.dot(actual[model.names[name]][1],expected[raw.names[name]][1])),.9999)
+
+    def test_player_solver_controls_match_deform_pose_after_import(self):
+        # The player graph consumes arm_*_ik_offset at handWorldSpace=0. Testing only FK
+        # hands misses a valid-looking export whose evaluated game pose has its arms at rest.
+        for local in self.vposes:
+            w=self.v.world(local)
+            for side in ('Left','Right'):
+                for bone,controls in ((side+'Hand',(f'arm_{side.lower()}_ik',f'arm_{side.lower()}_ik_offset',
+                        f'Torso_World_{side}Arm_Hand_IK_JNT',f'Torso_{side}Arm_Hand_IK_JNT')),
+                        (side+'Foot',(f'leg_{side.lower()}_ik',f'Torso_World_{side}Leg_Foot_IK_JNT',f'Torso_{side}Leg_Foot_IK_JNT'))):
+                    expected=w[self.v.names[bone]]
+                    for name in controls:
+                        actual=w[self.v.names[name]]
+                        self.assertLess(H.length(H.sub(actual[0],expected[0])),.001,name)
+                        self.assertGreater(abs(H.dot(actual[1],expected[1])),.9999,name)
+                for limb,bone in (('Arm',side+'ForeArm'),('Leg',side+'Leg')):
+                    for prefix in ('Torso_','Torso_World_'):
+                        name=f'{prefix}{side}{limb}_PoleVector_JNT'
+                        bind=H.relative(self.target.rest_world[self.target.names[bone]],self.target.rest_world[self.target.names[name]])
+                        expected=H.in_frame(w[self.v.names[bone]],bind[0])
+                        self.assertLess(H.length(H.sub(w[self.v.names[name]][0],expected)),.001,name)
+            for control,bone in (('Torso_Hips_Driver_GRP','Hips'),('Torso_Chest_Driver_GRP','Spine3')):
+                expected=w[self.v.names[bone]];actual=w[self.v.names[control]]
+                self.assertLess(H.length(H.sub(actual[0],expected[0])),.001,control)
+                self.assertGreater(abs(H.dot(actual[1],expected[1])),.9999,control)
+
+    def test_game_control_evaluation_preserves_contacts_and_camera(self):
+        for frame in range(0,len(self.vposes),5):
+            local=list(self.vposes[frame]);before=self.v.world(local)
+            self.solver.apply(self.v,local);self.solver.hands(self.v,local)
+            after=self.v.world(local)
+            for side in ('Left','Right'):
+                self.assertLess(H.length(H.sub(H.grip(self.v,before,side),H.grip(self.v,after,side))),.003,
+                                f'{side} palm after player controls at {frame/H.FPS:g}s')
+            for name in ('Hips','Spine3','Head','Torso_fppCamera_Aim_JNT'):
+                a,b=before[self.v.names[name]],after[self.v.names[name]]
+                self.assertLess(H.length(H.sub(a[0],b[0])),.002,name)
+                self.assertGreater(abs(H.dot(a[1],b[1])),.9999,name)
+
+    def test_control_evaluator_agrees_with_untouched_native_player_hug(self):
+        clip=next(iter(self.target.channels))
+        # Independent native baked controls validate axes/order. Native quantized/baked data
+        # and the current graph's torso stretch constant leave a small millimetre-scale residual.
+        for time in (0,2,4,6):
+            local=self.target.sample(clip,time);expected=self.target.world(local)
+            self.solver.apply(self.target,local);self.solver.hands(self.target,local)
+            actual=self.target.world(local)
+            for name in ('Hips','Spine3','Head','LeftHand','RightHand'):
+                a,b=actual[self.target.names[name]],expected[self.target.names[name]]
+                self.assertLess(H.length(H.sub(a[0],b[0])),.005,name)
+                self.assertGreater(abs(H.dot(a[1],b[1])),math.cos(math.radians(.5)),name)
 
     def test_palm_contact_tracks_native_pair_after_import(self):
         for i in range(int(H.CONTACT_START*H.FPS),int(H.CONTACT_END*H.FPS)+1):
@@ -96,7 +148,7 @@ class HandHoldingTests(unittest.TestCase):
                     self.assertAlmostEqual(H.length(local[node][1]),1,places=4)
                 self.assertLess(H.length(local[model.names['Root']][0]),.4)
                 if i:
-                    for name in ('LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','Head'):
+                    for name in ('LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','Head','Spine','Spine1','Spine2','Spine3'):
                         node=model.names[name];angle=2*math.degrees(math.acos(min(1,abs(H.dot(local[node][1],poses[i-1][node][1])))))
                         self.assertLess(angle,25,f'{name} at {i/H.FPS:g}s')
             if model is self.v:

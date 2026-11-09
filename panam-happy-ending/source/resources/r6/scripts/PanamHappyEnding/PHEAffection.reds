@@ -49,6 +49,7 @@ public class PHEAffection extends ScriptableSystem {
   private let m_overdueClearAt: Float;
   private let m_restoreUntil: Float;
   private let m_keptAway: Int32;
+  private let m_afterAffectionPending: Bool;
   private let m_restorePlayer: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEAffection> {
@@ -93,6 +94,7 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_afterAffectionPending = false;
     // A save made during a moment must not keep the scene waiting or the companion missing.
     this.m_generation += 1;
     this.m_phase = PHEAffection.Idle();
@@ -187,7 +189,15 @@ public class PHEAffection extends ScriptableSystem {
       if this.CompanionSpawned() {
         this.SetFactValue(n"phe_affection_return", 0);
         this.Log("Panam is back as your companion.");
+        if this.m_afterAffectionPending {
+          this.m_afterAffectionPending = false;
+          let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
+          if IsDefined(partner) {
+            partner.AfterAffection();
+          }
+        }
       } else {
+        this.m_afterAffectionPending = false;
         // The return was attempted. It is resolved either way, so a later load never pulls her to V.
         this.SetFactValue(n"phe_affection_return", 0);
         PHELog.Warn(this.GetGameInstance(), "affection", "Night City Allies did not spawn Panam again within 3 s. Call her with the phone if she stays away.");
@@ -373,6 +383,10 @@ public class PHEAffection extends ScriptableSystem {
     }
     if this.m_returnCheckAt > 0.0 {
       return "Panam is still coming back from the last moment";
+    }
+    let speaking: ref<PHEPartner> = PHEPartner.Get(game);
+    if IsDefined(speaking) && speaking.IsTalking() {
+      return "Panam is speaking";
     }
     if this.m_restoreCheck || this.m_returnPending || this.m_phase != PHEAffection.Idle() || this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 {
       return "a moment is already running";
@@ -593,13 +607,11 @@ public class PHEAffection extends ScriptableSystem {
     this.m_restorePlayer = false;
     this.m_returnPending = this.m_companionTaken;
     this.m_returnPendingSince = this.Now();
-    let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
-    if IsDefined(partner) && this.m_kind != 3 {
-      partner.AfterAffection();
-    }
+    this.m_afterAffectionPending = this.m_companionTaken && this.m_kind != 3;
   }
 
   private func Fail(reason: String, opt preservePlayerPosition: Bool) -> Void {
+    this.m_afterAffectionPending = false;
     PHELog.Warn(this.GetGameInstance(), "affection", "the " + PHEAffection.KindName(this.m_kind) + " was stopped: " + reason + ".");
     this.SetFactValue(n"phe_affection_abort", 1);
     // The quest phase resets these when it ends the scene. Reset here as well, so a missing or

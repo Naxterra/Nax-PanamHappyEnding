@@ -653,7 +653,11 @@ def build_scene(research):
 
     # ---- kiss: vanilla sq027_09 node 600 clips, cut like Panam Romanced Enhanced and Deceptious do.
     kiss_source = find_section(sq027, 600)
-    kiss_events = [look_at(N_KISS, 0)]
+    # The kiss's own Eyes preset preserves the performed head pose. The hug's Eyes & Head
+    # preset rotates her head toward V and can turn lip contact into a cheek kiss.
+    kiss_look = fresh_copy(find_event(kiss_source, 'scnLookAtEvent'), sq027_handles)
+    kiss_look['Data']['basicData']['basic']['targetPerformerId']['id'] = PLAYER
+    kiss_events = [finish_event(kiss_look, N_KISS, 0, 0)]
     panam_kiss = fresh_copy(find_event(kiss_source, 'scnPlaySkAnimEvent', performer=PANAM, clip=CLIP_KISS_PANAM), sq027_handles)
     play_at_panam_position(panam_kiss['Data'])
     set_clip(panam_kiss['Data'], CLIP_KISS_PANAM, PANAM_IDLE)
@@ -675,7 +679,15 @@ def build_scene(research):
     v_idle_data['rootMotionData']['trajectoryLOD'] = []
     v_idle_data['animData']['basic'].update({'blendIn': 0.5, 'blendOut': 0, 'clipEnd': 0, 'clipFront': 0})
     kiss_events.append(finish_event(v_idle, N_KISS, 3, 6500, 500))
-    kiss_events.append(pleased(N_KISS, 4, 4500))
+    kiss_events.append(pleased(N_KISS, 4, 5500))
+    # SQ027 has no separate nonverbal face take. Layer the game's additive kiss gesture,
+    # retaining MQ055's authored stretch/blends, over the measured contact interval.
+    kiss_face = fresh_copy(find_event(find_section(mq055, 1171), 'scnPlaySkAnimEvent',
+                                     performer=513, clip=CLIP_FACIAL_KISS), mq055_handles)
+    kiss_face['Data']['performer']['id'] = PANAM
+    kiss_events.append(finish_event(kiss_face, N_KISS, 8, 3000))
+    for index, native_stop in enumerate((e for e in kiss_source['events'] if e['Data']['$type'] == 'scnIKEvent'), 9):
+        kiss_events.append(finish_event(fresh_copy(native_stop, sq027_handles), N_KISS, index, 0))
     kiss_events += transition_events(q203_section, q203_handles, N_KISS, 5, 7000)
 
     # ---- hug: vanilla panam_default node 716 clips.
@@ -882,6 +894,9 @@ def validate_scene(document, catalog):
                 if kind == 'scnLookAtEvent':
                     performer = e['basicData']['basic']['performerId']['id']
                     check(e['basicData']['basic']['targetPerformerId']['id'] == PLAYER, f'look-at in {node_id} does not target V')
+                if kind == 'scnIKEvent':
+                    performer = e['ikData']['basic']['performerId']['id']
+                    check(e['ikData']['basic']['isStart'] == 0, 'the kiss must only clear inherited arm IK requests')
                 if kind == 'scneventsSetAnimFeatureEvent':
                     check(e['actorId']['id'] == PLAYER_ACTOR, f'anim feature in {node_id} is not on V')
                     continue

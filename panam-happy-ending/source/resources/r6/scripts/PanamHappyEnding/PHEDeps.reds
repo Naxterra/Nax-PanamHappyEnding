@@ -174,6 +174,20 @@ public abstract class PHEDeps {
   // Every Panam within the given range of V, whichever system spawned her (Night City Allies, a
   // mod scene or a quest).
   public static func NearbyPanams(game: GameInstance, player: ref<PlayerPuppet>, range: Float) -> array<ref<ScriptedPuppet>> {
+    let ids: array<EntityID>;
+    let found: array<ref<ScriptedPuppet>>;
+    if !IsDefined(player) || range < 0.0 {
+      return found;
+    }
+    // Friendly squad members can be absent from the targeting system even
+    // while standing in front of V. Resolve the live companion independently,
+    // then retain the targeting search for quest and camp Panams.
+    let state: String;
+    let companion: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
+    if IsDefined(companion) && Vector4.Distance(player.GetWorldPosition(), companion.GetWorldPosition()) <= range {
+      ArrayPush(ids, companion.GetEntityID());
+      ArrayPush(found, companion);
+    }
     let query: TargetSearchQuery = TSQ_NPC();
     query.testedSet = TargetingSet.Complete;
     query.maxDistance = range;
@@ -182,8 +196,6 @@ public abstract class PHEDeps {
     query.ignoreInstigator = true;
     let parts: array<TS_TargetPartInfo>;
     GameInstance.GetTargetingSystem(game).GetTargetParts(player, query, parts);
-    let ids: array<EntityID>;
-    let found: array<ref<ScriptedPuppet>>;
     let i: Int32 = 0;
     while i < ArraySize(parts) {
       let component: ref<TargetingComponent> = TS_TargetPartInfo.GetComponent(parts[i]);
@@ -204,9 +216,9 @@ public abstract class PHEDeps {
   public static func DescribeNearbyPanams(game: GameInstance, player: ref<PlayerPuppet>, range: Float) -> String {
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, range);
     if ArraySize(found) == 0 {
-      // The targeting search may not see an NPC that is far out of V's view, so this is only
-      // conclusive while V looks towards where Panam should be.
-      return "the targeting search sees no Panam within " + FloatToStringPrec(range, 0) + " m of V (look towards where she should be to be sure)";
+      // NCA's companion is checked independently; quest NPCs still depend on
+      // the targeting search and may be absent when far outside V's view.
+      return "no live NCA companion or targeting result for Panam within " + FloatToStringPrec(range, 0) + " m of V (look towards a quest Panam to check her)";
     }
     let text: String = "";
     let i: Int32 = 0;

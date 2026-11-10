@@ -24,6 +24,7 @@ SCENE_DEPOT = 'panam_happy_ending\\scenes\\phe_affection.scene'
 PHASE_DEPOT = 'panam_happy_ending\\quest\\phe_affection.questphase'
 ENTRY_NAME = 'phe_affection_in'
 EXIT_NAME = 'phe_affection_out'
+ABORT_EXIT_NAME = 'phe_affection_aborted'
 PANAM_UNIQUE_NAME = 'phe_affection_panam'
 PANAM_BORROW_TAG = 'phe_affection_borrowed_companion'
 
@@ -56,9 +57,19 @@ N_KISS_TIER3, N_KISS, N_KISS_TIER1 = 1010, 1011, 1012
 N_HUG_TIER3, N_HUG, N_HUG_TIER1 = 1020, 1021, 1022
 N_GREET_TIER3, N_GREET, N_GREET_TIER1 = 1030, 1031, 1032
 N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1 = 1040, 1041, 1042
+N_ABORT_SECTION, N_ABORT_TIER1, N_ABORT_END = 1050, 1051, 1052
+# section: (tier3, tier1, abort watcher, normal cut-watcher, abort cut-section)
+ABORT_ROUTES = {
+    N_KISS: (N_KISS_TIER3, N_KISS_TIER1, 1013, 1014, 1015),
+    N_HUG: (N_HUG_TIER3, N_HUG_TIER1, 1023, 1024, 1025),
+    N_GREET: (N_GREET_TIER3, N_GREET_TIER1, 1033, 1034, 1035),
+    N_HOLD: (N_HOLD_TIER3, N_HOLD_TIER1, 1043, 1044, 1045),
+}
 NEW_NODE_IDS = [N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET, N_IS_PROBE, N_PROBE_WAIT_GO,
                 N_KISS_TIER3, N_KISS, N_KISS_TIER1, N_HUG_TIER3, N_HUG, N_HUG_TIER1,
-                N_GREET_TIER3, N_GREET, N_GREET_TIER1, N_IS_HOLD, N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1]
+                N_GREET_TIER3, N_GREET, N_GREET_TIER1, N_IS_HOLD, N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1,
+                N_ABORT_SECTION, N_ABORT_TIER1, N_ABORT_END]
+NEW_NODE_IDS += [node for route in ABORT_ROUTES.values() for node in route[2:]]
 
 SQ027_FEMALE = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__female_average.anims'
 SQ027_PLAYER = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__player_male.anims'
@@ -586,6 +597,12 @@ def build_scene(research):
         kinds[node_id] = 'scnQuestNode'
     for node_id in (N_KISS, N_HUG, N_GREET, N_HOLD):
         kinds[node_id] = 'scnSectionNode'
+    kinds[N_ABORT_SECTION] = 'scnSectionNode'
+    kinds[N_ABORT_TIER1] = 'scnQuestNode'
+    kinds[N_ABORT_END] = 'scnEndNode'
+    for _, _, watcher, normal_cut, abort_cut in ABORT_ROUTES.values():
+        kinds[watcher] = 'scnQuestNode'
+        kinds[normal_cut] = kinds[abort_cut] = 'scnCutControlNode'
 
     tier3_template = nodes[855]
     tier1_template = nodes[858]
@@ -605,6 +622,8 @@ def build_scene(research):
           and fade_out_template['Data']['questNode']['Data']['type']['Data']['fadeIn'] == 0, 'vanilla sq027_09 node 1309 is no longer a fade out')
     check(fade_in_template['Data']['questNode']['Data']['type']['Data']['fadeIn'] == 1, 'vanilla sq027_09 node 668 is no longer a fade in')
     section_template = nodes[716]
+    cut_template = nodes[816]
+    check(cut_template['Data']['$type'] == 'scnCutControlNode', 'vanilla node 816 is no longer a scene cut control')
 
     def fact_pause(node_id, fact, value, next_node):
         node = make_quest_node(pause_template, base_handles, node_id, [output_socket(0, 0, [input_of(next_node, kinds)])])
@@ -627,6 +646,19 @@ def build_scene(research):
     def tier(node_id, template, next_node):
         return make_quest_node(template, base_handles, node_id, [output_socket(0, 0, [input_of(next_node, kinds)])])
 
+    def cut(node_id, target, next_node):
+        # Native panam_default:816 cuts section161 at (name1,ordinal0),
+        # and embedded quest nodes209/213 at their CutDestination (name0,ordinal0).
+        node = fresh_copy(cut_template, base_handles)
+        node['Data']['nodeId']['id'] = node_id
+        destination = socket_destination(target, 0)
+        destination['isockStamp']['name'] = 1 if kinds[target] == 'scnSectionNode' else 0
+        node['Data']['outputSockets'] = [
+            output_socket(0, 0, [input_of(next_node, kinds)]),
+            output_socket(1, 0, [destination]),
+        ]
+        return node
+
     new_nodes = [
         # A session preflight acquires/releases the same tagged actor before
         # any affection is enabled. No animation, fade-out, or player tier change.
@@ -647,7 +679,16 @@ def build_scene(research):
         tier(N_GREET_TIER1, tier1_template, N_END),
         tier(N_HOLD_TIER3, tier3_template, N_HOLD),
         tier(N_HOLD_TIER1, tier1_template, N_END),
+        tier(N_ABORT_TIER1, tier1_template, N_ABORT_END),
     ]
+    for section, (tier3_id, tier1_id, watcher, normal_cut, abort_cut) in ABORT_ROUTES.items():
+        # Keep the cleanup inside this still-active scene. A phase-level hard
+        # cut skips its explicit Tier1 restoration and leaves V in limited gameplay.
+        tier3_node = next(node for node in new_nodes if node['Data']['nodeId']['id'] == tier3_id)
+        tier3_node['Data']['outputSockets'][0]['destinations'].append(input_of(watcher, kinds))
+        new_nodes += [fact_pause(watcher, FACT_ABORT, 1, abort_cut),
+                      cut(normal_cut, watcher, tier1_id),
+                      cut(abort_cut, section, N_ABORT_SECTION)]
 
     # ---- shared events
     hug_section = find_section(root, 716)
@@ -780,18 +821,26 @@ def build_scene(research):
     hold_events += transition_events(q203_section, q203_handles, N_HOLD, 2, hold_duration)
 
     new_nodes += [
-        build_section(section_template, base_handles, N_KISS, kiss_events, 7000, N_KISS_TIER1, kinds),
-        build_section(section_template, base_handles, N_HUG, hug_events, 7900, N_HUG_TIER1, kinds),
-        build_section(section_template, base_handles, N_GREET, greet_events, 7500, N_GREET_TIER1, kinds),
-        build_section(section_template, base_handles, N_HOLD, hold_events, hold_duration + 500, N_HOLD_TIER1, kinds),
+        build_section(section_template, base_handles, N_KISS, kiss_events, 7000, ABORT_ROUTES[N_KISS][3], kinds),
+        build_section(section_template, base_handles, N_HUG, hug_events, 7900, ABORT_ROUTES[N_HUG][3], kinds),
+        build_section(section_template, base_handles, N_GREET, greet_events, 7500, ABORT_ROUTES[N_GREET][3], kinds),
+        build_section(section_template, base_handles, N_HOLD, hold_events, hold_duration + 500, ABORT_ROUTES[N_HOLD][3], kinds),
+        build_section(section_template, base_handles, N_ABORT_SECTION,
+                      transition_events(q203_section, q203_handles, N_ABORT_SECTION, 0, 500),
+                      750, N_ABORT_TIER1, kinds),
     ]
+    abort_end = fresh_copy(nodes[N_END], base_handles)
+    abort_end['Data']['nodeId']['id'] = N_ABORT_END
+    new_nodes.append(abort_end)
+    root['sceneGraph']['Data']['endNodes'].append({'$type': 'scnNodeId', 'id': N_ABORT_END})
     root['sceneGraph']['Data']['graph'].extend(new_nodes)
 
     # ---- entry and exit
     start = nodes[N_START]['Data']
     start['outputSockets'] = [output_socket(0, 0, [input_of(N_IS_PROBE, kinds)])]
     root['entryPoints'] = [{'$type': 'scnEntryPoint', 'name': cname(ENTRY_NAME), 'nodeId': {'$type': 'scnNodeId', 'id': N_START}}]
-    root['exitPoints'] = [{'$type': 'scnExitPoint', 'name': cname(EXIT_NAME), 'nodeId': {'$type': 'scnNodeId', 'id': N_END}}]
+    root['exitPoints'] = [{'$type': 'scnExitPoint', 'name': cname(EXIT_NAME), 'nodeId': {'$type': 'scnNodeId', 'id': N_END}},
+                          {'$type': 'scnExitPoint', 'name': cname(ABORT_EXIT_NAME), 'nodeId': {'$type': 'scnNodeId', 'id': N_ABORT_END}}]
 
     renumber_handles(base_doc)
     check(len(root['actors']) == vanilla_actor_count, 'an actor was removed')
@@ -843,12 +892,12 @@ def validate_scene(document, catalog):
             check(node['Data']['questNode']['Data']['id'] == node_id, f'quest node {node_id} has a mismatched inner id')
 
     check([e['name']['$value'] for e in root['entryPoints']] == [ENTRY_NAME], 'scene entry point is wrong')
-    check([e['name']['$value'] for e in root['exitPoints']] == [EXIT_NAME], 'scene exit point is wrong')
+    check([e['name']['$value'] for e in root['exitPoints']] == [EXIT_NAME, ABORT_EXIT_NAME], 'scene exit points are wrong')
     check(nodes[root['entryPoints'][0]['nodeId']['id']]['Data']['$type'] == 'scnStartNode', 'the entry point is not a start node')
     check(nodes[root['exitPoints'][0]['nodeId']['id']]['Data']['$type'] == 'scnEndNode', 'the exit point is not an end node')
     start_ids = [n['id'] for n in root['sceneGraph']['Data']['startNodes']]
     end_ids = [n['id'] for n in root['sceneGraph']['Data']['endNodes']]
-    check(N_START in start_ids and N_END in end_ids, 'the start or end node is not registered in the scene graph')
+    check(N_START in start_ids and {N_END, N_ABORT_END} <= set(end_ids), 'a start or end node is not registered in the scene graph')
 
     # Actors.
     panam = [a for a in root['actors'] if a['actorId']['id'] == PANAM_ACTOR][0]
@@ -954,7 +1003,35 @@ def validate_scene(document, catalog):
                         check(motion['placementMode'] == 'TeleportToStart', f'V in {node_id} is not placed by the scene')
     check(len(event_ids) == sum(len(nodes[n]['Data']['events']) for n in reachable if nodes[n]['Data']['$type'] == 'scnSectionNode'),
           'two new events share an id')
-    check(facts == {FACT_REQUEST, FACT_GO}, f'the scene reads unexpected facts: {sorted(facts)}')
+    check(facts == {FACT_REQUEST, FACT_GO, FACT_ABORT}, f'the scene reads unexpected facts: {sorted(facts)}')
+    # Own aborts must explicitly hand V back before this scene terminates. The
+    # phase may never replace this with a global tier reset after cutting us.
+    def destinations(node_id, name=0, ordinal=0):
+        return {(d['nodeId']['id'], d['isockStamp']['name'], d['isockStamp']['ordinal'])
+                for socket in nodes[node_id]['Data'].get('outputSockets', [])
+                if (socket['stamp']['name'], socket['stamp']['ordinal']) == (name, ordinal)
+                for d in socket['destinations']}
+
+    for section, (tier3_id, tier1_id, watcher, normal_cut, abort_cut) in ABORT_ROUTES.items():
+        check(destinations(tier3_id) == {(section, 0, 0), (watcher, 0, 1)}, 'Tier3 must arm its own abort watcher alongside the paired section')
+        check(destinations(section) == {(normal_cut, 0, 0)}, 'normal completion must cut its abort watcher')
+        check(destinations(normal_cut, 1) == {(watcher, 0, 0)}
+              and destinations(normal_cut) == {(tier1_id, 0, 1)}, 'normal completion lost its scoped cut-watcher and Tier1 path')
+        condition = nodes[watcher]['Data']['questNode']['Data']['condition']['Data']['type']['Data']
+        check(condition['factName'] == FACT_ABORT and condition['comparisonType'] == 'Equal' and condition['value'] == 1,
+              'the native abort watcher reads a different condition')
+        check(destinations(watcher) == {(abort_cut, 0, 0)}, 'the native abort watcher does not cut its paired section')
+        check(destinations(abort_cut, 1) == {(section, 1, 0)}
+              and destinations(abort_cut) == {(N_ABORT_SECTION, 0, 0)}, 'own abort must cut only its active paired section before handback')
+    check(destinations(N_ABORT_SECTION) == {(N_ABORT_TIER1, 0, 1)}
+          and destinations(N_ABORT_TIER1) == {(N_ABORT_END, 0, 0)}, 'own abort lost its native Tier1-before-end route')
+    abort_tier = nodes[N_ABORT_TIER1]['Data']['questNode']['Data']
+    check(abort_tier['$type'] == 'questSceneManagerNodeDefinition'
+          and abort_tier['type']['Data']['$type'] == 'questSetTier_NodeType'
+          and abort_tier['type']['Data']['tier'] == 'Tier1_FullGameplay', 'own abort must restore Tier1 inside its native scene')
+    abort_events = {event['Data']['$type']: event['Data']['startTime'] for event in nodes[N_ABORT_SECTION]['Data']['events']}
+    check(abort_events == {'scnGameplayTransitionEvent': 0, 'scneventsSetAnimFeatureEvent': 499, 'scnUnmountEvent': 500}
+          and nodes[N_ABORT_SECTION]['Data']['sectionDuration']['stu'] == 750, 'own abort lost its bounded native player handback events')
     # Every new V clip must reach his hand-back to gameplay.
     for node_id in (N_KISS, N_HUG, N_GREET, N_HOLD):
         kinds = [e['Data']['$type'] for e in nodes[node_id]['Data']['events']]
@@ -1050,7 +1127,7 @@ def build_phase(research):
         # Like vanilla default_dialogs node 15 (jackie_default): the scene plays around V.
         'sceneLocation': {'$type': 'scnWorldMarker', 'nodeRef': noderef('#panam_sm_default'), 'tag': cname('around_player'), 'type': 'Tag'},
         'syncToMusic': 0,
-    }, std(cut, (ENTRY_NAME, 'Input'), (EXIT_NAME, 'Output'), ('Default INT', 'Output'), ('Default RET', 'Output'), ('Prefetch', 'Input')))
+    }, std(cut, (ENTRY_NAME, 'Input'), (EXIT_NAME, 'Output'), (ABORT_EXIT_NAME, 'Output'), ('Default INT', 'Output'), ('Default RET', 'Output'), ('Prefetch', 'Input')))
     s_abort = node(4, 'questPauseConditionNodeDefinition', {'condition': fact_comparison(FACT_ABORT, 'Equal', 1)}, std(cut, ('In', 'Input'), ('Out', 'Output')))
     s_cut_scene = node(5, 'questCutControlNodeDefinition', {'permanent': 0}, std(cut, ('In', 'Input'), ('Out', 'Output'), ('CutSource', 'CutSource')))
     s_cut_abort = node(6, 'questCutControlNodeDefinition', {'permanent': 0}, std(cut, ('In', 'Input'), ('Out', 'Output'), ('CutSource', 'CutSource')))
@@ -1073,6 +1150,14 @@ def build_phase(research):
     # go the incoming quest owns presentation and its fade is left alone.
     s_interrupt_go = node(19, 'questConditionNodeDefinition', {'condition': fact_comparison(FACT_GO, 'Equal', 1)},
                           std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
+    # go remains latched until phase cleanup. Once a real scene can enter Tier3,
+    # its own abort watcher performs the handback; cutting it here would skip Tier1.
+    s_abort_go = node(20, 'questConditionNodeDefinition', {'condition': fact_comparison(FACT_GO, 'Equal', 1)},
+                      std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
+    s_abort_probe = node(21, 'questConditionNodeDefinition', {'condition': fact_comparison(FACT_REQUEST, 'Equal', 5)},
+                         std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
+    s_exit_aborted = node(22, 'questConditionNodeDefinition', {'condition': fact_comparison(FACT_ABORT, 'Equal', 1)},
+                          std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
     resets = []
     for node_id, fact, exact, value in ((9, FACT_REQUEST, 1, 0), (10, FACT_RUNNING, 1, 0), (11, FACT_GO, 1, 0),
                                          (12, FACT_ABORT, 1, 0)):
@@ -1088,12 +1173,20 @@ def build_phase(research):
     Connection(s_running['Out'], s_scene[ENTRY_NAME])
     Connection(s_running['Out'], s_abort['In'])
     # Normal end: stop waiting for an abort, then reset.
-    Connection(s_scene[EXIT_NAME], s_done['In'])
+    # An abort coincident with natural completion must not count as success.
+    Connection(s_scene[EXIT_NAME], s_exit_aborted['In'])
+    Connection(s_exit_aborted['False'], s_done['In'])
+    Connection(s_exit_aborted['True'], s_cut_abort['In'])
+    Connection(s_scene[ABORT_EXIT_NAME], s_cut_abort['In'])
     Connection(s_done['Out'], s_cut_abort['In'])
     Connection(s_cut_abort['CutSource'], s_abort['CutDestination'])
     Connection(s_cut_abort['Out'], s_hub['In1'])
-    # Abort: cut the scene (vanilla default_dialogs ends panam_default the same way), then reset.
-    Connection(s_abort['Out'], s_abort_mark['In'])
+    # Pre-go and the no-tier probe may be cut immediately. A post-go real scene
+    # retains running/ownership until its native abort exit has restored gameplay.
+    Connection(s_abort['Out'], s_abort_go['In'])
+    Connection(s_abort_go['False'], s_abort_mark['In'])
+    Connection(s_abort_go['True'], s_abort_probe['In'])
+    Connection(s_abort_probe['True'], s_abort_mark['In'])
     Connection(s_abort_mark['Out'], s_cut_scene['In'])
     Connection(s_cut_scene['CutSource'], s_scene['CutDestination'])
     Connection(s_cut_scene['Out'], s_cut_abort['In'])
@@ -1201,11 +1294,17 @@ EXPECTED_EDGES = {
     (1, 'Out', 2, 'In'),
     (2, 'Out', 3, ENTRY_NAME),
     (2, 'Out', 4, 'In'),
-    (3, EXIT_NAME, 13, 'In'),
+    (3, EXIT_NAME, 22, 'In'),
+    (22, 'False', 13, 'In'),
+    (22, 'True', 6, 'In'),
+    (3, ABORT_EXIT_NAME, 6, 'In'),
     (13, 'Out', 6, 'In'),
     (6, 'CutSource', 4, 'CutDestination'),
     (6, 'Out', 7, 'In1'),
-    (4, 'Out', 17, 'In'),
+    (4, 'Out', 20, 'In'),
+    (20, 'False', 17, 'In'),
+    (20, 'True', 21, 'In'),
+    (21, 'True', 17, 'In'),
     (17, 'Out', 5, 'In'),
     (3, 'Default INT', 18, 'In'),
     (18, 'True', 19, 'In'),
@@ -1243,7 +1342,7 @@ def validate_phase(document):
             reads.add((comparison['factName'], comparison['comparisonType'], comparison['value']))
     check(writes == {2: (FACT_RUNNING, 1, 1), 9: (FACT_REQUEST, 1, 0), 10: (FACT_RUNNING, 1, 0), 11: (FACT_GO, 1, 0),
                      12: (FACT_ABORT, 1, 0), 13: (FACT_DONE, 0, 1), 17: (FACT_RUNNING, 1, 0)}, f'the phase writes unexpected facts: {writes}')
-    check(reads == {(FACT_REQUEST, 'Greater', 0), (FACT_ABORT, 'Equal', 1), (FACT_RUNNING, 'Equal', 1), (FACT_GO, 'Equal', 1)},
+    check(reads == {(FACT_REQUEST, 'Greater', 0), (FACT_REQUEST, 'Equal', 5), (FACT_ABORT, 'Equal', 1), (FACT_RUNNING, 'Equal', 1), (FACT_GO, 'Equal', 1)},
           f'the phase reads unexpected facts: {reads}')
     for fact, _, _ in writes.values():
         text_facts.add(fact)

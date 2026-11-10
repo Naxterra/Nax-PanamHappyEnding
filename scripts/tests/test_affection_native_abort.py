@@ -1,0 +1,185 @@
+"""Interpret actual scene sockets, cuts and tier/handback operations.
+
+The model deliberately retains Tier3 on a hard cut, as reproduced in game.
+It verifies resource control flow, not the engine's animation/camera execution.
+"""
+
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
+SPEC = importlib.util.spec_from_file_location('affection', ROOT / 'scripts/prepare-affection-scene.py')
+B = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(B)
+GENERATED_ONLY = '--generated-only' in sys.argv
+if GENERATED_ONLY:
+    sys.argv.remove('--generated-only')
+
+
+class SceneExecution:
+    def __init__(self, document, kind):
+        self.root = document['Data']['RootChunk']
+        self.nodes = {i: node['Data'] for i, node in B.scene_nodes(self.root).items()}
+        self.facts = {B.FACT_REQUEST: kind, B.FACT_GO: 1, B.FACT_ABORT: 0}
+        self.sections, self.pauses, self.queue = set(), set(), []
+        self.visited, self.cuts, self.events = [], [], []
+        self.tier = 'Tier1_FullGameplay'
+        self.exit = None
+        self.queue.append((B.N_START, 0, 0))
+        self.drain()
+
+    def output(self, node_id, name=0, ordinal=0):
+        for socket in self.nodes[node_id].get('outputSockets', []):
+            if (socket['stamp']['name'], socket['stamp']['ordinal']) == (name, ordinal):
+                self.queue.extend((d['nodeId']['id'], d['isockStamp']['name'], d['isockStamp']['ordinal'])
+                                  for d in socket['destinations'])
+
+    def matches(self, quest):
+        condition = quest['condition']['Data']['type']['Data']
+        assert condition['comparisonType'] == 'Equal'
+        return self.facts[condition['factName']] == condition['value']
+
+    def cut(self, target):
+        self.cuts.append(target)
+        self.sections.discard(target)
+        self.pauses.discard(target)
+        self.queue = [item for item in self.queue if item[0] != target]
+
+    def drain(self):
+        budget = 200
+        while self.queue and self.exit is None:
+            budget -= 1
+            assert budget > 0, 'scene control flow did not settle'
+            node_id, name, ordinal = self.queue.pop(0)
+            node = self.nodes[node_id]
+            kind = node['$type']
+            if (kind == 'scnSectionNode' and (name, ordinal) == (1, 0)) or (
+                    kind == 'scnQuestNode' and (name, ordinal) == (0, 0)):
+                self.cut(node_id)
+                continue
+            self.visited.append(node_id)
+            if kind == 'scnSectionNode':
+                assert (name, ordinal) == (0, 0)
+                self.sections.add(node_id)
+            elif kind == 'scnQuestNode':
+                assert (name, ordinal) == (0, 1)
+                quest = node['questNode']['Data']
+                if quest['$type'] == 'questPauseConditionNodeDefinition':
+                    if self.matches(quest):
+                        self.output(node_id)
+                    else:
+                        self.pauses.add(node_id)
+                elif quest['$type'] == 'questConditionNodeDefinition':
+                    self.output(node_id, ordinal=0 if self.matches(quest) else 1)
+                else:
+                    if quest['$type'] == 'questSceneManagerNodeDefinition':
+                        self.tier = quest['type']['Data']['tier']
+                    else:
+                        assert quest['$type'] == 'questRenderFxManagerNodeDefinition'
+                    self.output(node_id)
+            elif kind == 'scnCutControlNode':
+                # Native cuts are applied before the node continues on its normal output.
+                for socket in node['outputSockets']:
+                    if socket['stamp']['name'] == 1:
+                        for d in socket['destinations']:
+                            target = self.nodes[d['nodeId']['id']]
+                            expected = (1, 0) if target['$type'] == 'scnSectionNode' else (0, 0)
+                            assert (d['isockStamp']['name'], d['isockStamp']['ordinal']) == expected
+                            self.cut(d['nodeId']['id'])
+                self.output(node_id)
+            elif kind == 'scnEndNode':
+                self.exit = next(e['name']['$value'] for e in self.root['exitPoints']
+                                 if e['nodeId']['id'] == node_id)
+                self.sections.clear()
+                self.pauses.clear()
+                self.queue.clear()
+            else:
+                assert kind in ('scnStartNode', 'scnHubNode')
+                self.output(node_id)
+
+    def finish(self, section):
+        assert section in self.sections, 'cannot finish a cut or inactive section'
+        self.sections.remove(section)
+        self.events.extend(e['Data']['$type'] for e in self.nodes[section]['events'])
+        self.output(section)
+        self.drain()
+
+    def abort(self):
+        self.facts[B.FACT_ABORT] = 1
+        for node_id in list(self.pauses):
+            if self.matches(self.nodes[node_id]['questNode']['Data']):
+                self.pauses.remove(node_id)
+                self.output(node_id)
+        self.drain()
+
+
+class NativeAbortTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = [('generated', B.build_scene(str(ROOT / 'research/scenes')))]
+        path = ROOT / 'panam-happy-ending/_build/affection/roundtrip/phe_affection.scene.json'
+        if path.exists() and not GENERATED_ONLY:
+            cls.docs.append(('serialized', json.loads(path.read_text(encoding='utf-8-sig'))))
+
+    def test_each_real_abort_runs_handback_and_tier1_before_its_distinct_exit(self):
+        for label, document in self.docs:
+            for kind, section in enumerate((B.N_KISS, B.N_HUG, B.N_GREET, B.N_HOLD), 1):
+                with self.subTest(resource=label, kind=kind):
+                    scene = SceneExecution(document, kind)
+                    self.assertEqual(scene.tier, 'Tier3_LimitedGameplay')
+                    self.assertIn(section, scene.sections)
+                    scene.abort()
+                    self.assertIn(section, scene.cuts)
+                    self.assertNotIn(section, scene.sections)
+                    self.assertIn(B.N_ABORT_SECTION, scene.sections)
+                    self.assertIsNone(scene.exit, 'the scene must retain ownership through its handback')
+                    scene.finish(B.N_ABORT_SECTION)
+                    self.assertEqual(scene.tier, 'Tier1_FullGameplay')
+                    self.assertEqual(scene.exit, B.ABORT_EXIT_NAME)
+                    for event in ('scnGameplayTransitionEvent', 'scneventsSetAnimFeatureEvent', 'scnUnmountEvent'):
+                        self.assertIn(event, scene.events)
+
+    def test_normal_completion_cuts_the_native_abort_watcher(self):
+        for label, document in self.docs:
+            for kind, section in enumerate((B.N_KISS, B.N_HUG, B.N_GREET, B.N_HOLD), 1):
+                with self.subTest(resource=label, kind=kind):
+                    scene = SceneExecution(document, kind)
+                    watcher = B.ABORT_ROUTES[section][2]
+                    self.assertIn(watcher, scene.pauses)
+                    scene.finish(section)
+                    self.assertIn(watcher, scene.cuts)
+                    self.assertEqual(scene.tier, 'Tier1_FullGameplay')
+                    self.assertEqual(scene.exit, B.EXIT_NAME)
+                    self.assertNotIn(B.N_ABORT_SECTION, scene.visited)
+
+    def test_missing_abort_tier1_reproduces_sticky_tier_regression(self):
+        # A counterexample demonstrates that merely ending/cutting the scene is
+        # insufficient, which the former fact/fade-only tests could not detect.
+        broken = copy.deepcopy(self.docs[0][1])
+        node = B.scene_nodes(broken['Data']['RootChunk'])[B.N_ABORT_TIER1]['Data']
+        node['questNode']['Data']['type']['Data']['tier'] = 'Tier3_LimitedGameplay'
+        scene = SceneExecution(broken, 2)
+        scene.abort()
+        scene.finish(B.N_ABORT_SECTION)
+        self.assertEqual(scene.exit, B.ABORT_EXIT_NAME)
+        self.assertEqual(scene.tier, 'Tier3_LimitedGameplay')
+        with self.assertRaises(B.BuildError):
+            B.validate_scene(broken, B.animation_catalog(str(ROOT / 'research/scenes')))
+
+    def test_probe_never_enters_a_limited_tier_or_paired_section(self):
+        for label, document in self.docs:
+            with self.subTest(resource=label):
+                scene = SceneExecution(document, 5)
+                self.assertEqual(scene.exit, B.EXIT_NAME)
+                self.assertEqual(scene.tier, 'Tier1_FullGameplay')
+                self.assertFalse(set(B.ABORT_ROUTES) & set(scene.visited))
+                self.assertFalse(scene.events)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

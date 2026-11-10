@@ -318,13 +318,41 @@ public class PHEEpilogue extends ScriptableSystem {
   // of her next line once it started. It only moves on after Audioware confirmed a line and the
   // line has finished, so a reload during a line plays that line again instead of losing it, and
   // a line that is refused or never plays is retried every 30 s instead of being skipped. If she
-  // steps away or leaves the squad between lines, the moment waits for her and never finishes
-  // without her lines; only the manual fallback does that.
+  // steps away, leaves the squad, or V leaves the camp or enters combat/stealth, the moment waits.
+  // An interrupted line keeps its saved index and plays again on return. Only the manual
+  // fallback finishes without her lines.
+  private func CommitmentContextReady(player: ref<PlayerPuppet>, distance: Float) -> Bool {
+    if distance > 40.0 || !IsDefined(player) || this.MustStayQuiet(player) {
+      return false;
+    }
+    let state: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
+    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat);
+  }
+
+  private func PauseCommitment(voice: ref<PHEVoice>) -> Void {
+    this.m_closeTicks = 0;
+    if this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest && voice.IsBusy() {
+      // Keep m_lineStarted until the matching interrupted outcome is consumed. Confirmation
+      // proves a line began; Cancel marks even a confirmed request incomplete when cut short.
+      voice.Cancel(this.m_lineRequest);
+    }
+  }
+
   private func TickCommitment(player: ref<PlayerPuppet>, distance: Float) -> Void {
     let game: GameInstance = this.GetGameInstance();
     let progress: Int32 = this.Fact(n"phe_commitment_fire");
     let voice: ref<PHEVoice> = PHEVoice.Get(game);
+    if !this.CommitmentContextReady(player, distance) {
+      this.PauseCommitment(voice);
+      return;
+    }
     if progress > 0 {
+      let panam: ref<ScriptedPuppet> = this.PanamWithin(player, 10.0);
+      if !IsDefined(panam) {
+        this.PauseCommitment(voice);
+        this.HintTogether(game, "waiting for Panam to come back to V by the fire before her next line.");
+        return;
+      }
       if voice.IsBusy() {
         return;
       }
@@ -351,11 +379,6 @@ public class PHEEpilogue extends ScriptableSystem {
       }
       let sinceFailure: Float = this.Now() - this.m_lastSayFailure;
       if this.MustStayQuiet(player) || (sinceFailure >= 0.0 && sinceFailure < 30.0) {
-        return;
-      }
-      let panam: ref<ScriptedPuppet> = this.PanamWithin(player, 10.0);
-      if !IsDefined(panam) {
-        this.HintTogether(game, "waiting for Panam to come back to V by the fire before her next line.");
         return;
       }
       // The conversation holds a few of V's own replies; those come from V, the rest from her.

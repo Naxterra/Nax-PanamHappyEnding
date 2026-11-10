@@ -96,6 +96,20 @@ do local s=fresh();s.route("kiss_pm");s.events.onShutdown();assert(not s.menu.su
 do local s=fresh();s.route("kiss_pm");s.scene.Request=function() error("request failed") end;s.events.onUpdate(.3);assert(not s.menu.suppressed) end
 do local s=fresh();s.route("kiss_pm");s.mod.AffectionAbort();s.events.onUpdate(.3);assert(not s.menu.suppressed and #s.requests==0) end
 do
+  local s=fresh(true);s.keys.phe_hug()
+  s.facts.phe_affection_request=0;s.facts.phe_affection_running=1;s.facts.phe_affection_return=1
+  s.mod.AffectionAbort()
+  assert(s.menu.suppressed and s.body.enabled==0 and s.body.suspensions.PanamHappyEnding)
+  s.events.onUpdate(.1)
+  assert(s.menu.suppressed and s.body.enabled==0)
+  s.facts.phe_affection_running=0;s.events.onUpdate(.1)
+  assert(s.menu.suppressed and s.body.enabled==0)
+  s.facts.phe_affection_return=0;s.events.onUpdate(.1)
+  assert(not s.menu.suppressed and s.body.enabled==1 and s.body.suspensions.OtherMod)
+  s.events.onUpdate(.1);assert(s.body.enabled==1)
+end
+
+do
   local s=fresh()
   for id,kind in pairs({phe_kiss=1,phe_hug=2,phe_greet=3,phe_hold_hands=4}) do
     assert(s.keys[id],id);s.keys[id]();assert(s.requests[#s.requests]==kind)

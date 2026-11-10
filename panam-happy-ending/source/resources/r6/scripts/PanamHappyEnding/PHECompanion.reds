@@ -76,6 +76,13 @@ public class PHECompanion extends ScriptableSystem {
   private let m_giftLineUntil: Float;
   private let m_giftPending: Bool;
   private let m_marriedTurn: Int32;
+  private let m_fieldRequest: Int32;
+  private let m_fieldCategory: CName;
+  private let m_priorityReaction: CName;
+  private let m_priorityReactionUntil: Float;
+  private let m_combatPraiseUntil: Float;
+  private let m_combatPraiseHoldUntil: Float;
+  private let m_fightTainted: Bool;
 
   private let m_cooldownKeys: array<CName>;
   private let m_cooldownUntil: array<Float>;
@@ -104,6 +111,15 @@ public class PHECompanion extends ScriptableSystem {
     this.m_fightActive = false;
     this.m_hardFight = false;
     this.m_inFlight = n"";
+    this.m_fieldRequest = 0;
+    this.m_fieldCategory = n"";
+    this.m_priorityReaction = n"";
+    this.m_priorityReactionUntil = 0.0;
+    this.m_combatPraiseUntil = 0.0;
+    this.m_combatPraiseHoldUntil = 0.0;
+    this.m_fightTainted = false;
+    this.m_pendingEnd = n"";
+    this.m_pendingEndUntil = 0.0;
     this.m_lastTickAt = this.Now();
     this.m_blockedReason = "";
     ArrayClear(this.m_cooldownKeys);
@@ -282,6 +298,16 @@ public class PHECompanion extends ScriptableSystem {
       this.Blocked(name + " skipped: switched off in the settings.");
       return false;
     }
+    if PHECompanion.IsCombatPraise(category) && (this.m_fightTainted || this.Now() < this.m_combatPraiseUntil
+      || this.Now() < this.m_combatPraiseHoldUntil) {
+      this.Blocked(name + " skipped: civilian violence or a police-kill check takes priority.");
+      return false;
+    }
+    if IsNameValid(this.m_priorityReaction) && NotEquals(category, this.m_priorityReaction)
+      && this.Now() <= this.m_priorityReactionUntil && config.jealousy {
+      this.Blocked(name + " skipped: a witnessed-violence reaction is waiting.");
+      return false;
+    }
     let quiet: String = this.QuietReason(player);
     if StrLen(quiet) > 0 {
       this.Blocked(name + " skipped: " + quiet + ".");
@@ -319,6 +345,8 @@ public class PHECompanion extends ScriptableSystem {
       // The cooldown is committed in OnLineOutcome once Audioware confirmed or failed the line.
       this.m_inFlight = category;
       this.m_inFlightCooldown = cooldown;
+      this.m_fieldRequest = voice.CurrentRequest();
+      this.m_fieldCategory = category;
       this.m_blockedReason = "";
       return true;
     }
@@ -340,6 +368,10 @@ public class PHECompanion extends ScriptableSystem {
     }
     let greeting: Bool = Equals(category, n"greeting") || Equals(category, n"reunion");
     if confirmed {
+      if Equals(category, this.m_priorityReaction) {
+        this.m_priorityReaction = n"";
+        this.m_priorityReactionUntil = 0.0;
+      }
       this.SetCooldown(category, cooldown);
       this.m_lastLineAt = this.Now();
       if greeting {
@@ -466,6 +498,10 @@ public class PHECompanion extends ScriptableSystem {
       this.m_combatState = combat;
     }
 
+    if this.TickPriorityReaction(panam, player) {
+      return;
+    }
+
     if combat == EnumInt(gamePSMCombat.InCombat) {
       if this.HealthPercent(player) < 35.0 {
         this.m_hardFight = true;
@@ -573,6 +609,73 @@ public class PHECompanion extends ScriptableSystem {
     return this.TrySpeak(category, PHEConfig.Get(this.GetGameInstance()).jealousy, cooldown, panam, player);
   }
 
+  private static func IsCombatPraise(category: CName) -> Bool {
+    return Equals(category, n"kill_by_v") || Equals(category, n"combat_bark")
+      || Equals(category, n"combat_start") || Equals(category, n"stealth_blown")
+      || Equals(category, n"after_fight") || Equals(category, n"combat_end") || Equals(category, n"combat_end_hard");
+  }
+
+  // Police are assessed for up to five seconds by PHEEvents. Hold praise while
+  // that classification is unresolved, without treating a quest officer as a crime.
+  public func HoldCombatPraise(seconds: Float) -> Void {
+    this.m_combatPraiseHoldUntil = MaxF(this.m_combatPraiseHoldUntil, this.Now() + seconds);
+  }
+
+  // Neutral observation is independent of the relationship/jealousy setting:
+  // a non-partner should not cheer a passer-by's death either.
+  public func SuppressViolencePraise() -> Void {
+    this.m_fightTainted = this.m_fightActive;
+    this.m_combatPraiseUntil = this.Now() + 60.0;
+    this.m_pendingEnd = n"";
+    let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
+    if IsDefined(voice) && voice.IsBusy() && voice.CurrentRequest() == this.m_fieldRequest
+      && PHECompanion.IsCombatPraise(this.m_fieldCategory) {
+      voice.Cancel(this.m_fieldRequest);
+    }
+  }
+
+  public func OnWitnessedViolence() -> Void {
+    this.SuppressViolencePraise();
+    let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
+    // Only a field line requested by this controller can be interrupted here.
+    // A partner/epilogue conversation has a different request and is left alone.
+    if IsDefined(voice) && voice.IsBusy() && voice.CurrentRequest() == this.m_fieldRequest
+      && NotEquals(this.m_fieldCategory, n"violence") {
+      voice.Cancel(this.m_fieldRequest);
+    }
+    if !IsNameValid(this.m_priorityReaction) && this.CooldownReady(n"violence") {
+      this.m_priorityReaction = n"violence";
+      this.m_priorityReactionUntil = this.Now() + 20.0;
+    }
+    if IsNameValid(this.m_priorityReaction) {
+      this.SpeakNow(this.m_priorityReaction, 30.0);
+    }
+  }
+
+  private func TickPriorityReaction(panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+    if !IsNameValid(this.m_priorityReaction) {
+      return false;
+    }
+    let config: ref<PHEConfig> = PHEConfig.Get(this.GetGameInstance());
+    if !config.jealousy || !config.companionVoice || this.Now() > this.m_priorityReactionUntil {
+      this.m_priorityReaction = n"";
+      this.m_priorityReactionUntil = 0.0;
+      return false;
+    }
+    this.TrySpeak(this.m_priorityReaction, true, 30.0, panam, player);
+    return true;
+  }
+
+  private static func SharingVehicle(game: GameInstance, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>) -> Bool {
+    if !VehicleComponent.IsMountedToVehicle(game, player) {
+      return false;
+    }
+    let mounting = GameInstance.GetMountingFacility(game);
+    let playerMount: MountingInfo = mounting.GetMountingInfoSingleWithObjects(player);
+    let panamMount: MountingInfo = mounting.GetMountingInfoSingleWithObjects(panam);
+    return EntityID.IsDefined(playerMount.parentId) && Equals(playerMount.parentId, panamMount.parentId);
+  }
+
   // Her partner lines out of combat. Each one belongs to a situation, and at most one is tried
   // per tick. A quiet stretch only counts after two minutes together and five minutes without
   // any line, so she never talks over herself or rambles.
@@ -583,9 +686,9 @@ public class PHECompanion extends ScriptableSystem {
     let hour: Int32 = GameTime.Hours(gameTime);
     let day: Int32 = GameTime.Days(gameTime);
 
-    // The vehicle state is followed on every tick, so a later road line is timed from the moment V
-    // got in, even if a conversation ran in between.
-    let driving: Bool = VehicleComponent.IsMountedToVehicle(game, player);
+    // A shared ride starts only once both actors occupy the same vehicle.
+    // Waiting on foot nearby must not trigger passenger conversation.
+    let driving: Bool = PHECompanion.SharingVehicle(game, player, panam);
     if driving && !this.m_driving {
       this.m_drivingSince = now;
     }
@@ -770,6 +873,7 @@ public class PHECompanion extends ScriptableSystem {
         return; // Back from a stealth break inside the same fight.
       }
       this.m_fightActive = true;
+      this.m_fightTainted = this.Now() < this.m_combatPraiseUntil;
       this.m_fightStartedAt = this.Now();
       this.m_hardFight = false;
       if previous == stealth {
@@ -780,6 +884,14 @@ public class PHECompanion extends ScriptableSystem {
     } else if current == stealth && !this.m_fightActive {
       this.TrySpeak(n"stealth_start", config.stealthCallouts, 180.0, panam, player);
     } else if current == outOfCombat && this.m_fightActive {
+      if this.m_fightTainted {
+        this.m_pendingEnd = n"";
+        this.m_fightActive = false;
+        this.m_hardFight = false;
+        this.m_fightTainted = false;
+        this.Blocked("end-of-fight praise skipped: V harmed an innocent person in this fight.");
+        return;
+      }
       // Only a real end of the fight. Losing sight of the enemies (stealth) is not the end. As
       // partners, every other fight ends with one of her partner lines instead.
       let together: Bool = config.partnerTalk && PHEPartner.IsPartner(this.GetGameInstance());
@@ -807,6 +919,9 @@ public class PHECompanion extends ScriptableSystem {
   public func OnEnemyKilledByV(victim: ref<NPCPuppet>) -> Void {
     let player: ref<PlayerPuppet> = this.Player();
     if !IsDefined(player) || !this.m_withV || !this.m_fightActive {
+      return;
+    }
+    if PHEEvents.ExcludesKillPraise(victim) {
       return;
     }
     if NotEquals(GameObject.GetAttitudeBetween(victim, player), EAIAttitude.AIA_Hostile) {

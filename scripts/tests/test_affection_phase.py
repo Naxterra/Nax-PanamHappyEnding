@@ -16,6 +16,9 @@ sys.dont_write_bytecode = True
 SPEC = importlib.util.spec_from_file_location("affection", ROOT / "scripts/prepare-affection-scene.py")
 AFFECTION = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(AFFECTION)
+GENERATED_ONLY = '--generated-only' in sys.argv
+if GENERATED_ONLY:
+    sys.argv.remove('--generated-only')
 
 
 class AffectionPhaseTests(unittest.TestCase):
@@ -26,10 +29,10 @@ class AffectionPhaseTests(unittest.TestCase):
             raise AssertionError("The vanilla scene exports required by the build are unavailable, so nothing could be checked")
         cls.documents = [("generated", AFFECTION.build_phase(str(research)))]
         roundtrip = ROOT / "panam-happy-ending/_build/affection/roundtrip/phe_affection.questphase.json"
-        if roundtrip.exists():
+        if roundtrip.exists() and not GENERATED_ONLY:
             cls.documents.append(("serialized", json.loads(roundtrip.read_text(encoding="utf-8-sig"))))
 
-    def follow(self, document, output, facts):
+    def follow(self, document, output, facts, terminal=True):
         """Deliver a terminal scene/abort event and execute its actual cleanup connections."""
         nodes, edges = AFFECTION.phase_graph(document)
         # After go an interruption leaves the incoming quest's fade alone, before go it fades in.
@@ -74,6 +77,12 @@ class AffectionPhaseTests(unittest.TestCase):
                     events.append((target, "Out"))
                 else:
                     self.fail(f"Unexpected node in terminal cleanup: {kind}")
+        if not terminal:
+            self.assertFalse(rearmed, "post-go abort must wait for the native handback")
+            self.assertEqual(fades, 0)
+            self.assertNotIn(3, cuts, "the active native scene must not be hard-cut before Tier1")
+            self.assertEqual(facts[AFFECTION.FACT_RUNNING], 1)
+            return cuts
         self.assertTrue(rearmed, "next affection request must be armed again")
         self.assertEqual(fades, expected_fades,
                          "an interruption after go must leave the incoming scene's fade alone, and one before go must fade in")
@@ -104,13 +113,42 @@ class AffectionPhaseTests(unittest.TestCase):
                     self.follow(document, (3, AFFECTION.EXIT_NAME), facts)
                     self.assertEqual(facts['phe_affection_return'], pending)
 
-    def test_abort_cuts_scene_without_counting_completion(self):
+    def test_abort_before_go_cuts_scene_without_counting_completion(self):
+        for name, document in self.documents:
+            with self.subTest(graph=name):
+                facts = self.initial_facts()
+                facts[AFFECTION.FACT_GO] = 0
+                facts[AFFECTION.FACT_ABORT] = 1
+                cuts = self.follow(document, (4, "Out"), facts)
+                self.assertIn(3, cuts)
+                self.assertEqual(facts[AFFECTION.FACT_DONE], 17)
+
+    def test_probe_abort_can_cut_without_tier_recovery(self):
+        for name, document in self.documents:
+            with self.subTest(graph=name):
+                facts = self.initial_facts()
+                facts.update({AFFECTION.FACT_REQUEST: 5, AFFECTION.FACT_ABORT: 1})
+                self.assertIn(3, self.follow(document, (4, "Out"), facts))
+                self.assertEqual(facts[AFFECTION.FACT_DONE], 17)
+
+    def test_post_go_abort_waits_for_native_exit_without_counting_completion(self):
+        for name, document in self.documents:
+            for kind in (1, 2, 3, 4):
+                with self.subTest(graph=name, kind=kind):
+                    facts = self.initial_facts()
+                    facts.update({AFFECTION.FACT_REQUEST: kind, AFFECTION.FACT_ABORT: 1})
+                    self.follow(document, (4, "Out"), facts, terminal=False)
+                    self.assertEqual(facts[AFFECTION.FACT_GO], 1)
+                    self.assertEqual(facts[AFFECTION.FACT_REQUEST], kind)
+                    self.follow(document, (3, AFFECTION.ABORT_EXIT_NAME), facts)
+                    self.assertEqual(facts[AFFECTION.FACT_DONE], 17)
+
+    def test_abort_at_natural_exit_does_not_count_completion(self):
         for name, document in self.documents:
             with self.subTest(graph=name):
                 facts = self.initial_facts()
                 facts[AFFECTION.FACT_ABORT] = 1
-                cuts = self.follow(document, (4, "Out"), facts)
-                self.assertIn(3, cuts)
+                self.follow(document, (3, AFFECTION.EXIT_NAME), facts)
                 self.assertEqual(facts[AFFECTION.FACT_DONE], 17)
 
     def test_interruption_cuts_scene_without_counting_completion(self):
@@ -135,7 +173,7 @@ class AffectionPhaseTests(unittest.TestCase):
             with self.subTest(graph=name):
                 facts = self.initial_facts()
                 facts[AFFECTION.FACT_ABORT] = 1
-                self.follow(document, (4, "Out"), facts)
+                self.follow(document, (3, AFFECTION.ABORT_EXIT_NAME), facts)
                 nodes, edges = AFFECTION.phase_graph(document)
                 guard = [e for e in edges if e[:2] == (3, "Default INT")]
                 self.assertEqual(len(guard), 1)
@@ -152,7 +190,7 @@ class AffectionPhaseTests(unittest.TestCase):
             with self.subTest(graph=name):
                 facts = self.initial_facts()
                 facts[AFFECTION.FACT_ABORT] = 1
-                self.follow(document, (4, "Out"), facts)
+                self.follow(document, (3, AFFECTION.ABORT_EXIT_NAME), facts)
                 facts.update({AFFECTION.FACT_REQUEST: 2, AFFECTION.FACT_RUNNING: 1, AFFECTION.FACT_GO: 1})
                 self.follow(document, (3, AFFECTION.EXIT_NAME), facts)
                 self.assertEqual(facts[AFFECTION.FACT_DONE], 18)

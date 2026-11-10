@@ -304,170 +304,70 @@
     ],
     "quiet_moment": [
       {
-        "string_id": "1760598822820114432",
-        "text": "You're too much sometimes, V."
+        "string_id": "4120463431552000000",
+        "text": "This is nice."
       },
       {
-        "string_id": "1895260328437100560",
-        "text": "Careful, or I'll start believing that. You won't be able to get rid of me."
+        "string_id": "1817194727429951488",
+        "text": "I don't know what I would do without you."
       },
       {
-        "string_id": "1751855279729405952",
-        "text": "Well, then I suppose it's a good thing I'm on your side, isn't it?"
-      },
-      {
-        "string_id": "1825423199553843200",
-        "text": "Fuck, V, you are a sweet-talker, aren't you."
-      },
-      {
-        "string_id": "4136123626634403840",
-        "text": "Oh, stop..."
-      },
-      {
-        "string_id": "1760578910445760548",
-        "text": "Seems we think alike!"
-      },
-      {
-        "string_id": "4136118306226888704",
-        "text": "Mhmmm... It's as if you've read my mind."
-      },
-      {
-        "string_id": "1896726949643038724",
-        "text": "Haha, funny..."
-      },
-      {
-        "string_id": "1902427987491233792",
-        "text": "Forgot myself a bit, huh?"
-      },
-      {
-        "string_id": "1817184032894275584",
-        "text": "Nice of you to be a good listener, but some input would be nice, too, from you."
-      },
-      {
-        "string_id": "1788479138126647296",
-        "text": "All right. I can see you've grown bored."
-      },
-      {
-        "string_id": "1751860871978151936",
-        "text": "You're on thin ice, V."
+        "string_id": "1775177777418670080",
+        "text": "V, I know I can count on you."
       },
       {
         "string_id": "2024299983530487808",
         "text": "Someday you will have to tell me how you came to be so damned cocksure about everything."
       },
       {
-        "string_id": "1896559853269299252",
-        "text": "Do I hear a lecture coming on?"
+        "string_id": "phe_new_p11",
+        "text": "I love you. Don't let it go to your head."
       },
       {
-        "string_id": "1913968240093896704",
-        "text": "Careful, you can't know what I'd wish for…"
-      },
-      {
-        "string_id": "4120463431552000000",
-        "text": "This is nice."
+        "string_id": "phe_new_p12",
+        "text": "Still can't believe you're mine."
       }
     ],
     "drive_together": [
       {
-        "string_id": "1913838345384697856",
-        "text": "V, will you ride with me?"
+        "string_id": "1935994097876201472",
+        "text": "This is doing me good, more than I thought."
       },
       {
-        "string_id": "1511565415964221440",
-        "text": "Hold on tight. This could get a little bumpy."
+        "string_id": "1913074409953632256",
+        "text": "Mmhmm... I couldn't ask for more."
       },
       {
-        "string_id": "1884987307441594368",
-        "text": "Going off road! This'll be rough!"
-      },
-      {
-        "string_id": "1896726949659815960",
-        "text": "When you're on the road day into night into day, your butt basically fusing with your seat, you forget what it's like."
-      },
-      {
-        "string_id": "1759410856795066368",
-        "text": "Let's ride, V."
-      },
-      {
-        "string_id": "2228970144355926016",
-        "text": "All right, let's fire her up! Hold on to your head!"
-      },
-      {
-        "string_id": "1522962024273809408",
-        "text": "And? She's prime wheels, isn't she?"
-      },
-      {
-        "string_id": "1375164841633607680",
-        "text": "Oh yeah... We even have a radio in here."
-      },
-      {
-        "string_id": "1732989726495657984",
-        "text": "Don't try to name it. Just enjoy it. I feel the same way."
-      },
-      {
-        "string_id": "1905283704065486848",
-        "text": "Mostly go straight, go around the bigger holes and don't lose the rest, got it?"
-      },
-      {
-        "string_id": "1790831326761635840",
-        "text": "Let me know when you get bored of the city. I'll take you for a nice, looooong ride."
-      },
-      {
-        "string_id": "1705580522579480576",
-        "text": "You'll understand once you've ridden with us for a while."
+        "string_id": "phe_new_p39",
+        "text": "Where to next? Doesn't matter. As long as it's with you."
       }
     ],
     "morning": [
       {
-        "string_id": "1897947472158928900",
-        "text": "Well, I slept like a puppy. That's a cozy shoulder you have there."
+        "string_id": "1796536127053611012",
+        "text": "Hi there, V."
       },
       {
-        "string_id": "1897947471152295988",
-        "text": "Hey. Did you sleep all right?"
+        "string_id": "1796536127070388228",
+        "text": "Heeeyo."
       },
       {
-        "string_id": "2008211146618302464",
-        "text": "I didn't want to wake you."
-      },
-      {
-        "string_id": "1817206557783150592",
-        "text": "All right, let's go before our asses freeze over."
-      },
-      {
-        "string_id": "1528477996986134528",
-        "text": "V. Get. In. The. Car. You've got to be freezing."
-      },
-      {
-        "string_id": "1547610310450925568",
-        "text": "I think you had nightmares. You screamed a few times."
+        "string_id": "1739172720815132672",
+        "text": "Now that is a sight I will never tire of seeing."
       }
     ],
     "night": [
       {
-        "string_id": "2228821801554231296",
-        "text": "The stars have emerged. We've but a few hours till dawn."
+        "string_id": "4120463431552000000",
+        "text": "This is nice."
       },
       {
-        "string_id": "1873586272076582912",
-        "text": "I'll just lie here a while, by your side, gazing at the stars."
+        "string_id": "2025733367125372928",
+        "text": "I trust you – that's all I'll say."
       },
       {
-        "string_id": "1902428838280634368",
-        "text": "You know what? We better get some sleep. That was a damn long day."
-      },
-      {
-        "string_id": "2228942036328333312",
-        "text": "V? Did you just doze off?"
-      },
-      {
-        "string_id": "1873657765196222464",
-        "text": "Goodnight, V."
-      },
-      {
-        "string_id": "1781043154647134208",
-        "text": "Looks like we're in for the night."
+        "string_id": "1775177777418670080",
+        "text": "V, I know I can count on you."
       }
     ],
     "after_fight": [
@@ -1327,12 +1227,12 @@
     ],
     "drive_start": [
       {
-        "string_id": "1873425199360765952",
-        "text": "Hey. Hop on in."
-      },
-      {
         "string_id": "1905254988635566080",
         "text": "Let's ride!"
+      },
+      {
+        "string_id": "1759410856795066368",
+        "text": "Let's ride, V."
       }
     ],
     "gift": [
@@ -1467,6 +1367,41 @@
       {
         "string_id": "phe_new_p51",
         "text": "Stay. The camp can wait till morning."
+      }
+    ],
+    "affection_response_love": [
+      {
+        "string_id": "phe_new_v10",
+        "text": "Love you, Panam.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p19",
+        "text": "Mmm. I love you too."
+      }
+    ],
+    "affection_response_tease": [
+      {
+        "string_id": "phe_new_p11",
+        "text": "I love you. Don't let it go to your head."
+      }
+    ],
+    "affection_response_mine": [
+      {
+        "string_id": "phe_new_p12",
+        "text": "Still can't believe you're mine."
+      }
+    ],
+    "affection_response_needed": [
+      {
+        "string_id": "4158114185706450944",
+        "text": "You have no idea how much I needed that."
+      }
+    ],
+    "affection_response_together": [
+      {
+        "string_id": "1817194727429951488",
+        "text": "I don't know what I would do without you."
       }
     ],
     "morning_love_1": [

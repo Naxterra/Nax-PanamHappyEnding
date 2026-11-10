@@ -16,7 +16,8 @@ module PanamHappyEnding
 //   counts, and police count only while V is wanted, so police who are a quest's enemies do not.
 //   One kill gets a sharp line from her, a second within ten minutes makes her angry for a while.
 // The reactions themselves live in PHERelationship (grudge, mood, texts) and PHECompanion (her
-// line). Nothing counts before the Basilisk night, and the switch "jealousy" turns it all off.
+// line). Relationship penalties and criticism require the Basilisk relationship and the
+// "jealousy" switch. Neutral praise exclusions apply to every field companion.
 public class PHEFactWatch extends IScriptable {
   public let fact: CName;
   public let id: Uint32;
@@ -32,10 +33,24 @@ public class PHEFactWatch extends IScriptable {
 public class PHEEvents extends ScriptableSystem {
   private let m_watches: array<ref<PHEFactWatch>>;
   private let m_policePendingAt: Float;
+  private let m_policePendingMoral: Bool;
   private let m_killTimes: array<Float>;
 
   public final static func Get(game: GameInstance) -> ref<PHEEvents> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEEvents") as PHEEvents;
+  }
+
+  // The same classification is used by moral reactions and combat praise. A
+  // passer-by can become hostile after V attacks; hostility does not make that
+  // character a gang enemy. The prevention exemption still gates moral counts
+  // in OnKillRewardEvent, separately from whether a kill deserves praise.
+  public static func IsCivilianVictim(victim: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(victim) && !victim.IsCharacterGanger()
+      && (victim.IsCharacterCivilian() || victim.IsCrowd() || victim.IsVendor());
+  }
+
+  public static func ExcludesKillPraise(victim: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(victim) && (victim.IsPrevention() || PHEEvents.IsCivilianVictim(victim));
   }
 
   // The milestone facts of the other romances. Each one rises when the moment happens.
@@ -83,6 +98,7 @@ public class PHEEvents extends ScriptableSystem {
       i += 1;
     }
     this.m_policePendingAt = 0.0;
+    this.m_policePendingMoral = false;
     ArrayClear(this.m_killTimes);
   }
 
@@ -135,19 +151,28 @@ public class PHEEvents extends ScriptableSystem {
     }
   }
 
-  // police is true for a police officer, false for a civilian.
-  public func OnInnocentKilled(victim: ref<ScriptedPuppet>, police: Bool) -> Void {
+  // Praise suppression is observational and always applies. Moral penalties and
+  // criticism require the relationship setting and exclude quest-exempt victims.
+  public func OnInnocentKilled(victim: ref<ScriptedPuppet>, police: Bool, opt moralExempt: Bool) -> Void {
     let game: GameInstance = this.GetGameInstance();
     let companion: ref<PHECompanion> = PHECompanion.Get(game);
-    if !this.Active() || !IsDefined(companion) || !companion.IsWithV() {
+    if !IsDefined(victim) || !IsDefined(companion) || !companion.IsWithV() {
       return;
     }
     if police {
       // A police kill counts only once V is wanted, which the next tick checks.
+      if this.m_policePendingAt <= 0.0 {
+        this.m_policePendingMoral = false;
+      }
       this.m_policePendingAt = this.Now();
+      this.m_policePendingMoral = this.m_policePendingMoral || (!moralExempt && this.Active());
+      companion.HoldCombatPraise(6.0);
       return;
     }
-    this.CountKill("a civilian (" + TDBID.ToStringDEBUG(victim.GetRecordID()) + ")");
+    companion.SuppressViolencePraise();
+    if !moralExempt && this.Active() {
+      this.CountKill("a civilian (" + TDBID.ToStringDEBUG(victim.GetRecordID()) + ")");
+    }
   }
 
   private func CountKill(what: String) -> Void {
@@ -164,7 +189,7 @@ public class PHEEvents extends ScriptableSystem {
     ArrayPush(this.m_killTimes, now);
     let companion: ref<PHECompanion> = PHECompanion.Get(game);
     if IsDefined(companion) {
-      companion.SpeakNow(n"violence", 30.0);
+      companion.OnWitnessedViolence();
     }
     if ArraySize(this.m_killTimes) >= 2 {
       let relationship: ref<PHERelationship> = PHERelationship.Get(game);
@@ -183,10 +208,18 @@ public class PHEEvents extends ScriptableSystem {
     let wanted: Bool = player.GetPreventionSystem().GetHeatStageAsInt() > 0u;
     if wanted {
       this.m_policePendingAt = 0.0;
-      this.CountKill("a police officer while wanted");
+      let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
+      if IsDefined(companion) {
+        companion.SuppressViolencePraise();
+      }
+      if this.m_policePendingMoral && this.Active() {
+        this.CountKill("a police officer while wanted");
+      }
+      this.m_policePendingMoral = false;
     } else if this.Now() - this.m_policePendingAt > 5.0 {
       this.m_policePendingAt = 0.0;
-      this.Log("V killed a police officer, but V is not wanted, so it was a quest fight and does not count.");
+      this.m_policePendingMoral = false;
+      this.Log("V killed a police officer, but no wanted state was observed within 5 s, so it does not count as wanted police violence.");
     }
   }
 
@@ -231,8 +264,8 @@ public func ExecuteBluelineAction(playerObject: ref<GameObject>) -> Void {
 }
 
 // Kills the game credits to V. Defeat (a non-lethal takedown) never counts. Gangers are never
-// civilians, and the game's own "do not trigger the police" tag excludes the same people the police
-// ignore.
+// civilians. The game's "do not trigger the police" tag excludes moral penalties,
+// while observational praise suppression remains independent of that exemption.
 @wrapMethod(ScriptedPuppet)
 protected cb func OnKillRewardEvent(evt: ref<KillRewardEvent>) -> Bool {
   let result: Bool = wrappedMethod(evt);
@@ -240,17 +273,18 @@ protected cb func OnKillRewardEvent(evt: ref<KillRewardEvent>) -> Bool {
     return result;
   }
   let victim: ref<ScriptedPuppet> = evt.victim as ScriptedPuppet;
-  if !IsDefined(victim) || victim.GetRecordID() == t"Character.Panam" || NPCManager.HasTag(victim.GetRecordID(), n"DoNotTriggerPrevention") {
+  if !IsDefined(victim) || victim.GetRecordID() == t"Character.Panam" {
     return result;
   }
   let events: ref<PHEEvents> = PHEEvents.Get(this.GetGame());
   if !IsDefined(events) {
     return result;
   }
+  let moralExempt: Bool = NPCManager.HasTag(victim.GetRecordID(), n"DoNotTriggerPrevention");
   if victim.IsPrevention() {
-    events.OnInnocentKilled(victim, true);
-  } else if (victim.IsCharacterCivilian() || victim.IsCrowd() || victim.IsVendor()) && !victim.IsCharacterGanger() {
-    events.OnInnocentKilled(victim, false);
+    events.OnInnocentKilled(victim, true, moralExempt);
+  } else if PHEEvents.IsCivilianVictim(victim) {
+    events.OnInnocentKilled(victim, false, moralExempt);
   }
   return result;
 }

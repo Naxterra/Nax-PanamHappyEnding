@@ -34,6 +34,9 @@ public class PHEPartner extends ScriptableSystem {
   private let m_wakeUntil: Float;
   private let m_wakeAtMinute: Int32;
   private let m_affectionTalkUntil: Float;
+  private let m_affectionTalkNextAt: Float;
+  private let m_lastAffectionResponse: Int32;
+  private let m_pendingAffectionResponse: Int32;
   private let m_eveningDrops: Int32;
 
   public final static func Get(game: GameInstance) -> ref<PHEPartner> {
@@ -124,7 +127,19 @@ public class PHEPartner extends ScriptableSystem {
   // ---------------------------------------------------------------- jobs together
 
   private func OnAttach() -> Void {
+    this.m_lastAffectionResponse = -1;
+    this.m_pendingAffectionResponse = -1;
+    this.m_affectionTalkNextAt = 0.0;
     GameInstance.GetJournalManager(this.GetGameInstance()).RegisterScriptCallback(this, n"OnJournalStateChanged", gameJournalListenerType.State);
+  }
+
+  private final func OnPlayerAttach(request: ref<PlayerAttachRequest>) -> Void {
+    if IsDefined(request.owner as PlayerPuppet) {
+      this.m_lastAffectionResponse = -1;
+      this.m_pendingAffectionResponse = -1;
+      this.m_affectionTalkNextAt = 0.0;
+      this.m_affectionTalkUntil = 0.0;
+    }
   }
 
   private func OnDetach() -> Void {
@@ -227,6 +242,10 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_lastAffectionResponse = -1;
+    this.m_pendingAffectionResponse = -1;
+    this.m_affectionTalkNextAt = 0.0;
+    this.m_affectionTalkUntil = 0.0;
     this.m_jobPendingUntil = 0.0;
     this.m_celebrateAt = 0.0;
     this.m_celebrateInvited = false;
@@ -519,14 +538,22 @@ public class PHEPartner extends ScriptableSystem {
     return plan;
   }
 
-  // After a scene kiss or hug she says one of the short affection exchanges, once the companion is
-  // back next to V (within 15 seconds).
+  // After a scene kiss or hug she can reply once the companion is back next to V
+  // (within 15 seconds). Rapid scenes leave room for a quiet moment between replies.
   public func AfterAffection() -> Void {
+    if this.Now() < this.m_affectionTalkNextAt {
+      this.m_affectionTalkUntil = 0.0;
+      return;
+    }
     this.m_affectionTalkUntil = this.Now() + 15.0;
   }
 
   private func TickAfterAffection(player: ref<PlayerPuppet>) -> Void {
     if this.m_affectionTalkUntil <= 0.0 {
+      return;
+    }
+    if this.Now() < this.m_affectionTalkNextAt {
+      this.m_affectionTalkUntil = 0.0;
       return;
     }
     let facts: ref<QuestsSystem> = GameInstance.GetQuestsSystem(this.GetGameInstance());
@@ -549,16 +576,47 @@ public class PHEPartner extends ScriptableSystem {
     return ArraySize(this.m_talk) > 0;
   }
 
-  // Called by the companion when V and Panam share an animation (kiss, holding hands). Plays one
-  // of the five short affection exchanges unless another conversation is running.
+  // A finished affectionate moment gets a warm reply, rather than an invitation
+  // to begin another moment or an unrelated fragment of a quest conversation.
   public func StartAffection(panam: ref<ScriptedPuppet>) -> Bool {
     if ArraySize(this.m_talk) > 0 || this.Cold() {
       return false;
     }
-    // Married, the sixth exchange ("Love you, Panam." / "Mmm. I love you too.") joins the five.
-    let count: Int32 = PHEPartner.IsMarried(this.GetGameInstance()) && PHEConfig.Get(this.GetGameInstance()).packLines ? 6 : 5;
-    this.StartTalk(n"affection", panam, this.Conversation(n"affection", RandRange(0, count)));
-    return ArraySize(this.m_talk) > 0;
+    let pack: Bool = PHEConfig.Get(this.GetGameInstance()).packLines;
+    let first: Int32 = pack ? 0 : 3;
+    let count: Int32 = pack ? 3 : 2;
+    let previous: Int32 = this.m_lastAffectionResponse - first;
+    let index: Int32;
+    if previous >= 0 && previous < count {
+      // Draw from the remaining choices without rerolling or biasing a neighbor.
+      index = RandRange(0, count - 1);
+      if index >= previous {
+        index += 1;
+      }
+    } else {
+      index = RandRange(0, count);
+    }
+    index += first;
+    let all: array<String> = PHEVoiceBank.Category(PHEPartner.AffectionResponse(index));
+    let lines: array<String> = PHEVoice.Usable(this.GetGameInstance(), all);
+    if ArraySize(lines) == 0 {
+      return false;
+    }
+    this.StartTalk(n"affection", panam, lines);
+    if ArraySize(this.m_talk) == 0 {
+      return false;
+    }
+    this.m_pendingAffectionResponse = index;
+    this.m_affectionTalkNextAt = this.Now() + 90.0;
+    return true;
+  }
+
+  private static func AffectionResponse(index: Int32) -> CName {
+    if index == 0 { return n"affection_response_love"; }
+    if index == 1 { return n"affection_response_tease"; }
+    if index == 2 { return n"affection_response_mine"; }
+    if index == 3 { return n"affection_response_needed"; }
+    return n"affection_response_together";
   }
 
   // The recorded conversations of one kind, by number. Each is a voice category in the selection
@@ -618,6 +676,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkKind = n"";
     this.m_talkSpeaker = null;
     this.m_lineStarted = false;
+    this.m_pendingAffectionResponse = -1;
     this.m_closeTicks = 0;
     // A dropped evening may start again while V stays with her, but after the second drop the
     // invitation is closed, so a line that keeps failing can never restart the conversation all
@@ -635,6 +694,10 @@ public class PHEPartner extends ScriptableSystem {
   // morning after.
   private func FinishTalk() -> Void {
     let kind: CName = this.m_talkKind;
+    if Equals(kind, n"affection") && this.m_pendingAffectionResponse >= 0 {
+      this.m_lastAffectionResponse = this.m_pendingAffectionResponse;
+    }
+    this.m_pendingAffectionResponse = -1;
     ArrayClear(this.m_talk);
     this.m_talkKind = n"";
     this.m_lineStarted = false;

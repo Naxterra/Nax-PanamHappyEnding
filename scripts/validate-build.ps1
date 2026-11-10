@@ -311,8 +311,10 @@ Assert-True ($partnerScript -match '@wrapMethod\(TimeskipGameController\)\s*priv
 
 foreach ($category in @('jealous', 'violence')) {
     Assert-True ($selectionNames -contains $category) "her reaction lines $category are missing from the selection"
-    Assert-True ($eventsScript.Contains("n`"$category`"")) "her reaction lines $category are never used"
 }
+Assert-True ($eventsScript.Contains('n"jealous"')) 'her jealousy reaction is never requested'
+# Violence is queued by the companion so existing speech cannot discard the objection.
+Assert-True ($eventsScript.Contains('companion.OnWitnessedViolence();') -and $companionScript.Contains('this.m_priorityReaction = n"violence";') -and $companionScript.Contains('this.SpeakNow(this.m_priorityReaction, 30.0);')) 'her queued violence reaction is not wired to its recorded lines'
 
 $reunion = Get-Content -LiteralPath (Get-OnlyFile 'tower_reunion_quest.questphase.json') -Raw | ConvertFrom-Json -Depth 100
 Assert-True ((Get-QuestNode $reunion 1).condition.Data.type.Data.factName -eq 'phe_panam_reconciled') 'reunion quest reconciliation gate changed'
@@ -499,6 +501,10 @@ foreach ($actor in @('panam', 'player')) {
 if ($LASTEXITCODE -ne 0) {
     throw 'Affection lifecycle regression checks failed.'
 }
+& python -I (Join-Path $PSScriptRoot 'tests\test_affection_native_abort.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Affection native abort handback checks failed.'
+}
 & python -I (Join-Path $PSScriptRoot 'tests\test_affection_placement.py')
 if ($LASTEXITCODE -ne 0) {
     throw 'Affection placement regression checks failed.'
@@ -506,6 +512,10 @@ if ($LASTEXITCODE -ne 0) {
 & python -I (Join-Path $PSScriptRoot 'tests\test_affection_ownership.py')
 if ($LASTEXITCODE -ne 0) {
     throw 'Affection ownership resource checks failed.'
+}
+& python -I (Join-Path $PSScriptRoot 'tests\test_affection_responses.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Affection response recording checks failed.'
 }
 
 # Body language: her look at V is always removed again, never added in combat, and her lines come

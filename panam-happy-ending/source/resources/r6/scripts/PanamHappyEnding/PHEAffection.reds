@@ -141,8 +141,8 @@ public class PHEAffection extends ScriptableSystem {
     // reconstruction is restricted to persisted Squad and a genuinely absent actor.
     if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 || this.Fact(n"phe_affection_return") > 0 {
       this.SetFactValue(n"phe_affection_abort", 1);
-      this.SetFactValue(n"phe_affection_request", 0);
-      this.SetFactValue(n"phe_affection_go", 0);
+      // The phase owns request/go cleanup. Preserve whether playback was
+      // permitted so a restored post-go scene can run its own native handback.
       this.m_restoreCheck = true;
       this.m_restoreUntil = 0.0;
     }
@@ -452,6 +452,11 @@ public class PHEAffection extends ScriptableSystem {
       if this.m_returnPending { this.Schedule(0.1); }
       return;
     }
+    if this.Fact(n"phe_affection_abort") > 0 {
+      // An abort must never be followed by a late acquisition granting go.
+      this.Fail("the active moment received an abort request");
+      return;
+    }
     let now: Float = this.Now();
     let panam: ref<ScriptedPuppet> = this.m_scenePanam;
     if !IsDefined(panam) || NotEquals(panam.GetEntityID(), this.m_borrowedID) {
@@ -521,8 +526,8 @@ public class PHEAffection extends ScriptableSystem {
     this.m_afterAffectionPending = false;
     PHELog.Warn(this.GetGameInstance(), "affection", "the " + PHEAffection.KindName(this.m_kind) + " was stopped: " + reason + ".");
     this.SetFactValue(n"phe_affection_abort", 1);
-    this.SetFactValue(n"phe_affection_request", 0);
-    this.SetFactValue(n"phe_affection_go", 0);
+    // Keep the selected kind and go latched until the native abort exit.
+    // Clearing them here would misclassify a Tier3 scene as a pre-go hard cut.
     this.BeginReturn();
   }
 

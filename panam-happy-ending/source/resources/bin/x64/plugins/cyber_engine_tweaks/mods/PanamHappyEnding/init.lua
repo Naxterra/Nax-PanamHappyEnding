@@ -468,10 +468,16 @@ end
 
 -- Ends a stuck moment and brings the companion Panam back.
 function PHE.AffectionAbort()
-  releaseMenu()
+  -- Cancel a queued menu choice, while keeping presentation leases through
+  -- native scene cleanup and the return of companion control.
+  menuRequest = nil
   local system = affection()
   if system ~= nil then
     system:DebugAbort()
+  end
+  if system == nil or (getFact("phe_affection_request") == 0 and getFact("phe_affection_running") == 0
+    and getFact("phe_affection_return") == 0) then
+    releaseMenu()
   end
 end
 

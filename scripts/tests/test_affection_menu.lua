@@ -4,6 +4,9 @@ local cases = 0
 local function fresh(withBodyApi)
   local events, keys, hooks, facts, requests, messages = {}, {}, {}, {}, {}, {}
   local npc = { record = "Character.Panam", performing = false, held = true }
+  local entity = { id = {hash="10410343ULL"} }
+  function entity:GetEntityID() return self.id end
+  function npc:GetEntity() return entity end
   function npc:GetRecordID() return self.record end
   function npc:IsPerformingWithPlayer() return self.performing end
   function npc:StopPerformanceWithPlayer() self.performing = false end
@@ -14,6 +17,13 @@ local function fresh(withBodyApi)
     if not self.suppressed then npc.held = false end
   end
   function menu:SetSuppressed(value) self.suppressed = value end
+  local focus = { player={}, looked=nil, target=npc, updates=0 }
+  function menu:UpdateHub()
+    focus.updates=focus.updates+1
+    local target=hooks["NightCityAllies.UI.NCAInteractionMenu.GetProximityTarget"](self,function() return focus.target end)
+    if target==nil then self:HideHub();self.shown=false;self.button=false
+    else self.shown=true;self.button=true;npc.held=true end
+  end
   local scene = { reason = "" }
   function scene:Request(kind)
     requests[#requests+1] = kind
@@ -41,7 +51,10 @@ local function fresh(withBodyApi)
   local env = setmetatable({
     CName = {new=function(x) return x end}, TweakDBID = {new=function(x) return x end},
     Observe = function() end,
-    require = function(name) assert(name=="companion_control"); return {new=function() return control end} end,
+    require = function(name)
+      assert(name=="companion_control" or name=="vehicle_control")
+      return {new=function() return control end}
+    end,
     Override = function(class, method, callback) hooks[class.."."..method] = callback end,
     registerForEvent = function(event, callback) assert(events[event] == nil); events[event] = callback end,
     registerHotkey = function(id, _, callback) assert(keys[id] == nil); keys[id] = callback end,
@@ -55,6 +68,12 @@ local function fresh(withBodyApi)
       end
     end,
     Game = {
+      GetPlayer=function() return focus.player end,
+      GetTargetingSystem=function() return {GetLookAtObject=function(_, player, friendly)
+        assert(player==focus.player and friendly==true)
+        if focus.error then error("targeting unavailable") end
+        return focus.looked
+      end} end,
       GetScriptableSystemsContainer=function() return {Get=function(_, name) return systems[name] end} end,
       GetQuestsSystem=function() return {
         GetFactStr=function(_, name) return facts[name] or 0 end,
@@ -72,7 +91,8 @@ local function fresh(withBodyApi)
   end
   cases = cases + 1
   return {events=events,keys=keys,npc=npc,menu=menu,scene=scene,facts=facts,requests=requests,
-          route=route,mod=mod,messages=messages,systems=systems,body=body,hooks=hooks,control=control}
+          route=route,mod=mod,messages=messages,systems=systems,body=body,hooks=hooks,control=control,
+          focus=focus,entity=entity}
 end
 
 for tag, kind in pairs({kiss_pm=1,talk_pm=4,phe_hug=2}) do
@@ -186,5 +206,57 @@ do
   spawn(s.npc,'position','rotation',original);assert(count==2)
   s.systems['PanamHappyEnding.PHEAffection']=nil
   spawn(s.npc,'position','rotation',original);assert(count==3)
+end
+-- The native selection and HideHub remain responsible for context and hold cleanup.
+do
+  local s=fresh();s.focus.looked=s.entity;s.menu:UpdateHub()
+  assert(s.menu.shown and s.menu.button and s.npc.held)
+  s.focus.looked=nil;s.events.onUpdate(.09);assert(s.menu.shown)
+  s.events.onUpdate(.02)
+  assert(not s.menu.shown and not s.menu.button and not s.npc.held)
+end
+do
+  local s=fresh();s.menu:UpdateHub()
+  assert(not s.menu.shown and not s.menu.button) -- proximity alone is insufficient
+  s.focus.looked=s.entity;s.events.onUpdate(.1);assert(s.menu.shown)
+end
+do
+  local s=fresh();s.focus.looked={GetEntityID=function() return {hash="999ULL"} end};s.menu:UpdateHub()
+  assert(not s.menu.shown and not s.npc.held) -- another NPC, car or prop
+end
+do
+  local s=fresh();s.focus.looked={GetEntityID=function() return {hash="10410343ULL"} end};s.menu:UpdateHub()
+  assert(s.menu.shown) -- distinct Lua wrappers for the same native entity
+end
+do
+  local s=fresh();s.focus.looked=s.entity;s.focus.target=nil;s.menu:UpdateHub()
+  assert(not s.menu.shown) -- preserve NCA combat, vehicle and range refusals
+end
+do
+  local s=fresh();s.npc.record="Character.Judy";s.menu:UpdateHub()
+  assert(s.menu.shown) -- other companions retain native behavior
+end
+do
+  local s=fresh();s.focus.player=nil;s.focus.looked=s.entity;s.menu:UpdateHub()
+  assert(not s.menu.shown)
+end
+do
+  local s=fresh();s.focus.error=true;s.menu:UpdateHub()
+  assert(not s.menu.shown)
+end
+do
+  local s=fresh();s.focus.looked=s.entity;s.menu:UpdateHub();s.keys.phe_kiss()
+  local updates=s.focus.updates;s.events.onUpdate(.2)
+  assert(s.menu.suppressed and s.focus.updates==updates) -- scene owns its hold
+end
+do
+  local s=fresh();s.focus.looked=s.entity;s.menu:UpdateHub();s.focus.looked=nil
+  local ran=false
+  s.hooks["NightCityAllies.UI.NCAInteractionMenu.HandleAction"](s.menu,"Gear","consumer",function(action,consumer)
+    assert(action=="Gear" and consumer=="consumer")
+    assert(not s.menu.button and not s.menu.shown and not s.npc.held)
+    ran=true
+  end)
+  assert(ran) -- look-away followed by a key before the next 100 ms refresh
 end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

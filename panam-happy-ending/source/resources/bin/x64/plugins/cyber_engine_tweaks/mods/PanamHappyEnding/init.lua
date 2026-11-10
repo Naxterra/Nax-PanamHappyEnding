@@ -14,6 +14,8 @@ local bodyLease
 local menuLeaseAge = 0
 local tickMenuRequest, installMenuBridge, releaseMenu
 local companionControl
+local focusWatch, focusAge = false, 0
+local tickInteractionFocus
 
 -- CET's own spdlog file keeps recent lines in memory, so a test could not be read until the
 -- game closed. Each line is appended and the file closed again, which writes it out at once.
@@ -88,6 +90,7 @@ end)
 -- its tick loop if it ever stopped.
 registerForEvent("onUpdate", function(delta)
   tickMenuRequest(delta)
+  tickInteractionFocus(delta)
   sinceKick = sinceKick + delta
   if sinceKick < 5 then
     return
@@ -374,11 +377,64 @@ releaseMenu = function()
   end
 end
 
+-- NCA offers its nearest companion even when the camera faces another object.
+-- Keep its context/range checks, but require a current native look-at for Panam.
+local function isLookingAtPanam(npc)
+  local player = Game.GetPlayer()
+  local entity = npc:GetEntity()
+  if player == nil or entity == nil then return false end
+  local targeting = Game.GetTargetingSystem()
+  if targeting == nil then return false end
+  local looked = targeting:GetLookAtObject(player, true)
+  if looked == nil then return false end
+  local expected, actual = entity:GetEntityID(), looked:GetEntityID()
+  return expected ~= nil and actual ~= nil and expected.hash ~= nil and actual.hash ~= nil
+    and tostring(expected.hash) ~= "0ULL" and tostring(expected.hash) ~= "0"
+    and tostring(expected.hash) == tostring(actual.hash)
+end
+
+tickInteractionFocus = function(delta)
+  if not focusWatch or menuLease ~= nil then focusAge = 0; return end
+  focusAge = focusAge + delta
+  if focusAge < 0.1 then return end
+  focusAge = 0
+  -- Close both the compact buttons and an open page promptly after looking away.
+  -- HideHub owns NCA's interaction hold and leaves native quest/car prompts alone.
+  pcall(function()
+    local menu = system("NightCityAllies.UI.NCAInteractionMenu")
+    if menu ~= nil then menu:UpdateHub() end
+  end)
+end
+
 installMenuBridge = function()
+  local focusOk, focusError = pcall(function()
+    Override("NightCityAllies.UI.NCAInteractionMenu", "GetProximityTarget", function(menu, wrapped)
+      local npc = wrapped()
+      focusWatch = npc ~= nil and npc:GetRecordID() == TweakDBID.new("Character.Panam")
+      if not focusWatch then return npc end
+      local ok, looking = pcall(isLookingAtPanam, npc)
+      if ok and looking then return npc end
+      return nil
+    end)
+    Override("NightCityAllies.UI.NCAInteractionMenu", "HandleAction", function(menu, action, consumer, wrapped)
+      -- NCA's F/Gear shortcuts can use a cached NPC before its next menu tick.
+      -- Refresh before dispatch as well, without consuming native game input.
+      if focusWatch and menuLease == nil then
+        local ok = pcall(function() menu:UpdateHub() end)
+        if not ok then pcall(function() menu:HideHub() end) end
+      end
+      return wrapped(action, consumer)
+    end)
+  end)
+  log(focusOk and "[PHE][cet] Panam interaction prompts require looking at her"
+    or "[PHE][cet] Panam interaction focus unavailable: " .. tostring(focusError))
   companionControl = require("companion_control").new({
     system = system, log = log, Override = Override, NewObject = NewObject, TweakDBID = TweakDBID, Game = Game
   })
   companionControl:install()
+  require("vehicle_control").new({
+    system = system, log = log, Override = Override, TweakDBID = TweakDBID, Game = Game
+  }):install()
   local spawnOk, spawnError = pcall(function()
     Override("NightCityAllies.Npc.NpcHandle", "SpawnAt", function(npc, position, rotation, wrapped)
       if npc:GetRecordID() == TweakDBID.new("Character.Panam") then

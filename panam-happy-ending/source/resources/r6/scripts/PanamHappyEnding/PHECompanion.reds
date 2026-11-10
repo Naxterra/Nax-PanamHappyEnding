@@ -706,7 +706,10 @@ public class PHECompanion extends ScriptableSystem {
     // the Night City Allies menu, or sitting together), she reacts after two seconds, once per shared moment
     // and at most once a minute.
     let workspots: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(game);
-    let sharing: Bool = Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 2.5
+    // Vehicle seats are workspots too. They belong to ride dialogue, not affection.
+    let sharing: Bool = !VehicleComponent.IsMountedToVehicle(game, player)
+      && !VehicleComponent.IsMountedToVehicle(game, panam)
+      && Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 2.5
       && workspots.IsActorInWorkspot(player) && workspots.IsActorInWorkspot(panam);
     if !sharing {
       this.m_sharingSince = 0.0;

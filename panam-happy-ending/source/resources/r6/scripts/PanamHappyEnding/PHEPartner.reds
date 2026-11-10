@@ -21,6 +21,7 @@ public class PHEPartner extends ScriptableSystem {
   private let m_talk: array<String>;
   private let m_talkKind: CName;
   private let m_talkSpeaker: wref<ScriptedPuppet>;
+  private let m_talkFulfillsCampMorning: Bool;
   private let m_talkAwaySince: Float;
   private let m_lineStarted: Bool;
   private let m_lineRequest: Int32;
@@ -38,6 +39,13 @@ public class PHEPartner extends ScriptableSystem {
   private let m_lastAffectionResponse: Int32;
   private let m_pendingAffectionResponse: Int32;
   private let m_eveningDrops: Int32;
+  private let m_eveningArrivalReadyAt: Float;
+  private let m_eveningArrivalCheckAt: Float;
+  private let m_eveningArrivalStatus: CName;
+  private let m_campArrivalAppointment: Int32;
+  private let m_campArrivalMorning: Bool;
+  private let m_morningObjectiveDay: Int32;
+  private let m_morningDrops: Int32;
 
   public final static func Get(game: GameInstance) -> ref<PHEPartner> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEPartner") as PHEPartner;
@@ -45,6 +53,7 @@ public class PHEPartner extends ScriptableSystem {
 
   public static func QuestPath() -> String { return "quests/main_quest/prologue/phe_evenings"; }
   public static func ObjectivePath() -> String { return "quests/main_quest/prologue/phe_evenings/together/evening_at_camp"; }
+  public static func MorningObjectivePath() -> String { return "quests/main_quest/prologue/phe_evenings/together/morning_after"; }
   public static func TextsPath() -> String { return "contacts/panam/phe_partner_texts"; }
 
   // Her texts in the order she sends them. An id containing "invite" also invites V to the camp
@@ -253,6 +262,11 @@ public class PHEPartner extends ScriptableSystem {
     this.m_apartSince = 0.0;
     this.m_wasWithV = false;
     this.m_closeTicks = 0;
+    this.m_eveningArrivalReadyAt = 0.0;
+    this.m_eveningArrivalCheckAt = 0.0;
+    this.m_eveningArrivalStatus = n"";
+    this.m_morningObjectiveDay = 0;
+    this.m_morningDrops = 0;
     ArrayClear(this.m_talk);
     this.m_lineStarted = false;
   }
@@ -335,6 +349,11 @@ public class PHEPartner extends ScriptableSystem {
   // phe_evening_invite_day holds the invited game day + 1 (0 means no open invitation).
   private func Invite(today: Int32) -> Void {
     this.SetFactValue(n"phe_evening_invite_day", today + 1);
+    this.SetFactValue(n"phe_evening_arrival_requested_day", 0);
+    this.SetFactValue(n"phe_evening_attended_day", 0);
+    this.m_eveningArrivalReadyAt = 0.0;
+    this.m_eveningArrivalCheckAt = 0.0;
+    this.m_eveningArrivalStatus = n"";
     this.SetEntry(PHEPartner.QuestPath(), "gameJournalQuest", gameJournalEntryState.Active);
     this.SetEntry("quests/main_quest/prologue/phe_evenings/together", "gameJournalQuestPhase", gameJournalEntryState.Active);
     this.SetEntry(PHEPartner.ObjectivePath(), "gameJournalQuestObjective", gameJournalEntryState.Active);
@@ -353,25 +372,91 @@ public class PHEPartner extends ScriptableSystem {
 
   // True once V and a Panam have stood together at the camp for five seconds with nothing else
   // going on. Shared by the evening and the morning after.
+  private func OutOfCombat(player: ref<PlayerPuppet>) -> Bool {
+    let board: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
+    return IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat);
+  }
+
   private func TogetherAtCamp(player: ref<PlayerPuppet>, out panam: ref<ScriptedPuppet>) -> Bool {
     let atCamp: Bool = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 40.0;
     panam = this.PanamNear(player, 6.0);
     let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
-    let quiet: Bool = IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0;
+    let quiet: Bool = !this.OutOfCombat(player) || VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player)
+      || (IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0);
     if atCamp && IsDefined(panam) && !quiet && !PHEVoice.Get(this.GetGameInstance()).IsBusy() {
       this.m_closeTicks += 1;
     } else {
       this.m_closeTicks = 0;
-    }
-    if atCamp && !IsDefined(panam) && this.Now() - this.m_lastHint > 120.0 {
-      this.m_lastHint = this.Now();
-      PHEDeps.Notify(this.GetGameInstance(), "Panam is somewhere in the camp. Find her and stay with her for a moment.");
     }
     if this.m_closeTicks >= 5 {
       this.m_closeTicks = 0;
       return true;
     }
     return false;
+  }
+
+  // Wait for camp streaming and a quiet, on-foot arrival. The accepted call and
+  // attendance are facts so reloading cannot repeatedly summon or penalize V.
+  private func PrepareCampArrival(player: ref<PlayerPuppet>, invitation: Int32, eligible: Bool, morning: Bool) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let companion: ref<PHECompanion> = PHECompanion.Get(game);
+    let atCamp: Bool = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 40.0;
+    let busy: Bool = !this.OutOfCombat(player) || (IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0);
+    if !eligible || !atCamp || busy || VehicleComponent.IsMountedToVehicle(game, player) {
+      this.m_eveningArrivalReadyAt = 0.0;
+      return;
+    }
+    let now: Float = this.Now();
+    if this.m_campArrivalAppointment != invitation || NotEquals(this.m_campArrivalMorning, morning) {
+      this.m_campArrivalAppointment = invitation;
+      this.m_campArrivalMorning = morning;
+      this.m_eveningArrivalReadyAt = 0.0;
+      this.m_eveningArrivalCheckAt = 0.0;
+      this.m_eveningArrivalStatus = n"";
+    }
+    if this.m_eveningArrivalReadyAt <= 0.0 {
+      this.m_eveningArrivalReadyAt = now + 5.0;
+      return;
+    }
+    if now < this.m_eveningArrivalReadyAt || now < this.m_eveningArrivalCheckAt { return; }
+    this.m_eveningArrivalCheckAt = now + 5.0;
+    if !morning { this.SetFactValue(n"phe_evening_attended_day", invitation); }
+    let requestedFact: CName = morning ? n"phe_morning_arrival_requested_day" : n"phe_evening_arrival_requested_day";
+
+    let present: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(game, player, 80.0);
+    let status: CName;
+    if ArraySize(present) > 0 {
+      status = IsDefined(this.PanamNear(player, 80.0)) ? n"nearby" : n"unavailable";
+    } else {
+      status = PHEDeps.EveningCompanionStatus();
+      if Equals(status, n"available") {
+        if this.Fact(requestedFact) == invitation {
+          status = n"call_needed";
+        } else if PHEDeps.RequestEveningCompanion() {
+          this.SetFactValue(requestedFact, invitation);
+          status = n"commuting";
+          this.Log("requested Panam's arrival for the " + (morning ? "morning" : "evening") + " through Night City Allies.");
+        }
+      }
+    }
+    if NotEquals(status, this.m_eveningArrivalStatus) {
+      this.m_eveningArrivalStatus = status;
+      this.Log((morning ? "morning" : "evening") + " companion availability: " + NameToString(status) + ".");
+    }
+    if !IsDefined(this.PanamNear(player, 6.0)) && now - this.m_lastHint > 120.0 {
+      this.m_lastHint = now;
+      let message: String;
+      if Equals(status, n"nearby") {
+        message = "Panam is nearby. Join her at the campfire.";
+      } else if Equals(status, n"commuting") {
+        message = "Panam is on her way. Wait with her at the campfire when she arrives.";
+      } else if Equals(status, n"live_elsewhere") {
+        message = "Panam is still away from the campfire. Bring her here through Night City Allies.";
+      } else {
+        message = "Panam cannot join you yet. Call her through Night City Allies when she is available.";
+      }
+      PHEDeps.Notify(game, message);
+    }
   }
 
   private func TickEvening(player: ref<PlayerPuppet>) -> Void {
@@ -384,6 +469,12 @@ public class PHEPartner extends ScriptableSystem {
     let tonight: Bool = (today == invited && hour >= 19) || (today == invited + 1 && hour < 4);
     let over: Bool = today > invited + 1 || (today == invited + 1 && hour >= 4);
     if over {
+      if this.Fact(n"phe_evening_attended_day") == invited + 1 {
+        this.Invite(today);
+        this.Log("V reached the camp but the evening did not finish; rescheduled for tonight without a missed-invitation penalty.");
+        PHEDeps.Notify(this.GetGameInstance(), "The evening could not finish. Meet Panam at the camp tonight between 19:00 and 04:00.");
+        return;
+      }
       let grudgeTalk: Bool = this.Fact(n"phe_evening_invite_grudge") > 0;
       this.CloseInvitation(gameJournalEntryState.Inactive, "the evening invitation passed without V coming to the camp.");
       let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
@@ -392,8 +483,10 @@ public class PHEPartner extends ScriptableSystem {
       }
       return;
     }
+    if tonight { this.PrepareCampArrival(player, invited + 1, true, false); }
     let panam: ref<ScriptedPuppet>;
     if tonight && this.TogetherAtCamp(player, panam) {
+      this.SetFactValue(n"phe_evening_attended_day", invited + 1);
       // A welcome line, then one of the three evening conversations in turn. With a grudge open,
       // the evening starts cold and V apologises first. That is how they make up.
       let cold: Bool = this.Cold();
@@ -439,14 +532,36 @@ public class PHEPartner extends ScriptableSystem {
     let today: Int32 = this.Today();
     let hour: Int32 = this.Hour();
     if today > day || (today == day && hour >= 12) {
-      this.SetFactValue(n"phe_morning_after_day", 0);
-      this.Log("the morning after passed without V and Panam meeting at the camp.");
+      this.CloseMorning(gameJournalEntryState.Inactive);
+      this.Log("the morning after passed without a completed conversation.");
       return;
+    }
+    this.TrackMorning();
+    if today == day && hour >= 6 {
+      this.PrepareCampArrival(player, day + 1, true, true);
     }
     let panam: ref<ScriptedPuppet>;
     if today == day && hour >= 6 && this.TogetherAtCamp(player, panam) {
-      this.SetFactValue(n"phe_morning_after_day", 0);
-      this.StartTalk(n"morning", panam, this.MorningPlan(this.Fact(n"phe_evenings_together")));
+      this.StartTalk(n"morning", panam, this.MorningPlan(this.Fact(n"phe_evenings_together")), true);
+    }
+  }
+
+  private func TrackMorning() -> Void {
+    let pending: Int32 = this.Fact(n"phe_morning_after_day");
+    if pending <= 0 || this.m_morningObjectiveDay == pending { return; }
+    this.m_morningObjectiveDay = pending;
+    this.m_morningDrops = 0;
+    this.SetEntry(PHEPartner.QuestPath(), "gameJournalQuest", gameJournalEntryState.Active);
+    this.SetEntry("quests/main_quest/prologue/phe_evenings/together", "gameJournalQuestPhase", gameJournalEntryState.Active);
+    this.SetEntry(PHEPartner.MorningObjectivePath(), "gameJournalQuestObjective", gameJournalEntryState.Active);
+  }
+
+  private func CloseMorning(state: gameJournalEntryState) -> Void {
+    this.SetFactValue(n"phe_morning_after_day", 0);
+    this.SetEntry(PHEPartner.MorningObjectivePath(), "gameJournalQuestObjective", state);
+    if this.Fact(n"phe_evening_invite_day") <= 0 {
+      this.SetEntry("quests/main_quest/prologue/phe_evenings/together", "gameJournalQuestPhase", state);
+      this.SetEntry(PHEPartner.QuestPath(), "gameJournalQuest", state);
     }
   }
 
@@ -491,7 +606,7 @@ public class PHEPartner extends ScriptableSystem {
       return;
     }
     let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
-    let busy: Bool = IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0;
+    let busy: Bool = !this.OutOfCombat(player) || (IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0);
     if this.GameMinute() < this.m_wakeAtMinute - 5 {
       return;
     }
@@ -520,8 +635,10 @@ public class PHEPartner extends ScriptableSystem {
     }
     this.m_wakeTogether = false;
     let mornings: Int32 = this.Fact(n"phe_mornings_together");
-    this.SetFactValue(n"phe_mornings_together", mornings + 1);
-    this.StartTalk(n"morning", panam, this.MorningPlan(mornings));
+    let pending: Int32 = this.Fact(n"phe_morning_after_day");
+    let campMorning: Bool = pending > 0 && this.Today() == pending - 1 && this.Hour() >= 6 && this.Hour() < 12
+      && Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 40.0;
+    this.StartTalk(n"morning", panam, this.MorningPlan(mornings), campMorning);
   }
 
   // Waking up together from the voice pack ("Good morning, beautiful."), then one of her recorded
@@ -644,7 +761,7 @@ public class PHEPartner extends ScriptableSystem {
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(this.GetGameInstance(), player, range);
     let i: Int32 = 0;
     while i < ArraySize(found) {
-      if !found[i].IsDead() {
+      if !found[i].IsDead() && !ScriptedPuppet.IsDefeated(found[i]) {
         return found[i];
       }
       i += 1;
@@ -652,7 +769,9 @@ public class PHEPartner extends ScriptableSystem {
     return null;
   }
 
-  private func StartTalk(kind: CName, panam: ref<ScriptedPuppet>, lines: array<String>) -> Void {
+  private func StartTalk(kind: CName, panam: ref<ScriptedPuppet>, lines: array<String>, opt campMorning: Bool) -> Void {
+    if Equals(kind, n"morning") { this.m_wakeTogether = false; }
+    this.m_talkFulfillsCampMorning = campMorning;
     this.m_talk = lines;
     this.m_talkKind = kind;
     this.m_talkSpeaker = panam;
@@ -667,6 +786,8 @@ public class PHEPartner extends ScriptableSystem {
   // Interrupted conversations leave the invitation open for another try and grant no relationship
   // rewards. In particular, meeting her without finishing the apology must not clear her grudges.
   private func DropTalk(reason: String) -> Void {
+    let campMorning: Bool = this.m_talkFulfillsCampMorning;
+    this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
     PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(kind) + " conversation stopped early: " + reason + ".");
     if this.m_lineStarted {
@@ -687,12 +808,20 @@ public class PHEPartner extends ScriptableSystem {
       if this.m_eveningDrops >= 2 {
         this.CloseInvitation(gameJournalEntryState.Inactive, "the evening conversation stopped twice, so tonight's invitation is closed without counting the evening.");
       }
+    } else if Equals(kind, n"morning") && campMorning && this.Fact(n"phe_morning_after_day") > 0 {
+      this.m_morningDrops += 1;
+      if this.m_morningDrops >= 2 {
+        this.CloseMorning(gameJournalEntryState.Inactive);
+        this.Log("the morning conversation stopped twice; closed without counting a morning together.");
+      }
     }
   }
 
   // What a finished conversation leaves behind: an evening closes its invitation and sets up the
   // morning after.
   private func FinishTalk() -> Void {
+    let campMorning: Bool = this.m_talkFulfillsCampMorning;
+    this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
     if Equals(kind, n"affection") && this.m_pendingAffectionResponse >= 0 {
       this.m_lastAffectionResponse = this.m_pendingAffectionResponse;
@@ -706,12 +835,17 @@ public class PHEPartner extends ScriptableSystem {
       this.SetFactValue(n"phe_evenings_together", evenings);
       let morning: Int32 = this.Hour() < 4 ? this.Today() : this.Today() + 1;
       this.SetFactValue(n"phe_morning_after_day", morning + 1);
+      this.SetFactValue(n"phe_morning_arrival_requested_day", 0);
       this.CloseInvitation(gameJournalEntryState.Succeeded, "the evening together is done (" + IntToString(evenings) + " so far). The morning after is game day " + IntToString(morning) + ".");
+      this.TrackMorning();
+      PHEDeps.Notify(this.GetGameInstance(), "Rest, then spend the morning with Panam at camp between 06:00 and 12:00.");
       let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
       if IsDefined(relationship) {
         relationship.OnEveningTogether();
       }
     } else if Equals(kind, n"morning") {
+      this.SetFactValue(n"phe_mornings_together", this.Fact(n"phe_mornings_together") + 1);
+      if campMorning && this.Fact(n"phe_morning_after_day") > 0 { this.CloseMorning(gameJournalEntryState.Succeeded); }
       let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
       if IsDefined(relationship) {
         relationship.OnMorningTogether();
@@ -727,6 +861,13 @@ public class PHEPartner extends ScriptableSystem {
   // than granting the rewards for an unheard exchange. She waits while V steps away or is busy.
   private func SpeakTalk(player: ref<PlayerPuppet>) -> Void {
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
+    if !this.OutOfCombat(player) {
+      if this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest && voice.IsBusy() {
+        voice.Cancel(this.m_lineRequest);
+        this.m_lineStarted = false; // retain this line for a quiet retry
+      }
+      return;
+    }
     if voice.IsBusy() {
       return;
     }
@@ -781,6 +922,8 @@ public class PHEPartner extends ScriptableSystem {
     return "partner " + (PHEPartner.IsPartner(game) ? "yes" : "no") + ", married " + (PHEPartner.IsMarried(game) ? "yes" : "no")
       + ", texts sent " + IntToString(this.Fact(n"phe_partner_text_index")) + " of " + IntToString(ArraySize(ids))
       + ", invitation " + (this.Fact(n"phe_evening_invite_day") > 0 ? "open for game day " + IntToString(this.Fact(n"phe_evening_invite_day") - 1) : "none")
+      + ", now game day " + IntToString(this.Today()) + " at " + IntToString(this.Hour()) + ":00"
+      + ", evening arrival " + NameToString(this.m_eveningArrivalStatus)
       + ", evenings together " + IntToString(this.Fact(n"phe_evenings_together"))
       + ", apart for " + (this.m_apartSince > 0.0 ? FloatToStringPrec(this.Now() - this.m_apartSince, 0) + " s" : "no");
   }

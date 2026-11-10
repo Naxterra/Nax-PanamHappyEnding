@@ -12,6 +12,12 @@ import NightCityAllies.*
 @if(ModuleExists("NightCityAllies.Npc"))
 import NightCityAllies.Npc.*
 
+@if(ModuleExists("NightCityAllies.Npc"))
+import NightCityAllies.Persistence.*
+
+@if(ModuleExists("NightCityAllies.Npc"))
+import NightCityAllies.Equipment.*
+
 // Every call into another mod goes through this class. Each dependency has a guarded variant
 // and a fallback, so the module still compiles when Audioware, Night City Allies or Mod Settings
 // is not installed. The companion voice then stays silent and says why in the log, while the
@@ -108,7 +114,8 @@ public abstract class PHEDeps {
     }
     let handle: ref<NpcHandle> = npcs.FindHandle(t"Character.Panam");
     if !IsDefined(handle) {
-      state = "not registered in Night City Allies";
+      state = NCA.Persistence().GetIndex(t"Character.Panam") >= 0
+        ? "away (no live companion handle)" : "not registered in Night City Allies";
       return null;
     }
     if !handle.IsSpawned() || !IsDefined(handle.GetEntity()) {
@@ -163,6 +170,49 @@ public abstract class PHEDeps {
   @if(!ModuleExists("NightCityAllies.Npc"))
   public static func CallPanamCompanion(minutes: Int32) -> Bool = false;
 
+  // Commute itself accepts unavailable/unacquired companions. An evening may
+  // only call an already acquired, available Panam and never replace a live one.
+  @if(ModuleExists("NightCityAllies.Npc"))
+  public static func EveningCompanionStatus() -> CName {
+    let npcs: ref<NpcManager> = NCA.NPC();
+    let registry: ref<PersistenceSystem> = NCA.Persistence();
+    if !IsDefined(npcs) || !IsDefined(registry) { return n"not_ready"; }
+    let index: Int32 = registry.GetIndex(t"Character.Panam");
+    if index < 0 { return n"not_registered"; }
+    let handle: ref<NpcHandle> = npcs.FindHandle(t"Character.Panam");
+    if IsDefined(handle) && (IsDefined(handle.GetEntity()) || handle.IsSpawned()) {
+      return n"live_elsewhere";
+    }
+    let state: CompanionSpawnState = registry.m_companionRegistry[index].spawnState;
+    if Equals(state, CompanionSpawnState.Commuting) { return n"commuting"; }
+    if Equals(state, CompanionSpawnState.Standby) || Equals(state, CompanionSpawnState.Squad) {
+      return n"available";
+    }
+    return n"unavailable";
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  public static func EveningCompanionStatus() -> CName = n"missing_nca";
+
+  public static func RequestEveningCompanion() -> Bool {
+    return Equals(PHEDeps.EveningCompanionStatus(), n"available") && PHEDeps.CallPanamCompanion(1);
+  }
+
+  // Equipment-enabled NCA companions use a cloned Character record. Match
+  // that exact registered record too, rather than treating the clone as a stranger.
+  @if(ModuleExists("NightCityAllies.Npc"))
+  public static func IsPanam(puppet: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(puppet) { return false; }
+    if puppet.GetRecordID() == t"Character.Panam" { return true; }
+    let equipment = NCA.Equipment();
+    return IsDefined(equipment) && puppet.GetRecordID() == equipment.GetCloneRecordID(t"Character.Panam");
+  }
+
+  @if(!ModuleExists("NightCityAllies.Npc"))
+  public static func IsPanam(puppet: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(puppet) && puppet.GetRecordID() == t"Character.Panam";
+  }
+
   @if(!ModuleExists("NightCityAllies.Npc"))
   public static func FindPanam(out state: String) -> ref<ScriptedPuppet> {
     state = "Night City Allies is not installed";
@@ -203,9 +253,23 @@ public abstract class PHEDeps {
       if IsDefined(component) {
         puppet = component.GetEntity() as ScriptedPuppet;
       }
-      if IsDefined(puppet) && puppet.GetRecordID() == t"Character.Panam" && !ArrayContains(ids, puppet.GetEntityID()) {
+      if PHEDeps.IsPanam(puppet) && !ArrayContains(ids, puppet.GetEntityID()) {
         ArrayPush(ids, puppet.GetEntityID());
         ArrayPush(found, puppet);
+      }
+      i += 1;
+    }
+    // A camp resident or a dismissed companion can be absent from targeting.
+    // Physical discovery also prevents an invitation from adding a second Panam.
+    let physical: array<ref<NPCPuppet>> = player.GetNPCsAroundObject(range);
+    i = 0;
+    while i < ArraySize(physical) {
+      let npc: ref<NPCPuppet> = physical[i];
+      if PHEDeps.IsPanam(npc)
+        && Vector4.Distance(player.GetWorldPosition(), npc.GetWorldPosition()) <= range
+        && !ArrayContains(ids, npc.GetEntityID()) {
+        ArrayPush(ids, npc.GetEntityID());
+        ArrayPush(found, npc);
       }
       i += 1;
     }

@@ -237,7 +237,7 @@ foreach ($override in $approvedOverrides) {
 # one of them and every partner voice category. Her texts are sent in one ordered thread.
 $partnerScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEPartner.reds') -Raw
 $companionScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHECompanion.reds') -Raw
-$partnerIds = @($epilogueSpec.partner_quest.id, $epilogueSpec.partner_quest.phase, $epilogueSpec.partner_conversation.id) + @($epilogueSpec.partner_quest.objectives.id) + @($epilogueSpec.partner_quest.objectives.mappin) + @($epilogueSpec.partner_conversation.messages.id)
+$partnerIds = @($epilogueSpec.partner_quest.id, $epilogueSpec.partner_quest.phase, $epilogueSpec.partner_conversation.id) + @($epilogueSpec.partner_quest.objectives.id) + @($epilogueSpec.partner_quest.objectives.mappin | Where-Object { $_ }) + @($epilogueSpec.partner_conversation.messages.id)
 foreach ($id in $partnerIds) {
     Assert-True ($journalText.Contains("`"id`": `"$id`"")) "the journal has no partner entry $id"
     Assert-True ($partnerScript.Contains($id)) "the partner script never uses journal entry $id"

@@ -54,7 +54,8 @@
     "title": "Evenings with Panam",
     "phase": "together",
     "objectives": [
-      { "id": "evening_at_camp", "text": "Spend the evening with Panam at the Aldecaldo camp", "mappin": "phe_evening_marker" }
+      { "id": "evening_at_camp", "text": "Meet Panam at the Aldecaldo camp between 19:00 and 04:00", "mappin": "phe_evening_marker" },
+      { "id": "morning_after", "text": "Spend the morning with Panam at camp between 06:00 and 12:00" }
     ]
   },
   "partner_conversation": {

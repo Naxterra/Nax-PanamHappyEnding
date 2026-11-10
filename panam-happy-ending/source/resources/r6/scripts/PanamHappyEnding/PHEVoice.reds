@@ -290,7 +290,7 @@ public class PHEVoice extends ScriptableSystem {
   private func ClosestPanam(speaker: ref<GameObject>) -> ref<GameObject> {
     let puppet: ref<ScriptedPuppet> = speaker as ScriptedPuppet;
     let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
-    if !IsDefined(puppet) || !IsDefined(player) || puppet.GetRecordID() != t"Character.Panam" {
+    if !PHEDeps.IsPanam(puppet) || !IsDefined(player) {
       return speaker;
     }
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(this.GetGameInstance(), player, 30.0);
@@ -321,7 +321,7 @@ public class PHEVoice extends ScriptableSystem {
     let game: GameInstance = this.GetGameInstance();
     let panam: ref<ScriptedPuppet> = source as ScriptedPuppet;
     let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
-    if !IsDefined(panam) || !IsDefined(player) || panam.GetRecordID() != t"Character.Panam" || !PHEConfig.Get(game).faceV {
+    if !PHEDeps.IsPanam(panam) || !IsDefined(player) || !PHEConfig.Get(game).faceV {
       return;
     }
     let state: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
@@ -374,7 +374,7 @@ public class PHEVoice extends ScriptableSystem {
     if release {
       this.ReleaseLookAt();
     } else {
-      PHELog.Trace(this.GetGameInstance(), "voice", "she looks at V while she speaks (look-at " + IntToString(this.m_lookAt.outLookAtRef.id) + ").");
+      PHELog.Trace(this.GetGameInstance(), "voice", "look-at request registered for V (reference " + IntToString(this.m_lookAt.outLookAtRef.id) + "); visible tracking needs observation.");
     }
   }
 

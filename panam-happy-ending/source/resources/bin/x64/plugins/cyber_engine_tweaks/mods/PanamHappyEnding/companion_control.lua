@@ -32,7 +32,7 @@ function M.new(api)
     local existing = npcs:FindHandle(record)
     if existing == nil then
       list[#list + 1] = self.lease.npc
-      npcs.m_npcs = list
+      npcs.npcs = list
     else
       assert(sameRef(existing, self.lease.npc) and same(existing, self.lease.id), "a different Panam handle took ownership")
     end
@@ -48,7 +48,7 @@ function M.new(api)
       if not sameRef(npcs, self.lease.manager) then return wrapped(temporary) end
       local original, called
       local ok, err = pcall(function()
-        original = copy(npcs.m_npcs)
+        original = copy(npcs.npcs)
         local filtered, found = {}, false
         for _, npc in ipairs(original) do
           if sameRef(npc, self.lease.npc) and same(npc, self.lease.id) then found = true
@@ -56,11 +56,11 @@ function M.new(api)
         end
         -- A different manager/context is never rewritten.
         if not found then return wrapped(temporary) end
-        npcs.m_npcs = filtered
+        npcs.npcs = filtered
         assert(npcs:GetIndex(record) < 0, "native handle-array write failed")
         called = true
         wrapped(temporary)
-        restoreLeased(npcs, copy(npcs.m_npcs))
+        restoreLeased(npcs, copy(npcs.npcs))
         if not temporary then
           self.lease.deferredDespawn = { temporary = false, delay = 0 }
           if currentLease() then owner():DebugAbort() end
@@ -70,10 +70,10 @@ function M.new(api)
       if not ok then
         -- Never resurrect the other handles after wrapped already deleted them.
         pcall(function()
-          local list = called and copy(npcs.m_npcs) or original
+          local list = called and copy(npcs.npcs) or original
           if list ~= nil then
-            if not called then npcs.m_npcs = list end
-            restoreLeased(npcs, copy(npcs.m_npcs))
+            if not called then npcs.npcs = list end
+            restoreLeased(npcs, copy(npcs.npcs))
           end
         end)
         reportFault(err)
@@ -100,7 +100,9 @@ function M.new(api)
     local ok, err = pcall(function()
       local npc = npcs:FindHandle(record)
       assert(npc ~= nil and npc:IsSquad() and npc:IsSpawned() and npc:IsResolved(), "Panam is not a resolved squad companion")
-      assert(npc.m_behaviorPaused ~= true, "another interaction has already paused Panam's behavior")
+      -- Match the loaded RTTI names, which differ from NCA's source fields.
+      assert(type(npc.behaviorPaused) == "boolean", "NCA's native pause state is unavailable")
+      assert(not npc.behaviorPaused, "another interaction has already paused Panam's behavior")
       local id = npc.entityID
       -- Exercise this exact overload on an empty, unattached controller. A
       -- missing hook cannot delete a companion because the probe owns none.
@@ -109,15 +111,15 @@ function M.new(api)
       self.probe:DespawnAll(true)
       self.probe = nil
       assert(self.probeSeen, "the exact NCA cleanup hook is unavailable")
-      original = copy(npcs.m_npcs)
+      original = copy(npcs.npcs)
       local filtered, found = {}, false
       for _, item in ipairs(original) do
         if sameRef(item, npc) and same(item, id) then found = true else filtered[#filtered + 1] = item end
       end
       assert(found, "NCA's native handle is absent from its reflected array")
-      npcs.m_npcs = filtered
+      npcs.npcs = filtered
       assert(npcs:GetIndex(record) < 0 and npcs:FindHandle(record) == nil, "NCA's native lookup did not observe array isolation")
-      npcs.m_npcs = original
+      npcs.npcs = original
       assert(sameRef(npcs:FindHandle(record), npc) and same(npcs:FindHandle(record), id), "NCA's native lookup did not restore Panam")
       for i, item in ipairs(original) do
         assert(npcs:GetIndex(item:GetRecordID()) == i - 1, "NCA's original handle order changed")
@@ -128,7 +130,7 @@ function M.new(api)
     end)
     self.probe = nil
     if not ok then
-      if original ~= nil then pcall(function() npcs.m_npcs = original end) end
+      if original ~= nil then pcall(function() npcs.npcs = original end) end
       self.lease = nil
       return false, tostring(err)
     end

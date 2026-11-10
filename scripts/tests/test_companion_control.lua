@@ -24,7 +24,7 @@ local function fresh(options)
   function scene:OwnsBorrowedEntity(id) return self.active and self.id.hash == id.hash end
   function scene:DebugAbort() self.aborts = self.aborts + 1 end
   local function npc(record, id)
-    local n = { record = record, entityID = {hash=id}, live=true, m_behaviorPaused=false }
+    local n = { record = record, entityID = {hash=id}, live=true, behaviorPaused=false }
     function n:GetRecordID() return self.record end
     function n:IsSquad() return true end
     function n:IsResolved() return self.live end
@@ -69,14 +69,14 @@ local function fresh(options)
     end
     setmetatable(obj, {
       __index=function(_,k)
-        if k=="m_npcs" then
+        if k=="npcs" then
           if options.noArray then return nil end
           local out={};for i,v in ipairs(native) do out[i]=v end;return out
         end
         return methods[k]
       end,
       __newindex=function(t,k,v)
-        if k=="m_npcs" then
+        if k=="npcs" then
           if options.shadowSetter then rawset(t,k,v);return end
           if t.failWrite then t.failWrite=false;error("injected setter failure") end
           local out={};for i,item in ipairs(v) do out[i]=item end;native=out
@@ -159,8 +159,13 @@ check("request refusal disarms the unused lease",function()
   assert(not s.scene.armed and s.control.lease==nil and s.panam.live)
 end)
 check("pre-existing pause belongs to the other interaction",function()
-  local s=fresh();s.panam.m_behaviorPaused=true
-  assert(not s.control:begin());assert(s.panam.m_behaviorPaused and #s.deleted==0)
+  local s=fresh();s.panam.behaviorPaused=true
+  assert(not s.control:begin());assert(s.panam.behaviorPaused and #s.deleted==0)
+end)
+check("missing reflected pause property refuses before native membership changes",function()
+  local s=fresh();s.panam.behaviorPaused=nil
+  assert(not s.control:begin())
+  assert(s.manager.writes==0 and #s.deleted==0 and not s.scene.armed)
 end)
 check("setter error before wrapped restores others without deleting anyone",function()
   local s=fresh();begin(s);s.manager.failWrite=true;s.manager:DespawnAll(true)
@@ -175,13 +180,13 @@ check("post-cleanup restoration error never resurrects deleted handles",function
 end)
 check("new handles created during wrapped cleanup survive merge",function()
   local s=fresh();begin(s);local freshNpc=s.npc("Character.Kerry",44)
-  s.manager.afterWrapped=function() s.manager.m_npcs={freshNpc} end
+  s.manager.afterWrapped=function() s.manager.npcs={freshNpc} end
   s.manager:DespawnAll(true)
   assert(s.manager:FindHandle("Character.Kerry")==freshNpc and s.manager:FindHandle("Character.Panam")==s.panam)
 end)
 check("deferred action cannot delete a replacement Panam",function()
   local s=fresh();begin(s);s.panam:Despawn(true,0)
-  local replacement=s.npc("Character.Panam",55);s.manager.m_npcs={replacement}
+  local replacement=s.npc("Character.Panam",55);s.manager.npcs={replacement}
   s.scene.active=false;s.control:tick();assert(replacement.live and #s.deleted==0)
 end)
 check("shutdown aborts without resuming or deleting a scene-owned actor",function()
@@ -198,7 +203,7 @@ check("a second manager holding the same handle is not rewritten by our lease",f
 end)
 check("rebuilt handle with reused entity ID does not receive an old deferred deletion",function()
   local s=fresh();begin(s);s.panam:Despawn(true,0)
-  local replacement=s.npc("Character.Panam",11);s.manager.m_npcs={replacement}
+  local replacement=s.npc("Character.Panam",11);s.manager.npcs={replacement}
   s.scene.active=false;s.control:tick();assert(replacement.live and #s.deleted==0)
 end)
 check("save load drops deferred work even if native objects and IDs survive",function()

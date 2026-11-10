@@ -25,6 +25,7 @@ PHASE_DEPOT = 'panam_happy_ending\\quest\\phe_affection.questphase'
 ENTRY_NAME = 'phe_affection_in'
 EXIT_NAME = 'phe_affection_out'
 PANAM_UNIQUE_NAME = 'phe_affection_panam'
+PANAM_BORROW_TAG = 'phe_affection_borrowed_companion'
 
 FACT_REQUEST = 'phe_affection_request'
 FACT_GO = 'phe_affection_go'
@@ -50,11 +51,12 @@ N_IS_KISS = 1004
 N_IS_HUG = 1005
 N_IS_GREET = 1006
 N_IS_HOLD = 1007
+N_IS_PROBE, N_PROBE_WAIT_GO = 1008, 1009
 N_KISS_TIER3, N_KISS, N_KISS_TIER1 = 1010, 1011, 1012
 N_HUG_TIER3, N_HUG, N_HUG_TIER1 = 1020, 1021, 1022
 N_GREET_TIER3, N_GREET, N_GREET_TIER1 = 1030, 1031, 1032
 N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1 = 1040, 1041, 1042
-NEW_NODE_IDS = [N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET,
+NEW_NODE_IDS = [N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET, N_IS_PROBE, N_PROBE_WAIT_GO,
                 N_KISS_TIER3, N_KISS, N_KISS_TIER1, N_HUG_TIER3, N_HUG, N_HUG_TIER1,
                 N_GREET_TIER3, N_GREET, N_GREET_TIER1, N_IS_HOLD, N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1]
 
@@ -467,15 +469,24 @@ def build_scene(research):
     check(len(holo) == 1 and holo[0]['actorName'] == 'Panam_holocall', 'vanilla actor 1 is not Panam_holocall')
     check(len(root['actors']) == 2 and len(root['playerActors']) == 1, 'the vanilla actor list changed')
     panam = panam[0]
-    panam['acquisitionPlan'] = 'spawnDespawn'
+    # Borrow the exact DES-managed NCA actor. A native findInWorld acquisition releases
+    # the actor at scene end; it does not create or despawn a replacement.
+    panam['acquisitionPlan'] = 'findInWorld'
+    actor_ref = panam['findActorInWorldParams']['actorRef']
+    actor_ref['type'] = 'Tag'
+    actor_ref['names'] = [cname(PANAM_BORROW_TAG)]
+    actor_ref['dynamicEntityUniqueName'] = cname('None')
+    actor_ref['reference'] = noderef(None)
+    actor_ref['sceneActorContextName'] = cname('None')
+    panam['findActorInWorldParams']['forceMaxVisibility'] = 1
     panam['specCharacterRecordId'] = tweakdbid('Character.Panam')
     spawn = panam['spawnDespawnParams']
-    spawn['alwaysSpawned'] = 1
+    spawn['alwaysSpawned'] = 0
     spawn['appearance'] = cname('default')
-    spawn['dynamicEntityUniqueName'] = cname(PANAM_UNIQUE_NAME)
+    spawn['dynamicEntityUniqueName'] = cname('None')
     spawn['findInWorld'] = 0
     spawn['forceMaxVisibility'] = 1
-    spawn['isEnabled'] = 1
+    spawn['isEnabled'] = 0
     spawn['keepAlive'] = 0
     spawn['prefetchAppearance'] = 1
     spawn['spawnMarker'] = cname('None')
@@ -483,7 +494,7 @@ def build_scene(research):
     spawn['spawnMarkerType'] = 'Local'
     spawn['spawnOffset']['position'].update({'X': 0, 'Y': 0, 'Z': 0, 'W': 0})
     spawn['spawnOffset']['orientation'].update({'i': 0, 'j': 0, 'k': 0, 'r': 1})
-    spawn['spawnOnStart'] = 1
+    spawn['spawnOnStart'] = 0
     spawn['specRecordId'] = tweakdbid('Character.Panam')
     spawn['validateSpawnPostion'] = 1
     # The holocall actor must never appear. This is the vanilla mq055 pattern for a partner that a
@@ -570,7 +581,7 @@ def build_scene(research):
 
     # ---- templates from vanilla nodes
     kinds = {node_id: node['Data']['$type'] for node_id, node in nodes.items()}
-    for node_id in (N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET, N_IS_HOLD,
+    for node_id in (N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREET, N_IS_HOLD, N_IS_PROBE, N_PROBE_WAIT_GO,
                     N_KISS_TIER3, N_KISS_TIER1, N_HUG_TIER3, N_HUG_TIER1, N_GREET_TIER3, N_GREET_TIER1, N_HOLD_TIER3, N_HOLD_TIER1):
         kinds[node_id] = 'scnQuestNode'
     for node_id in (N_KISS, N_HUG, N_GREET, N_HOLD):
@@ -617,6 +628,10 @@ def build_scene(research):
         return make_quest_node(template, base_handles, node_id, [output_socket(0, 0, [input_of(next_node, kinds)])])
 
     new_nodes = [
+        # A session preflight acquires/releases the same tagged actor before
+        # any affection is enabled. No animation, fade-out, or player tier change.
+        fact_branch(N_IS_PROBE, FACT_REQUEST, 5, N_PROBE_WAIT_GO, N_FADE_OUT),
+        fact_pause(N_PROBE_WAIT_GO, FACT_GO, 1, N_END),
         fade(N_FADE_OUT, fade_out_template, sq027_handles, 0, 0.3, N_WAIT_GO),
         fact_pause(N_WAIT_GO, FACT_GO, 1, N_FADE_IN),
         fade(N_FADE_IN, fade_in_template, sq027_handles, 1, 0.5, N_IS_KISS),
@@ -774,7 +789,7 @@ def build_scene(research):
 
     # ---- entry and exit
     start = nodes[N_START]['Data']
-    start['outputSockets'] = [output_socket(0, 0, [input_of(N_FADE_OUT, kinds)])]
+    start['outputSockets'] = [output_socket(0, 0, [input_of(N_IS_PROBE, kinds)])]
     root['entryPoints'] = [{'$type': 'scnEntryPoint', 'name': cname(ENTRY_NAME), 'nodeId': {'$type': 'scnNodeId', 'id': N_START}}]
     root['exitPoints'] = [{'$type': 'scnExitPoint', 'name': cname(EXIT_NAME), 'nodeId': {'$type': 'scnNodeId', 'id': N_END}}]
 
@@ -838,10 +853,14 @@ def validate_scene(document, catalog):
     # Actors.
     panam = [a for a in root['actors'] if a['actorId']['id'] == PANAM_ACTOR][0]
     spawn = panam['spawnDespawnParams']
-    check(panam['acquisitionPlan'] == 'spawnDespawn' and spawn['specRecordId']['$value'] == 'Character.Panam'
-          and spawn['dynamicEntityUniqueName']['$value'] == PANAM_UNIQUE_NAME and spawn['spawnOnStart'] == 1
-          and spawn['alwaysSpawned'] == 1 and spawn['keepAlive'] == 0 and spawn['spawnMarkerType'] == 'Local'
-          and spawn['spawnMarkerNodeRef']['$value'] == '0', 'Panam actor 0 does not match the contract')
+    actor_ref = panam['findActorInWorldParams']['actorRef']
+    check(panam['acquisitionPlan'] == 'findInWorld' and actor_ref['type'] == 'Tag'
+          and [n['$value'] for n in actor_ref['names']] == [PANAM_BORROW_TAG]
+          and actor_ref['dynamicEntityUniqueName']['$value'] == 'None'
+          and actor_ref['reference']['$value'] == '0'
+          and spawn['isEnabled'] == 0 and spawn['spawnOnStart'] == 0
+          and spawn['alwaysSpawned'] == 0 and spawn['keepAlive'] == 0,
+          'Panam must borrow the uniquely tagged companion without a spawn/despawn fallback')
     for actor in root['actors']:
         if actor['actorId']['id'] == PANAM_ACTOR:
             continue
@@ -1241,7 +1260,7 @@ def scene_signature(document):
     signature = {
         'entry': [(e['name']['$value'], e['nodeId']['id']) for e in root['entryPoints']],
         'exit': [(e['name']['$value'], e['nodeId']['id']) for e in root['exitPoints']],
-        'actors': [(a['actorId']['id'], a['actorName'], a['acquisitionPlan'], a['spawnDespawnParams']['spawnOnStart'],
+        'actors': [(a['actorId']['id'], a['actorName'], a['acquisitionPlan'], json.dumps(a['findActorInWorldParams'], sort_keys=True), a['spawnDespawnParams']['spawnOnStart'],
                     a['spawnDespawnParams']['alwaysSpawned'], a['spawnDespawnParams']['dynamicEntityUniqueName']['$value'],
                     sorted(l['id'] for l in a['bodyCinematicAnimSets'])) for a in root['actors']],
         'player': [(a['actorId']['id'], a['acquisitionPlan'], sorted(l['id'] for l in a['bodyCinematicAnimSets'])) for a in root['playerActors']],

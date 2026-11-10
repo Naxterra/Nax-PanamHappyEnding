@@ -9,7 +9,7 @@ param(
 #   archive\pc\mod\zz_PanamHappyEnding_alpha.archive and .archive.xl
 #   r6\scripts\PanamHappyEnding\
 #   r6\audioware\PanamHappyEnding\
-#   bin\x64\plugins\cyber_engine_tweaks\mods\PanamHappyEnding\init.lua
+#   bin\x64\plugins\cyber_engine_tweaks\mods\PanamHappyEnding\
 # Everything it replaces is first copied to _backups\install-<time> in the project folder.
 $ErrorActionPreference = 'Stop'
 if (-not $GameDirectory) {
@@ -21,9 +21,19 @@ $backupRoot = Join-Path $workspaceRoot ("_backups\install-" + (Get-Date -Format 
 
 $files = @(
     @{ Source = 'archive\pc\mod\PanamHappyEnding.archive'; Target = 'archive\pc\mod\zz_PanamHappyEnding_alpha.archive' },
-    @{ Source = 'archive\pc\mod\PanamHappyEnding.archive.xl'; Target = 'archive\pc\mod\zz_PanamHappyEnding_alpha.archive.xl' },
-    @{ Source = 'bin\x64\plugins\cyber_engine_tweaks\mods\PanamHappyEnding\init.lua'; Target = 'bin\x64\plugins\cyber_engine_tweaks\mods\PanamHappyEnding\init.lua' }
+    @{ Source = 'archive\pc\mod\PanamHappyEnding.archive.xl'; Target = 'archive\pc\mod\zz_PanamHappyEnding_alpha.archive.xl' }
 )
+# Include every packaged CET module, while preserving existing logs and settings.
+# Each file uses the same backup, lock preflight, and rollback as the entry point.
+$cetFolder = 'bin\x64\plugins\cyber_engine_tweaks\mods\PanamHappyEnding'
+$cetPackage = Join-Path $packageRoot $cetFolder
+if (-not (Test-Path -LiteralPath (Join-Path $cetPackage 'init.lua'))) {
+    throw 'Packed CET entry point is missing. Run scripts\build.ps1 first.'
+}
+foreach ($cetFile in Get-ChildItem -LiteralPath $cetPackage -Recurse -File | Sort-Object FullName) {
+    $relative = Join-Path $cetFolder ([IO.Path]::GetRelativePath($cetPackage, $cetFile.FullName))
+    $files += @{ Source = $relative; Target = $relative }
+}
 # Folders that belong to this mod alone. They are replaced as a whole so that no stale file stays behind.
 $folders = @('r6\scripts\PanamHappyEnding', 'r6\audioware\PanamHappyEnding')
 

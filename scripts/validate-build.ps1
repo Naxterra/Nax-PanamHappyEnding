@@ -503,6 +503,10 @@ if ($LASTEXITCODE -ne 0) {
 if ($LASTEXITCODE -ne 0) {
     throw 'Affection placement regression checks failed.'
 }
+& python -I (Join-Path $PSScriptRoot 'tests\test_affection_ownership.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Affection ownership resource checks failed.'
+}
 
 # Body language: her look at V is always removed again, never added in combat, and her lines come
 # from the Panam closest to V. Her romance routines are changed in memory only.

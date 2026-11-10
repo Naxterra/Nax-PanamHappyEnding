@@ -1,6 +1,6 @@
 # Installed-mod compatibility
 
-Last audited: 10 November 2026, runtime build `23d6c02`.
+Last installed-stack audit: 10 November 2026, runtime build `23d6c02`. The same-actor update below still requires in-game verification.
 
 No unconditional launch blocker was found in the audited installation. Compatibility is conditional when another mod is actively directing Panam or V. This was an installed-file and source audit, not a simultaneous gameplay test of every mod combination.
 
@@ -16,7 +16,7 @@ No unconditional launch blocker was found in the audited installation. Compatibi
 
 | Mod | Finding | Compatibility limit |
 | --- | --- | --- |
-| Night City Allies | Required companion integration. The CET bridge routes Panam's standing kiss, hand-holding, and hug selections to this project's scenes and coordinates the companion handoff. | Depends on the installed NCA API and its current companion ownership. The latest return-pop repair still needs visual confirmation. |
+| Night City Allies | Required companion integration. The CET bridge routes Panam's standing kiss, hand-holding, and hug selections to this project's scenes and protects the borrowed companion handle. | Depends on the installed NCA API and its current companion ownership. The same-actor update requires its automatic binding check and visual confirmation. |
 | Panam Romanced Enhanced | No direct resource collision with this project. Its changes to default dialogue remain separate from the affection scene. | Separate Panam interactions can still compete for attention if triggered together. |
 | Encore and Deceptious Quest Core | No direct resource collision with this project. The reunion uses its own journal and a different scene marker. | Their shared core quest-phase resource is an existing integration overlap, not evidence of a new conflict. |
 | Romance Hangouts Enhanced, Hangout Romances, Really Want To Stay At Your House Panam | This project does not replace their mq055 resources. | These mods already share scenes, phases, or journal resources with each other. Their features are not necessarily additive. |
@@ -47,7 +47,9 @@ An overlap alone does not prove breakage. The audit identified the resource prov
 
 ## Scene and companion ownership
 
-The affection scene uses a temporary Panam actor. NCA's companion is separately prepared and restored around the end of that scene. The handoff tracks an exact entity ID and suppresses competing NCA spawns while it owns the transition.
+The same-actor update borrows the original NCA-managed Panam through a unique registered tag, with scene spawning disabled. It preserves her original native handle through NCA's scene-tier cleanup and returns behavior control only after native scene ownership ends. Normal completion creates no replacement and performs no return teleport. This needs runtime confirmation from the automatic acquisition/release check.
+
+The bridge uses CET RTTI access to NCA's handle array and hooks the exact Boolean cleanup overload. A preflight proves native membership changes and restoration before borrowing. A version that removes this property/API or prevents native tag acquisition causes a refusal; the system does not silently fall back to the old actor swap. Other companions keep the original NCA cleanup. Native reference and restoration-epoch checks prevent deferred actions from touching rebuilt handles.
 
 The request guard rejects higher scene tiers, tier-two dialogue ownership, menus, braindances, and another active affection request or return. It does not recognize every Lua-managed date or hangout as a scene. Other mods are not automatically paused, and their own Panam prefabs can coexist with NCA's companion. Avoid starting affection while one of those mods is staging another activity.
 
@@ -61,7 +63,7 @@ The Sun and Star endings remain vanilla. The project must not change `q203_done`
 
 ## Current launch guidance
 
-The installed build can be tested with NCA Panam during ordinary free roam, with no other Panam date, hangout, call, or voicemail in progress. Keep the Hyst body replacement's possible contribution to clothing/body clipping separate from actor placement and return timing. The latest companion return repair has passed source review, compilation, packaging, and installation checks, but its visual result remains unverified.
+After installing the same-actor update, its automatic check must confirm that the native scene acquired and released the original NCA entity before affection is enabled. Visual scene testing follows that confirmation. Use ordinary free roam with no other Panam date, hangout, call, or voicemail in progress. Keep the Hyst body replacement's possible contribution to clothing/body clipping separate from actor placement and return timing.
 
 Immersive Third Person was previously disabled at the owner's request and remains outside the active mod loaders. This audit did not disable or alter any other installed mod.
 

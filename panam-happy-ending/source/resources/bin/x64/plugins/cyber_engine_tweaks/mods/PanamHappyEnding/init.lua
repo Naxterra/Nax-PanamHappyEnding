@@ -13,6 +13,7 @@ local menuRequest, menuLease
 local bodyLease
 local menuLeaseAge = 0
 local tickMenuRequest, installMenuBridge, releaseMenu
+local companionControl
 
 -- CET's own spdlog file keeps recent lines in memory, so a test could not be read until the
 -- game closed. Each line is appended and the file closed again, which writes it out at once.
@@ -310,6 +311,15 @@ local function request(kind, name)
       say("[PHE][affection] a moment is already running or returning Panam")
       return false
     end
+    if companionControl == nil then
+      say("[PHE][affection] no " .. name .. ": the companion ownership bridge is unavailable")
+      return false
+    end
+    local borrowOk, borrowReason = companionControl:begin()
+    if not borrowOk then
+      say("[PHE][affection] no " .. name .. ": " .. tostring(borrowReason))
+      return false
+    end
     local acquiredMenu = false
     local acquiredBody = false
     if bodyLease == nil and GetMod ~= nil then
@@ -334,8 +344,10 @@ local function request(kind, name)
         acquiredMenu = true
       end
     end
-    local reason = system:Request(kind)
+    local called, reason = pcall(function() return system:Request(kind) end)
+    if not called then reason = "the scene request failed: " .. tostring(reason) end
     if reason ~= "" then
+      companionControl:cancel()
       say("[PHE][affection] no " .. name .. ": " .. reason)
       if acquiredMenu or acquiredBody then releaseMenu() end
     end
@@ -363,6 +375,10 @@ releaseMenu = function()
 end
 
 installMenuBridge = function()
+  companionControl = require("companion_control").new({
+    system = system, log = log, Override = Override, NewObject = NewObject, TweakDBID = TweakDBID, Game = Game
+  })
+  companionControl:install()
   local spawnOk, spawnError = pcall(function()
     Override("NightCityAllies.Npc.NpcHandle", "SpawnAt", function(npc, position, rotation, wrapped)
       if npc:GetRecordID() == TweakDBID.new("Character.Panam") then
@@ -404,6 +420,10 @@ installMenuBridge = function()
 end
 
 tickMenuRequest = function(delta)
+  if companionControl ~= nil then
+    companionControl:tick()
+    companionControl:verify(delta)
+  end
   if menuRequest == nil and menuLease == nil and bodyLease == nil then return end
   local ok, err = pcall(function()
     menuLeaseAge = menuLeaseAge + delta
@@ -429,7 +449,10 @@ tickMenuRequest = function(delta)
   end
 end
 
-registerForEvent("onShutdown", function() releaseMenu() end)
+registerForEvent("onShutdown", function()
+  if companionControl ~= nil then companionControl:shutdown() end
+  releaseMenu()
+end)
 
 function PHE.Kiss() request(1, "kiss") end
 function PHE.Hug() request(2, "hug") end

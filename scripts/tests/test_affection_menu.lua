@@ -27,11 +27,21 @@ local function fresh(withBodyApi)
     ["NightCityAllies.UI.NCAInteractionMenu"] = menu
   }
   local body = {available=withBodyApi,userEnabled=false,suspensions={OtherMod=true},disabled=0,enabled=0}
+  -- Ownership transactions are covered by test_companion_control.lua. These
+  -- scenarios isolate menu/body routing from the native controller interface.
+  local control = { allowed=true }
+  function control:install() end
+  function control:begin() return self.allowed, "ownership preflight refused" end
+  function control:cancel() end
+  function control:tick() end
+  function control:verify() end
+  function control:shutdown() end
   function body.Disable(name) body.suspensions[name]=true;body.disabled=body.disabled+1;return true end
   function body.Enable(name) body.suspensions[name]=nil;body.enabled=body.enabled+1;return true end
   local env = setmetatable({
     CName = {new=function(x) return x end}, TweakDBID = {new=function(x) return x end},
     Observe = function() end,
+    require = function(name) assert(name=="companion_control"); return {new=function() return control end} end,
     Override = function(class, method, callback) hooks[class.."."..method] = callback end,
     registerForEvent = function(event, callback) assert(events[event] == nil); events[event] = callback end,
     registerHotkey = function(id, _, callback) assert(keys[id] == nil); keys[id] = callback end,
@@ -62,7 +72,7 @@ local function fresh(withBodyApi)
   end
   cases = cases + 1
   return {events=events,keys=keys,npc=npc,menu=menu,scene=scene,facts=facts,requests=requests,
-          route=route,mod=mod,messages=messages,systems=systems,body=body,hooks=hooks}
+          route=route,mod=mod,messages=messages,systems=systems,body=body,hooks=hooks,control=control}
 end
 
 for tag, kind in pairs({kiss_pm=1,talk_pm=4,phe_hug=2}) do

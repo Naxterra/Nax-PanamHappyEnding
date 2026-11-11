@@ -12,6 +12,12 @@ public class PHEConfig {
   public let partnerPresentation: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner conversations")
+  @runtimeProperty("ModSettings.displayName", "Respect other Panam activities")
+  @runtimeProperty("ModSettings.description", "Pause this mod's conversations and affection during supported dates and voicemail playback. Native phone calls always pause speech.")
+  public let activityCompatibility: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Companion voice")
   @runtimeProperty("ModSettings.displayName", "Panam speaks in the field")
   @runtimeProperty("ModSettings.description", "Master switch for all of Panam's field lines while she is your Night City Allies companion.")

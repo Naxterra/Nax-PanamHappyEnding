@@ -761,7 +761,7 @@ public class PHEPartner extends ScriptableSystem {
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(this.GetGameInstance(), player, range);
     let i: Int32 = 0;
     while i < ArraySize(found) {
-      if !found[i].IsDead() && !ScriptedPuppet.IsDefeated(found[i]) {
+      if PHEVoice.AvailablePanam(this.GetGameInstance(), found[i]) {
         return found[i];
       }
       i += 1;
@@ -891,15 +891,16 @@ public class PHEPartner extends ScriptableSystem {
     // Night City Allies spawned a new one) or V stays away, the conversation is dropped, so it can
     // never keep her other lines silent.
     let panam: ref<ScriptedPuppet> = this.m_talkSpeaker;
-    if !IsDefined(panam) || panam.IsDead() {
+    if !IsDefined(panam) || panam.IsDead() || ScriptedPuppet.IsDefeated(panam) {
       this.DropTalk("Panam is no longer there");
       return;
     }
-    if Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 10.0 {
+    if Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 10.0
+      || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(panam.GetEntityID()) {
       if this.m_talkAwaySince <= 0.0 {
         this.m_talkAwaySince = this.Now();
       } else if this.Now() - this.m_talkAwaySince > 60.0 {
-        this.DropTalk("V stayed away from her for a minute");
+        this.DropTalk("the conversation's Panam remained unavailable for a minute");
       }
       return;
     }

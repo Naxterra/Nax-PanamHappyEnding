@@ -18,6 +18,7 @@ module PanamHappyEnding
 // stage change, text and voiced line is logged. GetMod("PanamHappyEnding").EpilogueFallback()
 // finishes stage 4 when Panam cannot be with V.
 public class PHEEpilogue extends ScriptableSystem {
+  private let m_queueFailures: Int32;
   private let m_closeTicks: Int32;
   private let m_sceneRunning: Bool;
   private let m_lastHint: Float;
@@ -110,6 +111,7 @@ public class PHEEpilogue extends ScriptableSystem {
   // Queues one line per category entry. The lines are spoken one after another on Panam while she
   // is within 25 m of V. If she is not, SpeakQueued skips the rest of the queue.
   private func QueueCategory(category: CName) -> Void {
+    if ArraySize(this.m_queue) == 0 { this.m_queueFailures = 0; }
     let lines: array<String> = PHEVoiceBank.Category(category);
     let i: Int32 = 0;
     while i < ArraySize(lines) {
@@ -138,6 +140,11 @@ public class PHEEpilogue extends ScriptableSystem {
     if ArraySize(this.m_queue) == 0 {
       return;
     }
+    if !PHEDeps.HasAudioware() {
+      this.Log("optional epilogue audio is unavailable; its texts remain active.");
+      ArrayClear(this.m_queue);
+      return;
+    }
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
     if voice.IsBusy() || this.MustStayQuiet(player) {
       return;
@@ -151,8 +158,19 @@ public class PHEEpilogue extends ScriptableSystem {
       return;
     }
     let line: String = this.m_queue[0];
-    ArrayErase(this.m_queue, 0);
-    voice.Say(speaker, line, this.m_queueCategory);
+    // Native actor ownership is temporary and must not spend the failure budget.
+    if !PHEVoice.AvailablePanam(this.GetGameInstance(), speaker as ScriptedPuppet) { return; }
+    if PHEVoice.IsVLine(line) { speaker = player; }
+    if voice.Say(speaker, line, this.m_queueCategory) {
+      ArrayErase(this.m_queue, 0);
+      this.m_queueFailures = 0;
+    } else {
+      this.m_queueFailures += 1;
+      if this.m_queueFailures >= 3 {
+        PHELog.Warn(this.GetGameInstance(), "epilogue", "optional queued audio failed three starts; continuing through its existing texts.");
+        ArrayClear(this.m_queue);
+      }
+    }
   }
 
   // ---------------------------------------------------------------- stages
@@ -263,9 +281,8 @@ public class PHEEpilogue extends ScriptableSystem {
 
     if stage == 0 {
       let towerDone: Bool = this.Fact(n"phe_tower_reunion_scene_done") > 0;
-      let sunDone: Bool = this.Fact(n"phe_route_selected") == 1 && this.Fact(n"phe_panam_reconciled") > 0;
-      if (towerDone || sunDone) && this.Fact(n"phe_married") == 0 {
-        this.Log("starting after the " + (towerDone ? "Tower" : "Sun") + " route.");
+      if towerDone && this.Fact(n"phe_married") == 0 {
+        this.Log("starting after the Tower route.");
         this.Enter(1);
       }
       return;

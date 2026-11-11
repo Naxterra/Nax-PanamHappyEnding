@@ -105,6 +105,16 @@ public class PHEVoice extends ScriptableSystem {
     return StrBeginsWith(stringId, "phe_new_");
   }
 
+  public static func IsConversation(category: CName) -> Bool {
+    let name = NameToString(category);
+    return StrBeginsWith(name, "partner_") || StrBeginsWith(name, "epilogue_") || Equals(category, n"commitment");
+  }
+
+  public static func AvailablePanam(game: GameInstance, actor: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(actor) && PHEDeps.IsPanam(actor) && !actor.IsDead() && !ScriptedPuppet.IsDefeated(actor)
+      && !GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInScene(actor.GetEntityID());
+  }
+
   // The lines without the voice-pack lines while the switch "packLines" is off.
   public static func Usable(game: GameInstance, lines: array<String>) -> array<String> {
     if PHEConfig.Get(game).packLines {
@@ -167,6 +177,14 @@ public class PHEVoice extends ScriptableSystem {
       return false;
     }
 
+    // A conversation pins its speaker for the whole exchange. Ambient discovery
+    // may choose a nearer actor, but it cannot redirect a conversation to a second
+    // Panam belonging to the camp or another mod.
+    let source: ref<GameObject> = PHEVoice.IsConversation(category) ? speaker : this.ClosestPanam(speaker);
+    if !IsDefined(source) { return false; }
+    let panam = source as ScriptedPuppet;
+    if PHEDeps.IsPanam(panam) && !PHEVoice.AvailablePanam(game, panam) { return false; }
+
     // A previous line that never confirmed is stopped and reported as failed, so that two lines
     // cannot overlap and no line ends without a result in the log.
     if IsDefined(this.m_handle) {
@@ -181,9 +199,6 @@ public class PHEVoice extends ScriptableSystem {
       this.m_handle = null;
     }
 
-    // Her line always comes from the Panam closest to V, so a second Panam (the camp's own, or one
-    // a scene placed) never speaks for the one V is with, and the other way round.
-    let source: ref<GameObject> = this.ClosestPanam(speaker);
     this.ReleaseLookAt();
 
     this.m_request += 1;
@@ -341,20 +356,24 @@ public class PHEVoice extends ScriptableSystem {
       return speaker;
     }
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(this.GetGameInstance(), player, 30.0);
-    let best: ref<ScriptedPuppet> = puppet;
-    let bestDistance: Float = Vector4.Distance(player.GetWorldPosition(), puppet.GetWorldPosition());
+    let best: ref<ScriptedPuppet>;
+    let bestDistance: Float = 1000000.0;
+    if PHEVoice.AvailablePanam(this.GetGameInstance(), puppet) {
+      best = puppet;
+      bestDistance = Vector4.Distance(player.GetWorldPosition(), puppet.GetWorldPosition());
+    }
     let distances: String = "";
     let i: Int32 = 0;
     while i < ArraySize(found) {
       let distance: Float = Vector4.Distance(player.GetWorldPosition(), found[i].GetWorldPosition());
       distances += (i > 0 ? ", " : "") + FloatToStringPrec(distance, 1) + " m";
-      if !found[i].IsDead() && distance < bestDistance {
+      if PHEVoice.AvailablePanam(this.GetGameInstance(), found[i]) && distance < bestDistance {
         best = found[i];
         bestDistance = distance;
       }
       i += 1;
     }
-    if ArraySize(found) >= 2 {
+    if ArraySize(found) >= 2 && IsDefined(best) {
       PHELog.Info(this.GetGameInstance(), "voice", IntToString(ArraySize(found)) + " Panams near V (" + distances + "). The one "
         + FloatToStringPrec(bestDistance, 1) + " m away speaks" + (Equals(best.GetEntityID(), puppet.GetEntityID()) ? "." : ", not the companion."));
     }

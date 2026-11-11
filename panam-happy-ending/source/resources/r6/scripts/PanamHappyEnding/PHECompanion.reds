@@ -36,6 +36,10 @@ public class PHECompanion extends ScriptableSystem {
   private let m_attachedAt: Float;
   private let m_lastTickAt: Float;
   private let m_tickCount: Int32;
+  private let m_externalDate: Bool;
+  private let m_externalMenu: Bool;
+  private let m_externalSeen: Float;
+  private let m_externalAudioUntil: Float;
 
   private let m_panamState: String;
   private let m_distance: Float;
@@ -99,6 +103,10 @@ public class PHECompanion extends ScriptableSystem {
       return;
     }
     this.m_generation += 1;
+    this.m_externalDate = false;
+    this.m_externalMenu = false;
+    this.m_externalSeen = -100.0;
+    this.m_externalAudioUntil = 0.0;
     this.m_attachedAt = this.Now();
     this.m_tickCount = 0;
     this.m_panamState = "";
@@ -207,9 +215,26 @@ public class PHECompanion extends ScriptableSystem {
     return IsDefined(board) && board.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu);
   }
 
-  // Why she must stay quiet right now, or an empty string when she may speak. The epilogue uses
-  // the same check for its queued lines.
+  // Separate from own scene/tier checks, so an active affection scene can yield
+  // to an incoming activity without treating its own ownership as an interruption.
+  public func ExternalActivityReason() -> String {
+    let phone = GameInstance.GetPhoneManager(this.GetGameInstance());
+    if IsDefined(phone) && phone.IsPhoneCallActive() { return "a phone call is active"; }
+    if PHEConfig.Get(this.GetGameInstance()).activityCompatibility {
+      let age = this.Now() - this.m_externalSeen;
+      if age >= 0.0 && age <= 2.0 {
+        if this.m_externalDate { return "another Panam date is active"; }
+        if this.m_externalMenu { return "a voicemail or custom call menu is open"; }
+      }
+      if this.Now() < this.m_externalAudioUntil { return "a supported voicemail or custom call recording was requested"; }
+    }
+    return "";
+  }
+
+  // Why she must stay quiet right now, or an empty string when she may speak.
   public func QuietReason(player: ref<PlayerPuppet>, opt presentationRequest: Int32) -> String {
+    let external = this.ExternalActivityReason();
+    if StrLen(external) > 0 { return external; }
     let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
     if quests.GetFact(n"phe_affection_request") > 0 || quests.GetFact(n"phe_affection_running") > 0
       || quests.GetFact(n"phe_affection_return") > 0 {
@@ -240,6 +265,30 @@ public class PHECompanion extends ScriptableSystem {
       return "a menu is open";
     }
     return "";
+  }
+
+  // CET only reports exported activity state. A missing polling helper expires
+  // after two seconds, so a reload cannot leave all conversation muted forever.
+  public func UpdateExternalActivities(date: Bool, menu: Bool) -> Void {
+    if this.m_externalDate && !date || !this.m_externalDate && date
+      || this.m_externalMenu && !menu || !this.m_externalMenu && menu {
+      PHELog.Info(this.GetGameInstance(), "compatibility", "external date " + (date ? "active" : "inactive") + ", call menu " + (menu ? "open" : "closed") + ".");
+    }
+    this.m_externalDate = date;
+    this.m_externalMenu = menu;
+    this.m_externalSeen = this.Now();
+  }
+
+  // This is an observed request, not playback confirmation. Use the registered
+  // recording's duration instead of guessing how long a foreign UI stays quiet.
+  public func OnExternalVoice(entry: CName, label: String) -> Void {
+    let duration = PHEDeps.Duration(this.GetGameInstance(), entry);
+    if duration <= 0.0 || duration > 300.0 {
+      PHELog.Warn(this.GetGameInstance(), "compatibility", "no usable duration for external recording " + label + ".");
+      return;
+    }
+    this.m_externalAudioUntil = MaxF(this.m_externalAudioUntil, this.Now() + duration + 0.25);
+    PHELog.Info(this.GetGameInstance(), "compatibility", "observed external recording request " + label + "; allowing " + FloatToStringPrec(duration, 2) + " s before own speech.");
   }
 
   private func CooldownReady(key: CName) -> Bool {

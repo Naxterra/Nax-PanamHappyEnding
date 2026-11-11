@@ -14,6 +14,7 @@ local bodyLease
 local menuLeaseAge = 0
 local tickMenuRequest, installMenuBridge, releaseMenu
 local companionControl
+local activityContext
 local focusWatch, focusAge = false, 0
 local tickInteractionFocus
 
@@ -89,6 +90,7 @@ end)
 -- Every 5 seconds: collect the start-up backlog once, and let the companion's watchdog restart
 -- its tick loop if it ever stopped.
 registerForEvent("onUpdate", function(delta)
+  if activityContext ~= nil then activityContext:tick(delta) end
   tickMenuRequest(delta)
   tickInteractionFocus(delta)
   sinceKick = sinceKick + delta
@@ -432,6 +434,15 @@ installMenuBridge = function()
     system = system, log = log, Override = Override, NewObject = NewObject, TweakDBID = TweakDBID, Game = Game
   })
   companionControl:install()
+  activityContext = require("activity_context").new({
+    GetMod=GetMod, system=system, Observe=Observe, log=log,
+    name=function(value) return CName.new(value) end,
+    key=function(value)
+      assert(value.hash_hi ~= nil and value.hash_lo ~= nil, "CName hash is unavailable")
+      return tostring(value.hash_hi) .. ":" .. tostring(value.hash_lo)
+    end
+  })
+  activityContext:install()
   Override("PanamHappyEnding.PHEPartnerPresentation", "Begin", function(owner, actor, line, request, duration, wrapped)
     local name = "PanamHappyEnding.PHEPartnerPresentation"
     local ok, reason = companionControl:begin(name)
@@ -519,6 +530,7 @@ tickMenuRequest = function(delta)
 end
 
 registerForEvent("onShutdown", function()
+  if activityContext ~= nil then activityContext:shutdown() end
   if companionControl ~= nil then companionControl:shutdown() end
   releaseMenu()
 end)

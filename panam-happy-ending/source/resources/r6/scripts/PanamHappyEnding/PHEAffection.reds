@@ -22,6 +22,7 @@ public class PHEAffectionCallback extends DelayCallback {
 }
 
 public class PHEAffection extends ScriptableSystem {
+  private let m_probeDeferred: Bool;
   private let m_generation: Int32;
   private let m_phase: Int32;
   private let m_kind: Int32;
@@ -118,7 +119,8 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   public func BorrowProbeReady() -> Bool {
-    return !this.m_probeAttempted && !this.m_bindingVerified && StrLen(this.Refusal(5, true)) == 0;
+    return !this.m_probeAttempted && !this.m_bindingVerified && !PHEVoice.Get(this.GetGameInstance()).IsBusy()
+      && StrLen(this.Refusal(5, true)) == 0;
   }
 
   public func RejectBorrowProbe(reason: String) -> Void {
@@ -137,6 +139,7 @@ public class PHEAffection extends ScriptableSystem {
     this.m_afterAffectionPending = false;
     this.m_bindingVerified = false;
     this.m_probeAttempted = false;
+    this.m_probeDeferred = false;
     // Covers legacy swapped saves too. A restored NCA actor is preferred;
     // reconstruction is restricted to persisted Squad and a genuinely absent actor.
     if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 || this.Fact(n"phe_affection_return") > 0 {
@@ -174,6 +177,11 @@ public class PHEAffection extends ScriptableSystem {
       && this.Fact(n"phe_affection_done") != this.m_doneBefore {
       this.m_bindingVerified = true;
       this.Log("automatic same-entity acquisition and return verified; affection is ready.");
+    }
+    if this.m_kind == 5 && returned && this.m_probeDeferred {
+      this.m_probeAttempted = false;
+      this.m_probeDeferred = false;
+      this.Log("binding check yielded to another activity; it may retry once the context is quiet.");
     }
     this.m_returnPending = false;
     this.m_borrowArmed = false;
@@ -435,6 +443,7 @@ public class PHEAffection extends ScriptableSystem {
     this.m_afterAffectionPending = false;
     this.m_borrowAcquired = false;
     this.m_completed = false;
+    this.m_probeDeferred = false;
     this.SetFactValue(n"phe_affection_go", 0);
     this.SetFactValue(n"phe_affection_abort", 0);
     this.SetFactValue(n"phe_affection_request", kind);
@@ -450,6 +459,12 @@ public class PHEAffection extends ScriptableSystem {
     if this.m_phase == PHEAffection.Idle() {
       this.Tick(player);
       if this.m_returnPending { this.Schedule(0.1); }
+      return;
+    }
+    let external = PHECompanion.Get(this.GetGameInstance()).ExternalActivityReason();
+    if StrLen(external) > 0 {
+      this.m_probeDeferred = this.m_kind == 5;
+      this.Fail(external);
       return;
     }
     if this.Fact(n"phe_affection_abort") > 0 {

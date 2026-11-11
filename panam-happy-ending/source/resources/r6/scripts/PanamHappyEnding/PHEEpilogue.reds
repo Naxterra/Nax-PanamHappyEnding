@@ -1,6 +1,6 @@
 module PanamHappyEnding
 
-// The shared epilogue, "The Open Road". It starts after either ending route and runs in stages:
+// The shared epilogue, "The Open Road". New runs start after the Tower reunion:
 //   1 leave     Rest at the camp until the convoy leaves at dawn (the next 06:00 of game time).
 //   2 rehab     Three game days of recovery, one text from Panam per day. The last one confirms
 //               that the Relic is gone and the damage is stable.
@@ -131,9 +131,9 @@ public class PHEEpilogue extends ScriptableSystem {
   }
 
   // True while nothing else should be heard: any scene, braindance or menu, like for her field lines.
-  private func MustStayQuiet(player: ref<PlayerPuppet>) -> Bool {
+  private func MustStayQuiet(player: ref<PlayerPuppet>, opt presentationRequest: Int32) -> Bool {
     let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
-    return IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0;
+    return IsDefined(companion) && StrLen(companion.QuietReason(player, presentationRequest)) > 0;
   }
 
   private func SpeakQueued(player: ref<PlayerPuppet>) -> Void {
@@ -339,7 +339,11 @@ public class PHEEpilogue extends ScriptableSystem {
   // An interrupted line keeps its saved index and plays again on return. Only the manual
   // fallback finishes without her lines.
   private func CommitmentContextReady(player: ref<PlayerPuppet>, distance: Float) -> Bool {
-    if distance > 40.0 || !IsDefined(player) || this.MustStayQuiet(player) {
+    let voice = PHEVoice.Get(this.GetGameInstance());
+    // Only the current commitment line may use its own native actor lease.
+    // Phone, date, menu and gameplay checks still run through QuietReason.
+    let request: Int32 = this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest ? this.m_lineRequest : 0;
+    if distance > 40.0 || !IsDefined(player) || this.MustStayQuiet(player, request) {
       return false;
     }
     let state: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();

@@ -215,7 +215,7 @@ public class PHEVoice extends ScriptableSystem {
     this.m_busyUntil = this.m_startedAt + MaxF(duration + 0.6, 1.7);
     this.m_source = source;
     let indexPresentation: Int32 = PHEPartnerPresentationBank.Index(stringId);
-    if PHEConfig.Get(game).partnerPresentation && StrBeginsWith(reason, "partner_") && PHEDeps.IsPanam(source as ScriptedPuppet)
+    if PHEConfig.Get(game).partnerPresentation && PHEVoice.IsConversation(category) && PHEDeps.IsPanam(source as ScriptedPuppet)
       && indexPresentation > 0 && PHEPartnerPresentation.Get(game).Supports(source as ScriptedPuppet) {
       this.m_pendingPresentation = true;
       this.m_busyUntil = this.m_startedAt + duration + 6.0;

@@ -334,5 +334,124 @@
     "name": "f_A4ECCA5F51F44CB8",
     "duration": 3.1,
     "text": "You talk in your sleep, you know. Said my name. Twice."
+  },
+  {
+    "string_id": "1935994097876201472",
+    "ruid": "17982232358989325080",
+    "name": "f_F98DB90E7A17E318",
+    "text": "This is doing me good, more than I thought.",
+    "duration": 3.3
+  },
+  {
+    "string_id": "1806788200097976320",
+    "ruid": "12155982110623565136",
+    "name": "f_A8B2B9530FB88550",
+    "text": "I miss the feeling of having a new beginning, of freedom\u2026",
+    "duration": 3.966667
+  },
+  {
+    "string_id": "1806789794755579904",
+    "ruid": "17867664929143487844",
+    "name": "f_F7F6B2960B4D7D64",
+    "text": "But I also haven't forgotten the emptiness.",
+    "duration": 2.666667
+  },
+  {
+    "string_id": "1806791170487291904",
+    "ruid": "7661052911228306552",
+    "name": "f_6A518708633C4478",
+    "text": "The feeling of realizing it means nothing if you're alone.",
+    "duration": 3.3
+  },
+  {
+    "string_id": "1882203350962556928",
+    "ruid": "11172161428905810840",
+    "name": "f_9B0B7DA07F405B98",
+    "text": "I'm sorry. I'm not very good at this, speaking of my feelings and so forth.",
+    "duration": 5.6
+  },
+  {
+    "string_id": "1882302966756298752",
+    "ruid": "2981763720899860176",
+    "name": "f_29615A4E5C6216D0",
+    "text": "The thing is, I usually act before I think.",
+    "duration": 3.233333
+  },
+  {
+    "string_id": "1882318221691604992",
+    "ruid": "15378895270772310552",
+    "name": "f_D56CCFC494518218",
+    "text": "Yet with you... I prefer to play it safe.",
+    "duration": 4.1
+  },
+  {
+    "string_id": "1882333620088885248",
+    "ruid": "448117274786970352",
+    "name": "f_063808498564BAF0",
+    "text": "Because I truly care this time. Yet I fear I'll do or say something foolish \u2013 and be left alone in the desert.",
+    "duration": 7.466667
+  },
+  {
+    "string_id": "1882241194020065280",
+    "ruid": "8507697564311233320",
+    "name": "f_761169DBE93A2328",
+    "text": "I would not want to cock this up.",
+    "duration": 2.266667
+  },
+  {
+    "string_id": "1825549250820960256",
+    "ruid": "2844283324004477312",
+    "name": "f_2778EC9D0FDAA980",
+    "text": "Starting today, it's not all on your back. You're no longer alone, V. You'll get used to it. It's nice.",
+    "duration": 7.666667
+  },
+  {
+    "string_id": "phe_new_p01",
+    "ruid": "11879318649445934440",
+    "name": "f_A4DBD15F51E5E568",
+    "text": "V... I'm not good with words. You know that. So I'll keep it simple.",
+    "duration": 3.766667
+  },
+  {
+    "string_id": "phe_new_p02",
+    "ruid": "11879319748957562652",
+    "name": "f_A4DBD25F51E5E71C",
+    "text": "Stay. With me, with all of us. Not for a while. For good.",
+    "duration": 3.3
+  },
+  {
+    "string_id": "phe_new_p03",
+    "ruid": "11879320848469190864",
+    "name": "f_A4DBD35F51E5E8D0",
+    "text": "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.",
+    "duration": 5.2
+  },
+  {
+    "string_id": "phe_new_p04",
+    "ruid": "11879321947980819076",
+    "name": "f_A4DBD45F51E5EA84",
+    "text": "I love you, V.",
+    "duration": 1.166667
+  },
+  {
+    "string_id": "1744602417430290432",
+    "ruid": "3353933096866809060",
+    "name": "f_2E8B9061B72C04E4",
+    "text": "So leave the shithole. Come home.",
+    "duration": 2.933333
+  },
+  {
+    "string_id": "1905271714714611712",
+    "ruid": "2995637838882762240",
+    "name": "f_2992A4BE2E536E00",
+    "text": "Then hit it \u2013 home stretch, full speed ahead!",
+    "duration": 3.3
+  },
+  {
+    "string_id": "1896726950263795724",
+    "ruid": "16544614204531833796",
+    "name": "f_E59A46F63F007BC4",
+    "text": "And V... I am glad you came.",
+    "duration": 3.2
   }
 ]

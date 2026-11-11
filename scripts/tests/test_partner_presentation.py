@@ -20,6 +20,41 @@ class PresentationTests(unittest.TestCase):
     def test_native_scene_owns_only_panam_without_camera_or_placement(self):
         p.validate_scene(self.scene, self.lines)
 
+    def test_commitment_and_epilogue_faces_cover_the_selected_panam_recordings(self):
+        selection = json.loads((ROOT / 'panam-happy-ending/source/voice/selection.json').read_text(encoding='utf-8'))
+        catalog = {x['string_id']: x for x in self.lines}
+        bank = ROOT / 'panam-happy-ending/source/resources/r6/audioware/PanamHappyEnding'
+        for category in ('commitment', 'epilogue_leave', 'epilogue_road', 'epilogue_welcome'):
+            for entry in selection['categories'][category]:
+                if entry.get('speaker') == 'v':
+                    continue
+                ident = entry['string_id']
+                self.assertIn(ident, catalog)
+                # Male V uses the dedicated recording when present. Read its
+                # actual Vorbis sample rate and final granule, independently
+                # of the facial generator's frame count.
+                audio = bank / ('phe_vo_' + ident + '_m.ogg')
+                if not audio.exists():
+                    audio = bank / ('phe_vo_' + ident + '.ogg')
+                data = audio.read_bytes()
+                at, sample_rate, granule = 0, None, 0
+                while at < len(data):
+                    self.assertEqual(data[at:at+4], b'OggS')
+                    segments = data[at+26]
+                    body = at + 27 + segments
+                    if data[body:body+7] == b'\x01vorbis':
+                        sample_rate = struct.unpack_from('<I', data, body+12)[0]
+                    value = struct.unpack_from('<Q', data, at+6)[0]
+                    if value != 0xFFFFFFFFFFFFFFFF:
+                        granule = max(granule, value)
+                    at = body + sum(data[at+27:body])
+                self.assertIsNotNone(sample_rate)
+                # The facial timeline rounds up to its final 30fps pose;
+                # metadata adds one further frame so the native event retains it.
+                padding = catalog[ident]['duration'] - granule / sample_rate
+                self.assertGreaterEqual(padding, -0.00001, ident)
+                self.assertLessEqual(padding, 2/30 + 0.00001, ident)
+
     def test_all_resource_joins_use_distinct_aligned_ids(self):
         ids = {int(x['ruid']) for x in self.lines}
         self.assertEqual(len(ids), len(self.lines))

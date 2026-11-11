@@ -201,7 +201,7 @@ foreach ($key in [regex]::Matches($journalText, 'LocKey#(\d+)') | ForEach-Object
     Assert-True ($onscreens.Contains("`"primaryKey`": `"$key`"")) "journal text LocKey#$key has no English text"
 }
 Assert-True ($epilogueScript.Contains('SetFactValue(n"phe_married", 1)')) 'the epilogue never sets the married state'
-Assert-True ($epilogueScript.Contains('if voice.Say(speaker, line, n"commitment") {') -and $epilogueScript.Contains('voice.OutcomeOf(this.m_lineRequest)') -and $epilogueScript.Contains('this.SetFactValue(n"phe_commitment_fire", progress);') -and $epilogueScript.Contains('QuietReason(player)')) 'the fire commitment must only move on after Audioware confirmed a line and it finished, and wait for scenes, braindances and menus'
+Assert-True ($epilogueScript.Contains('if voice.Say(speaker, line, n"commitment") {') -and $epilogueScript.Contains('voice.OutcomeOf(this.m_lineRequest)') -and $epilogueScript.Contains('this.SetFactValue(n"phe_commitment_fire", progress);') -and $epilogueScript.Contains('QuietReason(player, presentationRequest)') -and $epilogueScript.Contains('this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest')) 'the fire commitment must wait for confirmed completed audio and external context, allowing only its own current presentation request'
 Assert-True (-not ($epilogueScript -match 'SetFactValue\(n"phe_commitment_ready",\s*1\)|CliffSeat|#q114')) 'the epilogue script still drives the dropped cliff scene'
 foreach ($category in @('epilogue_leave', 'epilogue_road', 'epilogue_welcome', 'commitment')) {
     Assert-True ($epilogueScript.Contains("n`"$category`"")) "the epilogue script never uses voice category $category"

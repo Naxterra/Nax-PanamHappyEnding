@@ -6,7 +6,7 @@ No unconditional launch blocker was found in the audited installation. Compatibi
 
 ## Verified coverage
 
-- Compared the raw resource hashes of all 67 Panam Happy Ending archive entries against all 731 installed legacy mod archives. No direct resource collision was found, including resources whose names could not be resolved.
+- Compared the raw resource hashes of all 84 Panam Happy Ending archive entries against all 731 installed legacy mod archives. No direct resource collision was found, including resources whose names could not be resolved.
 - The project uses its own `panam_happy_ending` depot root. It does not replace mq055, default dialogue, Encore, or the base ending scene resources.
 - The installed script set passed compilation for this build. Shared Redscript hooks found in the audit use wrappers rather than competing replacements; compilation does not prove every runtime interaction.
 - ArchiveXL registers the project's own localization, journal, lip maps and quest phases. The dialogue build adds its own voice and subtitle maps. The installed-set compile passed and a native partner line reached confirmed audio playback and normal actor release; this does not establish every optional content path.

@@ -254,7 +254,7 @@ $selectionNames = @((Get-Content -LiteralPath (Join-Path $projectDirectory 'sour
 foreach ($talk in @('evening_talk_1', 'evening_talk_2', 'evening_talk_3', 'morning_talk_1', 'morning_talk_2', 'affection_talk_1', 'affection_talk_2', 'affection_talk_3', 'affection_talk_4', 'affection_talk_5')) {
     Assert-True ($selectionNames -contains $talk) "the recorded conversation $talk is missing from the selection"
 }
-Assert-True ($partnerScript.Contains('RegisterScriptCallback(this, n"OnJournalStateChanged", gameJournalListenerType.State)') -and $partnerScript.Contains('n"job_done"') -and $partnerScript.Contains('n"celebrate"') -and $partnerScript.Contains('StrBeginsWith(quest.GetId(), "phe_")')) 'jobs together must listen for finished quests, skip the mod''s own quests and use her job lines'
+Assert-True ($partnerScript.Contains('RegisterScriptCallback(this, n"OnJournalStateChanged", gameJournalListenerType.State)') -and $partnerScript.Contains('PHEJobs.Get(game).Complete(quest, hash, player, panam)') -and $partnerScript.Contains('n"celebrate"') -and $partnerScript.Contains('StrBeginsWith(quest.GetId(), "phe_")')) 'jobs together must listen for finished quests, require shared participation and skip the mod''s own quests'
 
 # Relationship model: her mood threads exist in the journal and are sent in their order, her cold
 # lines and the make-up exchange are in the selection and used, and a cold Panam hides kiss, hug
@@ -305,9 +305,8 @@ foreach ($item in @([regex]::Matches($directorScript, 't"(Items\.[A-Za-z0-9]+)"'
 }
 Assert-True ($companionScript.Contains('GetFact(n"phe_gift_day") == day + 1')) 'she can give more than one gift a game day'
 
-# Nights together: only a bed counts, never the menu's "Wait", and the values are read before the
-# original disarms the menu.
-Assert-True ($partnerScript -match '@wrapMethod\(TimeskipGameController\)\s*private final func Apply\(\) -> Void \{\s*let armed: Bool = this\.m_inputEnabled;' -and $partnerScript.Contains('let fromBed: Bool = !IsDefined(this.m_data);')) 'the sleep detection does not tell a bed from the menu''s Wait'
+# Bed/Wait distinction requires native popup tests. Matching an Apply wrapper's
+# source text previously passed even when another mod bypassed that wrapper.
 
 foreach ($category in @('jealous', 'violence')) {
     Assert-True ($selectionNames -contains $category) "her reaction lines $category are missing from the selection"

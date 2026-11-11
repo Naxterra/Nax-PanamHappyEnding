@@ -20,11 +20,12 @@ class PresentationTests(unittest.TestCase):
     def test_native_scene_owns_only_panam_without_camera_or_placement(self):
         p.validate_scene(self.scene, self.lines)
 
-    def test_commitment_and_epilogue_faces_cover_the_selected_panam_recordings(self):
+    def test_standing_dialogue_faces_cover_the_selected_panam_recordings(self):
         selection = json.loads((ROOT / 'panam-happy-ending/source/voice/selection.json').read_text(encoding='utf-8'))
         catalog = {x['string_id']: x for x in self.lines}
         bank = ROOT / 'panam-happy-ending/source/resources/r6/audioware/PanamHappyEnding'
-        for category in ('commitment', 'epilogue_leave', 'epilogue_road', 'epilogue_welcome'):
+        for category in ('commitment', 'epilogue_leave', 'epilogue_road', 'epilogue_welcome',
+                         'partner_job_gig', 'partner_job_ncpd', 'partner_job_story'):
             for entry in selection['categories'][category]:
                 if entry.get('speaker') == 'v':
                     continue

@@ -62,11 +62,11 @@
     "combat_end_hard": [
       {
         "string_id": "2259536137020612616",
-        "text": "What a day\u2026"
+        "text": "What a day…"
       },
       {
         "string_id": "2259521759030386688",
-        "text": "Phew\u2026 Much better."
+        "text": "Phew… Much better."
       }
     ],
     "v_hurt": [
@@ -178,7 +178,7 @@
       },
       {
         "string_id": "1913073515275034624",
-        "text": "Oh, yeah\u2026"
+        "text": "Oh, yeah…"
       },
       {
         "string_id": "1935997050112569344",
@@ -197,7 +197,7 @@
     ],
     "epilogue_road": [
       {
-        "text": "Then hit it \u2013 home stretch, full speed ahead!",
+        "text": "Then hit it – home stretch, full speed ahead!",
         "string_id": "1905271714714611712"
       }
     ],
@@ -210,7 +210,7 @@
     "commitment": [
       {
         "string_id": "1896726950230241280",
-        "text": "V\u2026 I'm glad you came. Really, thanks."
+        "text": "V… I'm glad you came. Really, thanks."
       },
       {
         "string_id": "1874856673272418304",
@@ -228,7 +228,7 @@
       },
       {
         "string_id": "1806788200097976320",
-        "text": "I miss the feeling of having a new beginning, of freedom\u2026"
+        "text": "I miss the feeling of having a new beginning, of freedom…"
       },
       {
         "string_id": "1806789794755579904",
@@ -262,7 +262,7 @@
       },
       {
         "string_id": "1882333620088885248",
-        "text": "Because I truly care this time. Yet I fear I'll do or say something foolish \u2013 and be left alone in the desert."
+        "text": "Because I truly care this time. Yet I fear I'll do or say something foolish – and be left alone in the desert."
       },
       {
         "string_id": "1882241194020065280",
@@ -364,7 +364,7 @@
       },
       {
         "string_id": "2025733367125372928",
-        "text": "I trust you \u2013 that's all I'll say."
+        "text": "I trust you – that's all I'll say."
       },
       {
         "string_id": "1775177777418670080",
@@ -386,7 +386,7 @@
       },
       {
         "string_id": "2008412392362102784",
-        "text": "I'm wondering if I really believed\u2026 believed we'd make it through."
+        "text": "I'm wondering if I really believed… believed we'd make it through."
       },
       {
         "string_id": "1894189366007058432",
@@ -468,7 +468,7 @@
       },
       {
         "string_id": "1790833509292888064",
-        "text": "So I just wanna say thank you \u2013 for all you've done for me. I'd still be lost if you hadn't set me on the right track."
+        "text": "So I just wanna say thank you – for all you've done for me. I'd still be lost if you hadn't set me on the right track."
       },
       {
         "string_id": "1790833304711516160",
@@ -496,7 +496,7 @@
       },
       {
         "string_id": "2025733367125372928",
-        "text": "I trust you \u2013 that's all I'll say."
+        "text": "I trust you – that's all I'll say."
       },
       {
         "string_id": "1671892989878333440",
@@ -526,7 +526,7 @@
     "evening_invite": [
       {
         "string_id": "1896726950230241280",
-        "text": "V\u2026 I'm glad you came. Really, thanks."
+        "text": "V… I'm glad you came. Really, thanks."
       },
       {
         "string_id": "1885379423611146240",
@@ -632,15 +632,15 @@
     "good_morning": [
       {
         "string_id": "1756117848378318848",
-        "text": "Mmm, hey\u2026"
+        "text": "Mmm, hey…"
       },
       {
         "string_id": "1756117848378318884",
-        "text": "Do you know what time it is\u2026?"
+        "text": "Do you know what time it is…?"
       },
       {
         "string_id": "1756117848059551768",
-        "text": "Hmmm\u2026 You picked an interesting hour for it\u2026"
+        "text": "Hmmm… You picked an interesting hour for it…"
       },
       {
         "string_id": "1739172720815132672",
@@ -755,7 +755,7 @@
       },
       {
         "string_id": "1804188433710911488",
-        "text": "Yes, those. When you see them from above, you feel\u2026"
+        "text": "Yes, those. When you see them from above, you feel…"
       },
       {
         "string_id": "1804201750793883648",
@@ -764,7 +764,7 @@
       },
       {
         "string_id": "1804203013262610432",
-        "text": "Perhaps more simply \u2013 hopeful."
+        "text": "Perhaps more simply – hopeful."
       },
       {
         "string_id": "1825762974383075328",
@@ -848,7 +848,7 @@
       },
       {
         "string_id": "2231532716946550784",
-        "text": "Panam\u2026",
+        "text": "Panam…",
         "speaker": "v"
       }
     ],
@@ -982,40 +982,12 @@
     ],
     "dir_badlands": [
       {
-        "string_id": "1699732726282506240",
-        "text": "Well, time to move. Before that storm finds us."
-      },
-      {
-        "string_id": "1722977728116412416",
-        "text": "I know one thing. This fucking city \u2013 I will not miss it."
-      },
-      {
-        "string_id": "1752168369827368960",
-        "text": "There's a nice spot up there. Quiet."
-      },
-      {
-        "string_id": "1780959176158228480",
-        "text": "Not hungry. I just swallowed a pound of sand."
-      },
-      {
         "string_id": "1795153319751708672",
         "text": "Nomads say all sorts of shit."
       },
       {
         "string_id": "1989305535668441088",
         "text": "I know this area, back from the old routes."
-      },
-      {
-        "string_id": "2005313470813827072",
-        "text": "But we know a road less traveled."
-      },
-      {
-        "string_id": "1709537784683614208",
-        "text": "A new beginning."
-      },
-      {
-        "string_id": "2228834546517360640",
-        "text": "Hm, the car could use another once-over."
       }
     ],
     "dir_city": [
@@ -1024,20 +996,8 @@
         "text": "This city makes false promises, many of them grand, doesn't it?"
       },
       {
-        "string_id": "2302280138928353280",
-        "text": "Heh, truer words I've never heard... Night City chewed us up good, didn't it?"
-      },
-      {
         "string_id": "1825414171264151552",
-        "text": "The city of endless potential, endless possibilities. The city that was a lie\u2026"
-      },
-      {
-        "string_id": "1705580134522474496",
-        "text": "There is one thing I will miss about Night City."
-      },
-      {
-        "string_id": "1794980909027028992",
-        "text": "Night City is a cancer. Just\u2026 look what it's done to you!"
+        "text": "The city of endless potential, endless possibilities. The city that was a lie…"
       }
     ],
     "dir_storm": [
@@ -1062,87 +1022,11 @@
     ],
     "dir_tease": [
       {
-        "string_id": "1708131366235590668",
-        "text": "Oh, come the fuck on. We're all riding in the same wagon."
-      },
-      {
-        "string_id": "1796536127254937604",
-        "text": "Where are your manners?"
-      },
-      {
-        "string_id": "1796536127238160388",
-        "text": "Watch it, will you?"
-      },
-      {
-        "string_id": "1805489713255354368",
-        "text": "Gee, really consoling, thanks."
-      },
-      {
-        "string_id": "1817204489253081088",
-        "text": "You're great at hiding it."
-      },
-      {
         "string_id": "1823974981427130368",
         "text": "You'll not get any tearful confessions out of me."
-      },
-      {
-        "string_id": "1824343073630056448",
-        "text": "Don't you know it."
-      },
-      {
-        "string_id": "1886701044825190400",
-        "text": "Oh, please."
-      },
-      {
-        "string_id": "2302289993730813952",
-        "text": "Oh, stop."
-      },
-      {
-        "string_id": "4136385546775486464",
-        "text": "Haha, funny..."
-      },
-      {
-        "string_id": "4136128167169810432",
-        "text": "Seems we think alike!"
-      },
-      {
-        "string_id": "1795129848778846208",
-        "text": "Oh, it's a great fucking story. But a long one. Many twists and turns."
-      },
-      {
-        "string_id": "1795139860448276480",
-        "text": "Damn right you will."
-      },
-      {
-        "string_id": "1825411363160846336",
-        "text": "Of that, I have no doubt."
-      },
-      {
-        "string_id": "4136117456175685632",
-        "text": "Well you don't look like a nomad to me at all."
       }
     ],
     "dir_camp": [
-      {
-        "string_id": "1947362075918069760",
-        "text": "V, look around. Look at them."
-      },
-      {
-        "string_id": "1947366248243916800",
-        "text": "They could be your family."
-      },
-      {
-        "string_id": "1947365387841171456",
-        "text": "Stay in camp. Join us."
-      },
-      {
-        "string_id": "1935993674536710144",
-        "text": "No. Let's sit here a while longer."
-      },
-      {
-        "string_id": "1896559853135081476",
-        "text": "Go on, get off your feet. It could be hours."
-      },
       {
         "string_id": "4136124817464418304",
         "text": "Mmhmm... I couldn't ask for more."
@@ -1165,7 +1049,7 @@
     "dir_nudge": [
       {
         "string_id": "2248159135588851720",
-        "text": "C'mon, V \u2013 we have a to-do list."
+        "text": "C'mon, V – we have a to-do list."
       },
       {
         "string_id": "2248159135622406152",
@@ -1251,7 +1135,7 @@
     "gift_drink": [
       {
         "string_id": "2259536241056129032",
-        "text": "Blech\u2026! Now that packs octane."
+        "text": "Blech…! Now that packs octane."
       },
       {
         "string_id": "1896559853504180240",
@@ -1424,6 +1308,36 @@
       {
         "string_id": "phe_new_p54",
         "text": "You talk in your sleep, you know. Said my name. Twice."
+      }
+    ],
+    "partner_job_gig": [
+      {
+        "string_id": "1898293981761839104",
+        "text": "Solid job."
+      },
+      {
+        "string_id": "1800812060849524736",
+        "text": "Good work."
+      }
+    ],
+    "partner_job_ncpd": [
+      {
+        "string_id": "2248159130455023624",
+        "text": "Well, that's that."
+      },
+      {
+        "string_id": "1905202056250650624",
+        "text": "Not bad, wouldn't you say?"
+      }
+    ],
+    "partner_job_story": [
+      {
+        "string_id": "1800812060849524736",
+        "text": "Good work."
+      },
+      {
+        "string_id": "1894187775896080384",
+        "text": "An... interesting day."
       }
     ]
   },

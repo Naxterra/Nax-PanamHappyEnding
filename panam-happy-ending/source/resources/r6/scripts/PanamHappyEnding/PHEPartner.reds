@@ -27,8 +27,8 @@ public class PHEPartner extends ScriptableSystem {
   private let m_lineRequest: Int32;
   private let m_lastHint: Float;
   private let m_jobPendingUntil: Float;
+  private let m_jobCategory: CName;
   private let m_celebrateAt: Float;
-  private let m_countedQuests: array<Uint32>;
   private let m_celebrateInvited: Bool;
   private let m_wakeTogether: Bool;
   private let m_wakeSpeaker: wref<ScriptedPuppet>;
@@ -155,8 +155,8 @@ public class PHEPartner extends ScriptableSystem {
     GameInstance.GetJournalManager(this.GetGameInstance()).UnregisterScriptCallback(this, n"OnJournalStateChanged");
   }
 
-  // A quest, gig or NCPD job that succeeds while Panam is with V counts as a job done together. Her
-  // line comes on a later tick, when nothing else is going on, within 20 seconds. Every third job
+  // A supported job needs observed shared participation before success. Her
+  // line waits up to two minutes for a fixer call or another conversation. Every third job
   // together she also suggests celebrating, and invites V to the camp tonight if no invitation is
   // open. The mod's own quests do not count.
   protected cb func OnJournalStateChanged(hash: Uint32, className: CName, notifyOption: JournalNotifyOption, changeType: JournalChangeType) -> Bool {
@@ -169,29 +169,32 @@ public class PHEPartner extends ScriptableSystem {
     if !IsDefined(quest) || NotEquals(journal.GetEntryState(quest), gameJournalEntryState.Succeeded) || StrBeginsWith(quest.GetId(), "phe_") {
       return false;
     }
-    // A quest counts once, even if the journal reports its state more than once.
-    if ArrayContains(this.m_countedQuests, hash) {
-      return false;
-    }
     let player: ref<PlayerPuppet> = GetPlayer(game);
     let state: String;
     let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
     if !IsDefined(player) || !IsDefined(panam) || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 25.0 {
       return false;
     }
-    ArrayPush(this.m_countedQuests, hash);
+    let category = PHEJobs.Get(game).Complete(quest, hash, player, panam);
+    if !IsNameValid(category) { return false; }
+    this.RecordSharedJob(quest.GetId(), category);
+    return true;
+  }
+
+  private func RecordSharedJob(id: String, category: CName) -> Void {
+    let game = this.GetGameInstance();
     let jobs: Int32 = this.Fact(n"phe_jobs_together") + 1;
     this.SetFactValue(n"phe_jobs_together", jobs);
-    this.m_jobPendingUntil = this.Now() + 20.0;
+    this.m_jobCategory = category;
+    this.m_jobPendingUntil = this.Now() + 120.0;
     if jobs % 3 == 0 {
       this.m_celebrateAt = this.Now() + 25.0;
     }
-    this.Log("V and Panam finished " + quest.GetId() + " together (" + IntToString(jobs) + " jobs together).");
+    this.Log("V and Panam finished " + id + " together (" + IntToString(jobs) + " jobs together).");
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
     if IsDefined(relationship) {
       relationship.OnJobTogether();
     }
-    return true;
   }
 
   private func TickJobs(withV: Bool) -> Void {
@@ -203,8 +206,10 @@ public class PHEPartner extends ScriptableSystem {
     if this.m_jobPendingUntil > 0.0 {
       if now > this.m_jobPendingUntil {
         this.m_jobPendingUntil = 0.0;
-      } else if withV && companion.SpeakPartnerLine(n"job_done", true, 60.0) {
+        if this.m_celebrateAt > 0.0 { this.m_celebrateAt = now + 2.0; }
+      } else if withV && companion.SpeakPartnerLine(this.m_jobCategory, true, 60.0) {
         this.m_jobPendingUntil = 0.0;
+        if this.m_celebrateAt > 0.0 { this.m_celebrateAt = now + 2.0; }
       }
       return;
     }
@@ -297,6 +302,14 @@ public class PHEPartner extends ScriptableSystem {
     } else if this.m_wasWithV || this.m_apartSince <= 0.0 {
       this.m_wasWithV = false;
       this.m_apartSince = this.Now();
+    }
+    // Participation observation continues while a conversation is paused by
+    // combat; the queued conversation still has priority over new speech.
+    if config.partnerJobs {
+      let observer = PHEJobs.Get(game);
+      observer.Observe(player);
+      let completed = observer.TakeCompleted();
+      for job in completed { this.RecordSharedJob(job.id, job.category); }
     }
     // A conversation in progress comes first and runs to its end, whatever the clock says.
     if ArraySize(this.m_talk) > 0 {
@@ -567,7 +580,8 @@ public class PHEPartner extends ScriptableSystem {
 
   // ---------------------------------------------------------------- nights together
 
-  // Called from the time-skip menu when V skips time. fromBed is false for the menu's own "Wait".
+  // Retained for the explicit console simulation. Native bed completion uses
+  // the observed controller lifecycle instead of the replaceable Apply chain.
   public func OnSleep(hours: Int32, fromBed: Bool) -> Void {
     let game: GameInstance = this.GetGameInstance();
     if !PHEPartner.IsPartner(game) || !PHEConfig.Get(game).homeNights {
@@ -583,17 +597,43 @@ public class PHEPartner extends ScriptableSystem {
       this.Log("V slept " + IntToString(hours) + " h in a bed without Panam nearby.");
       return;
     }
+    this.RecordSharedSleep(panam, hours * 60, this.GameMinute() + hours * 60, false);
+  }
+
+  public func BedSleepCompanion(player: ref<PlayerPuppet>) -> ref<ScriptedPuppet> {
+    let game = this.GetGameInstance();
+    if !IsDefined(player) || !PHEPartner.IsPartner(game) || !PHEConfig.Get(game).homeNights { return null; }
+    let state: String;
+    let panam = PHEDeps.FindPanam(state);
+    if IsDefined(panam) && Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 12.0 { return panam; }
+    return null;
+  }
+
+  public func CompleteBedSleep(player: ref<PlayerPuppet>, recorded: ref<ScriptedPuppet>, elapsed: Float) -> Bool {
+    // Round only the sub-minute alignment at the selected target. A quarter-hour
+    // skip or ordinary real-time passage does not become a shared night.
+    let minutes = FloorF(elapsed / 60.0 + 0.5);
+    let current = this.BedSleepCompanion(player);
+    if minutes < 60 || minutes > 1441 || !IsDefined(recorded) || !IsDefined(current)
+      || NotEquals(current, recorded) || NotEquals(current.GetEntityID(), recorded.GetEntityID()) { return false; }
+    this.RecordSharedSleep(recorded, minutes, this.GameMinute(), true);
+    return true;
+  }
+
+  private func RecordSharedSleep(panam: ref<ScriptedPuppet>, minutes: Int32, wakeAt: Int32, nativeBed: Bool) -> Void {
+    let game = this.GetGameInstance();
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
     let cold: Bool = IsDefined(relationship) && relationship.IsCold();
-    this.Log("V slept " + IntToString(hours) + " h next to Panam" + (cold ? ", but she is still cold, so there is no morning talk." : "."));
+    this.Log((nativeBed ? "native bed sleep confirmed: " : "simulated bed sleep: ")
+      + "V slept " + IntToString(minutes / 60) + " h " + IntToString(minutes % 60) + " min next to Panam"
+      + (cold ? ", but she is still cold, so there is no morning talk." : "."));
     if IsDefined(relationship) {
       relationship.OnSleptTogether();
     }
     if !cold {
-      // OnSleep runs before the clock moves, so the morning is judged once the skip is over.
       this.m_wakeTogether = true;
       this.m_wakeSpeaker = panam;
-      this.m_wakeAtMinute = this.GameMinute() + hours * 60;
+      this.m_wakeAtMinute = wakeAt;
       this.m_wakeUntil = 0.0;
     }
   }
@@ -954,20 +994,4 @@ public class PHEPartner extends ScriptableSystem {
     this.Invite(this.Today());
     GameInstance.GetTimeSystem(this.GetGameInstance()).SetGameTimeByHMS(20, 0, 0);
   }
-}
-
-// The time-skip menu. A bed opens it from its scene without menu data, the menu's own "Wait" with
-// it. The values are read before the original runs, because it disarms the menu.
-@wrapMethod(TimeskipGameController)
-private final func Apply() -> Void {
-  let armed: Bool = this.m_inputEnabled;
-  let hours: Int32 = this.m_hoursToSkip;
-  let fromBed: Bool = !IsDefined(this.m_data);
-  if armed && hours > 0 {
-    let partner: ref<PHEPartner> = PHEPartner.Get(this.m_gameInstance);
-    if IsDefined(partner) {
-      partner.OnSleep(hours, fromBed);
-    }
-  }
-  wrappedMethod();
 }

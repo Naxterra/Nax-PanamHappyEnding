@@ -6,7 +6,7 @@ No unconditional launch blocker was found in the audited installation. Compatibi
 
 ## Verified coverage
 
-- Compared the raw resource hashes of all 84 Panam Happy Ending archive entries against all 731 installed legacy mod archives. No direct resource collision was found, including resources whose names could not be resolved.
+- Compared the raw resource hashes of all 89 Panam Happy Ending archive entries against all 731 installed legacy mod archives. No direct resource collision was found, including resources whose names could not be resolved.
 - The project uses its own `panam_happy_ending` depot root. It does not replace mq055, default dialogue, Encore, or the base ending scene resources.
 - The installed script set passed compilation for this build. Shared Redscript hooks found in the audit use wrappers rather than competing replacements; compilation does not prove every runtime interaction.
 - ArchiveXL registers the project's own localization, journal, lip maps and quest phases. The dialogue build adds its own voice and subtitle maps. The installed-set compile passed and a native partner line reached confirmed audio playback and normal actor release; this does not establish every optional content path.
@@ -29,6 +29,7 @@ No unconditional launch blocker was found in the audited installation. Compatibi
 | Panam selfie / Panam photo edit | Share in-game encyclopedia images with each other, not with this project. | Cosmetic overlap; no affection-scene conflict found. |
 | Non-Canon Romances Enhanced | Changes original romance/ending resources and provides gender-swapped support. | The project remains male V only and ships no q203 scene. |
 | Immersive First Person | The CET bridge takes and releases a named body-suspension lease during affection. | Current source preserves its user toggle and other suspension leases. Visual clipping still requires game observation. |
+| Time Skip Wheel Fix and Immersive Timeskip | The inspected wheel fix implements its own normal `Apply` path without forwarding other wrappers. Project sleep detection observes native popup confirmation, shared animation and successful completion instead. | A real H10 bed sleep counted once; bed cancellation and ordinary menu Wait counted zero. This does not repair another mod's own skipped `Apply` hooks or cover every custom popup. |
 
 The experimental NCA romance-animation setting remains off by default. It is an older workspot path, separate from the normal paired-scene bridge. Enabling it changes shared female NCA routines in memory and can affect other female companions.
 
@@ -49,7 +50,9 @@ An overlap alone does not prove breakage. The audit identified the resource prov
 
 Partner and epilogue conversations retain their selected speaker. They wait while that Panam belongs to another native scene instead of redirecting her dialogue to another nearby Panam. Native phone calls always suppress new project speech. The `activityCompatibility` setting additionally enables the supported date and voicemail checks; stale polled activity flags expire if the CET helper stops updating.
 
-The automatic affection binding probe waits for existing project speech to finish. An interrupted probe retries only after the exact borrowed actor has been released successfully. The latest compatibility candidate passed normal kiss, hug and greeting returns in game. Hand-holding placement and voicemail interruption remain open because the bounded camp tests correctly refused obstructed floor positions.
+Apartment tests observed a native hangout Panam in bed while NCA's separate companion used an apartment workspot. This build does not merge those actors or dismiss either one. Project speech yielded during the native activity. Complete apartment actor coordination remains open; the same-actor affection results apply to the project's own scenes. Tier 2 alone is not evidence of frozen movement: native bed interaction and walking worked while the apartment scene remained active.
+
+The automatic affection binding probe waits for existing project speech to finish. An interrupted probe retries only after the exact borrowed actor has been released successfully. The latest compatibility build passed all four normal affection returns on clear ground. Successive hand-holding frames showed her gloves contacting V's palms and fingers, with possible minor jacket-cuff overlap. A recognized voicemail request during hand-holding triggered the normal native abort and same-actor return without recording a completed affection. This verifies the project's response to that request, not the other mod's complete phone interaction.
 
 The same-actor update borrows the original NCA-managed Panam through a unique registered tag, with scene spawning disabled. It preserves her original native handle through NCA's scene-tier cleanup and returns behavior control only after native scene ownership ends. Normal completion creates no replacement and performs no return teleport. The automatic check and two complete four-scene runs passed in game. A sampled second run retained the original handle and entity throughout, restored squad behavior after every scene, and recorded no root-position step at native scene release. Joined hands were also visible. Sampling and still frames do not exclude every brief pose or clothing intersection.
 

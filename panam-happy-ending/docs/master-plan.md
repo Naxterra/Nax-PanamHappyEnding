@@ -1,6 +1,6 @@
 # Master plan: the whole game together with Panam
 
-Last updated: 2 November 2026.
+Last updated: 11 November 2026.
 
 ## Vision
 
@@ -36,11 +36,11 @@ Her lines are chosen by stage, mood and situation together. For example, after a
 | --- | --- | --- |
 | Voice | Plays her and V's lines through Audioware, confirmed playback only, subtitles, gender variants, owner sound packs by id. | Built, including the owner sound pack. |
 | Field talk | Situation lines: greeting, reunion, combat, injuries, kills, stealth, driving, morning, night, quiet moments, worry, after fights, affection. | Built. Needs mood and more situations. |
-| Partner life | Texts when apart, evenings together, mornings after, jobs together, recorded conversations with V's replies. | Built, not yet tested in game. |
-| Relationship model | Stage, closeness, mood, grudges, as described above. | Planned. |
+| Partner life | Texts when apart, evenings together, mornings after, jobs together, recorded conversations with V's replies. | Recorded conversations, simulated morning progression, real-bed detection and one scanner completion with reload protection verified in game. Gig/story triggers and apartment hangout coordination remain in test. |
+| Relationship model | Stage, closeness, mood, grudges, as described above. | Built; the complete range of relationship events is not yet verified in game. |
 | Events | Detects what V does: finished quests and jobs (built), paid joytoys, milestones with another romance, killing civilians, cyberpsychosis-level violence, long absences, sleeping, location (city, Badlands, camp, V's apartment), weather, time. | Partly built. |
-| Story | Tower route reunion, the coma texts, the epilogue with the fire vow and the wedding. | Built. The fire conversation and wedding not yet tested in game. |
-| Home | Where they live and sleep: the camp, and V's apartments. Sleeping together, mornings, "come to bed" evenings. Love scenes come from Encore and Really Want To Stay At Your House until the mod takes them over. | Planned. |
+| Story | Tower route reunion, the coma texts, the epilogue with the fire vow and the wedding. | The actual epilogue controller and full 22-line commitment completed in game with shortened waits. A complete Tower ending playthrough remains open. |
+| Home | Where they live and sleep: the camp, and V's apartments. Sleeping together, mornings, "come to bed" evenings. Love scenes come from Encore and Really Want To Stay At Your House until the mod takes them over. | Real H10 bed detection and cancellation/menu-Wait controls passed. Full apartment morning dialogue and apartment evenings remain open. |
 | Compatibility | Works next to Night City Allies, Encore and the installed Panam hangout and date mods, and takes over their Panam moments one by one, without breaking or doubling them. | Partly checked. |
 
 ## What the research of 2 November 2026 found
@@ -97,7 +97,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 
 ### Batch 8: the director and everyday life (built, in test)
 
-- **Built so far:** the director takes turns between her quiet lines, the place (camp, Badlands, city), the moment (rain, late night, teasing) and her married lines, from about 70 hand-picked lines that stand on their own. She also taunts in longer fights, speaks when a ride starts, nudges V when he stands around, and gives a nomad gift once a game day. The full tagging below is the next step once the owner has heard these pools in game.
+- **Built so far:** the director takes turns between her quiet lines, the place (camp, Badlands, city), the moment (rain, late night, teasing) and her married lines. Automatic city, Badlands, camp and teasing pools exclude replies to unheard dialogue, unfinished story openings, seating instructions and unobserved departure, route, storm or car claims. She also taunts in longer fights, speaks when a ride starts, nudges V when he stands around, and gives a nomad gift once a game day. The full tagging below is the next step once the owner has heard these pools in game.
 - **Tagging:** every one of her recorded lines is tagged once at build time (usable outside its quest or not, situation, mood, minimum stage, whether it names people or places, spoilers), and V's replies from the same scenes are paired with her lines. Lines the tagging is unsure about stay out, and the owner reviews a sample.
 - **Selector:** in game she picks a line by situation, stage, mood and place, and avoids lines heard recently. A console command blocks a line that feels wrong. If nothing fits, the hand-picked categories play as before.
 - **Context:** district and the Badlands, the camp, V's apartments, V's own car, rain and sandstorms, and time of day.
@@ -106,6 +106,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 
 ### Batch 9: questing and raids together
 
+- Current milestone: typed gig and NCPD completion reactions with observed same-companion participation, persistent reward receipts and a narrow positive-story whitelist. Five reply animations passed playback rehearsal. A genuine Assault in Progress evidence pickup produced one shared-job reward and a recorded NCPD reply, with the same actor returned; a subsequent save/reload produced no duplicate reward or cue. Other scanner variants, gigs and the whitelisted story quest still need native completion tests. Broad quest commentary and raids are still open.
 - Commentary for the main and side quests she can join: arriving, during, and after, keyed to the quests' own facts.
 - Gigs and NCPD jobs: she reacts to the type of job.
 - Raids: the night before, during, and the celebration after as an evening at the camp.
@@ -114,8 +115,8 @@ Each batch is agreed with the owner, built completely, validated, installed with
 
 ### Batch 10: home and nights (sleeping together built, in test)
 
-- **Built so far:** sleeping in a bed with her within 12 m, at the camp or at home, leads to a morning conversation. Evenings at home and love-scene invitations are still open.
-- **Sleeping:** detected through the time-skip menu opened from a bed, the rested effect, and `dlc6_slept_with_panam` at the camp. Waiting from the menu and story scenes that move the clock do not count.
+- **Built so far:** confirmed bed sleep with the same companion within 12 metres queues a morning conversation. It waits for normal gameplay and yields to a native hangout that still owns the apartment. Evenings at home and love-scene invitations are still open.
+- **Sleeping:** detected through the native bed popup's confirmation and successful completion, with actual clock advance and the same recorded nearby companion. It remains effective when another time-skip mod bypasses `Apply`. Native H10 sleep, bed cancellation and ordinary menu Wait have separate game-test coverage; other bed routes still need coverage.
 - **Sleeping together:** when V sleeps at the camp or at home with her nearby, she says good night, and the morning after plays.
 - **Evenings at home:** V's apartment as well as the camp, starting with one apartment.
 - **Love scenes:** her invitation leads to the installed love-scene mods (Encore, Really Want To Stay At Your House) until batch 11 replaces them.

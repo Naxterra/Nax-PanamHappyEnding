@@ -2,7 +2,7 @@
 
 A private Cyberpunk 2077 mod by Naxterra for male V and Panam Palmer. It adds a Tower route leading into a shared epilogue ("The Open Road"), a commitment conversation and a persistent married state. The Star and Sun endings stay vanilla. Panam's partner systems add recorded field dialogue, conversations, moods and shared evenings.
 
-This is an alpha. Compilation and archive validation do not establish that a feature works in game. Affection framing, scene recovery and the complete ending-to-married-life flow still need in-game verification. Night City Allies remains the companion framework.
+This is an alpha. Repeated same-actor affection returns, joined hands, animated partner dialogue, the epilogue's full commitment controller, real-bed sleep detection and a genuine NCPD scanner completion have passed scoped game tests. Clothing fit, apartment hangout coordination, gig and story-job triggers, and a complete Tower ending playthrough still need separate verification. Night City Allies remains the companion framework.
 
 ## Requirements
 

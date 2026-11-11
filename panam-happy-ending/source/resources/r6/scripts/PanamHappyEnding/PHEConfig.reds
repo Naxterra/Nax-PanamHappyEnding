@@ -98,7 +98,7 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Jobs together")
-  @runtimeProperty("ModSettings.description", "When a quest, gig or NCPD job you did together is done, she reacts, and every third time she wants to celebrate at the camp.")
+  @runtimeProperty("ModSettings.description", "She reacts to gigs and NCPD jobs you finish together, waits for fixer calls, and sometimes suggests an evening at camp. Story reactions are limited to supported positive outcomes.")
   public let partnerJobs: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")

@@ -351,8 +351,7 @@ public class PHECompanion extends ScriptableSystem {
       this.Blocked(name + " skipped: switched off in the settings.");
       return false;
     }
-    if PHECompanion.IsCombatPraise(category) && (this.m_fightTainted || this.Now() < this.m_combatPraiseUntil
-      || this.Now() < this.m_combatPraiseHoldUntil) {
+    if PHECompanion.IsCombatPraise(category) && !this.PraiseAllowed() {
       this.Blocked(name + " skipped: civilian violence or a police-kill check takes priority.");
       return false;
     }
@@ -363,7 +362,7 @@ public class PHECompanion extends ScriptableSystem {
     }
     let quiet: String = this.QuietReason(player);
     if StrLen(quiet) > 0 {
-      this.Blocked(name + " skipped: " + quiet + ".");
+      this.Blocked("speech paused: " + quiet + ".");
       return false;
     }
     if !this.CooldownReady(category) {
@@ -665,7 +664,12 @@ public class PHECompanion extends ScriptableSystem {
   private static func IsCombatPraise(category: CName) -> Bool {
     return Equals(category, n"kill_by_v") || Equals(category, n"combat_bark")
       || Equals(category, n"combat_start") || Equals(category, n"stealth_blown")
-      || Equals(category, n"after_fight") || Equals(category, n"combat_end") || Equals(category, n"combat_end_hard");
+      || Equals(category, n"after_fight") || Equals(category, n"combat_end") || Equals(category, n"combat_end_hard")
+      || Equals(category, n"job_done") || Equals(category, n"celebrate") || StrBeginsWith(NameToString(category), "partner_job_");
+  }
+
+  public func PraiseAllowed() -> Bool {
+    return !this.m_fightTainted && this.Now() >= this.m_combatPraiseUntil && this.Now() >= this.m_combatPraiseHoldUntil;
   }
 
   // Police are assessed for up to five seconds by PHEEvents. Hold praise while

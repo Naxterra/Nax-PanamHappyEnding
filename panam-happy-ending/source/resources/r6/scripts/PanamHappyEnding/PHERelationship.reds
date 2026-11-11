@@ -203,13 +203,13 @@ public class PHERelationship extends ScriptableSystem {
     return this.Fact(n"phe_mood");
   }
 
-  // Sets her mood for the given game hours (0 keeps it until a make-up evening).
+  // Sets her mood for the given game hours; zero clears the timed expiry.
   public func SetMood(mood: Int32, hours: Int32, reason: String) -> Void {
     let before: Int32 = this.Fact(n"phe_mood");
     this.SetFactValue(n"phe_mood", mood);
     this.SetFactValue(n"phe_mood_until", hours > 0 ? this.GameMinute() + hours * 60 + 1 : 0);
     this.Log("mood " + PHERelationship.MoodName(before) + " -> " + PHERelationship.MoodName(mood)
-      + (hours > 0 ? " for " + IntToString(hours) + " game hours" : " until they make up") + " (" + reason + ").");
+      + (hours > 0 ? " for " + IntToString(hours) + " game hours" : "") + " (" + reason + ").");
   }
 
   public func HasGrudge() -> Bool {
@@ -251,7 +251,7 @@ public class PHERelationship extends ScriptableSystem {
     if Equals(category, n"greeting") || Equals(category, n"reunion") {
       return n"cold_greeting";
     }
-    if Equals(category, n"after_fight") || Equals(category, n"job_done") {
+    if Equals(category, n"after_fight") || Equals(category, n"job_done") || StrBeginsWith(NameToString(category), "partner_job_") {
       return n"combat_end";
     }
     if Equals(category, n"celebrate") || Equals(category, n"good_morning") || Equals(category, n"evening_invite")

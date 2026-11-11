@@ -453,5 +453,40 @@
     "name": "f_E59A46F63F007BC4",
     "text": "And V... I am glad you came.",
     "duration": 3.2
+  },
+  {
+    "string_id": "1898293981761839104",
+    "ruid": "7922603928584193944",
+    "name": "f_6DF2BE4C1B600798",
+    "text": "Solid job.",
+    "duration": 1.433333
+  },
+  {
+    "string_id": "1800812060849524736",
+    "ruid": "17090903047475031264",
+    "name": "f_ED2F15C52B63ECE0",
+    "text": "Good work.",
+    "duration": 1.233333
+  },
+  {
+    "string_id": "2248159130455023624",
+    "ruid": "5220474262633770040",
+    "name": "f_4872D9AEBF5AEC38",
+    "text": "Well, that's that.",
+    "duration": 2.0
+  },
+  {
+    "string_id": "1905202056250650624",
+    "ruid": "6648076903518280068",
+    "name": "f_5C42B6B881AF9984",
+    "text": "Not bad, wouldn't you say?",
+    "duration": 2.066667
+  },
+  {
+    "string_id": "1894187775896080384",
+    "ruid": "6082057194448772976",
+    "name": "f_5467CECB52BA5F70",
+    "text": "An... interesting day.",
+    "duration": 2.566667
   }
 ]

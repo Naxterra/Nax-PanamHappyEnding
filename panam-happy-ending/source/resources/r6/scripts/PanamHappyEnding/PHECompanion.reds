@@ -209,11 +209,15 @@ public class PHECompanion extends ScriptableSystem {
 
   // Why she must stay quiet right now, or an empty string when she may speak. The epilogue uses
   // the same check for its queued lines.
-  public func QuietReason(player: ref<PlayerPuppet>) -> String {
+  public func QuietReason(player: ref<PlayerPuppet>, opt presentationRequest: Int32) -> String {
     let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
     if quests.GetFact(n"phe_affection_request") > 0 || quests.GetFact(n"phe_affection_running") > 0
       || quests.GetFact(n"phe_affection_return") > 0 {
       return "a moment with Panam is running or returning the companion";
+    }
+    let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
+    if IsDefined(presentation) && presentation.IsBusy() && !presentation.AllowsVoice(presentationRequest) {
+      return "a partner conversation is using Panam's scene actor";
     }
     let state: ref<IBlackboard> = this.PlayerState(player);
     if !IsDefined(state) {

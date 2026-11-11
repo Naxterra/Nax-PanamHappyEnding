@@ -10,10 +10,18 @@ quest:
       parent: base\quest\cyberpunk2077.quest
     - path: panam_happy_ending\quest\phe_affection.questphase
       parent: base\quest\cyberpunk2077.quest
+    - path: panam_happy_ending\quest\phe_partner_dialogue.questphase
+      parent: base\quest\cyberpunk2077.quest
 journal:
   - panam_happy_ending\journal\panam_happy_ending.journal
 localization:
   onscreens:
     en-us: panam_happy_ending\localization\en-us\panam_happy_ending.json
   lipmaps:
-    en-us: panam_happy_ending\localization\en-us\panam_happy_ending.lipmap
+    en-us:
+      - panam_happy_ending\localization\en-us\panam_happy_ending.lipmap
+      - panam_happy_ending\localization\en-us\partner\partner.lipmap
+  vomaps:
+    en-us: panam_happy_ending\localization\en-us\partner\partner_voiceover.json
+  subtitles:
+    en-us: panam_happy_ending\localization\en-us\partner\partner_subtitlemap.json

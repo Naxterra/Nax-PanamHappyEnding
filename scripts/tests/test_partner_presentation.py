@@ -1,0 +1,105 @@
+"""Structural and duration checks; visible lip sync still requires the game."""
+import importlib.util
+import json
+from pathlib import Path
+import struct
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location('presentation', ROOT / 'scripts/prepare-partner-presentation.py')
+p = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(p)
+
+
+class PresentationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lines = p.a.load(str(p.SOURCE / 'lines.json'))
+        cls.scene = p.a.load(str(p.OUT / 'phe_partner_dialogue.scene.json'))
+
+    def test_native_scene_owns_only_panam_without_camera_or_placement(self):
+        p.validate_scene(self.scene, self.lines)
+
+    def test_all_resource_joins_use_distinct_aligned_ids(self):
+        ids = {int(x['ruid']) for x in self.lines}
+        self.assertEqual(len(ids), len(self.lines))
+        self.assertTrue(all(x & 3 == 0 for x in ids))
+        self.assertFalse(ids & {x + 4 for x in ids})
+        scene_lines = self.scene['Data']['RootChunk']['screenplayStore']['lines'][-len(ids):]
+        for source, target in zip(self.lines, scene_lines):
+            self.assertEqual(source['ruid'], target['locstringId']['ruid'])
+            self.assertEqual(source['name'], target['femaleLipsyncAnimationName']['$value'])
+            self.assertEqual(source['name'], target['maleLipsyncAnimationName']['$value'])
+
+    def test_native_screenplay_references_index_the_exact_line_table(self):
+        root = self.scene['Data']['RootChunk']
+        lines = root['screenplayStore']['lines']
+        for index, line in enumerate(lines):
+            self.assertEqual(line['itemId']['id'] >> 8, index)
+        for node in root['sceneGraph']['Data']['graph']:
+            for event in node.get('Data', {}).get('events', []):
+                data = event['Data']
+                if data['$type'] != 'scnDialogLineEvent':
+                    continue
+                value = data['screenplayLineId']['id']
+                self.assertLess(value >> 8, len(lines))
+                self.assertEqual(lines[value >> 8]['itemId']['id'], value)
+
+    def test_silent_native_audio_has_exact_bounded_duration(self):
+        for line in self.lines:
+            path = p.ARCHIVE / Path(p.LOCAL + '\\vo\\panam_' + line['name'].lower() + '.wem')
+            data = path.read_bytes()
+            self.assertEqual((data[:4], data[8:16], data[36:40]), (b'RIFF', b'WAVEfmt ', b'data'))
+            self.assertEqual(struct.unpack_from('<HHIIHH', data, 20), (1, 1, 16000, 32000, 2, 16))
+            length = struct.unpack_from('<I', data, 40)[0]
+            self.assertEqual(len(data) - 44, length)
+            self.assertLessEqual(abs(length / 32000 - line['duration']), 1 / 16000)
+            self.assertFalse(any(data[44:]))
+
+    def test_packaged_facial_clips_match_panam_rig_and_line_durations(self):
+        data = p.a.load(str(p.OUT / 'roundtrip/panam.anims.json'))['Data']['RootChunk']
+        self.assertEqual(data['rig']['DepotPath']['$value'],
+                         r'base\characters\main_npc\panam\h0_001_wa_c__panam\h0_001_wa_c__panam_skeleton.rig')
+        animations = [x['Data']['animation']['Data'] for x in data['animations']]
+        self.assertEqual([x['name']['$value'] for x in animations[:len(self.lines)]], [x['name'] for x in self.lines])
+        native = p.a.load(str(p.SOURCE / 'native-clips.json'))
+        self.assertEqual({x['name']['$value'] for x in animations}, {x['name'] for x in self.lines} | set(native))
+        original = p.a.load(str(ROOT / 'research/scenes/panam_default.scene.json'))['Data']['RootChunk']
+        retained = {x['femaleLipsyncAnimationName']['$value'] for x in original['screenplayStore']['lines'] if x['speaker']['id'] in (0, 1)}
+        self.assertTrue(retained <= set(native))
+        for line, animation in zip(self.lines, animations):
+            self.assertEqual(animation['animationType'], 'AdditiveFromRefPose')
+            buffer = animation['animBuffer']['Data']
+            self.assertEqual((buffer['numJoints'], buffer['numTracks']), (344, 414))
+            self.assertGreater(buffer['numTrackKeys'], 0)
+            self.assertLess(abs(line['duration'] - animation['duration'] - 1 / 30), 0.00001)
+
+    def test_phase_has_one_cleanup_loop_and_no_player_presentation(self):
+        d = p.a.load(str(p.OUT / 'phe_partner_dialogue.questphase.json'))
+        nodes, edges = p.a.phase_graph(d)
+        self.assertNotIn('Fade', json.dumps(d))
+        self.assertNotIn('Tier', json.dumps(d))
+        self.assertIn((12, 'Out', 1, 'In'), edges)
+        self.assertIn((5, 'CutSource', 3, 'CutDestination'), edges)
+        self.assertEqual(nodes[21]['condition']['Data']['type']['Data']['value'], 1)
+
+    def test_every_native_resource_roundtrips_without_semantic_changes(self):
+        for built in p.OUT.glob('*.json'):
+            original = p.a.load(str(built))
+            readback = p.a.load(str(p.OUT / 'roundtrip' / built.name))
+            # Native serialization can renumber handle IDs and represent floats as float32.
+            if built.name.endswith('.questphase.json'):
+                self.assertEqual(p.a.phase_graph(original)[1], p.a.phase_graph(readback)[1])
+                # Cyclic quest sockets cannot be recursively inlined.
+                p.a.renumber_handles(original)
+                p.a.renumber_handles(readback)
+                left, right = p.a.float32(original['Data']), p.a.float32(readback['Data'])
+            else:
+                left = p.a.float32(p.a.inline_handles(original)['Data'])
+                right = p.a.float32(p.a.inline_handles(readback)['Data'])
+            difference = p.a.first_difference(left, right, built.name)
+            self.assertFalse(difference, difference)
+
+
+if __name__ == '__main__':
+    unittest.main()

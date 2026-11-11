@@ -432,6 +432,19 @@ installMenuBridge = function()
     system = system, log = log, Override = Override, NewObject = NewObject, TweakDBID = TweakDBID, Game = Game
   })
   companionControl:install()
+  Override("PanamHappyEnding.PHEPartnerPresentation", "Begin", function(owner, actor, line, request, duration, wrapped)
+    local name = "PanamHappyEnding.PHEPartnerPresentation"
+    local ok, reason = companionControl:begin(name)
+    if not ok then log("[PHE][presentation] lease refused: " .. tostring(reason)); return false end
+    local called, accepted = pcall(wrapped, actor, line, request, duration)
+    if not called or not accepted then
+      companionControl:cancel(name)
+      log("[PHE][presentation] native request refused: " .. tostring(accepted))
+      return false
+    end
+    return true
+  end)
+
   require("vehicle_control").new({
     system = system, log = log, Override = Override, TweakDBID = TweakDBID, Game = Game
   }):install()
@@ -439,7 +452,7 @@ installMenuBridge = function()
     Override("NightCityAllies.Npc.NpcHandle", "SpawnAt", function(npc, position, rotation, wrapped)
       if npc:GetRecordID() == TweakDBID.new("Character.Panam") then
         local scene = system("PanamHappyEnding.PHEAffection")
-        if scene ~= nil and scene:SuppressesCompanionSpawn() then
+        if (scene ~= nil and scene:SuppressesCompanionSpawn()) or companionControl:owns(npc) then
           log("[PHE][affection] companion spawn deferred until the scene handoff")
           return
         end

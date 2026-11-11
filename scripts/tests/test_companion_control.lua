@@ -23,6 +23,7 @@ local function fresh(options)
   function scene:DisarmBorrow() if not self.active then self.armed = false end end
   function scene:OwnsBorrowedEntity(id) return self.active and self.id.hash == id.hash end
   function scene:DebugAbort() self.aborts = self.aborts + 1 end
+  local presentation = setmetatable({ active=false, armed=false, aborts=0 }, {__index=scene})
   local function npc(record, id)
     local n = { record = record, entityID = {hash=id}, live=true, behaviorPaused=false }
     function n:GetRecordID() return self.record end
@@ -96,6 +97,7 @@ local function fresh(options)
     log=function(x) logs[#logs+1]=x end,
     system=function(name)
       if name=="PanamHappyEnding.PHEAffection" then return scene end
+      if name=="PanamHappyEnding.PHEPartnerPresentation" then return presentation end
       if name=="NightCityAllies.Npc.NpcManager" then return manager end
     end,
     NewObject=function() return newManager() end,
@@ -104,7 +106,7 @@ local function fresh(options)
     end
   }
   local control=Module.new(api);control:install()
-  return { control=control, scene=scene, manager=manager,panam=panam,other=other,
+  return { control=control, scene=scene, presentation=presentation, manager=manager,panam=panam,other=other,
     hooks=hooks,logs=logs,deleted=deleted,npc=npc,newManager=newManager,managers=managers }
 end
 local function begin(s)
@@ -225,5 +227,30 @@ end)
 check("automatic scene request refusal disarms its unused ownership lease",function()
   local s=fresh();s.scene.wantProbe=true;s.scene.requestFailure=true;s.control:verify(3)
   assert(s.scene.rejected and not s.scene.armed and s.control.lease==nil and #s.deleted==0)
+end)
+check("presentation and affection cannot lease the same companion concurrently",function()
+  local s=fresh();assert(s.control:begin("PanamHappyEnding.PHEPartnerPresentation"));s.presentation.active=true
+  assert(s.presentation.armed and not s.scene.armed and s.control:owns(s.panam))
+  assert(not s.control:begin())
+  s.control:cancel("PanamHappyEnding.PHEAffection");assert(s.control.lease~=nil)
+  s.presentation.active=false;s.control:tick();assert(s.control.lease==nil and s.panam.live)
+end)
+check("presentation temporary cleanup aborts then replays exact original removal",function()
+  local s=fresh();assert(s.control:begin("PanamHappyEnding.PHEPartnerPresentation"));s.presentation.active=true
+  s.manager:DespawnAll(true)
+  assert(s.panam.live and not s.other.live and s.presentation.aborts==1 and s.scene.aborts==0)
+  s.presentation.active=false;s.control:tick()
+  assert(not s.panam.live and s.panam.lastTemporary==true and s.manager:FindHandle("Character.Panam")==nil)
+end)
+check("permanent dismissal cannot be downgraded by later temporary cleanup",function()
+  local s=fresh();assert(s.control:begin("PanamHappyEnding.PHEPartnerPresentation"));s.presentation.active=true
+  s.manager:DespawnAll(false);s.panam:Despawn(true,2)
+  s.presentation.active=false;s.control:tick()
+  assert(not s.panam.live and s.panam.lastTemporary==false and s.manager:FindHandle("Character.Panam")==nil)
+end)
+check("presentation reload cannot replay deletion against the restored actor",function()
+  local s=fresh();assert(s.control:begin("PanamHappyEnding.PHEPartnerPresentation"));s.presentation.active=true
+  s.panam:Despawn(false,0);s.presentation.epoch=1;s.control:tick()
+  assert(s.control.lease==nil and s.panam.live)
 end)
 print("Companion ownership model: "..cases.." cases passed.")

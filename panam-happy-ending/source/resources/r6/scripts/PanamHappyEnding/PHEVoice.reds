@@ -45,11 +45,14 @@ public class PHELookAtCallback extends DelayCallback {
 
 public class PHEVoice extends ScriptableSystem {
   private let m_request: Int32;
+  private let m_pendingPresentation: Bool;
+  private let m_source: wref<GameObject>;
   private let m_outcomeRequest: Int32;
   private let m_outcomeValue: Int32;
   private let m_handle: ref<Event>;
   private let m_confirmed: Bool;
   private let m_entry: String;
+  private let m_stringId: String;
   private let m_text: String;
   private let m_reason: String;
   private let m_category: CName;
@@ -74,7 +77,8 @@ public class PHEVoice extends ScriptableSystem {
   }
 
   public func IsBusy() -> Bool {
-    return this.Now() < this.m_busyUntil;
+    let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
+    return this.m_pendingPresentation || this.Now() < this.m_busyUntil || IsDefined(presentation) && presentation.IsBusy();
   }
 
   public func LastResult() -> String {
@@ -185,6 +189,7 @@ public class PHEVoice extends ScriptableSystem {
     this.m_request += 1;
     this.m_confirmed = false;
     this.m_entry = entry;
+    this.m_stringId = stringId;
     this.m_text = text;
     this.m_reason = reason;
     this.m_category = category;
@@ -193,17 +198,55 @@ public class PHEVoice extends ScriptableSystem {
     // Busy until the line has ended and, for very short lines, until the last playback check
     // (1.5 s) has produced a result, so no new line can cut off an unconfirmed one.
     this.m_busyUntil = this.m_startedAt + MaxF(duration + 0.6, 1.7);
-    this.m_handle = PHEDeps.StartLine(source, StringToName(entry));
-    this.FaceV(source, duration);
+    this.m_source = source;
+    let indexPresentation: Int32 = PHEPartnerPresentationBank.Index(stringId);
+    if PHEConfig.Get(game).partnerPresentation && StrBeginsWith(reason, "partner_") && PHEDeps.IsPanam(source as ScriptedPuppet)
+      && indexPresentation > 0 && PHEPartnerPresentation.Get(game).Supports(source as ScriptedPuppet) {
+      this.m_pendingPresentation = true;
+      this.m_busyUntil = this.m_startedAt + duration + 6.0;
+      if PHEPartnerPresentation.Get(game).Begin(source as ScriptedPuppet, indexPresentation, this.m_request, duration) {
+        PHELog.Info(game, "voice", "reserved " + entry + " for native partner presentation; request " + IntToString(this.m_request) + ".");
+        return true;
+      }
+      this.m_pendingPresentation = false;
+      this.m_busyUntil = this.Now();
+      this.m_lastResult = "FAILED " + entry + ": native presentation could not acquire the existing companion";
+      this.ReportOutcome(false);
+      return false;
+    }
+    this.StartAudio(source);
+    return true;
+  }
 
-    PHELog.Info(game, "voice", "requested " + entry + " for " + reason + ": \"" + text + "\" (" + FloatToStringPrec(duration, 2) + " s, "
-      + (useMaleRecording ? "male V recording" : (maleV ? "shared recording, male V" : "female V recording")) + "). Waiting for Audioware to confirm.");
+  public func StartPresentedLine(request: Int32, actor: ref<ScriptedPuppet>) -> Void {
+    let source: ref<ScriptedPuppet> = this.m_source as ScriptedPuppet;
+    if request != this.m_request || !this.m_pendingPresentation || NotEquals(source, actor) { return; }
+    this.m_pendingPresentation = false;
+    this.StartAudio(actor);
+  }
 
-    if PHEConfig.Get(game).subtitles {
-      this.ShowSubtitle(source, stringId, text, duration);
+  private func StartAudio(source: ref<GameObject>) -> Void {
+    let game = this.GetGameInstance();
+    this.m_startedAt = this.Now();
+    this.m_busyUntil = this.m_startedAt + MaxF(this.m_duration + 0.6, 1.7);
+    this.m_handle = PHEDeps.StartLine(source, StringToName(this.m_entry));
+    if !IsDefined(this.m_handle) {
+      this.m_failedCount += 1;
+      this.m_lastResult = "FAILED " + this.m_entry + ": no audio handle";
+      this.m_busyUntil = this.Now();
+      PHEPartnerPresentation.Get(game).Cancel(this.m_request);
+      PHELog.Warn(game, "voice", this.m_lastResult);
+      this.ReportOutcome(false);
+      return;
+    }
+    this.FaceV(source, this.m_duration);
+    PHELog.Info(game, "voice", "requested " + this.m_entry + " for " + this.m_reason + ": \"" + this.m_text + "\" ("
+      + FloatToStringPrec(this.m_duration, 2) + " s). Waiting for Audioware to confirm.");
+    let presentation = PHEPartnerPresentation.Get(game);
+    if PHEConfig.Get(game).subtitles && !presentation.AllowsVoice(this.m_request) {
+      this.ShowSubtitle(source, this.m_stringId, this.m_text, this.m_duration);
     }
     this.ScheduleCheck(0.3, 1);
-    return true;
   }
 
   private func ScheduleCheck(delay: Float, attempt: Int32) -> Void {
@@ -226,7 +269,7 @@ public class PHEVoice extends ScriptableSystem {
     }
     let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
     let companion: ref<PHECompanion> = PHECompanion.Get(game);
-    if !IsDefined(player) || IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
+    if !IsDefined(player) || IsDefined(companion) && StrLen(companion.QuietReason(player, request)) > 0 {
       this.Cancel(request);
       return;
     }
@@ -241,6 +284,7 @@ public class PHEVoice extends ScriptableSystem {
       PHELog.Info(game, "voice", "CONFIRMED " + this.m_entry + " is playing: Audioware reports position " + FloatToStringPrec(position, 2)
         + " s of " + FloatToStringPrec(this.m_duration, 2) + " s (check " + IntToString(attempt) + ").");
       this.m_confirmed = true;
+      PHEPartnerPresentation.Get(game).LogPlayhead(request, position);
       this.ReportOutcome(true);
       this.ScheduleCheck(0.1, attempt);
       return;
@@ -258,6 +302,7 @@ public class PHEVoice extends ScriptableSystem {
       + "). Look for \"cannot play sound\" with this name in the audioware log.");
     this.m_handle = null;
     this.m_busyUntil = this.Now() + 1.0;
+    PHEPartnerPresentation.Get(game).Cancel(request);
     this.HideSubtitle();
     this.ReleaseLookAt();
     this.ReportOutcome(false);
@@ -265,10 +310,12 @@ public class PHEVoice extends ScriptableSystem {
 
   // Retain the handle after confirmation so a new scene can silence an already playing line.
   public func Cancel(request: Int32) -> Void {
-    if request != this.m_request || !IsDefined(this.m_handle) {
-      return;
-    }
-    PHEDeps.StopLine(this.m_handle);
+    if request != this.m_request { return; }
+    let pending: Bool = this.m_pendingPresentation;
+    this.m_pendingPresentation = false;
+    PHEPartnerPresentation.Get(this.GetGameInstance()).Cancel(request);
+    if !pending && !IsDefined(this.m_handle) { return; }
+    if IsDefined(this.m_handle) { PHEDeps.StopLine(this.m_handle); }
     this.m_handle = null;
     this.m_busyUntil = this.Now();
     this.HideSubtitle();
@@ -341,13 +388,13 @@ public class PHEVoice extends ScriptableSystem {
     let parts: array<LookAtPartRequest>;
     let head: LookAtPartRequest;
     head.partName = n"Head";
-    head.weight = 0.1;
-    head.suppress = 1.0;
+    head.weight = 1.0;
+    head.suppress = 0.0;
     ArrayPush(parts, head);
     if !VehicleComponent.IsMountedToVehicle(game, panam) {
       let chest: LookAtPartRequest;
       chest.partName = n"Chest";
-      chest.weight = 0.2;
+      chest.weight = 0.35;
       ArrayPush(parts, chest);
     }
     look.SetAdditionalPartsArray(parts);

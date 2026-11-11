@@ -163,3 +163,15 @@ Nearby-speaker discovery first checks the authoritative NCA companion against th
 Automatic affection replies use complete responses appropriate after contact: three voice-pack plans or two native standalone responses when the pack is disabled. They wait 90 seconds between automatic starts and avoid repeating the last completed choice. Interrupted plans do not count as completed choices. Clock-only morning/night chatter and shared-ride/quiet pools avoid claiming unobserved sleep, nightmares, terrain, or earlier dialogue. Shared-ride timing starts when both actors occupy the same vehicle.
 
 The campfire commitment requires V to remain within 40 metres of camp, with Panam nearby and the player in neither combat nor stealth. Losing that context cancels only the commitment controller's own active voice request. Its persisted line index does not advance on interrupted audio, allowing the same line to play again when the context is valid again.
+
+### Conversation animation
+
+Standing partner conversations use a separate Tier1 scene that borrows the existing NCA Panam. It does not spawn an actor, reposition Panam, change V's camera, fade the screen or enter a cinematic player tier. Short native standing gestures accompany selected lines; seated and other unsupported contexts retain the existing audio path.
+
+Each catalog entry connects a localization ID, measured facial animation, subtitle, silent native voice resource and duration. The native dialogue event drives Panam's facial animation. Its onset fact starts the original controlled Audioware recording, whose advancing playhead is checked separately. The onset comparison is a scheduling diagnostic, not proof that every phoneme is visually synchronized.
+
+Scene tables retain their original entries. Screenplay references encode their table slot above the low byte; new entries preserve the native low byte and use their actual appended slot. Validation resolves every reference against the serialized line table. The facial bank also retains the native Panam clips needed by the copied scene's original lines.
+
+Affection and dialogue share one exclusive companion lease. Native ownership must end before the original handle resumes its behavior. Combat, leaving speaking range, an incoming scene or audio failure cancels the owned line and requests native release. Deferred NCA removal preserves permanent dismissal over later temporary cleanup and never targets a replacement handle after restoration.
+
+In-game verification includes visible mouth and arm movement on a custom partner line, a replay after distance interruption, normal return of the same actor, and head/eye tracking after a small sidestep. A sleep-event test completed the full morning exchange, V's replies and the journal objective. These sampled checks do not establish every line's visual timing, real-bed interaction, clothing fit or interaction with every installed mod.

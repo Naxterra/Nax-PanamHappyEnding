@@ -53,6 +53,9 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+& (Join-Path $PSScriptRoot 'prepare-partner-presentation.ps1')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 & $validateBuild
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE

@@ -1,15 +1,15 @@
 # Installed-mod compatibility
 
-Last installed-stack audit: 10 November 2026. The same-actor handoff and all four saved affection hotkeys were verified across repeated game sessions on that date. Native hug and hand-holding cancellation also restored full gameplay and the original companion handle.
+Last installed-stack audit: 11 November 2026. The same-actor handoff and all four saved affection hotkeys were verified across repeated game sessions on 10 November. Native hug and hand-holding cancellation also restored full gameplay and the original companion handle. The separate partner-dialogue scene subsequently passed a custom-line mouth/gesture check, normal same-actor return and a distance-interruption return.
 
 No unconditional launch blocker was found in the audited installation. Compatibility is conditional when another mod is actively directing Panam or V. This was an installed-file and source audit, not a simultaneous gameplay test of every mod combination.
 
 ## Verified coverage
 
-- Compared the resource hashes of all 12 Panam Happy Ending archive entries against all 731 installed legacy mod archives. No other archive contains any of those 12 resources, including resources whose names could not be resolved.
+- Compared the raw resource hashes of all 67 Panam Happy Ending archive entries against all 731 installed legacy mod archives. No direct resource collision was found, including resources whose names could not be resolved.
 - The project uses its own `panam_happy_ending` depot root. It does not replace mq055, default dialogue, Encore, or the base ending scene resources.
 - The installed script set passed compilation for this build. Shared Redscript hooks found in the audit use wrappers rather than competing replacements; compilation does not prove every runtime interaction.
-- The latest inspected ArchiveXL log registered the project's localization, journal, lip map, and all five quest phases without a project-specific loading error. That log predates the latest runtime-only handoff change, which passed a separate full installed-set compile.
+- ArchiveXL registers the project's own localization, journal, lip maps and quest phases. The dialogue build adds its own voice and subtitle maps. The installed-set compile passed and a native partner line reached confirmed audio playback and normal actor release; this does not establish every optional content path.
 - The four affection hotkeys have distinct, nonzero CET bindings. None shares an identical saved binding with another CET action. This does not rule out a base-game or other input system using the same physical keys.
 
 ## Relevant installed mods

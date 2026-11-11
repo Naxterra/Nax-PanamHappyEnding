@@ -6,6 +6,12 @@ module PanamHappyEnding
 // switched here. Every companion feature has its own switch.
 public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner conversations")
+  @runtimeProperty("ModSettings.displayName", "Lip sync and gestures")
+  @runtimeProperty("ModSettings.description", "Animate Panam while you talk together on foot, using her existing companion actor.")
+  public let partnerPresentation: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Companion voice")
   @runtimeProperty("ModSettings.displayName", "Panam speaks in the field")
   @runtimeProperty("ModSettings.description", "Master switch for all of Panam's field lines while she is your Night City Allies companion.")

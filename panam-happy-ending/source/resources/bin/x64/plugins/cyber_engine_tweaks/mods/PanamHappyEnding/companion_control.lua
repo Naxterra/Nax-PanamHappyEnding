@@ -17,7 +17,16 @@ function M.new(api)
     return out
   end
   local function manager() return api.system("NightCityAllies.Npc.NpcManager") end
-  local function owner() return api.system("PanamHappyEnding.PHEAffection") end
+  local affectionOwner = "PanamHappyEnding.PHEAffection"
+  local presentationOwner = "PanamHappyEnding.PHEPartnerPresentation"
+  local function owner(name) return api.system(name or (self.lease and self.lease.ownerName) or affectionOwner) end
+  local function deferRemoval(temporary, delay, all)
+    local previous = self.lease.deferredDespawn
+    self.lease.deferredDespawn = {
+      temporary = temporary and (previous == nil or previous.temporary),
+      delay = delay or 0, all = all or (previous ~= nil and previous.all) or false
+    }
+  end
   local function currentLease()
     local scene = owner()
     return self.lease ~= nil and scene ~= nil and sameRef(scene, self.lease.owner)
@@ -61,8 +70,8 @@ function M.new(api)
         called = true
         wrapped(temporary)
         restoreLeased(npcs, copy(npcs.npcs))
-        if not temporary then
-          self.lease.deferredDespawn = { temporary = false, delay = 0 }
+        if not temporary or self.lease.ownerName == presentationOwner then
+          deferRemoval(temporary, 0, true)
           if currentLease() then owner():DebugAbort() end
         end
         api.log("[PHE][affection] NCA retained the borrowed entity through its scene-tier cleanup")
@@ -82,7 +91,7 @@ function M.new(api)
     api.Override("NightCityAllies.Npc.NpcHandle", "Despawn", function(npc, temporary, delay, wrapped)
       if currentLease() and sameRef(npc, self.lease.npc) and same(npc, self.lease.id) then
         -- Dismissal/other legitimate removal runs after native scene release.
-        self.lease.deferredDespawn = { temporary = temporary, delay = delay }
+        deferRemoval(temporary, delay, false)
         owner():DebugAbort()
         return
       end
@@ -90,11 +99,13 @@ function M.new(api)
     end)
   end
 
-  function self:begin()
+  function self:begin(ownerName)
+    ownerName = ownerName or affectionOwner
+    if ownerName ~= affectionOwner and ownerName ~= presentationOwner then return false, "unknown lease owner" end
     self:tick()
     if self.fault ~= nil then return false, self.fault end
     if self.lease ~= nil then return false, "the previous companion lease is still active" end
-    local npcs, scene = manager(), owner()
+    local npcs, scene = manager(), owner(ownerName)
     if npcs == nil or scene == nil then return false, "NCA or affection is unavailable" end
     local original
     local ok, err = pcall(function()
@@ -124,7 +135,7 @@ function M.new(api)
       for i, item in ipairs(original) do
         assert(npcs:GetIndex(item:GetRecordID()) == i - 1, "NCA's original handle order changed")
       end
-      self.lease = { npc = npc, id = id, manager = npcs, owner = scene, epoch = scene:BorrowEpoch() }
+      self.lease = { npc = npc, id = id, manager = npcs, owner = scene, ownerName = ownerName, epoch = scene:BorrowEpoch() }
       assert(scene:ArmBorrow(id), "the affection controller could not arm the lease")
       api.log("[PHE][affection] companion bridge verified by native lookup; entity " .. key(id))
     end)
@@ -137,7 +148,8 @@ function M.new(api)
     return true
   end
 
-  function self:cancel()
+  function self:cancel(expectedOwner)
+    if expectedOwner ~= nil and (self.lease == nil or self.lease.ownerName ~= expectedOwner) then return end
     local scene = owner()
     if scene ~= nil and self.lease ~= nil then scene:DisarmBorrow(self.lease.id) end
     self:tick()
@@ -147,7 +159,7 @@ function M.new(api)
     self.verifyAge = self.verifyAge + delta
     if self.verifyAge < 3 or self.lease ~= nil then return end
     self.verifyAge = 0
-    local scene = owner()
+    local scene = owner(affectionOwner)
     if scene == nil or not scene:BorrowProbeReady() then return end
     local ok, reason = self:begin()
     if not ok then scene:RejectBorrowProbe(tostring(reason)); return end
@@ -173,8 +185,19 @@ function M.new(api)
       if npcs ~= nil and sameRef(npcs, lease.manager) and sameRef(npcs:FindHandle(record), lease.npc)
         and same(npcs:FindHandle(record), lease.id) then
         lease.npc:Despawn(lease.deferredDespawn.temporary, lease.deferredDespawn.delay)
+        if lease.deferredDespawn.all then
+          local list, kept = copy(npcs.npcs), {}
+          for _, npc in ipairs(list) do
+            if not sameRef(npc, lease.npc) then kept[#kept + 1] = npc end
+          end
+          npcs.npcs = kept
+        end
       end
     end
+  end
+
+  function self:owns(npc)
+    return currentLease() and sameRef(npc, self.lease.npc) and same(npc, self.lease.id)
   end
 
   function self:shutdown()

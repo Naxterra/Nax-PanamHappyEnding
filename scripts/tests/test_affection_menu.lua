@@ -1,7 +1,7 @@
 -- Execute with a Lua 5.1-compatible runtime. Mocks exercise routing and cleanup, not CET itself.
 local source = assert(arg[1], "Pass the path to the CET init.lua")
 local cases = 0
-local function fresh(withBodyApi)
+local function fresh(withBodyApi, standalone, deferProvider)
   local events, keys, hooks, facts, requests, messages = {}, {}, {}, {}, {}, {}
   local npc = { record = "Character.Panam", performing = false, held = true }
   local entity = { id = {hash="10410343ULL"} }
@@ -34,8 +34,15 @@ local function fresh(withBodyApi)
   function scene:SuppressesCompanionSpawn() return self.suppressSpawn == true end
   local systems = {
     ["PanamHappyEnding.PHEAffection"] = scene,
+    ["PanamHappyEnding.PHEStandaloneCompanion"] = {
+      UsesStandalone=function() return standalone==true end,
+      TakeMenuAction=function() return 0 end
+    },
     ["NightCityAllies.UI.NCAInteractionMenu"] = menu
   }
+  local provider=systems["PanamHappyEnding.PHEStandaloneCompanion"]
+  if deferProvider then systems["PanamHappyEnding.PHEStandaloneCompanion"]=nil end
+  local overrideCounts={}
   local body = {available=withBodyApi,userEnabled=false,suspensions={OtherMod=true},disabled=0,enabled=0}
   -- Ownership transactions are covered by test_companion_control.lua. These
   -- scenarios isolate menu/body routing from the native controller interface.
@@ -45,6 +52,7 @@ local function fresh(withBodyApi)
   function control:cancel() end
   function control:tick() end
   function control:verify() end
+  function control:owns() return false end
   function control:shutdown() end
   function body.Disable(name) body.suspensions[name]=true;body.disabled=body.disabled+1;return true end
   function body.Enable(name) body.suspensions[name]=nil;body.enabled=body.enabled+1;return true end
@@ -52,10 +60,12 @@ local function fresh(withBodyApi)
     CName = {new=function(x) return x end}, TweakDBID = {new=function(x) return x end},
     Observe = function() end,
     require = function(name)
-      assert(name=="companion_control" or name=="vehicle_control")
+      assert(name=="companion_control" or name=="standalone_control" or name=="vehicle_control" or name=="activity_context")
       return {new=function() return control end}
     end,
-    Override = function(class, method, callback) hooks[class.."."..method] = callback end,
+    Override = function(class, method, callback)
+      local key=class.."."..method;hooks[key]=callback;overrideCounts[key]=(overrideCounts[key] or 0)+1
+    end,
     registerForEvent = function(event, callback) assert(events[event] == nil); events[event] = callback end,
     registerHotkey = function(id, _, callback) assert(keys[id] == nil); keys[id] = callback end,
     print = function(text) messages[#messages+1] = text end,
@@ -92,7 +102,7 @@ local function fresh(withBodyApi)
   cases = cases + 1
   return {events=events,keys=keys,npc=npc,menu=menu,scene=scene,facts=facts,requests=requests,
           route=route,mod=mod,messages=messages,systems=systems,body=body,hooks=hooks,control=control,
-          focus=focus,entity=entity}
+          focus=focus,entity=entity,provider=provider,overrideCounts=overrideCounts}
 end
 
 for tag, kind in pairs({kiss_pm=1,talk_pm=4,phe_hug=2}) do
@@ -258,5 +268,29 @@ do
     ran=true
   end)
   assert(ran) -- look-away followed by a key before the next 100 ms refresh
+end
+do
+  local s=fresh(false,true)
+  assert(s.hooks["NightCityAllies.Npc.NpcHandle.PlayRoutine"]==nil)
+  assert(s.hooks["NightCityAllies.UI.NCAInteractionMenu.HandleAction"]==nil)
+  s.mod.Kiss()
+  assert(s.requests[1]==1 and s.menu.hides==0 and not s.menu.suppressed)
+end
+do
+  local s=fresh(true,true);s.mod.Hug()
+  assert(s.requests[1]==2 and s.body.suspensions.PanamHappyEnding)
+  s.facts.phe_affection_request=0;s.events.onUpdate(.2)
+  assert(not s.body.suspensions.PanamHappyEnding and s.body.suspensions.OtherMod)
+  assert(s.menu.hides==0)
+end
+do
+  local s=fresh(false,true,true)
+  assert(s.hooks["PanamHappyEnding.PHEPartnerPresentation.Begin"]==nil)
+  s.systems["PanamHappyEnding.PHEStandaloneCompanion"]=s.provider
+  s.events.onUpdate(1.1)
+  assert(s.hooks["PanamHappyEnding.PHEPartnerPresentation.Begin"]~=nil)
+  s.events.onUpdate(1.1)
+  assert(s.overrideCounts["PanamHappyEnding.PHEPartnerPresentation.Begin"]==1)
+  s.mod.Kiss();assert(s.requests[1]==1)
 end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

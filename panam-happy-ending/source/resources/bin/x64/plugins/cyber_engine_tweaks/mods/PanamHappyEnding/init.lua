@@ -15,6 +15,9 @@ local menuLeaseAge = 0
 local tickMenuRequest, installMenuBridge, releaseMenu
 local companionControl
 local activityContext
+local standaloneMode = false
+local bridgeInstalled, bridgeAge = false, 0
+local overlayOpen = false
 local focusWatch, focusAge = false, 0
 local tickInteractionFocus
 
@@ -90,6 +93,10 @@ end)
 -- Every 5 seconds: collect the start-up backlog once, and let the companion's watchdog restart
 -- its tick loop if it ever stopped.
 registerForEvent("onUpdate", function(delta)
+  if not bridgeInstalled then
+    bridgeAge = bridgeAge + delta
+    if bridgeAge >= 1 then bridgeAge = 0; installMenuBridge() end
+  end
   if activityContext ~= nil then activityContext:tick(delta) end
   tickMenuRequest(delta)
   tickInteractionFocus(delta)
@@ -338,7 +345,7 @@ local function request(kind, name)
         end
       end
     end
-    if menuLease == nil then
+    if menuLease == nil and not standaloneMode then
       local container = Game.GetScriptableSystemsContainer()
       local menu = container and container:Get(CName.new("NightCityAllies.UI.NCAInteractionMenu")) or nil
       if menu ~= nil then
@@ -409,6 +416,44 @@ tickInteractionFocus = function(delta)
 end
 
 installMenuBridge = function()
+  if activityContext == nil then
+    activityContext = require("activity_context").new({
+      GetMod=GetMod, system=system, Observe=Observe, log=log,
+      name=function(value) return CName.new(value) end,
+      key=function(value)
+        assert(value.hash_hi ~= nil and value.hash_lo ~= nil, "CName hash is unavailable")
+        return tostring(value.hash_hi) .. ":" .. tostring(value.hash_lo)
+      end
+    })
+    activityContext:install()
+  end
+  if bridgeInstalled then return end
+  local provider = system("PanamHappyEnding.PHEStandaloneCompanion")
+  if provider == nil then return end
+  standaloneMode = provider:UsesStandalone()
+  companionControl = require(standaloneMode and "standalone_control" or "companion_control").new({
+    system = system, log = log, Override = Override, NewObject = NewObject, TweakDBID = TweakDBID, Game = Game
+  })
+  companionControl:install()
+  Override("PanamHappyEnding.PHEPartnerPresentation", "Begin", function(owner, actor, line, request, duration, wrapped)
+    local name = "PanamHappyEnding.PHEPartnerPresentation"
+    local ok, reason = companionControl:begin(name)
+    if not ok then log("[PHE][presentation] lease refused: " .. tostring(reason)); return false end
+    local called, accepted = pcall(wrapped, actor, line, request, duration)
+    if not called or not accepted then
+      companionControl:cancel(name)
+      log("[PHE][presentation] native request refused: " .. tostring(accepted))
+      return false
+    end
+    return true
+  end)
+
+  if standaloneMode then
+    bridgeInstalled = true
+    log("[PHE][cet] standalone companion control registered; Night City Allies is not required")
+    return
+  end
+
   local focusOk, focusError = pcall(function()
     Override("NightCityAllies.UI.NCAInteractionMenu", "GetProximityTarget", function(menu, wrapped)
       local npc = wrapped()
@@ -430,31 +475,6 @@ installMenuBridge = function()
   end)
   log(focusOk and "[PHE][cet] Panam interaction prompts require looking at her"
     or "[PHE][cet] Panam interaction focus unavailable: " .. tostring(focusError))
-  companionControl = require("companion_control").new({
-    system = system, log = log, Override = Override, NewObject = NewObject, TweakDBID = TweakDBID, Game = Game
-  })
-  companionControl:install()
-  activityContext = require("activity_context").new({
-    GetMod=GetMod, system=system, Observe=Observe, log=log,
-    name=function(value) return CName.new(value) end,
-    key=function(value)
-      assert(value.hash_hi ~= nil and value.hash_lo ~= nil, "CName hash is unavailable")
-      return tostring(value.hash_hi) .. ":" .. tostring(value.hash_lo)
-    end
-  })
-  activityContext:install()
-  Override("PanamHappyEnding.PHEPartnerPresentation", "Begin", function(owner, actor, line, request, duration, wrapped)
-    local name = "PanamHappyEnding.PHEPartnerPresentation"
-    local ok, reason = companionControl:begin(name)
-    if not ok then log("[PHE][presentation] lease refused: " .. tostring(reason)); return false end
-    local called, accepted = pcall(wrapped, actor, line, request, duration)
-    if not called or not accepted then
-      companionControl:cancel(name)
-      log("[PHE][presentation] native request refused: " .. tostring(accepted))
-      return false
-    end
-    return true
-  end)
 
   require("vehicle_control").new({
     system = system, log = log, Override = Override, TweakDBID = TweakDBID, Game = Game
@@ -497,9 +517,19 @@ installMenuBridge = function()
     end)
   end)
   log(ok and "[PHE][cet] Panam menu routing registered" or "[PHE][cet] Panam menu routing unavailable: " .. tostring(err))
+  bridgeInstalled = true
 end
 
 tickMenuRequest = function(delta)
+  if standaloneMode then
+    local menu = system("PanamHappyEnding.PHECompanionMenu")
+    if menu ~= nil then menu:Tick() end
+    local actor = system("PanamHappyEnding.PHEStandaloneCompanion")
+    if actor ~= nil then
+      local kind = actor:TakeMenuAction()
+      if kind > 0 then request(kind, ({"kiss", "hug", "greeting", "hand-holding"})[kind]) end
+    end
+  end
   if companionControl ~= nil then
     companionControl:tick()
     companionControl:verify(delta)
@@ -533,6 +563,30 @@ registerForEvent("onShutdown", function()
   if activityContext ~= nil then activityContext:shutdown() end
   if companionControl ~= nil then companionControl:shutdown() end
   releaseMenu()
+end)
+
+local function companionAction(action)
+  local actor = system("PanamHappyEnding.PHEStandaloneCompanion")
+  if actor == nil or not actor:Enabled() then return end
+  if action == "call" then actor:Call()
+  elseif action == "wait" then actor:WaitHere()
+  elseif action == "dismiss" then actor:Dismiss() end
+end
+function PHE.CallPanam() companionAction("call") end
+function PHE.WaitHere() companionAction("wait") end
+function PHE.DismissPanam() companionAction("dismiss") end
+registerHotkey("phe_call_panam", "Call Panam / resume following", PHE.CallPanam)
+registerHotkey("phe_dismiss_panam", "Send Panam home", PHE.DismissPanam)
+registerForEvent("onOverlayOpen", function() overlayOpen = true end)
+registerForEvent("onOverlayClose", function() overlayOpen = false end)
+registerForEvent("onDraw", function()
+  if not overlayOpen or not standaloneMode then return end
+  if ImGui.Begin("Panam", ImGuiWindowFlags.AlwaysAutoResize) then
+    if ImGui.Button("Join me / follow me") then PHE.CallPanam() end
+    if ImGui.Button("Wait here") then PHE.WaitHere() end
+    if ImGui.Button("Go home") then PHE.DismissPanam() end
+  end
+  ImGui.End()
 end)
 
 function PHE.Kiss() request(1, "kiss") end

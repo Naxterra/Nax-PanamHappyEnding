@@ -1,12 +1,21 @@
 # Installed-mod compatibility
 
-Last installed-stack audit: 11 November 2026. The same-actor handoff and all four saved affection hotkeys were verified across repeated game sessions on 10 November. Native hug and hand-holding cancellation also restored full gameplay and the original companion handle. The separate partner-dialogue scene subsequently passed a custom-line mouth/gesture check, normal same-actor return and a distance-interruption return.
+Last installed-stack audit: 15 November 2026. The updated collection removed Night City Allies. It remains removed; the project now includes a standalone companion provider. Full package validation, updated-stack compilation and scoped native game tests passed.
+
+Standalone tests covered the original actor through four affection handoffs, a stationary wait followed by a bounded 8 m catch-up, explicit dismissal/rejoin, physical menu navigation/confirmation, gaze-away withdrawal and cold-save actor persistence. A blocked forward arrival used an alternate walkable point after repair. Sampled scene frames showed contact and no duplicate; these are not continuous clipping or lip-motion measurements. Audioware playheads and native dialogue timing were confirmed for partner replies.
+
+Loading checks confirmed that the restored actor remains unborrowed through tier zero. The binding probe begins in free tier one, and a subsequent hug and voiced reply release normally. Stopped-car checks confirmed boarding the owned Shion's front passenger seat, retaining that seat after repeated Follow, automatically leaving after V unmounts and resuming native following without another command. Player entry/exit used native test setup APIs; one setup left V on the car roof, so normal player exit and camera transitions are not verified by this result.
+
+Road driving/combat, a gig, sleep/morning and a complete ending have not been repeated with the standalone provider. Native foreground-prompt coexistence and complete camp/apartment actor coordination also remain open. The source guards and successful compilation do not replace those game tests.
+
+The same-actor handoff and four affection hotkeys passed repeated game sessions on 10 November with the earlier NCA provider. Native cancellation, animated partner speech and bed sleep received additional scoped tests on 11 November. Those results verify the retained scene resources and earlier integration; they do not establish the new provider's runtime behavior.
 
 No unconditional launch blocker was found in the audited installation. Compatibility is conditional when another mod is actively directing Panam or V. This was an installed-file and source audit, not a simultaneous gameplay test of every mod combination.
 
 ## Verified coverage
 
-- Compared the raw resource hashes of all 89 Panam Happy Ending archive entries against all 731 installed legacy mod archives. No direct resource collision was found, including resources whose names could not be resolved.
+- Compared the raw resource hashes of all 89 Panam Happy Ending archive entries against all 745 installed legacy mod archives. No direct resource collision was found, including resources whose names could not be resolved.
+- All 89 rebuilt resource contents are byte-identical to the previous installed package. The standalone adaptation changes scripts and CET control, preserving the existing scene and dialogue assets.
 - The project uses its own `panam_happy_ending` depot root. It does not replace mq055, default dialogue, Encore, or the base ending scene resources.
 - The installed script set passed compilation for this build. Shared Redscript hooks found in the audit use wrappers rather than competing replacements; compilation does not prove every runtime interaction.
 - ArchiveXL registers the project's own localization, journal, lip maps and quest phases. The dialogue build adds its own voice and subtitle maps. The installed-set compile passed and a native partner line reached confirmed audio playback and normal actor release; this does not establish every optional content path.
@@ -16,7 +25,7 @@ No unconditional launch blocker was found in the audited installation. Compatibi
 
 | Mod | Finding | Compatibility limit |
 | --- | --- | --- |
-| Night City Allies | Required companion integration. The CET bridge routes Panam's standing kiss, hand-holding, and hug selections to this project's scenes and protects the borrowed companion handle. | Depends on the installed NCA API and its current companion ownership. The automatic binding check and all four normal scene returns passed with the original native handle and entity. Other NCA versions still require that check. |
+| Night City Allies | Absent from the updated collection. Standalone control uses a PHE-owned persistent actor and native follower AI. The conditional legacy bridge remains available if NCA is installed separately. | Historical NCA test results apply to that provider only. Both providers require the native binding check before affection. No NCA files are restored or patched. |
 | Panam Romanced Enhanced | No direct resource collision with this project. Its changes to default dialogue remain separate from the affection scene. | Separate Panam interactions can still compete for attention if triggered together. |
 | Encore and Deceptious Quest Core | No direct resource collision with this project. The reunion uses its own journal and a different scene marker. | Their shared core quest-phase resource is an existing integration overlap, not evidence of a new conflict. |
 | Romance Hangouts Enhanced, Hangout Romances, Really Want To Stay At Your House Panam | This project does not replace their mq055 resources. | These mods already share scenes, phases, or journal resources with each other. Their features are not necessarily additive. |
@@ -29,6 +38,8 @@ No unconditional launch blocker was found in the audited installation. Compatibi
 | Panam selfie / Panam photo edit | Share in-game encyclopedia images with each other, not with this project. | Cosmetic overlap; no affection-scene conflict found. |
 | Non-Canon Romances Enhanced | Changes original romance/ending resources and provides gender-swapped support. | The project remains male V only and ships no q203 scene. |
 | Immersive First Person | The CET bridge takes and releases a named body-suspension lease during affection. | Current source preserves its user toggle and other suspension leases. Visual clipping still requires game observation. |
+| Immersive Third Person | The installed version defaults to first person and yields during higher-tier native scenes. | A remembered third-person preference may restore that view after combat. Its API is disabled by default; this project does not enable it or change that mod's settings. Tier-one conversations need separate camera verification. |
+| Cazanu Limb Survival | Its inspected story-protection checks explicitly recognize Panam's voice tag. The standalone actor retains the original Character.Panam record. | Source compatibility only; a full combined combat test remains open. |
 | Time Skip Wheel Fix and Immersive Timeskip | The inspected wheel fix implements its own normal `Apply` path without forwarding other wrappers. Project sleep detection observes native popup confirmation, shared animation and successful completion instead. | A real H10 bed sleep counted once; bed cancellation and ordinary menu Wait counted zero. This does not repair another mod's own skipped `Apply` hooks or cover every custom popup. |
 
 The experimental NCA romance-animation setting remains off by default. It is an older workspot path, separate from the normal paired-scene bridge. Enabling it changes shared female NCA routines in memory and can affect other female companions.

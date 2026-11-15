@@ -148,7 +148,7 @@ public abstract class PHEDeps {
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
-  public static func CompanionPanamSpawned() -> Bool = false;
+  public static func CompanionPanamSpawned() -> Bool = PHEStandaloneCompanion.Get(GetGameInstance()).Spawned();
 
   // True while Panam is in V's Night City Allies squad and able to speak.
   public static func CompanionPanamInSquad() -> Bool {
@@ -168,7 +168,7 @@ public abstract class PHEDeps {
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
-  public static func CallPanamCompanion(minutes: Int32) -> Bool = false;
+  public static func CallPanamCompanion(minutes: Int32) -> Bool = PHEStandaloneCompanion.Get(GetGameInstance()).Call();
 
   // Commute itself accepts unavailable/unacquired companions. An evening may
   // only call an already acquired, available Panam and never replace a live one.
@@ -192,7 +192,10 @@ public abstract class PHEDeps {
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
-  public static func EveningCompanionStatus() -> CName = n"missing_nca";
+  public static func EveningCompanionStatus() -> CName {
+    let companion = PHEStandaloneCompanion.Get(GetGameInstance());
+    return companion.Spawned() ? n"live_elsewhere" : n"available";
+  }
 
   public static func RequestEveningCompanion() -> Bool {
     return Equals(PHEDeps.EveningCompanionStatus(), n"available") && PHEDeps.CallPanamCompanion(1);
@@ -215,8 +218,7 @@ public abstract class PHEDeps {
 
   @if(!ModuleExists("NightCityAllies.Npc"))
   public static func FindPanam(out state: String) -> ref<ScriptedPuppet> {
-    state = "Night City Allies is not installed";
-    return null;
+    return PHEStandaloneCompanion.Get(GetGameInstance()).Find(state);
   }
 
   // ---------------------------------------------------------------- vanilla helpers

@@ -21,6 +21,18 @@ All custom facts use the `phe_` prefix.
 | `phe_intimacy_opt_in` | Player preference for optional adult intimate scenes |
 | `phe_intimacy_scene_active` | Custom intimate scene is running and overlap protection is active |
 
+## Standalone companion ownership
+
+Without the `NightCityAllies.Npc` module, `PHEStandaloneCompanion` owns one persistent DynamicEntitySystem actor tagged `phe_owned_companion`. Both state and spawn persistence are enabled. Unresolved registered IDs prevent a replacement spawn. Foreign or camp Panams are never adopted. `phe_companion_mode` records follow (1), wait (2) or dismissed (3); an unset mode joins only after the romance and outside the pending Tower reunion.
+
+Native `AIFollowerRole` handles squad attitudes and combat. An owned follow command enables native distant catch-up behind V. Wait uses an owned indefinite hold command. Vehicle control reserves a specific free passenger seat in V's stopped vehicle, supplies the exact current parent and seat when leaving, and retains only its own mount command. Dismissal waits for a stopped vehicle and native unmount. Scene acquisition rejects mounted actors, mount transitions and workspots.
+
+Affection and dialogue exclusively borrow the original actor through their existing scene tags. The provider cancels only its commands, yields the follower role, and restores the desired mode after native scene ownership ends. Normal return neither spawns nor teleports an actor. A lost unmanaged original ID releases a failed lease without reporting a successful same-actor return. Feature switches cannot prevent cleanup of an existing lease.
+
+The gaze menu augments display data only when native dialogue, button interactions and loot are absent. It owns a separate input listener, local selection and hub ID. Native navigation may clear an unregistered virtual hub before dispatch, so its input handler accepts its own ID or the empty ID only behind fresh gaze and native-conflict checks. It dispatches local choices explicitly and clears cursor state only while the active hub remains its own. Native choices are not rewritten. Camp and apartment activity coordination remains limited: movement yields to detected foreign Panams and scenes; the actors are not merged.
+
+Loading tier zero defers new actor control and borrowing. A presentation may pass its own quiet guard only for the exact armed actor reservation, before playback and outside recovery; all other activity, combat, vehicle, workspot and native-scene guards still apply. Morning dialogue waits through external activities and rechecks the same wake day, morning hours and current relationship state before starting.
+
 ## Sun ending
 
 The Sun ending stays vanilla (decided on 2 November 2026). The earlier Sun hand-off, a copy of `q203_02d_panam.scene` with one added fact node and a coordinator phase, is no longer shipped. The game loads mod archives alphabetically and the first archive that contains a file wins, so Non-Canon Romances Enhanced's copy of the same scene (`#NonCanonRomancesEnhanced.archive`) always shadowed ours anyway. The coordinator template is still converted during the build, because the Tower coordinator is generated from it.

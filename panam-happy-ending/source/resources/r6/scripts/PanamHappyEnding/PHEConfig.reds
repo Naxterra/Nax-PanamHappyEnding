@@ -6,6 +6,12 @@ module PanamHappyEnding
 // switched here. Every companion feature has its own switch.
 public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion")
+  @runtimeProperty("ModSettings.displayName", "Standalone companion")
+  @runtimeProperty("ModSettings.description", "Let Panam travel with V using native follower AI when Night City Allies is absent. Send her home before disabling or uninstalling.")
+  public let standaloneCompanion: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner conversations")
   @runtimeProperty("ModSettings.displayName", "Lip sync and gestures")
   @runtimeProperty("ModSettings.description", "Animate Panam while you talk together on foot, using her existing companion actor.")
@@ -20,7 +26,7 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Companion voice")
   @runtimeProperty("ModSettings.displayName", "Panam speaks in the field")
-  @runtimeProperty("ModSettings.description", "Master switch for all of Panam's field lines while she is your Night City Allies companion.")
+  @runtimeProperty("ModSettings.description", "Master switch for all of Panam's field lines while she travels with V.")
   public let companionVoice: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
@@ -74,7 +80,7 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Quests")
   @runtimeProperty("ModSettings.displayName", "Panam stays after the commitment")
-  @runtimeProperty("ModSettings.description", "When the commitment scene ends, Panam comes back to you as your Night City Allies companion.")
+  @runtimeProperty("ModSettings.description", "When the commitment scene ends, Panam joins V using the active companion provider.")
   public let rejoinAfterCommitment: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")

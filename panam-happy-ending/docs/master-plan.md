@@ -12,7 +12,7 @@ Everything the mod does serves that vision. Each part is planned, built in a bat
 
 - **Her voice:** she speaks her real recorded lines from the game wherever a fitting line exists. Lines the game never recorded (the vow, "I love you", jealousy about specific things, married life) come from the owner's sound packs, listed in `new-voice-lines.md`. Until a pack arrives, such a moment uses her closest recorded line or a written text, never silence where she should speak.
 - **V's voice:** V's replies use V's own recordings from the same scenes where possible, and the owner's packs otherwise.
-- **The companion framework:** Night City Allies spawns her, lets her follow and fight, and brings her along in vehicles. The mod adds everything that makes her a partner. The owner uses it only for Panam. A final batch makes the mod standalone.
+- **The companion framework:** the updated collection removed Night City Allies. The standalone provider now owns spawning, native following, waiting, combat roles, passenger boarding and scene handoff. It has its own validation requirements; the complete-playthrough acceptance criteria still apply.
 - **The endings:** the Tower route of Phantom Liberty is the mod's happy ending: the surgery cures V, Panam waits through the coma, they meet again, and the epilogue leads to the wedding and married life. The Star ending stays vanilla (it already shows them together), and the Sun ending stays vanilla.
 - **Safety:** every feature has its own switch, writes to the one log, compiles and validates before it reaches the owner, and follows CHECKLIST.md.
 - **Proven techniques first:** voice lines through Audioware, texts and journal entries, Night City Allies hooks, quest facts, and scene copies whose world marker is always loaded. Anything new is researched before it is promised.
@@ -151,12 +151,13 @@ Each batch is agreed with the owner, built completely, validated, installed with
 
 ### Batch 15: standalone without Night City Allies
 
+- Implemented after the collection removed NCA. Package validation and updated-stack compilation pass; native behavior has separate test requirements. NCA remains optional legacy integration and is not restored.
 - The mod brings Panam along on its own: spawning, following, fighting, vehicles and the romance animations.
 - Done when: a playthrough of batch 14's route works with Night City Allies removed.
 
 ## Decisions by the owner (2 November 2026)
 
-1. **Night City Allies:** stays the companion framework while the mod is built. Once the mod is complete, a final batch makes it standalone, so it brings Panam along on its own.
+1. **Night City Allies:** the earlier plan kept it during development. The updated decision keeps it removed with the collection and brings forward the standalone provider.
 2. **Other Panam mods:** this mod takes over their moments, so there is one mod to maintain. Their code is studied first to see what can be adapted.
 3. **Jealousy:** a cold shoulder and a make-up evening. She is clearly angry and tells V plainly not to do it. Moments the story requires do not count, for example going into the room with Skye in Automatic Love.
 4. **Female V:** not supported. The mod targets male V only.

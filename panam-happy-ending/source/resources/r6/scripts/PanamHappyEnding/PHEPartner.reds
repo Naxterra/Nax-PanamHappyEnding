@@ -640,7 +640,7 @@ public class PHEPartner extends ScriptableSystem {
 
   // After a night together, she starts a morning conversation once the skip is over, the menu
   // and the bed scene have closed and V is free, if it is morning (05:00 to noon). She waits up to
-  // two minutes after that for V to be free; later the moment has passed.
+  // two minutes of free gameplay; a native activity cannot consume the grace.
   private func TickWake(player: ref<PlayerPuppet>) -> Void {
     if !this.m_wakeTogether || ArraySize(this.m_talk) > 0 {
       return;
@@ -650,25 +650,25 @@ public class PHEPartner extends ScriptableSystem {
     if this.GameMinute() < this.m_wakeAtMinute - 5 {
       return;
     }
-    if this.m_wakeUntil <= 0.0 {
-      this.m_wakeUntil = this.Now() + 120.0;
-      let hour: Int32 = this.Hour();
-      if hour < 5 || hour >= 12 {
-        this.m_wakeTogether = false;
-        this.Log("V woke up next to Panam outside the morning, so there is no morning talk.");
-        return;
-      }
+    let hour: Int32 = this.Hour();
+    let wakeHour: Int32 = (this.m_wakeAtMinute % 1440) / 60;
+    if this.Today() != this.m_wakeAtMinute / 1440 || hour < 5 || hour >= 12
+      || wakeHour < 5 || wakeHour >= 12 || this.Cold() {
+      this.m_wakeTogether = false;
+      this.Log("The shared morning has passed or Panam wants space; no morning talk starts.");
+      return;
     }
+    if busy { this.m_wakeUntil = 0.0; return; }
+    if this.m_wakeUntil <= 0.0 { this.m_wakeUntil = this.Now() + 120.0; }
     if this.Now() > this.m_wakeUntil {
       this.m_wakeTogether = false;
       return;
     }
-    if busy {
-      return;
-    }
     let panam: ref<ScriptedPuppet> = this.m_wakeSpeaker;
     if !IsDefined(panam) || panam.IsDead() || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 12.0 {
-      panam = this.PanamNear(player, 12.0);
+      let state: String;
+      panam = PHEDeps.FindPanam(state);
+      if IsDefined(panam) && Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 12.0 { panam = null; }
     }
     if !IsDefined(panam) {
       return;

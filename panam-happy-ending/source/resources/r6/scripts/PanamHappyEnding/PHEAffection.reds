@@ -10,8 +10,8 @@ import NightCityAllies.Npc.*
 import NightCityAllies.Persistence.*
 
 
-// A native findInWorld actor borrows the exact DES-managed NCA entity by tag.
-// The scene never spawns/despawns Panam. NCA behavior resumes only after native
+// A native findInWorld actor borrows the exact DES-managed companion by tag.
+// The scene never spawns/despawns Panam. Companion control resumes only after native
 // scene ownership releases this same entity; no normal return teleport exists.
 public class PHEAffectionCallback extends DelayCallback {
   public let system: wref<PHEAffection>;
@@ -170,7 +170,7 @@ public class PHEAffection extends ScriptableSystem {
     let returned: Bool = this.ReleaseBorrow();
     if !returned {
       // A lost actor/handle is a failure, never reported as a seamless return.
-      PHELog.Warn(this.GetGameInstance(), "affection", "the borrowed entity was not returned intact to NCA; no replacement is spawned by the normal handoff.");
+      PHELog.Warn(this.GetGameInstance(), "affection", "the borrowed entity was not returned intact to companion control; no replacement is spawned by the normal handoff.");
       this.m_afterAffectionPending = false;
     }
     if this.m_kind == 5 && returned && this.m_borrowAcquired && this.m_completed
@@ -225,7 +225,26 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
-  private func TakeCompanion(panam: ref<ScriptedPuppet>) -> Bool = false;
+  private func TakeCompanion(panam: ref<ScriptedPuppet>) -> Bool {
+    let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+    if !this.m_borrowArmed || !IsDefined(panam) || NotEquals(panam.GetEntityID(), this.m_borrowedID)
+      || !owner.Borrow(this.m_borrowedID, n"affection") { return false; }
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let tagged = entities.GetTaggedIDs(n"phe_affection_borrowed_companion");
+    if ArraySize(tagged) > 0 && (ArraySize(tagged) != 1 || NotEquals(tagged[0], this.m_borrowedID)) {
+      owner.Release(this.m_borrowedID, n"affection"); return false;
+    }
+    entities.AssignTag(this.m_borrowedID, n"phe_affection_borrowed_companion");
+    tagged = entities.GetTaggedIDs(n"phe_affection_borrowed_companion");
+    if ArraySize(tagged) != 1 || NotEquals(tagged[0], this.m_borrowedID) {
+      owner.Release(this.m_borrowedID, n"affection"); return false;
+    }
+    this.m_borrowedHandle = owner;
+    this.m_scenePanam = panam;
+    this.SetFactValue(n"phe_affection_return", 1);
+    this.Log("borrowing the original standalone companion; entity " + EntityID.ToDebugString(this.m_borrowedID) + ".");
+    return true;
+  }
 
   @if(ModuleExists("NightCityAllies.Npc"))
   private func ReleaseBorrow() -> Bool {
@@ -250,7 +269,20 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
-  private func ReleaseBorrow() -> Bool = false;
+  private func ReleaseBorrow() -> Bool {
+    let owner = this.m_borrowedHandle as PHEStandaloneCompanion;
+    if !IsDefined(owner) || !Equals(owner, PHEStandaloneCompanion.Get(this.GetGameInstance())) { return false; }
+    if !owner.Release(this.m_borrowedID, n"affection") {
+      if owner.AbandonLostLease(this.m_borrowedID, n"affection") {
+        GameInstance.GetDynamicEntitySystem().UnassignTag(this.m_borrowedID, n"phe_affection_borrowed_companion");
+      }
+      return false;
+    }
+    GameInstance.GetDynamicEntitySystem().UnassignTag(this.m_borrowedID, n"phe_affection_borrowed_companion");
+    this.Log("the same entity returned to standalone companion control without spawning or teleporting; entity "
+      + EntityID.ToDebugString(this.m_borrowedID) + ".");
+    return true;
+  }
 
   @if(ModuleExists("NightCityAllies.Npc"))
   private func RestoreSavedCompanion() -> Void {
@@ -268,8 +300,15 @@ public class PHEAffection extends ScriptableSystem {
 
   @if(!ModuleExists("NightCityAllies.Npc"))
   private func RestoreSavedCompanion() -> Void {
-    this.m_restoreCheck = false;
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let tagged = entities.GetTaggedIDs(n"phe_affection_borrowed_companion");
+    for id in tagged {
+      if GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(id) { return; }
+      entities.UnassignTag(id, n"phe_affection_borrowed_companion");
+    }
     this.SetFactValue(n"phe_affection_return", 0);
+    this.m_restoreCheck = false;
+    PHEStandaloneCompanion.Get(this.GetGameInstance()).Recover();
   }
 
   @if(ModuleExists("NightCityAllies.Npc"))
@@ -282,7 +321,7 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   @if(!ModuleExists("NightCityAllies.Npc"))
-  private func CompanionInSquad() -> Bool = false;
+  private func CompanionInSquad() -> Bool = PHEStandaloneCompanion.Get(this.GetGameInstance()).Mode() == 1;
 
   private func Refusal(kind: Int32, opt skipBridgeCheck: Bool) -> String {
     let game: GameInstance = this.GetGameInstance();
@@ -321,8 +360,11 @@ public class PHEAffection extends ScriptableSystem {
     if !IsDefined(player) || !IsDefined(panam) {
       return "Panam is " + state;
     }
+    if !PHEDeps.HasNightCityAllies() && !PHEStandaloneCompanion.Get(game).CanBorrow(panam.GetEntityID()) {
+      return "Panam is occupied; companion control has not released her";
+    }
     if !skipBridgeCheck && (!this.m_borrowArmed || NotEquals(panam.GetEntityID(), this.m_borrowedID)) {
-      return "the exact-entity NCA bridge has not passed its preflight";
+      return "the companion's exact-entity scene handoff has not passed its preflight";
     }
     if Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 5.0 {
       return "she is more than 5 m away";
@@ -341,6 +383,9 @@ public class PHEAffection extends ScriptableSystem {
     }
     if VehicleComponent.IsMountedToVehicle(game, player) {
       return "V is in a vehicle";
+    }
+    if IsDefined(GetMountedVehicle(panam)) || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(panam) {
+      return "Panam is in a vehicle or another animation";
     }
     let psm: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
     if IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat) {
@@ -497,7 +542,7 @@ public class PHEAffection extends ScriptableSystem {
         this.m_borrowAcquired = true;
         this.m_phaseAt = now;
         this.SetFactValue(n"phe_affection_go", 1);
-        this.Log("native scene acquired the original NCA entity; identity verified before playback, entity " + EntityID.ToDebugString(this.m_borrowedID) + ".");
+        this.Log("native scene acquired the original companion entity; identity verified before playback, entity " + EntityID.ToDebugString(this.m_borrowedID) + ".");
       } else if now - this.m_startedAt > 5.0 {
         this.Fail("native tag acquisition did not own the original companion within 5 s");
         return;

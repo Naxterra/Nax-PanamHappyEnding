@@ -134,13 +134,14 @@ public class PHECompanion extends ScriptableSystem {
     ArrayClear(this.m_cooldownUntil);
     PHELog.Info(this.GetGameInstance(), "companion", "player attached (session " + IntToString(this.m_generation)
       + "). Audioware " + (PHEDeps.HasAudioware() ? "found" : "MISSING") + ", Night City Allies "
-      + (PHEDeps.HasNightCityAllies() ? "found" : "MISSING") + ", voice bank " + IntToString(PHECompanion.BankSize()) + " lines.");
+      + (PHEDeps.HasNightCityAllies() ? "found" : "absent; standalone companion selected") + ", voice bank " + IntToString(PHECompanion.BankSize()) + " lines.");
     this.ScheduleTick(2.0);
   }
 
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
     // Only the player puppet ends the tick loop. Other owners must not stop it.
     if IsDefined(request.owner as PlayerPuppet) {
+      PHECompanionMenu.Get(this.GetGameInstance()).Detach();
       this.m_generation += 1;
     }
   }
@@ -232,7 +233,7 @@ public class PHECompanion extends ScriptableSystem {
   }
 
   // Why she must stay quiet right now, or an empty string when she may speak.
-  public func QuietReason(player: ref<PlayerPuppet>, opt presentationRequest: Int32) -> String {
+  public func QuietReason(player: ref<PlayerPuppet>, opt presentationRequest: Int32, opt presentationReservation: EntityID) -> String {
     let external = this.ExternalActivityReason();
     if StrLen(external) > 0 { return external; }
     let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
@@ -241,7 +242,8 @@ public class PHECompanion extends ScriptableSystem {
       return "a moment with Panam is running or returning the companion";
     }
     let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
-    if IsDefined(presentation) && presentation.IsBusy() && !presentation.AllowsVoice(presentationRequest) {
+    if IsDefined(presentation) && presentation.IsBusy() && !presentation.AllowsVoice(presentationRequest)
+      && !presentation.OwnsReservation(presentationReservation) {
       return "a partner conversation is using Panam's scene actor";
     }
     let state: ref<IBlackboard> = this.PlayerState(player);
@@ -458,6 +460,8 @@ public class PHECompanion extends ScriptableSystem {
     if !IsDefined(player) {
       return;
     }
+    PHEStandaloneCompanion.Get(game).Tick(player);
+
     // Runs on every tick, whether or not Panam is a companion right now.
     PHETowerArrival.Check(game, player);
     let romance: ref<PHERomance> = PHERomance.Get(game);
@@ -1005,7 +1009,7 @@ public class PHECompanion extends ScriptableSystem {
     let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
     let line: String = variant ? PHEVoiceBank.VariantTestLine() : PHEVoiceBank.TestLine();
     if !IsDefined(panam) {
-      PHELog.Warn(game, "test", "Voice test not run: Panam is " + state + ". Call her as a Night City Allies companion first.");
+      PHELog.Warn(game, "test", "Voice test not run: Panam is " + state + ". Call her to join V first.");
       return;
     }
     let quiet: String = this.QuietReason(player);

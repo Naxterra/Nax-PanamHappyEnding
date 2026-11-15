@@ -61,6 +61,9 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     if this.m_phase == 0 && Equals(id, this.m_id) { this.m_armed = false; }
   }
   public func OwnsBorrowedEntity(id: EntityID) -> Bool { return Equals(id, this.m_id) && this.IsBusy(); }
+  public func OwnsReservation(id: EntityID) -> Bool {
+    return EntityID.IsDefined(id) && this.m_armed && this.m_phase == 0 && !this.m_recover && Equals(id, this.m_id);
+  }
   public func SuppressesCompanionSpawn() -> Bool { return this.IsBusy(); }
   public func AllowsVoice(request: Int32) -> Bool {
     return request > 0 && request == this.m_request && (this.m_phase >= 1 && this.m_phase <= 3 || this.m_phase == 4 && this.m_normalRelease);
@@ -74,7 +77,10 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     return Equals(entity, actor) && this.Safe(player, actor);
   }
   @if(!ModuleExists("NightCityAllies.Npc"))
-  public func Supports(actor: ref<ScriptedPuppet>) -> Bool = false;
+  public func Supports(actor: ref<ScriptedPuppet>) -> Bool {
+    let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+    return IsDefined(actor) && owner.Owns(actor.GetEntityID()) && this.Safe(GetPlayer(this.GetGameInstance()), actor);
+  }
 
   // CET wraps this entry using the shared, exclusive NCA ownership bridge.
   public func Begin(actor: ref<ScriptedPuppet>, line: Int32, request: Int32, duration: Float) -> Bool {
@@ -126,7 +132,19 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     return true;
   }
   @if(!ModuleExists("NightCityAllies.Npc"))
-  private func Take(actor: ref<ScriptedPuppet>) -> Bool = false;
+  private func Take(actor: ref<ScriptedPuppet>) -> Bool {
+    let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let tagged = entities.GetTaggedIDs(n"phe_partner_dialogue_actor");
+    if ArraySize(tagged) > 0 || !owner.Borrow(this.m_id, n"presentation") { return false; }
+    entities.AssignTag(this.m_id, n"phe_partner_dialogue_actor");
+    tagged = entities.GetTaggedIDs(n"phe_partner_dialogue_actor");
+    if ArraySize(tagged) != 1 || NotEquals(tagged[0], this.m_id) {
+      owner.Release(this.m_id, n"presentation"); return false;
+    }
+    this.m_handle = owner;
+    return true;
+  }
 
   private func Safe(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !IsDefined(player) || !IsDefined(actor) || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)
@@ -225,7 +243,21 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     return true;
   }
   @if(!ModuleExists("NightCityAllies.Npc"))
-  private func Release() -> Bool { this.Clear(); return true; }
+  private func Release() -> Bool {
+    let owner = this.m_handle as PHEStandaloneCompanion;
+    if !IsDefined(owner) || !Equals(owner, PHEStandaloneCompanion.Get(this.GetGameInstance())) { return false; }
+    if !owner.Release(this.m_id, n"presentation") {
+      if !owner.AbandonLostLease(this.m_id, n"presentation") { return false; }
+      GameInstance.GetDynamicEntitySystem().UnassignTag(this.m_id, n"phe_partner_dialogue_actor");
+      PHELog.Warn(this.GetGameInstance(), "presentation", "original dialogue actor lost; its failed lease was cleared without a replacement.");
+      this.Clear();
+      return true;
+    }
+    GameInstance.GetDynamicEntitySystem().UnassignTag(this.m_id, n"phe_partner_dialogue_actor");
+    PHELog.Info(this.GetGameInstance(), "presentation", "released the same standalone dialogue actor; " + EntityID.ToDebugString(this.m_id) + ".");
+    this.Clear();
+    return true;
+  }
   private func Clear() -> Void {
     this.m_phase = 0;
     this.m_armed = false;
@@ -278,7 +310,17 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     this.m_recover = false;
   }
   @if(!ModuleExists("NightCityAllies.Npc"))
-  private func Recover() -> Void { this.m_recover = false; }
+  private func Recover() -> Void {
+    if this.Fact(n"phe_presentation_running") > 0 || this.Fact(n"phe_presentation_request") > 0 { return; }
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let tagged = entities.GetTaggedIDs(n"phe_partner_dialogue_actor");
+    for id in tagged {
+      if GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(id) { return; }
+      entities.UnassignTag(id, n"phe_partner_dialogue_actor");
+    }
+    this.m_recover = false;
+    PHEStandaloneCompanion.Get(this.GetGameInstance()).Recover();
+  }
 }
 
 @wrapMethod(PlayerPuppet)

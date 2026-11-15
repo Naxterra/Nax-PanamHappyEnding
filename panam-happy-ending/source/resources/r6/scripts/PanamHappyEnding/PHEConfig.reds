@@ -12,6 +12,18 @@ public class PHEConfig {
   public let standaloneCompanion: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion")
+  @runtimeProperty("ModSettings.displayName", "Preserve waiting position")
+  @runtimeProperty("ModSettings.description", "Keep Panam where you asked her to wait when loading a save.")
+  public let preserveCompanionPosition: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion")
+  @runtimeProperty("ModSettings.displayName", "Yield to native Panam activities")
+  @runtimeProperty("ModSettings.description", "Let the travelling Panam step out of view during native Panam visits and the Tower reunion, then return when the activity has released her.")
+  public let nativeActorCoordination: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner conversations")
   @runtimeProperty("ModSettings.displayName", "Lip sync and gestures")
   @runtimeProperty("ModSettings.description", "Animate Panam while you talk together on foot, using her existing companion actor.")
@@ -74,7 +86,7 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Quests")
   @runtimeProperty("ModSettings.displayName", "Shared epilogue")
-  @runtimeProperty("ModSettings.description", "Runs 'The Open Road' after either ending: leaving Night City, rehab, the Aldecaldo welcome and the commitment with Panam.")
+  @runtimeProperty("ModSettings.description", "Runs 'The Open Road' after the Tower reunion: leaving Night City, rehab, the Aldecaldo welcome and the commitment with Panam.")
   public let epilogue: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")

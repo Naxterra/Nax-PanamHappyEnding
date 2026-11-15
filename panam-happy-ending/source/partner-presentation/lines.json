@@ -488,5 +488,196 @@
     "name": "f_5467CECB52BA5F70",
     "text": "An... interesting day.",
     "duration": 2.566667
+  },
+  {
+    "string_id": "1796536127053611012",
+    "ruid": "1819727691019292860",
+    "name": "f_1940F8B1932590BC",
+    "text": "Hi there, V.",
+    "female_duration": 1.366667,
+    "duration": 1.366667
+  },
+  {
+    "string_id": "1796536127070388228",
+    "ruid": "16263552734585494472",
+    "name": "f_E1B3BF0B4ACD1BC8",
+    "text": "Heeeyo.",
+    "female_duration": 1.633333,
+    "duration": 1.633333
+  },
+  {
+    "string_id": "1796536126684512260",
+    "ruid": "6991498102916691168",
+    "name": "f_6106CA7B682AB4E0",
+    "text": "There you are.",
+    "female_duration": 1.466667,
+    "duration": 1.466667
+  },
+  {
+    "string_id": "1739172720815132672",
+    "ruid": "14366760661921281488",
+    "name": "f_C760FCB422DFB5D0",
+    "text": "Now that is a sight I will never tire of seeing.",
+    "female_duration": 3.366667,
+    "duration": 3.366667
+  },
+  {
+    "string_id": "4120463431552000000",
+    "ruid": "16986890275080688208",
+    "name": "f_EBBD8EB46CB8D250",
+    "text": "This is nice.",
+    "female_duration": 1.466667,
+    "duration": 1.466667
+  },
+  {
+    "string_id": "2025733367125372928",
+    "ruid": "17118546177290350740",
+    "name": "f_ED914B0CE0833094",
+    "text": "I trust you \u2013 that's all I'll say.",
+    "female_duration": 3.066667,
+    "duration": 3.066667
+  },
+  {
+    "string_id": "1775177777418670080",
+    "ruid": "3610025439737759684",
+    "name": "f_32196302BDB147C4",
+    "text": "V, I know I can count on you.",
+    "female_duration": 2.233333,
+    "duration": 2.233333
+  },
+  {
+    "string_id": "1877815825158238208",
+    "ruid": "12626472072165000604",
+    "name": "f_AF3A3D73A3C9059C",
+    "text": "V! Finally.",
+    "female_duration": 2.433333,
+    "duration": 2.433333
+  },
+  {
+    "string_id": "1895260328319660036",
+    "ruid": "2084154253264837896",
+    "name": "f_1CEC674042F85D08",
+    "text": "V, it's good you're here.",
+    "female_duration": 2.166667,
+    "duration": 2.166667
+  },
+  {
+    "string_id": "1790650012083855364",
+    "ruid": "8808630098473143644",
+    "name": "f_7A3E8A67894E4D5C",
+    "text": "Heeeey, V! How are things?",
+    "female_duration": 3.6,
+    "duration": 3.6
+  },
+  {
+    "string_id": "phe_new_p10",
+    "ruid": "11880309309422763328",
+    "name": "f_A4DF565F51E8FD40",
+    "text": "Morning, wife.",
+    "female_name": "f_A4DF565F51E8FD40",
+    "female_text": "Morning, wife.",
+    "male_name": "m_A4DF565F51E8FD40",
+    "male_text": "Morning, husband.",
+    "female_duration": 0.933333,
+    "duration": 1.2,
+    "male_duration": 1.2
+  },
+  {
+    "string_id": "phe_new_p13",
+    "ruid": "11880306010887878696",
+    "name": "f_A4DF535F51E8F828",
+    "text": "Come home safe tonight. That's all I ask.",
+    "female_duration": 2.333333,
+    "duration": 2.333333
+  },
+  {
+    "string_id": "phe_new_p17",
+    "ruid": "11880310408934391540",
+    "name": "f_A4DF575F51E8FEF4",
+    "text": "There you are. Missed you, wife.",
+    "female_name": "f_A4DF575F51E8FEF4",
+    "female_text": "There you are. Missed you, wife.",
+    "male_name": "m_A4DF575F51E8FEF4",
+    "male_text": "There you are. Missed you, husband.",
+    "female_duration": 1.666667,
+    "duration": 1.866667,
+    "male_duration": 1.866667
+  },
+  {
+    "string_id": "1665041112016482304",
+    "ruid": "1695821770460056960",
+    "name": "f_1788C4EA56A54D80",
+    "text": "Mhm.",
+    "female_duration": 1.2,
+    "duration": 1.2
+  },
+  {
+    "string_id": "1692215973608288256",
+    "ruid": "930259033964053904",
+    "name": "f_0CE8F1A9A4868590",
+    "text": "Mhm. OK...",
+    "female_duration": 2.633333,
+    "duration": 2.633333
+  },
+  {
+    "string_id": "1729907828588146688",
+    "ruid": "2058521894729367012",
+    "name": "f_1C9156C1B9B53DE4",
+    "text": "Sure...",
+    "female_duration": 1.3,
+    "duration": 1.3
+  },
+  {
+    "string_id": "1998343528344317952",
+    "ruid": "4713317699253495992",
+    "name": "f_41691179A990E8B8",
+    "text": "Great.",
+    "female_duration": 1.2,
+    "duration": 1.2
+  },
+  {
+    "string_id": "1683802107090169856",
+    "ruid": "4401541324300677720",
+    "name": "f_3D156A839B24F258",
+    "text": "No. But thanks for reminding me.",
+    "female_duration": 2.8,
+    "duration": 2.8
+  },
+  {
+    "string_id": "1882373306073239552",
+    "ruid": "3992079752872738808",
+    "name": "f_3766B76261023FF8",
+    "text": "OK. If you say so.",
+    "female_name": "f_3766B76261023FF8",
+    "female_text": "OK. If you say so.",
+    "male_name": "m_3766B76261023FF8",
+    "male_text": "OK. If you say so.",
+    "female_duration": 2.533333,
+    "duration": 2.533333,
+    "male_duration": 2.533333
+  },
+  {
+    "string_id": "1664795085317468160",
+    "ruid": "13377820655648348496",
+    "name": "f_B9A79101F0CD9950",
+    "text": "Don't tell me what to do.",
+    "female_duration": 1.8,
+    "duration": 1.8
+  },
+  {
+    "string_id": "1751853522869678080",
+    "ruid": "1698226333703097692",
+    "name": "f_17914FDA58964D5C",
+    "text": "Whatever gave you that idea?",
+    "female_duration": 2.1,
+    "duration": 2.1
+  },
+  {
+    "string_id": "1683792021651320832",
+    "ruid": "4266700354198701716",
+    "name": "f_3B365D5DBF0C0694",
+    "text": "And?",
+    "female_duration": 1.066667,
+    "duration": 1.066667
   }
 ]

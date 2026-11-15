@@ -6,8 +6,8 @@
     "objectives": [
       { "id": "leave_city", "text": "Rest at the Aldecaldo camp until the convoy leaves at dawn" },
       { "id": "rehab", "text": "Recover with the Aldecaldos" },
-      { "id": "campfire", "text": "Join the clan at the campfire after dark", "mappin": "phe_campfire_marker" },
-      { "id": "meet_panam_quiet", "text": "Stay by the fire with Panam when the others turn in", "mappin": "phe_quiet_marker" }
+      { "id": "campfire", "text": "Meet Panam at the quiet spot west of camp after dark", "mappin": "phe_campfire_marker", "markerOffset": [-30.0, 0.0, 0.8] },
+      { "id": "meet_panam_quiet", "text": "Spend some time alone with Panam at the quiet camp spot", "mappin": "phe_quiet_marker", "markerOffset": [-30.0, 0.0, 0.8] }
     ]
   },
   "conversation": {
@@ -19,9 +19,9 @@
       { "id": "phe_road_msg_03", "text": "Clan ripper's got you booked all day. Behave, and I'll bring you real food tonight." },
       { "id": "phe_road_msg_04", "text": "You walked half the camp today without stopping. Mitch owes me twenty eddies." },
       { "id": "phe_road_msg_05", "text": "Scans came back. The Relic's gone and the damage is holding steady. Doc says you'll live a long, boring life. I told him we'll see about boring." },
-      { "id": "phe_road_msg_06", "text": "Saul wants everyone at the fire tonight. You too. Especially you." },
-      { "id": "phe_road_msg_07", "text": "When the others turn in, stay by the fire with me. Just you and me. I want you there." },
-      { "id": "phe_road_msg_vow", "text": "Couldn't say it out loud with the whole family listening, so here it is. Marry me, V. Nomad style. No priests, no paperwork. Just the family, the fire and us. For good." },
+      { "id": "phe_road_msg_06", "text": "The family says welcome home. Come find me on the quiet west side of camp tonight. I want some time with you." },
+      { "id": "phe_road_msg_07", "text": "When the others turn in, stay out here with me. Just you and me. I want you there." },
+      { "id": "phe_road_msg_vow", "text": "Couldn't find the words earlier, so here it is. Marry me, V. Nomad style. No priests, no paperwork. Just the family, the road and us. For good." },
       { "id": "phe_road_msg_08", "text": "Saul says it's official now. We're married, V. Me, married. Who'd have thought. Welcome home, for good." }
     ]
   },
@@ -54,8 +54,8 @@
     "title": "Evenings with Panam",
     "phase": "together",
     "objectives": [
-      { "id": "evening_at_camp", "text": "Meet Panam at the Aldecaldo camp between 19:00 and 04:00", "mappin": "phe_evening_marker" },
-      { "id": "morning_after", "text": "Spend the morning with Panam at camp between 06:00 and 12:00" }
+      { "id": "evening_at_camp", "text": "Meet Panam at the quiet spot west of camp between 19:00 and 04:00", "mappin": "phe_evening_marker", "markerOffset": [-30.0, 0.0, 0.8] },
+      { "id": "morning_after", "text": "Spend the morning with Panam at the quiet camp spot between 06:00 and 12:00", "mappin": "phe_morning_marker", "markerOffset": [-30.0, 0.0, 0.8] }
     ]
   },
   "partner_conversation": {

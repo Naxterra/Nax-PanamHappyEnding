@@ -40,6 +40,8 @@ public class PHECompanion extends ScriptableSystem {
   private let m_externalMenu: Bool;
   private let m_externalSeen: Float;
   private let m_externalAudioUntil: Float;
+  private let m_nativePanamCheckAt: Float;
+  private let m_nativePanamReason: String;
 
   private let m_panamState: String;
   private let m_distance: Float;
@@ -232,10 +234,39 @@ public class PHECompanion extends ScriptableSystem {
     return "";
   }
 
+  // Read-only native ownership near V. A selected hangout partner or global
+  // controller fact alone does not prove that a visit is currently happening.
+  public static func NativePanamActivityRadius() -> Float { return 12.0; }
+
+  public func NativePanamActivityReason(player: ref<PlayerPuppet>) -> String {
+    let game = this.GetGameInstance();
+    if !IsDefined(player) || !PHEConfig.Get(game).activityCompatibility { return ""; }
+    let provider = PHEStandaloneCompanion.Get(game);
+    if !provider.UsesStandalone() { return ""; }
+    let now = this.Now();
+    if now < this.m_nativePanamCheckAt && now >= this.m_nativePanamCheckAt - 0.25 { return this.m_nativePanamReason; }
+    this.m_nativePanamCheckAt = now + 0.25;
+    this.m_nativePanamReason = "";
+    let position = player.GetWorldPosition();
+    let nearby = PHEDeps.NearbyPanams(game, player, PHECompanion.NativePanamActivityRadius());
+    for actor in nearby {
+      let actorPosition = actor.GetWorldPosition();
+      if !provider.Owns(actor.GetEntityID()) && AbsF(position.Z - actorPosition.Z) <= 3.0
+        && (GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInScene(actor.GetEntityID())
+          || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(actor)) {
+        this.m_nativePanamReason = "Panam is in a nearby native activity";
+        return this.m_nativePanamReason;
+      }
+    }
+    return "";
+  }
+
   // Why she must stay quiet right now, or an empty string when she may speak.
   public func QuietReason(player: ref<PlayerPuppet>, opt presentationRequest: Int32, opt presentationReservation: EntityID) -> String {
     let external = this.ExternalActivityReason();
     if StrLen(external) > 0 { return external; }
+    let nativeActivity = this.NativePanamActivityReason(player);
+    if StrLen(nativeActivity) > 0 { return nativeActivity; }
     let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
     if quests.GetFact(n"phe_affection_request") > 0 || quests.GetFact(n"phe_affection_running") > 0
       || quests.GetFact(n"phe_affection_return") > 0 {
@@ -251,6 +282,7 @@ public class PHECompanion extends ScriptableSystem {
       return "player state is not available yet";
     }
     let tier: Int32 = state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier);
+    if tier < 1 { return "gameplay is still loading"; }
     if tier > 2 {
       return "a scene is running (scene tier " + IntToString(tier) + ")";
     }
@@ -374,6 +406,10 @@ public class PHECompanion extends ScriptableSystem {
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
     if voice.IsBusy() {
       this.Blocked(name + " skipped: she is still speaking.");
+      return false;
+    }
+    if voice.WantsAmbientPresentation(category, player, panam) && !voice.AmbientPresentationReady(player, panam) {
+      this.Blocked(name + " waiting: V and Panam need a quiet stationary moment.");
       return false;
     }
     // Married, every other line of a situation comes from her married lines of the voice pack.
@@ -532,6 +568,7 @@ public class PHECompanion extends ScriptableSystem {
       this.m_awaySince = this.Now();
     }
     this.m_withV = withV;
+    PHEVoice.Get(game).ObserveAmbientContext(player, panam);
     let partner: ref<PHEPartner> = PHEPartner.Get(game);
     if IsDefined(partner) {
       partner.Tick(player, withV);
@@ -582,14 +619,15 @@ public class PHECompanion extends ScriptableSystem {
       }
     }
 
-    // The pending greeting is cleared in OnLineOutcome only when Audioware confirmed it.
+    // A disabled greeting is skipped. A pending greeting keeps its place while
+    // Panam walks into range, without blocking unrelated field reactions.
     let together: Bool = config.partnerTalk && PHEPartner.IsPartner(game);
+    if !config.greeting { this.m_greetPending = false; }
     if this.m_greetPending {
       if distance <= 12.0 {
         let greeting: CName = together && this.m_awayLong ? n"reunion" : n"greeting";
-        this.TrySpeak(greeting, config.greeting, 600.0, panam, player);
+        if this.TrySpeak(greeting, config.greeting, 600.0, panam, player) { return; }
       }
-      return;
     }
     if together {
       this.TickPartnerTalk(panam, player);
@@ -840,16 +878,16 @@ public class PHECompanion extends ScriptableSystem {
     if hour >= 6 && hour < 10 && this.m_morningDay != day + 1 {
       if this.TrySpeak(n"morning", true, 60.0, panam, player) {
         this.m_morningDay = day + 1;
+        return;
       }
-      return;
     }
     // The night runs from 22:00 to 03:00 and belongs to the day it started on.
     let nightOf: Int32 = hour < 3 ? day : day + 1;
     if (hour >= 22 || hour < 3) && this.m_nightDay != nightOf {
       if this.TrySpeak(n"night", true, 60.0, panam, player) {
         this.m_nightDay = nightOf;
+        return;
       }
-      return;
     }
 
     // A gift once per game day, after three quarters of an hour together.

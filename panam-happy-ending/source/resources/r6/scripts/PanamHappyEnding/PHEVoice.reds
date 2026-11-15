@@ -21,12 +21,11 @@ public class PHEVoiceCheckCallback extends DelayCallback {
 }
 
 public class PHESubtitleHideCallback extends DelayCallback {
-  public let game: GameInstance;
-  public let lineId: CRUID;
+  public let voice: wref<PHEVoice>;
+  public let request: Int32;
 
   public func Call() -> Void {
-    let board: ref<IBlackboard> = GameInstance.GetBlackboardSystem(this.game).Get(GetAllBlackboardDefs().UIGameData);
-    board.SetVariant(GetAllBlackboardDefs().UIGameData.HideDialogLine, ToVariant([this.lineId]), true);
+    if IsDefined(this.voice) { this.voice.HideSubtitleForRequest(this.request); }
   }
 }
 
@@ -47,8 +46,8 @@ public class PHEVoice extends ScriptableSystem {
   private let m_request: Int32;
   private let m_pendingPresentation: Bool;
   private let m_source: wref<GameObject>;
-  private let m_outcomeRequest: Int32;
-  private let m_outcomeValue: Int32;
+  private let m_outcomeRequests: array<Int32>;
+  private let m_outcomeValues: array<Int32>;
   private let m_handle: ref<Event>;
   private let m_confirmed: Bool;
   private let m_entry: String;
@@ -67,6 +66,11 @@ public class PHEVoice extends ScriptableSystem {
   private let m_lookAt: ref<LookAtAddEvent>;
   private let m_lookAtOwner: wref<GameObject>;
   private let m_lookAtRequest: Int32;
+  private let m_ambientActor: EntityID;
+  private let m_ambientPlayerPosition: Vector4;
+  private let m_ambientActorPosition: Vector4;
+  private let m_ambientSince: Float;
+  private let m_ambientObserved: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEVoice> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEVoice") as PHEVoice;
@@ -74,6 +78,30 @@ public class PHEVoice extends ScriptableSystem {
 
   private func Now() -> Float {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+  }
+
+  private func ResetPlayback() -> Void {
+    let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
+    if IsDefined(presentation) { presentation.Cancel(this.m_request); }
+    if IsDefined(this.m_handle) { PHEDeps.StopLine(this.m_handle); }
+    this.HideSubtitle();
+    this.ReleaseLookAt();
+    if this.m_request > 0 { this.StoreOutcome(this.m_request, -1); }
+    // Delayed audio and look-at callbacks from the previous player must not
+    // complete a new request after loading or a player lifecycle transition.
+    this.m_request += 1;
+    this.m_pendingPresentation = false;
+    this.m_handle = null;
+    this.m_source = null;
+    this.m_confirmed = false;
+    this.m_busyUntil = 0.0;
+    this.m_ambientObserved = false;
+  }
+
+  private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void { this.ResetPlayback(); }
+  private func OnDetach() -> Void { this.ResetPlayback(); }
+  private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
+    if IsDefined(request.owner as PlayerPuppet) { this.ResetPlayback(); }
   }
 
   public func IsBusy() -> Bool {
@@ -108,6 +136,57 @@ public class PHEVoice extends ScriptableSystem {
   public static func IsConversation(category: CName) -> Bool {
     let name = NameToString(category);
     return StrBeginsWith(name, "partner_") || StrBeginsWith(name, "epilogue_") || Equals(category, n"commitment");
+  }
+
+  public static func IsAmbientPresentation(category: CName) -> Bool {
+    return Equals(category, n"greeting") || Equals(category, n"morning")
+      || Equals(category, n"night") || Equals(category, n"reunion");
+  }
+
+  // Vehicle and combat reactions keep their audio route. A quiet greeting on
+  // foot waits for the existing companion to settle before borrowing her.
+  public func WantsAmbientPresentation(category: CName, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !PHEConfig.Get(this.GetGameInstance()).partnerPresentation || !PHEVoice.IsAmbientPresentation(category)
+      || !IsDefined(player) || !IsDefined(actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
+      || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor)) { return false; }
+    let state = player.GetPlayerStateMachineBlackboard();
+    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1;
+  }
+
+  public static func AmbientStill(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(player) || !IsDefined(actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
+      || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor))
+      || Vector4.Length2D(player.GetVelocity()) > 0.1 || Vector4.Length2D(actor.GetVelocity()) > 0.1 { return false; }
+    let workspots = GameInstance.GetWorkspotSystem(player.GetGame());
+    return !workspots.IsActorInWorkspot(player) && !workspots.IsActorInWorkspot(actor);
+  }
+
+  public func ObserveAmbientContext(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    if !this.WantsAmbientPresentation(n"greeting", player, actor) || !PHEVoice.AmbientStill(player, actor)
+      || !PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(actor)
+      || StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) > 0 {
+      this.m_ambientObserved = false;
+      return;
+    }
+    let playerPosition = player.GetWorldPosition();
+    let actorPosition = actor.GetWorldPosition();
+    if !this.m_ambientObserved || NotEquals(this.m_ambientActor, actor.GetEntityID())
+      || Vector4.Distance(playerPosition, this.m_ambientPlayerPosition) > 0.025
+      || Vector4.Distance(actorPosition, this.m_ambientActorPosition) > 0.025 {
+      this.m_ambientSince = this.Now();
+      this.m_ambientPlayerPosition = playerPosition;
+      this.m_ambientActorPosition = actorPosition;
+    }
+    this.m_ambientActor = actor.GetEntityID();
+    this.m_ambientObserved = true;
+  }
+
+  public func AmbientPresentationReady(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    return this.m_ambientObserved && IsDefined(actor) && Equals(this.m_ambientActor, actor.GetEntityID())
+      && this.Now() - this.m_ambientSince >= 1.0 && PHEVoice.AmbientStill(player, actor)
+      && Vector4.Distance(player.GetWorldPosition(), this.m_ambientPlayerPosition) <= 0.025
+      && Vector4.Distance(actor.GetWorldPosition(), this.m_ambientActorPosition) <= 0.025
+      && PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(actor);
   }
 
   public static func AvailablePanam(game: GameInstance, actor: ref<ScriptedPuppet>) -> Bool {
@@ -180,10 +259,18 @@ public class PHEVoice extends ScriptableSystem {
     // A conversation pins its speaker for the whole exchange. Ambient discovery
     // may choose a nearer actor, but it cannot redirect a conversation to a second
     // Panam belonging to the camp or another mod.
-    let source: ref<GameObject> = PHEVoice.IsConversation(category) ? speaker : this.ClosestPanam(speaker);
+    let source: ref<GameObject> = PHEVoice.IsConversation(category) || PHEVoice.IsAmbientPresentation(category) ? speaker : this.ClosestPanam(speaker);
     if !IsDefined(source) { return false; }
     let panam = source as ScriptedPuppet;
     if PHEDeps.IsPanam(panam) && !PHEVoice.AvailablePanam(game, panam) { return false; }
+    let indexPresentation: Int32 = PHEPartnerPresentationBank.Index(stringId);
+    let ambient = this.WantsAmbientPresentation(category, player, panam);
+    if ambient && !this.AmbientPresentationReady(player, panam) { return false; }
+    // A configured native performance cannot quietly degrade to a motionless
+    // camp resident or an unavailable companion. The caller can wait and retry.
+    if PHEConfig.Get(game).partnerPresentation && PHEVoice.IsConversation(category)
+      && PHEDeps.IsPanam(panam) && indexPresentation > 0
+      && !PHEPartnerPresentation.Get(game).Supports(panam) { return false; }
 
     // A previous line that never confirmed is stopped and reported as failed, so that two lines
     // cannot overlap and no line ends without a result in the log.
@@ -214,12 +301,12 @@ public class PHEVoice extends ScriptableSystem {
     // (1.5 s) has produced a result, so no new line can cut off an unconfirmed one.
     this.m_busyUntil = this.m_startedAt + MaxF(duration + 0.6, 1.7);
     this.m_source = source;
-    let indexPresentation: Int32 = PHEPartnerPresentationBank.Index(stringId);
-    if PHEConfig.Get(game).partnerPresentation && PHEVoice.IsConversation(category) && PHEDeps.IsPanam(source as ScriptedPuppet)
+    if PHEConfig.Get(game).partnerPresentation && (PHEVoice.IsConversation(category) || ambient) && PHEDeps.IsPanam(source as ScriptedPuppet)
       && indexPresentation > 0 && PHEPartnerPresentation.Get(game).Supports(source as ScriptedPuppet) {
       this.m_pendingPresentation = true;
       this.m_busyUntil = this.m_startedAt + duration + 6.0;
       if PHEPartnerPresentation.Get(game).Begin(source as ScriptedPuppet, indexPresentation, this.m_request, duration) {
+        if ambient { PHEPartnerPresentation.Get(game).MarkAmbient(this.m_request); }
         PHELog.Info(game, "voice", "reserved " + entry + " for native partner presentation; request " + IntToString(this.m_request) + ".");
         return true;
       }
@@ -324,12 +411,13 @@ public class PHEVoice extends ScriptableSystem {
   }
 
   // Retain the handle after confirmation so a new scene can silence an already playing line.
-  public func Cancel(request: Int32) -> Void {
+  public func Cancel(request: Int32, opt invalidateConfirmed: Bool) -> Void {
     if request != this.m_request { return; }
     let pending: Bool = this.m_pendingPresentation;
     this.m_pendingPresentation = false;
-    PHEPartnerPresentation.Get(this.GetGameInstance()).Cancel(request);
-    if !pending && !IsDefined(this.m_handle) { return; }
+    let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
+    if IsDefined(presentation) { presentation.Cancel(request); }
+    if !pending && !IsDefined(this.m_handle) && !invalidateConfirmed { return; }
     if IsDefined(this.m_handle) { PHEDeps.StopLine(this.m_handle); }
     this.m_handle = null;
     this.m_busyUntil = this.Now();
@@ -340,8 +428,7 @@ public class PHEVoice extends ScriptableSystem {
     // A line Audioware already confirmed has reported its outcome once. Its interruption is only
     // recorded for OutcomeOf, so the companion's cooldowns and greeting count are not overwritten.
     if this.m_confirmed {
-      this.m_outcomeRequest = this.m_request;
-      this.m_outcomeValue = -1;
+      this.StoreOutcome(this.m_request, -1);
       return;
     }
     this.ReportOutcome(false);
@@ -449,7 +536,7 @@ public class PHEVoice extends ScriptableSystem {
       return;
     }
     let owner: ref<GameObject> = this.m_lookAtOwner;
-    if IsDefined(owner) {
+    if IsDefined(owner) && owner.IsAttached() {
       LookAtRemoveEvent.QueueRemoveLookatEvent(owner, this.m_lookAt);
     }
     this.m_lookAt = null;
@@ -464,15 +551,26 @@ public class PHEVoice extends ScriptableSystem {
   // 1 when Audioware confirmed the given request, -1 when it failed or was replaced, 0 while its
   // result is still pending.
   public func OutcomeOf(request: Int32) -> Int32 {
-    if request == this.m_outcomeRequest {
-      return this.m_outcomeValue;
-    }
+    let index = ArrayFindFirst(this.m_outcomeRequests, request);
+    if index >= 0 { return this.m_outcomeValues[index]; }
     return request == this.m_request ? 0 : -1;
   }
 
+  private func StoreOutcome(request: Int32, value: Int32) -> Void {
+    let index = ArrayFindFirst(this.m_outcomeRequests, request);
+    if index >= 0 { this.m_outcomeValues[index] = value; return; }
+    // A later reaction must not overwrite the result a conversation has not
+    // consumed yet. Bound history so long play sessions do not grow it forever.
+    if ArraySize(this.m_outcomeRequests) >= 16 {
+      ArrayErase(this.m_outcomeRequests, 0);
+      ArrayErase(this.m_outcomeValues, 0);
+    }
+    ArrayPush(this.m_outcomeRequests, request);
+    ArrayPush(this.m_outcomeValues, value);
+  }
+
   private func ReportOutcome(confirmed: Bool) -> Void {
-    this.m_outcomeRequest = this.m_request;
-    this.m_outcomeValue = confirmed ? 1 : -1;
+    this.StoreOutcome(this.m_request, confirmed ? 1 : -1);
     let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
     if IsDefined(companion) {
       companion.OnLineOutcome(this.m_category, confirmed);
@@ -490,14 +588,19 @@ public class PHEVoice extends ScriptableSystem {
     line.text = text;
     line.type = scnDialogLineType.Regular;
     let board: ref<IBlackboard> = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
+    if !IsDefined(board) { return; }
     board.SetVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, ToVariant([line]), true);
     this.m_subtitleId = line.id;
     this.m_subtitleShown = true;
 
     let hide: ref<PHESubtitleHideCallback> = new PHESubtitleHideCallback();
-    hide.game = game;
-    hide.lineId = line.id;
+    hide.voice = this;
+    hide.request = this.m_request;
     GameInstance.GetDelaySystem(game).DelayCallback(hide, duration + 0.3, false);
+  }
+
+  public func HideSubtitleForRequest(request: Int32) -> Void {
+    if request == this.m_request { this.HideSubtitle(); }
   }
 
   private func HideSubtitle() -> Void {
@@ -506,6 +609,8 @@ public class PHEVoice extends ScriptableSystem {
     }
     this.m_subtitleShown = false;
     let board: ref<IBlackboard> = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UIGameData);
-    board.SetVariant(GetAllBlackboardDefs().UIGameData.HideDialogLine, ToVariant([this.m_subtitleId]), true);
+    if IsDefined(board) {
+      board.SetVariant(GetAllBlackboardDefs().UIGameData.HideDialogLine, ToVariant([this.m_subtitleId]), true);
+    }
   }
 }

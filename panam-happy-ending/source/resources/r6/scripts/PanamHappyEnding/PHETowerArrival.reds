@@ -20,18 +20,53 @@ public abstract class PHETowerArrival {
 
   // Called once per companion tick.
   public static func Check(game: GameInstance, player: ref<PlayerPuppet>) -> Void {
+    let gate = GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHETowerArrivalGate") as PHETowerArrivalGate;
+    if IsDefined(gate) { gate.Check(player); }
+  }
+}
+
+// Transient dwell is deliberately rebuilt after loading. A suspended reunion
+// remains owned by its original native scene and cannot be launched again.
+public class PHETowerArrivalGate extends ScriptableSystem {
+  private let m_closeTicks: Int32;
+  private let m_lastHint: Float;
+
+  public func Check(player: ref<PlayerPuppet>) -> Void {
+    let game = this.GetGameInstance();
     if !IsDefined(player) || !PHEConfig.Get(game).towerArrival {
+      this.m_closeTicks = 0;
       return;
     }
     let quests: ref<QuestsSystem> = GameInstance.GetQuestsSystem(game);
     if quests.GetFact(n"phe_tower_reunion_arrival_watch") <= 0 || quests.GetFact(n"phe_tower_reunion_arrived") > 0 {
+      this.m_closeTicks = 0;
       return;
     }
     let distance: Float = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition());
-    if distance > PHETowerArrival.Radius() {
+    let board = player.GetPlayerStateMachineBlackboard();
+    if distance > PHETowerArrival.Radius() || player.IsDead() || !IsDefined(board)
+      || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1
+      || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
+      || IsDefined(GetMountedVehicle(player))
+      || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player)
+      || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 {
+      this.m_closeTicks = 0;
       return;
     }
+    if !PHEStandaloneCompanion.Get(game).NativeStoryActorReleased() {
+      this.m_closeTicks = 0;
+      let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
+      if this.m_lastHint <= 0.0 || now - this.m_lastHint > 30.0 {
+        this.m_lastHint = now;
+        PHEDeps.Notify(game, "Look away from your travelling companion so she can yield to the reunion. If she is waiting here, ask her to go home first.");
+        PHELog.Info(game, "quest", "Tower arrival waits for confirmed release of the owned companion before the native reunion actor can spawn.");
+      }
+      return;
+    }
+    this.m_closeTicks += 1;
+    if this.m_closeTicks < 3 { return; }
+    this.m_closeTicks = 0;
     quests.SetFact(n"phe_tower_reunion_arrived", 1);
-    PHELog.Info(game, "quest", "Tower camp arrival: V is " + FloatToStringPrec(distance, 1) + " m from the reunion spot, so phe_tower_reunion_arrived=1 and the scene can start.");
+    PHELog.Info(game, "quest", "Tower camp arrival: V is " + FloatToStringPrec(distance, 1) + " m from the reunion spot and free on foot for three checks; phe_tower_reunion_arrived=1.");
   }
 }

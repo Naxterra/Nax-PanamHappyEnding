@@ -93,6 +93,11 @@ def main():
                 pin["mappinData"]["localizedCaption"] = loc(key)
                 if objective.get("markerRef"):
                     pin["reference"]["reference"]["$value"] = objective["markerRef"]
+                if "markerOffset" in objective:
+                    offset = objective["markerOffset"]
+                    if len(offset) != 3 or any(not isinstance(x, (float, int)) for x in offset):
+                        raise SystemExit("A journal markerOffset must contain three coordinates.")
+                    pin["offset"].update(dict(zip(("X", "Y", "Z"), offset)))
                 pins.append(handle(pin))
             objectives.append(handle({
                 "$type": "gameJournalQuestObjective",

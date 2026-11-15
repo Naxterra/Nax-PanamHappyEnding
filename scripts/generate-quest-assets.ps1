@@ -138,58 +138,19 @@ $arrivalMarker.fileEntryIndex = 3
 $arrivalMarker.realPath = 'quests/main_quest/prologue/phe_tower_reunion/meet_panam/meet_panam_at_camp/phe_tower_camp_marker'
 
 $arrivalGate = ($arrivalNodes | Where-Object { $_.Data.id -eq 6 }).Data
+# Only the guarded script arrival can open this gate. A second native distance
+# condition could bypass the on-foot, combat, workspot and stable-dwell checks.
 $arrivalGate.condition = [pscustomobject]@{
     HandleId = '4301'
     Data = [pscustomobject]@{
-        '$type' = 'questDistanceCondition'
+        '$type' = 'questFactsDBCondition'
         type = [pscustomobject]@{
             HandleId = '4302'
             Data = [pscustomobject]@{
-                '$type' = 'questDistanceComparison_ConditionType'
-                comparisonType = 'LessOrEqual'
-                distanceDefinition1 = [pscustomobject]@{
-                    HandleId = '4303'
-                    Data = [pscustomobject]@{
-                        '$type' = 'questObjectDistance'
-                        entityRef = [pscustomobject]@{
-                            HandleId = '4304'
-                            Data = [pscustomobject]@{
-                                '$type' = 'questUniversalRef'
-                                entityReference = [pscustomobject]@{
-                                    '$type' = 'gameEntityReference'
-                                    dynamicEntityUniqueName = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'None' }
-                                    names = @()
-                                    reference = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'uint64'; '$value' = '0' }
-                                    sceneActorContextName = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'None' }
-                                    slotName = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'None' }
-                                    type = 'EntityRef'
-                                }
-                                mainPlayerObject = 0
-                                refLocalPlayer = 1
-                            }
-                        }
-                        nodeRef2 = [pscustomobject]@{
-                            '$type' = 'gameEntityReference'
-                            dynamicEntityUniqueName = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'None' }
-                            names = @()
-                            reference = [pscustomobject]@{ '$type' = 'NodeRef'; '$storage' = 'string'; '$value' = '#sq027_09_sm_new_camp_wakeup' }
-                            sceneActorContextName = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'None' }
-                            slotName = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'None' }
-                            type = 'EntityRef'
-                        }
-                    }
-                }
-                distanceDefinition2 = [pscustomobject]@{
-                    HandleId = '4305'
-                    Data = [pscustomobject]@{
-                        '$type' = 'questValueDistance'
-                        # Do not start the scene at the camp perimeter. At 35 m
-                        # the voiced lines and Panam's opening gestures could
-                        # finish before the player reached the tent, leaving
-                        # only a late choice prompt or an apparently idle NPC.
-                        distanceValue = 3.5
-                    }
-                }
+                '$type' = 'questVarComparison_ConditionType'
+                comparisonType = 'Greater'
+                factName = 'phe_tower_reunion_arrived'
+                value = 0
             }
         }
     }
@@ -282,6 +243,54 @@ $cleanupNode.sockets | Where-Object { $_.Data.name.'$value' -eq 'Out' } | ForEac
     $_.Data.connections[0].Data.destination.Data.name.'$value' = 'Succeeded'
 }
 ($sceneNodes | Where-Object { $_.Data.id -eq 8 }).Data.type.Data.factName = 'phe_tower_reunion_scene_done'
+
+# INT suspends the native scene; RET resumes the SAME scene. They must never
+# launch a replacement or grant completion. Mirror only this mod's overlap lock.
+function New-TowerInterruptionLock([int] $id, [int] $baseHandle, [int] $value, $socket) {
+    $inputHandle = [string]($baseHandle + 1)
+    $connectionHandle = [string]($baseHandle + 2)
+    $socket.Data.connections = @([pscustomobject]@{
+        HandleId = $connectionHandle
+        Data = [pscustomobject]@{
+            '$type' = 'graphGraphConnectionDefinition'
+            destination = [pscustomobject]@{
+                HandleId = $inputHandle
+                Data = [pscustomobject]@{
+                    '$type' = 'questSocketDefinition'
+                    connections = @([pscustomobject]@{ HandleRefId = $connectionHandle })
+                    name = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'In' }
+                    type = 'Input'
+                }
+            }
+            source = [pscustomobject]@{ HandleRefId = $socket.HandleId }
+        }
+    })
+    return [pscustomobject]@{
+        HandleId = [string]$baseHandle
+        Data = [pscustomobject]@{
+            '$type' = 'questFactsDBManagerNodeDefinition'
+            id = $id
+            type = [pscustomobject]@{
+                HandleId = [string]($baseHandle + 3)
+                Data = [pscustomobject]@{ '$type' = 'questSetVar_NodeType'; factName = 'phe_epilogue_active'; setExactValue = 1; value = $value }
+            }
+            sockets = @(
+                [pscustomobject]@{ HandleRefId = $inputHandle },
+                [pscustomobject]@{
+                    HandleId = [string]($baseHandle + 4)
+                    Data = [pscustomobject]@{
+                        '$type' = 'questSocketDefinition'; connections = @()
+                        name = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'Out' }; type = 'Output'
+                    }
+                }
+            )
+        }
+    }
+}
+$sceneNodes += New-TowerInterruptionLock 10 4400 0 $sceneSockets[3]
+$sceneNodes += New-TowerInterruptionLock 11 4410 1 $sceneSockets[4]
+$towerScene.Data.RootChunk.graph.Data.nodes = $sceneNodes
+
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $towerSceneTemplate) | Out-Null
 $towerScene | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $towerSceneTemplate -Encoding utf8

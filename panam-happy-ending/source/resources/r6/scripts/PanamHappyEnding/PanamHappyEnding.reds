@@ -98,8 +98,11 @@ public static exec func PHEStartTower(game: GameInstance) -> Void {
     PHELog.Warn(game, "quest", "Tower test start refused: the Tower reunion already happened in this save.");
     return;
   }
+  if quests.GetFact(n"phe_tower_reunion_arrived") > 0 || quests.GetFact(n"phe_epilogue_active") > 0 {
+    PHELog.Warn(game, "quest", "Tower test start refused: a reunion has already entered its native scene. Its state is preserved.");
+    return;
+  }
 
-  quests.SetFact(n"phe_epilogue_active", 0);
   quests.SetFact(n"phe_tower_reunion_arrived", 0);
   quests.SetFact(n"phe_route_selected", 2);
   quests.SetFact(n"phe_tower_followup_ready", 1);
@@ -108,15 +111,18 @@ public static exec func PHEStartTower(game: GameInstance) -> Void {
   PHELog.Info(game, "quest", "Tower playable test started. Track No More Goodbyes and follow its camp marker.");
 }
 
-// In-session recovery for an existing alpha save whose old arrival watcher was
-// already consumed. This lets a tester enter the scene without restarting the
-// game or reloading the entire mod stack.
+// Re-arm the arrival watcher without bypassing native actor release or stable
+// gameplay checks. A running or suspended native reunion is never restarted.
 public static exec func PHEStartTowerScene(game: GameInstance) -> Void {
   let quests: ref<QuestsSystem> = GameInstance.GetQuestsSystem(game);
-
+  if quests.GetFact(n"sq027_panam_lover") == 0 || quests.GetFact(n"phe_tower_reunion_scene_done") > 0
+    || quests.GetFact(n"phe_tower_reunion_arrived") > 0 || quests.GetFact(n"phe_epilogue_active") > 0 {
+    PHELog.Warn(game, "quest", "Tower arrival recovery refused: romance eligibility is missing or the reunion has already entered/completed. Its native scene is preserved.");
+    return;
+  }
   quests.SetFact(n"phe_tower_reunion_started", 1);
   quests.SetFact(n"phe_tower_reunion_objective_active", 1);
-  quests.SetFact(n"phe_tower_reunion_arrived", 1);
+  quests.SetFact(n"phe_tower_reunion_arrival_watch", 1);
 
-  PHELog.Info(game, "quest", "Tower camp scene recovery requested.");
+  PHELog.Info(game, "quest", "Tower camp arrival watcher re-armed; waiting for the guarded arrival.");
 }

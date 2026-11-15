@@ -350,8 +350,7 @@ public class PHEJobs extends ScriptableSystem {
       || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 25.0
       || facts.GetFact(PHEJobs.Receipt(hash)) > 0 || !PHECompanion.Get(game).PraiseAllowed() { return n""; }
     let seen = this.Witness(hash);
-    if !IsDefined(seen) || NotEquals(seen.actor, panam.GetEntityID()) || this.Now() - seen.seenAt > 5.0
-      || seen.seconds < 6.0 && !seen.combat { return n""; }
+    if !this.Eligible(seen, player, panam, this.Now()) { return n""; }
     if Equals(category, n"partner_job_story") && facts.GetFact(n"sq025_deep_done") <= 0 { return n""; }
     facts.SetFact(PHEJobs.Receipt(hash), 1);
     PHELog.Info(game, "jobs", "shared completion " + job.GetId() + ", type " + ToString(job.GetType())

@@ -4,8 +4,8 @@ module PanamHappyEnding
 //   1 leave     Rest at the camp until the convoy leaves at dawn (the next 06:00 of game time).
 //   2 rehab     Three game days of recovery, one text from Panam per day. The last one confirms
 //               that the Relic is gone and the damage is stable.
-//   3 campfire  Join the clan at the fire after dark (20:00 to 04:00, near the camp spot).
-//   4 commit    Stay by the fire with Panam. When she is right next to V in the camp, her
+//   3 campfire  Join the clan at the quiet camp spot after dark (20:00 to 04:00, near the camp spot).
+//   4 commit    Stay at the quiet camp spot with Panam. When she is right next to V in the camp, her
 //               commitment lines play in her own voice.
 //   5 done      phe_married=1 and phe_shared_epilogue_done=1. Both stay set for good.
 //
@@ -19,11 +19,13 @@ module PanamHappyEnding
 // finishes stage 4 when Panam cannot be with V.
 public class PHEEpilogue extends ScriptableSystem {
   private let m_queueFailures: Int32;
+  private let m_queueLineStarted: Bool;
+  private let m_queueRequest: Int32;
   private let m_closeTicks: Int32;
   private let m_sceneRunning: Bool;
   private let m_lastHint: Float;
-  private let m_queue: array<String>;
-  private let m_queueCategory: CName;
+  private persistent let m_queue: array<CName>;
+  private persistent let m_queueCategory: CName;
   private let m_lastStage: Int32;
   private let m_cliffChecked: Bool;
   private let m_lineStarted: Bool;
@@ -111,11 +113,16 @@ public class PHEEpilogue extends ScriptableSystem {
   // Queues one line per category entry. The lines are spoken one after another on Panam while she
   // is within 25 m of V. If she is not, SpeakQueued skips the rest of the queue.
   private func QueueCategory(category: CName) -> Void {
-    if ArraySize(this.m_queue) == 0 { this.m_queueFailures = 0; }
-    let lines: array<String> = PHEVoiceBank.Category(category);
+    if ArraySize(this.m_queue) == 0 {
+      this.m_queueFailures = 0;
+      this.m_queueLineStarted = false;
+      this.m_queueRequest = 0;
+    }
+    let selected: array<String> = PHEVoiceBank.Category(category);
+    let lines: array<String> = PHEVoice.Usable(this.GetGameInstance(), selected);
     let i: Int32 = 0;
     while i < ArraySize(lines) {
-      ArrayPush(this.m_queue, lines[i]);
+      ArrayPush(this.m_queue, StringToName(lines[i]));
       i += 1;
     }
     this.m_queueCategory = category;
@@ -143,27 +150,48 @@ public class PHEEpilogue extends ScriptableSystem {
     if !PHEDeps.HasAudioware() {
       this.Log("optional epilogue audio is unavailable; its texts remain active.");
       ArrayClear(this.m_queue);
+      this.m_queueLineStarted = false;
+      this.m_queueRequest = 0;
       return;
     }
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
-    if voice.IsBusy() || this.MustStayQuiet(player) {
-      return;
+    if voice.IsBusy() { return; }
+    if this.m_queueLineStarted {
+      let outcome = voice.OutcomeOf(this.m_queueRequest);
+      if outcome == 0 { return; }
+      this.m_queueLineStarted = false;
+      if outcome > 0 {
+        ArrayErase(this.m_queue, 0);
+        this.m_queueFailures = 0;
+      } else {
+        this.m_queueFailures += 1;
+        if this.m_queueFailures >= 3 {
+          PHELog.Warn(this.GetGameInstance(), "epilogue", "optional queued audio failed three playback attempts; continuing through its existing texts.");
+          ArrayClear(this.m_queue);
+        }
+      }
+      if ArraySize(this.m_queue) == 0 { return; }
     }
+    if this.MustStayQuiet(player) { return; }
     // Her lines are only spoken by Panam herself. Without her nearby they are skipped and the
     // texts tell the story, so no line ever comes out of V's own position.
     let speaker: ref<GameObject> = this.PanamWithin(player, 25.0);
     if !IsDefined(speaker) {
+      let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+      if owner.Enabled() && owner.Mode() == 1 && owner.Spawned() { return; }
       this.Log("skipped voiced " + NameToString(this.m_queueCategory) + " lines: Panam is not with V. The texts tell the story instead.");
       ArrayClear(this.m_queue);
       return;
     }
-    let line: String = this.m_queue[0];
+    let line: String = NameToString(this.m_queue[0]);
     // Native actor ownership is temporary and must not spend the failure budget.
     if !PHEVoice.AvailablePanam(this.GetGameInstance(), speaker as ScriptedPuppet) { return; }
     if PHEVoice.IsVLine(line) { speaker = player; }
+    if PHEConfig.Get(this.GetGameInstance()).partnerPresentation && !PHEVoice.IsVLine(line)
+      && !PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(speaker as ScriptedPuppet) { return; }
     if voice.Say(speaker, line, this.m_queueCategory) {
-      ArrayErase(this.m_queue, 0);
-      this.m_queueFailures = 0;
+      this.m_queueLineStarted = true;
+      this.m_queueRequest = voice.CurrentRequest();
     } else {
       this.m_queueFailures += 1;
       if this.m_queueFailures >= 3 {
@@ -205,6 +233,9 @@ public class PHEEpilogue extends ScriptableSystem {
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_cliffChecked = false;
     this.m_lineStarted = false;
+    this.m_queueLineStarted = false;
+    this.m_queueRequest = 0;
+    this.m_queueFailures = 0;
     this.m_lastSayFailure = 0.0;
   }
 
@@ -252,9 +283,9 @@ public class PHEEpilogue extends ScriptableSystem {
     // City Allies brings her to V.
     if PHEConfig.Get(this.GetGameInstance()).rejoinAfterCommitment && !PHEDeps.CompanionPanamInSquad() {
       if PHEDeps.CallPanamCompanion(1) {
-        this.Log("asked Night City Allies to bring Panam to V as companion.");
+        this.Log("asked companion control to bring Panam to V.");
       } else {
-        PHELog.Warn(this.GetGameInstance(), "epilogue", "Night City Allies did not accept the call for Panam. Call her from the phone instead.");
+        PHELog.Warn(this.GetGameInstance(), "epilogue", "companion control did not accept Panam's return. Use Call Panam when gameplay is free.");
       }
     }
   }
@@ -291,7 +322,7 @@ public class PHEEpilogue extends ScriptableSystem {
     let startDay: Int32 = this.Fact(n"phe_epilogue_stage_day");
     let today: Int32 = this.Today();
     let hour: Int32 = this.Hour();
-    let distance: Float = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition());
+    let distance: Float = Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition());
 
     if stage == 1 {
       // The convoy leaves at the next 06:00. Started before 06:00, that is the same game day.
@@ -315,7 +346,7 @@ public class PHEEpilogue extends ScriptableSystem {
       }
     } else if stage == 3 {
       let night: Bool = hour >= 20 || hour < 4;
-      if night && distance <= 30.0 {
+      if night && distance <= 5.0 {
         this.m_closeTicks += 1;
       } else {
         this.m_closeTicks = 0;
@@ -331,7 +362,7 @@ public class PHEEpilogue extends ScriptableSystem {
     }
   }
 
-  // Stage 4: V and Panam by the fire. phe_commitment_fire is 0 before the moment and 1 + the index
+  // Stage 4: V and Panam at the quiet camp spot. phe_commitment_fire is 0 before the moment and 1 + the index
   // of her next line once it started. It only moves on after Audioware confirmed a line and the
   // line has finished, so a reload during a line plays that line again instead of losing it, and
   // a line that is refused or never plays is retried every 30 s instead of being skipped. If she
@@ -343,11 +374,13 @@ public class PHEEpilogue extends ScriptableSystem {
     // Only the current commitment line may use its own native actor lease.
     // Phone, date, menu and gameplay checks still run through QuietReason.
     let request: Int32 = this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest ? this.m_lineRequest : 0;
-    if distance > 40.0 || !IsDefined(player) || this.MustStayQuiet(player, request) {
+    if distance > 8.0 || !IsDefined(player) || this.MustStayQuiet(player, request) {
       return false;
     }
     let state: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
-    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat);
+    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat)
+      && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
+      && !IsDefined(GetMountedVehicle(player)) && !GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(player);
   }
 
   private func PauseCommitment(voice: ref<PHEVoice>) -> Void {
@@ -371,7 +404,7 @@ public class PHEEpilogue extends ScriptableSystem {
       let panam: ref<ScriptedPuppet> = this.PanamWithin(player, 10.0);
       if !IsDefined(panam) {
         this.PauseCommitment(voice);
-        this.HintTogether(game, "waiting for Panam to come back to V by the fire before her next line.");
+        this.HintTogether(game, "waiting for Panam to come back to V at the quiet camp spot before her next line.");
         return;
       }
       if voice.IsBusy() {
@@ -398,8 +431,9 @@ public class PHEEpilogue extends ScriptableSystem {
         this.Finish();
         return;
       }
+      if PHEConfig.Get(game).partnerPresentation && !PHEPartnerPresentation.Get(game).Supports(panam) { return; }
       let sinceFailure: Float = this.Now() - this.m_lastSayFailure;
-      if this.MustStayQuiet(player) || (sinceFailure >= 0.0 && sinceFailure < 30.0) {
+      if this.MustStayQuiet(player) || (this.m_lastSayFailure > 0.0 && sinceFailure >= 0.0 && sinceFailure < 30.0) {
         return;
       }
       // The conversation holds a few of V's own replies; those come from V, the rest from her.
@@ -415,23 +449,25 @@ public class PHEEpilogue extends ScriptableSystem {
       return;
     }
     let busy: Bool = ArraySize(this.m_queue) > 0 || voice.IsBusy() || this.MustStayQuiet(player);
-    let withHer: Bool = IsDefined(this.PanamWithin(player, 6.0));
-    if distance <= 40.0 && withHer && !busy {
+    let nearby = this.PanamWithin(player, 6.0);
+    let withHer: Bool = IsDefined(nearby) && PHEVoice.AvailablePanam(game, nearby)
+      && (!PHEConfig.Get(game).partnerPresentation || PHEPartnerPresentation.Get(game).Supports(nearby));
+    if distance <= 5.0 && withHer && !busy {
       this.m_closeTicks += 1;
     } else {
       this.m_closeTicks = 0;
     }
-    if distance <= 40.0 && !withHer {
-      this.HintTogether(game, "waiting by the fire for Panam to be with V.");
+    if distance <= 5.0 && !withHer {
+      this.HintTogether(game, "waiting at the quiet camp spot for Panam to be with V.");
     }
     // A few seconds side by side, so the moment does not start while V just walks past her.
     if this.m_closeTicks >= 5 {
       this.SetFactValue(n"phe_commitment_fire", 1);
-      this.Log("V and Panam are together by the fire. Her commitment lines play now.");
+      this.Log("V and Panam are together at the quiet camp spot. Her commitment lines play now.");
     }
   }
 
-  // At most once a minute, tells V what is missing for the moment by the fire. Night City Allies
+  // At most once a minute, tells V what is missing for the moment at the quiet camp spot. Night City Allies
   // only lets a companion in V's squad speak, so a Panam who waits or idles nearby is asked to
   // follow first.
   private func HintTogether(game: GameInstance, logText: String) -> Void {
@@ -440,11 +476,11 @@ public class PHEEpilogue extends ScriptableSystem {
     }
     this.m_lastHint = this.Now();
     if PHEDeps.CompanionPanamInSquad() {
-      PHEDeps.Notify(game, "Stay close to Panam by the fire.");
+      PHEDeps.Notify(game, "Stay close to Panam at the quiet camp spot.");
     } else if PHEDeps.CompanionPanamSpawned() {
-      PHEDeps.Notify(game, "Ask Panam to follow you in Night City Allies, then stay close to her by the fire.");
+      PHEDeps.Notify(game, "Ask Panam to follow you, then stay close to her at the quiet camp spot.");
     } else {
-      PHEDeps.Notify(game, "Call Panam in Night City Allies. She will meet you by the fire.");
+      PHEDeps.Notify(game, "Call Panam. She will meet you at the quiet camp spot when her current activity ends.");
     }
     this.Log(logText);
   }
@@ -483,7 +519,7 @@ public class PHEEpilogue extends ScriptableSystem {
   // story; Night City Allies is then asked to bring her to V.
   public func DebugFallback() -> Void {
     if this.Fact(n"phe_epilogue_stage") != 4 {
-      PHELog.Warn(this.GetGameInstance(), "epilogue", "fallback refused: only possible while V waits by the fire (" + this.Status() + ").");
+      PHELog.Warn(this.GetGameInstance(), "epilogue", "fallback refused: only possible while V waits at the quiet camp spot (" + this.Status() + ").");
       return;
     }
     PHELog.Warn(this.GetGameInstance(), "epilogue", "manual fallback requested: the commitment finishes without her lines.");

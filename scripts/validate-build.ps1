@@ -133,12 +133,8 @@ foreach ($entry in $expectedLoc.GetEnumerator()) {
 $arrival = Get-Content -LiteralPath (Get-OnlyFile 'tower_reunion_arrival.questphase.json') -Raw | ConvertFrom-Json -Depth 100
 Assert-True ((Get-QuestNode $arrival 1).condition.Data.type.Data.factName -eq 'phe_tower_reunion_objective_active') 'arrival phase objective gate changed'
 Assert-True ((Get-QuestNode $arrival 2).condition.Data.type.Data.factName -eq 'phe_tower_reunion_started') 'arrival phase contains a redundant vanilla romance gate'
-$distance = (Get-QuestNode $arrival 6).condition.Data
-Assert-True ($distance.'$type' -eq 'questDistanceCondition') 'arrival gate is not a distance condition'
-Assert-True ($distance.type.Data.comparisonType -eq 'LessOrEqual') 'arrival distance comparison changed'
-Assert-True ($distance.type.Data.distanceDefinition1.Data.entityRef.Data.refLocalPlayer -eq 1) 'arrival distance does not reference the local player'
-Assert-True ($distance.type.Data.distanceDefinition1.Data.nodeRef2.reference.'$value' -eq '#sq027_09_sm_new_camp_wakeup') 'arrival target marker changed'
-Assert-True ($distance.type.Data.distanceDefinition2.Data.distanceValue -eq 3.5) 'arrival radius must remain close enough for the complete scene to be visible'
+$arrivalCondition = (Get-QuestNode $arrival 6).condition.Data
+Assert-True ($arrivalCondition.'$type' -eq 'questFactsDBCondition' -and $arrivalCondition.type.Data.factName -eq 'phe_tower_reunion_arrived' -and $arrivalCondition.type.Data.comparisonType -eq 'Greater' -and $arrivalCondition.type.Data.value -eq 0) 'native arrival gate must wait for the guarded script arrival'
 # The quest condition above never fires in game, because the marker is not an entity. The
 # arrival is detected by PHETowerArrival.reds, which must measure against the marker position
 # read in game and set the fact the scene phase waits for.
@@ -335,6 +331,15 @@ Assert-True (@($sceneQuestNode.sockets | Where-Object { $_.HandleRefId -eq $scen
 Assert-True (@($sceneQuestNode.sockets | Where-Object { $_.Data.name.'$value' -eq 'phe_tower_reunion_out' }).Count -eq 1) 'scene exit socket is missing'
 Assert-True ((Get-QuestNode $scenePhase 6).type.Data.factName -eq 'phe_epilogue_active' -and (Get-QuestNode $scenePhase 6).type.Data.value -eq 0) 'scene cleanup does not clear the overlap lock'
 Assert-True ((Get-QuestNode $scenePhase 8).type.Data.factName -eq 'phe_tower_reunion_scene_done') 'scene completion fact changed'
+foreach ($spec in @(@{ Name = 'Default INT'; Node = 10; Value = 0 }, @{ Name = 'Default RET'; Node = 11; Value = 1 })) {
+    $socket = @($sceneQuestNode.sockets | Where-Object { $_.Data.name.'$value' -eq $spec.Name })
+    $lock = Get-QuestNode $scenePhase $spec.Node
+    Assert-True ($socket.Count -eq 1 -and $socket[0].Data.connections.Count -eq 1) "Tower $($spec.Name) must update its overlap lock"
+    $towerLockInput = $socket[0].Data.connections[0].Data.destination
+    Assert-True (@($lock.sockets | Where-Object { $_.HandleRefId -eq $towerLockInput.HandleId }).Count -eq 1) "Tower $($spec.Name) is connected to the wrong node"
+    Assert-True ($lock.type.Data.factName -eq 'phe_epilogue_active' -and $lock.type.Data.value -eq $spec.Value) "Tower $($spec.Name) changes the wrong fact"
+    Assert-True (@($lock.sockets | Where-Object { $_.Data.type -eq 'Output' -and $_.Data.connections.Count -gt 0 }).Count -eq 0) "Tower $($spec.Name) must not grant completion or relaunch the suspended scene"
+}
 
 foreach ($resource in @(
     'tower_route_coordinator.questphase',
@@ -496,6 +501,14 @@ foreach ($actor in @('panam', 'player')) {
     Assert-True ((Get-FileHash -LiteralPath $asset).Hash -eq (Get-FileHash -LiteralPath $verified).Hash) "hand-holding $actor animation differs from verified import"
 }
 
+& python -I (Join-Path $PSScriptRoot 'tests\test_camp_meeting.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Camp meeting geometry and journal checks failed.'
+}
+& python -I (Join-Path $PSScriptRoot 'tests\test_tower_isolation.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Tower scene actor and quest isolation checks failed.'
+}
 & python -I (Join-Path $PSScriptRoot 'tests\test_affection_phase.py')
 if ($LASTEXITCODE -ne 0) {
     throw 'Affection lifecycle regression checks failed.'

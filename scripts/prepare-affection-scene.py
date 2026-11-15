@@ -514,12 +514,19 @@ def build_scene(research):
     holo['acquisitionPlan'] = 'spawnDespawn'
     holo['specCharacterRecordId'] = tweakdbid('Character.Panam')
     holo_spawn = holo['spawnDespawnParams']
+    holo_spawn['isEnabled'] = 0
     holo_spawn['spawnOnStart'] = 0
     holo_spawn['alwaysSpawned'] = 0
     holo_spawn['keepAlive'] = 0
     holo_spawn['findInWorld'] = 0
     holo_spawn['dynamicEntityUniqueName'] = cname('None')
     holo_spawn['specRecordId'] = tweakdbid('Character.Panam')
+    # Phone props belong to unreachable native conversation branches. Preserve
+    # their indices without acquiring anything from the borrowed actor's slots.
+    for prop in root['props']:
+        prop['entityAcquisitionPlan'] = 'spawnDespawn'
+        for flag in ('isEnabled', 'spawnOnStart', 'alwaysSpawned'):
+            prop['spawnDespawnParams'][flag] = 0
     player = root['playerActors'][0]
     check(player['actorId']['id'] == PLAYER_ACTOR and player['acquisitionPlan'] == 'findInContext'
           and player['findActorInContextParams']['contextualName'] == 'Player', 'the player actor changed')
@@ -914,12 +921,16 @@ def validate_scene(document, catalog):
         if actor['actorId']['id'] == PANAM_ACTOR:
             continue
         params = actor['spawnDespawnParams']
-        check(actor['acquisitionPlan'] == 'spawnDespawn' and params['spawnOnStart'] == 0 and params['alwaysSpawned'] == 0,
+        check(actor['acquisitionPlan'] == 'spawnDespawn' and params['isEnabled'] == 0 and params['spawnOnStart'] == 0 and params['alwaysSpawned'] == 0,
               f'actor {actor["actorName"]} could still spawn')
     player = root['playerActors'][0]
     check(player['acquisitionPlan'] == 'findInContext' and player['findActorInContextParams']['contextualName'] == 'Player', 'the player actor changed')
 
     # Anim sets per performer.
+    for prop in root['props']:
+        check(prop['entityAcquisitionPlan'] == 'spawnDespawn'
+              and all(prop['spawnDespawnParams'][f] == 0 for f in ('isEnabled', 'spawnOnStart', 'alwaysSpawned')),
+              'unused native props must not acquire the companion inventory')
     refs = root['resouresReferences']
     check(len(refs['cinematicAnimSets']) == len(refs['cinematicAnimNames']), 'cinematic anim name table is out of step')
     check(len(refs['gameplayAnimSets']) == len(refs['gameplayAnimNames']), 'gameplay anim name table is out of step')

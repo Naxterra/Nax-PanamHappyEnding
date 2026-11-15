@@ -93,6 +93,10 @@ end)
 -- Every 5 seconds: collect the start-up backlog once, and let the companion's watchdog restart
 -- its tick loop if it ever stopped.
 registerForEvent("onUpdate", function(delta)
+  -- Sim-time callbacks stop at the loading-screen continue gate. Keep the
+  -- exact-ID wait restoration available there even when delta is zero.
+  local placement = system("PanamHappyEnding.PHEStandaloneCompanion")
+  if placement ~= nil then placement:PollLoadingPlacement() end
   if not bridgeInstalled then
     bridgeAge = bridgeAge + delta
     if bridgeAge >= 1 then bridgeAge = 0; installMenuBridge() end

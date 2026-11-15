@@ -50,6 +50,10 @@ def json_resource(path, kind, entries):
                           'root': {'HandleId': '0', 'Data': {'$type': kind, 'entries': entries}}})
 
 
+def variant(line, gender, field):
+    return line.get(gender + '_' + field, line[field])
+
+
 def scene(lines):
     d = a.load(str(PROJECT / '_build/affection/phe_affection.scene.json'))
     d['Header']['ArchiveFileName'] = SCENE
@@ -110,7 +114,8 @@ def scene(lines):
         item_id = len(r['screenplayStore']['lines']) * 256 + (template_line['itemId']['id'] & 255)
         sl['itemId']['id'] = item_id
         sl['locstringId']['ruid'] = line['ruid']
-        sl['femaleLipsyncAnimationName'] = sl['maleLipsyncAnimationName'] = a.cname(line['name'])
+        sl['femaleLipsyncAnimationName'] = a.cname(variant(line, 'female', 'name'))
+        sl['maleLipsyncAnimationName'] = a.cname(variant(line, 'male', 'name'))
         r['screenplayStore']['lines'].append(sl)
         vd = copy.deepcopy(native['locStore']['vdEntries'][0])
         vd['locstringId']['ruid'], vd['variantId']['ruid'], vd['vpeIndex'] = line['ruid'], str(int(line['ruid']) + 4), len(r['locStore']['vpEntries'])
@@ -174,6 +179,8 @@ def bank(lines):
     ids = ', '.join(json.dumps(x['string_id']) for x in lines)
     ruid = ', '.join(x['ruid'] + 'ul' for x in lines)
     duration = ', '.join(f"{x['duration']:.6f}" for x in lines)
+    female_duration = ', '.join(f"{variant(x, 'female', 'duration'):.6f}" for x in lines)
+    male_duration = ', '.join(f"{variant(x, 'male', 'duration'):.6f}" for x in lines)
     return f'''module PanamHappyEnding
 
 // Generated from source/partner-presentation/lines.json.
@@ -186,6 +193,8 @@ public class PHEPartnerPresentationBank {{
   public static func Count() -> Int32 = {len(lines)};
   public static func Ruids() -> array<Uint64> = [{ruid}];
   public static func Durations() -> array<Float> = [{duration}];
+  public static func FemaleDurations() -> array<Float> = [{female_duration}];
+  public static func MaleDurations() -> array<Float> = [{male_duration}];
 }}
 
 public class PHEPartnerVoiceLengths extends ScriptableService {{
@@ -199,13 +208,14 @@ public class PHEPartnerVoiceLengths extends ScriptableService {{
     let map = resource.root as locVoiceoverLengthMap;
     if !IsDefined(map) {{ return; }}
     let ids = PHEPartnerPresentationBank.Ruids();
-    let durations = PHEPartnerPresentationBank.Durations();
+    let femaleDurations = PHEPartnerPresentationBank.FemaleDurations();
+    let maleDurations = PHEPartnerPresentationBank.MaleDurations();
     let i = 0;
     while i < ArraySize(ids) {{
       let entry: locVoLengthEntry;
       entry.stringId = HashToCRUID(ids[i]);
-      entry.femaleLength = durations[i];
-      entry.maleLength = durations[i];
+      entry.femaleLength = femaleDurations[i];
+      entry.maleLength = maleDurations[i];
       ArrayPush(map.entries, entry);
       i += 1;
     }}
@@ -225,16 +235,20 @@ def build():
         'actorVoiceTags': ['1196850303899549696'], 'animSets': [ref(ANIMS)]}], 'scenePreviewPaths': [fnv(SCENE)]})
     vo, subs = [], []
     for line in lines:
-        path = LOCAL + '\\vo\\panam_' + line['name'].lower() + '.wem'
-        vo.append({'$type': 'locVoLineEntry', 'femaleResPath': ref(path), 'maleResPath': ref(path), 'stringId': line['ruid']})
-        subs.append({'$type': 'localizationPersistenceSubtitleEntry', 'femaleVariant': line['text'], 'maleVariant': line['text'], 'stringId': line['ruid']})
-        target = ARCHIVE / Path(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        samples = math.ceil(line['duration'] * 16000)
-        data = bytes(samples * 2)
-        fmt = struct.pack('<HHIIHH', 1, 1, 16000, 32000, 2, 16)
-        body = b'fmt ' + struct.pack('<I', len(fmt)) + fmt + b'data' + struct.pack('<I', len(data)) + data
-        target.write_bytes(b'RIFF' + struct.pack('<I', len(body) + 4) + b'WAVE' + body)
+        paths = {}
+        for gender in ('female', 'male'):
+            path = LOCAL + '\\vo\\panam_' + variant(line, gender, 'name').lower() + '.wem'
+            paths[gender] = path
+            target = ARCHIVE / Path(path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            samples = math.ceil(variant(line, gender, 'duration') * 16000)
+            data = bytes(samples * 2)
+            fmt = struct.pack('<HHIIHH', 1, 1, 16000, 32000, 2, 16)
+            body = b'fmt ' + struct.pack('<I', len(fmt)) + fmt + b'data' + struct.pack('<I', len(data)) + data
+            target.write_bytes(b'RIFF' + struct.pack('<I', len(body) + 4) + b'WAVE' + body)
+        vo.append({'$type': 'locVoLineEntry', 'femaleResPath': ref(paths['female']), 'maleResPath': ref(paths['male']), 'stringId': line['ruid']})
+        subs.append({'$type': 'localizationPersistenceSubtitleEntry', 'femaleVariant': variant(line, 'female', 'text'),
+                     'maleVariant': variant(line, 'male', 'text'), 'stringId': line['ruid']})
     docs['partner_voiceover.json'] = json_resource(LOCAL + r'\partner_voiceover.json', 'locVoiceoverMap', vo)
     docs['partner_subtitles.json'] = json_resource(LOCAL + r'\partner_subtitles.json', 'localizationPersistenceSubtitleEntries', subs)
     docs['partner_subtitlemap.json'] = json_resource(LOCAL + r'\partner_subtitlemap.json', 'localizationPersistenceSubtitleMap', [

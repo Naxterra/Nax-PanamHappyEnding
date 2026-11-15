@@ -55,15 +55,39 @@ $panam.spawnDespawnParams.specRecordId = [pscustomobject]@{
     '$value' = 'Character.Panam'
 }
 $panam.spawnDespawnParams.validateSpawnPostion = 1
-# The native scene spawns Johnny on start for the sq027 morning. After the Tower ending the Relic
-# is gone, and the reunion path never uses him, so he must not spawn. The camp's own people
-# (spawn sets) stay as they are, because the reunion that works in game was tested with them.
+# Keep indexed actor records, but the isolated reunion performs only Panam and V.
+# Unused spawn-set acquisitions would otherwise claim the camp's own residents.
 $johnny = $root.actors | Where-Object { $_.actorName -eq 'Johnny' } | Select-Object -First 1
 if (-not $johnny) {
     throw 'The native scene template no longer has Johnny as an actor.'
 }
-$johnny.spawnDespawnParams.spawnOnStart = 0
-$johnny.spawnDespawnParams.alwaysSpawned = 0
+foreach ($actor in $root.actors | Where-Object { $_.actorId.id -ne 0 }) {
+    $actor.acquisitionPlan = 'spawnDespawn'
+    $actor.spawnDespawnParams.isEnabled = 0
+    $actor.spawnDespawnParams.spawnOnStart = 0
+    $actor.spawnDespawnParams.alwaysSpawned = 0
+}
+foreach ($prop in $root.props) {
+    # The selected reunion never uses Mitch's cigarette or lighter.
+    $prop.entityAcquisitionPlan = 'spawnDespawn'
+    $prop.spawnDespawnParams.isEnabled = 0
+    $prop.spawnDespawnParams.spawnOnStart = 0
+    $prop.spawnDespawnParams.alwaysSpawned = 0
+}
+
+# Interrupt/return distance checks must follow the scene-owned reunion actor,
+# not the unrelated persistent camp puppet selected by the vanilla template.
+foreach ($scenario in $root.interruptionScenarios) {
+    foreach ($condition in @($scenario.interruptConditions) + @($scenario.returnConditions)) {
+        $target = $condition.Data.params.targetEntity
+        if ($target -and $target.reference.'$value' -eq '#panam') {
+            $target.dynamicEntityUniqueName.'$value' = 'phe_tower_reunion_panam'
+            $target.reference.'$storage' = 'uint64'
+            $target.reference.'$value' = '0'
+            $target.names = @()
+        }
+    }
+}
 
 function Get-SceneNode([int] $id) {
     $node = $nodes | Where-Object { $_.Data.nodeId.id -eq $id } | Select-Object -First 1
@@ -147,6 +171,16 @@ $choice.options[0].questCondition = $null
 $choice.outputSockets = @($choice.outputSockets | Where-Object {
     $_.stamp.name -ne 0 -or $_.stamp.ordinal -le 1
 })
+# Preserve the native choice lifecycle/Tier1 callback while cutting only its
+# vanilla camp cleanup fork. That fork stops six foreign workspots, reactivates
+# resident spawn sets and changes the persistent #panam animation state.
+$lifecycle = $choice.outputSockets | Where-Object { $_.stamp.name -eq 1 -and $_.stamp.ordinal -eq 0 } | Select-Object -First 1
+if (-not $lifecycle) { throw 'The native choice lifecycle socket is missing.' }
+$lifecycle.destinations = @($lifecycle.destinations | Where-Object { $_.nodeId.id -ne 2774 })
+$tierReset = Get-SceneNode 2599
+foreach ($socket in $tierReset.outputSockets) {
+    $socket.destinations = @($socket.destinations | Where-Object { $_.nodeId.id -ne 2553 })
+}
 $kissChoiceOut = $choice.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 } | Select-Object -First 1
 $noKissChoiceOut = $choice.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 1 } | Select-Object -First 1
 # Keep the native kiss preparation chain: camera clipping -> staging hub ->

@@ -33,6 +33,9 @@ public class PHEPartnerPresentation extends ScriptableSystem {
   private let m_recover: Bool;
   private let m_normalRelease: Bool;
   private let m_restoreStarted: Float;
+  private let m_ambient: Bool;
+  private let m_ambientPlayerPosition: Vector4;
+  private let m_ambientActorPosition: Vector4;
 
   public static func Get(game: GameInstance) -> ref<PHEPartnerPresentation> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEPartnerPresentation") as PHEPartnerPresentation;
@@ -79,7 +82,7 @@ public class PHEPartnerPresentation extends ScriptableSystem {
   @if(!ModuleExists("NightCityAllies.Npc"))
   public func Supports(actor: ref<ScriptedPuppet>) -> Bool {
     let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
-    return IsDefined(actor) && owner.Owns(actor.GetEntityID()) && this.Safe(GetPlayer(this.GetGameInstance()), actor);
+    return IsDefined(actor) && owner.CanBorrow(actor.GetEntityID()) && this.Safe(GetPlayer(this.GetGameInstance()), actor);
   }
 
   // CET wraps this entry using the shared, exclusive NCA ownership bridge.
@@ -99,6 +102,7 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     this.m_onset = 0.0;
     this.m_warned = false;
     this.m_normalRelease = false;
+    this.m_ambient = false;
     this.m_doneBefore = this.Fact(n"phe_presentation_done");
     this.Set(n"phe_presentation_onset", 0);
     this.Set(n"phe_presentation_go", 0);
@@ -107,6 +111,23 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     this.Set(n"phe_presentation_request", 1);
     this.Schedule();
     return true;
+  }
+
+  public func MarkAmbient(request: Int32) -> Void {
+    let player = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
+    if this.m_phase != 1 || request != this.m_request || !IsDefined(player) || !IsDefined(this.m_actor) { return; }
+    this.m_ambient = true;
+    this.m_ambientPlayerPosition = player.GetWorldPosition();
+    this.m_ambientActorPosition = this.m_actor.GetWorldPosition();
+  }
+
+  private func AmbientUnchanged(player: ref<PlayerPuppet>) -> Bool {
+    let state: String;
+    let current: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
+    let original: ref<ScriptedPuppet> = this.m_actor;
+    return IsDefined(original) && Equals(current, original) && PHEVoice.AmbientStill(player, original)
+      && Vector4.Distance(player.GetWorldPosition(), this.m_ambientPlayerPosition) <= 0.08
+      && Vector4.Distance(original.GetWorldPosition(), this.m_ambientActorPosition) <= 0.08;
   }
 
   @if(ModuleExists("NightCityAllies.Npc"))
@@ -181,7 +202,7 @@ public class PHEPartnerPresentation extends ScriptableSystem {
   public func DebugAbort() -> Void {
     if this.m_phase == 0 || this.m_phase == 4 { return; }
     this.Cancel(this.m_request);
-    PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_request);
+    PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_request, true);
   }
 
   public func Step(generation: Int32) -> Void {
@@ -193,6 +214,7 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     let now = this.Now();
     if this.m_phase < 4 && (!this.Safe(player, this.m_actor)
       || StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player, this.m_request)) > 0) { this.DebugAbort(); }
+    if this.m_phase < 4 && this.m_ambient && !this.AmbientUnchanged(player) { this.DebugAbort(); }
     if this.m_phase == 1 {
       if this.Fact(n"phe_presentation_running") > 0 && this.InScene(this.m_actor) {
         this.m_phase = 2;
@@ -265,6 +287,7 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     this.m_handle = null;
     this.m_request = 0;
     this.m_normalRelease = false;
+    this.m_ambient = false;
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_epoch += 1;

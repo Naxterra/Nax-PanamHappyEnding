@@ -1,45 +1,31 @@
 # Story outline
 
-## Route A: The Sun
+## The Tower
 
-The route begins during `q203_02d_panam.scene`, before Panam and V commit to a permanent separation.
+The mod's happy ending follows Phantom Liberty's Tower route. It does not replace the ending's scenes or change the base romance and ending facts. Panam's coma messages use the approved localization replacements so she stands by V while he is in the clinic.
 
-V receives a new decisive response:
+After the original Tower ending is complete, a separate message thread lets V and Panam reconcile. Her messages acknowledge Mitch's corrected explanation of the coma and surgery. V chooses to reconnect before the reunion at the Aldecaldo camp becomes available.
 
-> You're right. I'm coming with you.
+The reunion leads into the mod's own playable epilogue. The existing Sun and Star endings remain vanilla; there is no added Sun response or Crystal Palace diversion.
 
-V admits that the Crystal Palace job is another attempt to prove something to Night City. Panam does not instantly forget the argument, but accepts that V has finally chosen a life rather than a legend.
+## The Open Road
 
-The route exits the normal q203 chain before the Afterlife and Crystal Palace sequences and enters the custom epilogue phase. The original route remains available when the new choice is not selected.
+The epilogue uses persistent journal objectives, timed messages and a recorded commitment conversation:
 
-An optional later variant can let V complete the Crystal Palace operation and return, but the first playable release prioritizes the emotionally direct choice to leave with Panam.
+1. Rest at the Aldecaldo camp until the convoy's dawn departure.
+2. Recover with the clan while messages describe rehabilitation and the medical news.
+3. Meet Panam at the quiet west side of camp after dark.
+4. Share the commitment conversation and choose their future together.
+5. Unlock the persistent married state and continue everyday partner life.
 
-## Route B: The Tower
+Departure and rehabilitation are conveyed by messages and elapsed game time. The current implementation does not stage a moving convoy, a clinic examination or an on-screen medical scan. The full Tower ending through married-life playthrough remains an acceptance requirement; the commitment controller has separate scoped game evidence.
 
-The original unanswered Panam voicemail remains as the emotional setup. Mitch learns that V was in a medically induced coma and contacts V again before the final credits.
+## Intimacy and companionship
 
-V meets Panam in person. Panam is angry and hurt, but the confrontation is about grief and lost time rather than punishment. V explains the surgery, coma, and loss of combat cyberware. Panam acknowledges that V did not abandon her by choice.
+Repeatable kiss, hug, greeting and standing hand-holding scenes use the owned companion and return her to companion control. Affection is optional, and another active Panam scene retains its own actors and control. Standing hand-holding does not provide continuous walking hand-in-hand.
 
-The route ends with reconciliation rather than Mitch asking V to disappear from Panam's life.
-
-## Shared epilogue
-
-Both routes converge into the same playable quest:
-
-1. V and Panam leave Night City.
-2. V undergoes rehabilitation and receives confirmation that the Relic is gone and the brain damage is stable.
-3. The Aldecaldos welcome V back as family.
-4. V and Panam choose a permanent home and future together.
-5. New messages, journal entries, and repeatable interactions unlock after completion.
-
-The epilogue location must not reuse the q203 penthouse, the Panam date beach, or Encore's continuation location.
-
-## Intimacy and affection
-
-Panam and V's relationship stays visibly affectionate in both routes. The story includes recurring kisses after their decisive relationship choices, at the Aldecaldos camp, and during the shared epilogue. Repeatable affectionate interactions unlock after the epilogue.
-
-Adult intimate scenes are consensual and opt-in. Players can keep the route romance-focused or choose intimate moments only after Panam and V have explicitly reconciled. They are never required to progress, and they will not interrupt a romance scene owned by another mod. Early scenes will use a fade-friendly presentation until dedicated custom cinematics are ready.
+Partner life includes recorded conversations, shared jobs, camp evenings and mornings, relationship moods and jealousy. New apartment evening plans require actual bed sleep for their morning progression. Native apartment visits retain their resident actor and wake sequence. Love scenes and dates continue through their installed providers until independently implemented replacements pass their own checks.
 
 ## Voice and presentation
 
-The first release uses English subtitles, existing animation assets, and legally reusable in-game lines where they fit naturally. New dialogue will not imitate or clone the original performers without permission.
+Dialogue uses fitting recordings from the game and the owner's delivered sound packs, with male V variants where required. Indexed partner performances provide facial animation and body presentation; audio is reported as playing only after Audioware confirms it. A missing or interrupted performance cannot count as a completed conversation. Clothing intersections and complete interruption coverage remain open visual checks.

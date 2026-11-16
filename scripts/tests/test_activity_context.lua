@@ -2,16 +2,21 @@ local Module=assert(loadfile(assert(arg[1])))()
 local cases=0
 local function check(name,fn) fn();cases=cases+1;print("PASS "..name) end
 local function fresh(mods)
-  local s={mods=mods or {},calls={},audio={},logs={},hooks={}}
+  local s={mods=mods or {},calls={},owners={},audio={},logs={},hooks={}}
   local native={}
   function native:UpdateExternalActivities(date,menu)
     if s.nativeError then error("temporary native failure") end
     s.calls[#s.calls+1]={date,menu}
   end
   function native:OnExternalVoice(entry,label) s.audio[#s.audio+1]={entry,label} end
+  local life={}
+  function life:UpdateProviders(gifts,wanted) s.owners[#s.owners+1]={gifts,wanted} end
   s.control=Module.new({
     GetMod=function(name) if s.readError then error("temporary read failure") end;return s.mods[name] end,
-    system=function() if s.missingNative then return nil end;return native end,
+    system=function(name)
+      if s.missingNative then return nil end
+      return name=="PanamHappyEnding.PHEHomeLife" and life or native
+    end,
     name=function(x) return {id=x} end,key=function(x) return assert(x.id) end,
     log=function(x) s.logs[#s.logs+1]=x end,
     Observe=function(class,method,callback) if s.hookError then error("signature unavailable") end;s.hooks[class..method]=callback end
@@ -23,6 +28,19 @@ local function fresh(mods)
 end
 check("missing optional mods report no activity",function()
   local s=fresh();local v=s:tick();assert(not v[1] and not v[2] and #s.logs==0)
+  assert(#s.owners==1 and not s.owners[1][1] and not s.owners[1][2])
+end)
+check("installed gift and wanted providers retain their features",function()
+  local gift={active=true};local wanted={enabled=false,hubVisible=false}
+  local s=fresh({panam_gift_mod=gift,dedra_wanted_mod=wanted});s:tick()
+  assert(s.owners[1][1] and s.owners[1][2] and gift.active and wanted.enabled==false)
+  s.mods.panam_gift_mod=nil;s:tick();assert(not s.owners[2][1] and s.owners[2][2])
+  s.mods.dedra_wanted_mod=nil;s:tick();assert(not s.owners[3][1] and not s.owners[3][2])
+end)
+check("a failed provider read cannot authorize a takeover",function()
+  local s=fresh();s:tick();local before=#s.owners
+  s.readError=true;s:tick();assert(#s.owners==before)
+  s.readError=false;s:tick();assert(#s.owners==before+1)
 end)
 check("all supported Panam date categories pause own content",function()
   for _,field in ipairs({"beach","shooting","autofix"}) do

@@ -309,6 +309,7 @@ public class PHEPartner extends ScriptableSystem {
       return;
     }
     let config: ref<PHEConfig> = PHEConfig.Get(game);
+    PHEHomeLife.Get(game).Tick(player, withV);
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
     if IsDefined(relationship) {
       relationship.Tick(player, withV);

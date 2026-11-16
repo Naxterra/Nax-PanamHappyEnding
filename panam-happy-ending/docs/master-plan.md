@@ -32,9 +32,9 @@ Her lines are chosen by stage, mood and situation together. For example, after a
 
 ## Current implementation milestone
 
-The file build adds persistent H10 evening/bed/wake plans, accepted nighttime raids on real unfinished combat POIs with camp celebration, bounded currently tracked main/side-objective arrival exchanges, and the six previously unused Tower/raid recordings. It also adds a supported date-booking bridge and native-visit handling for an eligible waiting companion. Resource joins, full installed-stack compilation and independent source review cover these additions; new gameplay behavior remains unverified.
+The file build adds persistent H10 evening/bed/wake plans, accepted nighttime raids on real unfinished combat POIs with camp celebration, bounded currently tracked main/side-objective arrival exchanges, and the six previously unused Tower/raid recordings. It also adds a supported date-booking bridge and native-visit handling for an eligible waiting companion. A bundled standalone run confirmed a fresh wait point and facing through save/reload, the four saved affection bindings with same-actor return, visible standing hand contact, and the complete three-line raid preparation changing Wait to Follow. The full raid outcome, apartment evening/bed/wake sequence and new native-visit wait extension remain unverified.
 
-The independent date, apartment-gift and wanted-message replacements in batch 11 are still open. Booking an installed provider is not a completed takeover. The full batch 14 acceptance run also remains open. Optional runtime phone generation is not part of the required core build. The mod must not be labeled complete from compilation or an inflated check count.
+Independent stash-supply and wanted-message implementations are built, with native takeover testing still open and installed providers retaining ownership. Independent date replacement remains open. Booking an installed provider is not a completed takeover. The full batch 14 acceptance run also remains open. Optional runtime phone generation is not part of the required core build. The mod must not be labeled complete from compilation or an inflated check count.
 
 ## The systems
 
@@ -131,6 +131,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 ### Batch 11: taking over the other Panam mods
 
 - Each takeover is built, tested, and only then the owner removes the old mod. The order goes from small to large.
+- Current small-feature milestone: native home/camp stash deliveries and wanted-incident concern texts are independently implemented. They require fresh provider-presence checks and defer while their old provider is installed. Supply receipts follow a successful grant to the native opened stash; they add no world props. Concern texts ignore heat already present in a loaded save and a following companion who merely falls behind. These are source-verified implementations; native takeover testing and removing either old provider remain open.
 - **Small:** hiding her camp spawn while she is with V (Gone Away), gifts at V's apartments (Panam Gift mod), and a worried voicemail or text when V is wanted (Romance Voicemail).
 - **Medium:** hug and kiss on request at the camp (Panam Romanced Enhanced, through batch 5), and sleeping together in the camp trailer.
 - **Large:** dates (beach, shooting practice and a bar) with her recorded lines, staying at V's apartment, and a love scene with a text invitation.
@@ -158,7 +159,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 ### Batch 15: standalone without Night City Allies
 
 - Implemented after the collection removed NCA. Package validation and updated-stack compilation pass; native behavior has separate test requirements. NCA remains optional legacy integration and is not restored.
-- Waiting-position preservation uses a native movement action on the original actor and defaults on. One cold-load case confirmed the saved point and facing, stable resumed AI and action release. A fresh wait-point save and reload remain unverified.
+- Waiting-position preservation uses a native movement action on the original actor and defaults on. One cold-load case confirmed the saved point and facing, stable resumed AI and action release. A separate fresh wait-point save/reload within the same running game confirmed the original actor, recorded facing and completed pose confirmation with no pending restore. The fresh reload already matched its saved pose; it does not demonstrate execution of a corrective movement action.
 - The mod brings Panam along on its own: spawning, following, fighting, vehicles and the romance animations.
 - Done when: a playthrough of batch 14's route works with Night City Allies removed.
 

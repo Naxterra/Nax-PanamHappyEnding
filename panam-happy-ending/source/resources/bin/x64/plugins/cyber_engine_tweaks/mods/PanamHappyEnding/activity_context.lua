@@ -52,6 +52,12 @@ function M.new(api)
     local date = sample("Panam date", readDate)
     local voicemail = sample("voicemail menu", readVoicemail)
     pcall(function()
+      local gifts = api.GetMod("panam_gift_mod") ~= nil
+      local wanted = api.GetMod("dedra_wanted_mod") ~= nil
+      local life = api.system("PanamHappyEnding.PHEHomeLife")
+      if life ~= nil then life:UpdateProviders(gifts, wanted) end
+    end)
+    pcall(function()
       local companion = api.system("PanamHappyEnding.PHECompanion")
       if companion ~= nil then companion:UpdateExternalActivities(date, voicemail) end
     end)

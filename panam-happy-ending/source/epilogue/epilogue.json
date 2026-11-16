@@ -447,5 +447,51 @@
         }
       ]
     }
+  ],
+  "life_conversations": [
+    {
+      "id": "phe_wanted_concern",
+      "title": "Come back in one piece",
+      "messages": [
+        {
+          "id": "phe_wanted_concern_1",
+          "text": "Heard you had the badges after you. Keep your head down, V. I want you back in one piece."
+        },
+        {
+          "id": "phe_wanted_concern_2",
+          "text": "Whatever happened out there, do not turn yourself into a fucking headline. Take a breath when you are clear."
+        },
+        {
+          "id": "phe_wanted_concern_3",
+          "text": "You have people waiting for you, V. Remember that before you give the NCPD another reason to come looking."
+        },
+        {
+          "id": "phe_wanted_concern_4",
+          "text": "Saw the alert. Get somewhere safe, V. Everything else can wait."
+        }
+      ]
+    },
+    {
+      "id": "phe_home_delivery",
+      "title": "Something for home",
+      "messages": [
+        {
+          "id": "phe_home_delivery_1",
+          "text": "Had some supplies sent over. They are in your stash. A little something from the family."
+        },
+        {
+          "id": "phe_home_delivery_2",
+          "text": "There is a small supply delivery in your stash. Figured you could use a taste of home."
+        },
+        {
+          "id": "phe_home_delivery_3",
+          "text": "Check your stash when you have a moment. The clan takes care of its own. That includes you."
+        },
+        {
+          "id": "phe_home_delivery_4",
+          "text": "Supplies arrived for you. Nothing fancy. Just wanted you to have something from us."
+        }
+      ]
+    }
   ]
 }

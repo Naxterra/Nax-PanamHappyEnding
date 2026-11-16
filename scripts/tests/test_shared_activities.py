@@ -65,6 +65,22 @@ class ActivityResourceTests(unittest.TestCase):
             native = [row for row in self.selection['categories'][category] if not row['string_id'].startswith('phe_new_')]
             self.assertTrue(native, category + ' has no voice-pack-off fallback')
 
+    def test_delivery_and_concern_texts_join_the_generated_phone_and_localization(self):
+        journal = load(PROJECT / '_build/journal/panam_happy_ending.journal.json')
+        local = load(PROJECT / '_build/journal/panam_happy_ending.en-us.json')
+        localized = {row['primaryKey']: row for row in local['Data']['RootChunk']['root']['Data']['entries']}
+        for conversation in self.epilogue['life_conversations']:
+            matches = [row for row in walk(journal) if row.get('$type') == 'gameJournalPhoneConversation'
+                       and row.get('id') == conversation['id']]
+            self.assertEqual(len(matches), 1, conversation['id'])
+            messages = [row for row in walk(matches[0]) if row.get('$type') == 'gameJournalPhoneMessage']
+            expected = {row['id']: row['text'] for row in conversation['messages']}
+            self.assertEqual(set(expected), {conversation['id'] + '_' + str(i) for i in range(1, 5)})
+            self.assertEqual({row['id'] for row in messages}, set(expected))
+            for message in messages:
+                key = message['text']['value'].removeprefix('LocKey#')
+                self.assertEqual(localized[key]['femaleVariant'], expected[message['id']])
+
     def test_unmatched_lines_are_retained_without_being_automatic_reactions(self):
         retired = {
             'dir_storm': {'1711479453297463300', '1896559854225600528', '2259535803757993992'},

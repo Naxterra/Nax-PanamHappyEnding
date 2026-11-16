@@ -16,13 +16,17 @@ Only the mod's own tagged actor can be borrowed by its scenes. Camp and apartmen
 
 Evenings, morning appointments and the epilogue commitment use the marked quiet spot on the west side of camp. The Tower reunion keeps its original trailer marker. A native camp resident can appear separately; the quiet meeting spot is behind the tanker from her observed camp position.
 
-Waiting-position preservation is enabled. A native movement action restores the recorded point and facing on the original actor when AI resumes, then confirms the pose before resuming the waiting role. One cold-load case passed; a fresh wait-point save and reload remain unverified. Native activity handoffs have a separate switch and still need their scene-transition checks.
+Waiting-position preservation is enabled. A native movement action restores the recorded point and facing on the original actor when AI resumes, then confirms the pose before resuming the waiting role. A cold-load case and a separate fresh wait-point save/reload passed. The fresh-point check reloaded within the same running game. Native activity handoffs have a separate switch and still need their scene-transition checks.
 
 Everyday greetings and morning/night/reunion responses now have facial animation, including married and cold variants. Quiet on-foot delivery waits for both actors to settle; disabled or deferred greetings no longer block unrelated field dialogue. Appointment timing, duplicate morning rewards and queued epilogue playback have also received repairs. These changes have file and compiler validation; their new visible behavior remains unverified in game.
 
 Look at Panam to arrange an evening at V's H10 apartment, plan a raid on an unfinished combat scanner activity, or book a supported installed date. Plans retain their dialogue progress through loading. Home nights require the real bed; raids require the same companion's observed participation and native job completion. Existing home visits keep their own actor and wake sequence. The CET window also shows the current plan and allows cancellation.
 
-Date booking currently uses Go on a Date (Panam). It confirms booking, yields the travelling actor before starting, and grants no success reward from an activity merely ending. Independent replacements for the remaining date/gift/voicemail mods and the complete Tower-to-married-life acceptance run remain unfinished. This remains an alpha.
+Date booking currently uses Go on a Date (Panam). It confirms booking, yields the travelling actor before starting, and grants no success reward from an activity merely ending. Independent date replacement and the complete Tower-to-married-life acceptance run remain unfinished. This remains an alpha.
+
+Supplies at home and concern texts have independent implementations. After two game days as partners, opening a native home or camp stash can receive one small nomad supply item, at most every three days. A successful delivery gets a phone message when gameplay is quiet again. New two-star police pursuits while apart can prompt a concern text, at most once a game day. These features defer to the installed Panam Gift and Romance Voicemail mods. They have file validation and source review, with native takeover testing still open; keep the existing providers installed for now.
+
+A bundled standalone game check confirmed a fresh wait position through save/reload and all four saved affection bindings returning the same companion actor. Standing hand contact was visible. Raid preparation played all three lines and changed Wait to Follow. Full raid completion, the new apartment evening/bed/wake sequence, every interruption and remaining clothing intersections are not covered by that check.
 
 ## Building
 

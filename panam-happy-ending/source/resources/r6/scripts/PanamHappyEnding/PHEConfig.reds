@@ -157,6 +157,18 @@ public class PHEConfig {
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Supplies at home")
+  @runtimeProperty("ModSettings.description", "After two game days together, a small nomad supply delivery can arrive when you open a native home stash, at most every three days. Pauses while Panam Gift is installed.")
+  public let apartmentGifts: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Concern when wanted")
+  @runtimeProperty("ModSettings.description", "When you are apart and a new police pursuit reaches two stars, Panam texts in a quiet moment. Once a game day; pauses while Romance Voicemail is installed.")
+  public let wantedTexts: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Nights together")
   @runtimeProperty("ModSettings.description", "When you sleep in a bed with Panam nearby, at the camp or at home, she talks with you when you wake up in the morning.")
   public let homeNights: Bool = true;

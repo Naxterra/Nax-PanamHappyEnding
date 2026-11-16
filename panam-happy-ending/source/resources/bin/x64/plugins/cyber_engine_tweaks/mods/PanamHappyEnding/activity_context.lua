@@ -7,15 +7,16 @@ function M.new(api)
   local function readDate()
     local mod = api.GetMod("Dedrapanamgoondate")
     if mod == nil then return false, true end
-    local known, busy = false, false
+    local known, busy = true, false
     for _, name in ipairs({"beach", "shooting", "autofix"}) do
       local state = mod[name]
       if state ~= nil and type(state.active) == "boolean" then
-        known = true
         busy = busy or state.active
+      else
+        known = false
       end
     end
-    return busy, known
+    return busy, busy or known
   end
   local function readVoicemail()
     local mod = api.GetMod("dedra_wanted_mod")
@@ -36,10 +37,9 @@ function M.new(api)
     if ok and known then
       state.busy, state.seen, state.warned = busy, self.clock, false
     elseif self.clock - state.seen > 2 then
-      state.busy = false
       if not state.warned then
         state.warned = true
-        api.log("[PHE][compatibility] " .. channel .. " status unavailable; native scene and phone guards remain active")
+        api.log("[PHE][compatibility] " .. channel .. " status unavailable; retaining its last observed activity state")
       end
     end
     return state.busy

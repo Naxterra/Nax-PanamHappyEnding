@@ -23,6 +23,7 @@ local overlayOpen = false
 local focusWatch, focusAge = false, 0
 local tickInteractionFocus
 local placementPollFailed = false
+local standaloneMenuPollFailed = false
 
 -- CET's own spdlog file keeps recent lines in memory, so a test could not be read until the
 -- game closed. Each line is appended and the file closed again, which writes it out at once.
@@ -113,7 +114,7 @@ registerForEvent("onInit", function()
     encode=json.encode,decode=json.decode,clock=os.time
   })
   endingBridge=require("ending_bridge").new({
-    store=receipts,system=system,getFact=getFact,setFact=setFact,Observe=Observe,log=log,
+    store=receipts,system=system,getFact=getFact,setFact=setFact,Observe=Observe,ObserveBefore=ObserveBefore,ObserveAfter=ObserveAfter,log=log,
     preGame=function() return Game.GetSystemRequestsHandler():IsPreGame() end
   })
   endingBridge:init()
@@ -578,12 +579,21 @@ end
 
 tickMenuRequest = function(delta)
   if standaloneMode then
-    local menu = system("PanamHappyEnding.PHECompanionMenu")
-    if menu ~= nil then menu:Tick() end
-    local actor = system("PanamHappyEnding.PHEStandaloneCompanion")
-    if actor ~= nil then
-      local kind = actor:TakeMenuAction()
-      if kind > 0 then request(kind, ({[1]="kiss", [2]="hug", [3]="greeting", [4]="hand-holding", [6]="private time"})[kind]) end
+    -- Native systems can briefly remain visible after their methods disappear
+    -- during loading. Retry polling without interrupting ownership cleanup.
+    local ok, kind = pcall(function()
+      local menu = system("PanamHappyEnding.PHECompanionMenu")
+      if menu ~= nil and menu.Tick ~= nil then menu:Tick() end
+      local actor = system("PanamHappyEnding.PHEStandaloneCompanion")
+      if actor ~= nil and actor.TakeMenuAction ~= nil then return actor:TakeMenuAction() end
+      return 0
+    end)
+    if not ok and not standaloneMenuPollFailed then
+      log("[PHE][cet] standalone menu poll deferred during a native transition: "..tostring(kind))
+    end
+    standaloneMenuPollFailed = not ok
+    if ok and type(kind) == "number" and kind > 0 then
+      request(kind, ({[1]="kiss", [2]="hug", [3]="greeting", [4]="hand-holding", [6]="private time"})[kind])
     end
   end
   if companionControl ~= nil then

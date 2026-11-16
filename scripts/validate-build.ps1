@@ -56,15 +56,11 @@ $root = $scene.Data.RootChunk
 
 $panam = @($root.actors | Where-Object { $_.actorId.id -eq 0 })
 Assert-True ($panam.Count -eq 1) 'Tower scene must contain exactly one Panam actor 0'
-Assert-True ($panam[0].acquisitionPlan -eq 'spawnDespawn') 'Panam must be owned by the scene'
+Assert-True ($panam[0].acquisitionPlan -eq 'spawnSet') 'Tower must acquire the existing native camp entry'
 $johnnyActor = @($root.actors | Where-Object { $_.actorName -eq 'Johnny' })
 Assert-True ($johnnyActor.Count -eq 1 -and $johnnyActor[0].spawnDespawnParams.spawnOnStart -eq 0 -and $johnnyActor[0].spawnDespawnParams.alwaysSpawned -eq 0) 'the Tower reunion scene must not spawn Johnny, because the Relic is gone after the Tower ending'
-Assert-True ($panam[0].specCharacterRecordId.'$value' -eq 'Character.Panam') 'Panam must use Character.Panam'
-Assert-True ($panam[0].spawnDespawnParams.spawnMarkerNodeRef.'$value' -eq '#sq027_09_sm_new_camp_wakeup') 'Panam spawn marker changed'
-Assert-True ($panam[0].spawnDespawnParams.spawnOnStart -eq 1) 'Panam must spawn when the scene starts'
-Assert-True ($panam[0].spawnDespawnParams.alwaysSpawned -eq 1) 'Panam must stay loaded throughout the scene'
-Assert-True ($panam[0].spawnDespawnParams.forceMaxVisibility -eq 1) 'Panam visibility must be forced during the scene'
-Assert-True ($panam[0].spawnDespawnParams.prefetchAppearance -eq 1) 'Panam appearance must be prefetched'
+Assert-True ($panam[0].spawnSetParams.reference.'$value' -eq '#panam' -and $panam[0].spawnSetParams.entryName.'$value' -eq 'panam') 'Tower must use the exact native Panam spawn-set reference and entry'
+Assert-True ($panam[0].spawnDespawnParams.isEnabled -eq 0 -and $panam[0].spawnDespawnParams.spawnOnStart -eq 0 -and $panam[0].spawnDespawnParams.alwaysSpawned -eq 0) 'Tower must never create a replacement Panam'
 
 Assert-True ($root.entryPoints.Count -eq 1 -and $root.entryPoints[0].name.'$value' -eq 'phe_tower_reunion_in' -and $root.entryPoints[0].nodeId.id -eq 702) 'Tower scene entry point is invalid'
 Assert-True ($root.exitPoints.Count -eq 1 -and $root.exitPoints[0].name.'$value' -eq 'phe_tower_reunion_out' -and $root.exitPoints[0].nodeId.id -eq 238) 'Tower scene exit point is invalid'
@@ -519,6 +515,10 @@ if ($LASTEXITCODE -ne 0) {
 & python -I (Join-Path $PSScriptRoot 'tests\test_tower_isolation.py')
 if ($LASTEXITCODE -ne 0) {
     throw 'Tower scene actor and quest isolation checks failed.'
+}
+& python -B -I (Join-Path $PSScriptRoot 'tests\test_tower_handoff.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Tower native actor lookup and companion return guards failed.'
 }
 & python -I (Join-Path $PSScriptRoot 'tests\test_affection_phase.py')
 if ($LASTEXITCODE -ne 0) {

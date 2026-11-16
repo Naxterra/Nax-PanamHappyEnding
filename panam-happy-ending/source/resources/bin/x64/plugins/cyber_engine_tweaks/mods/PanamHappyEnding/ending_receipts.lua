@@ -17,10 +17,24 @@ local function key(hi, lo)
   return string.format('%.0f:%.0f', hi, lo)
 end
 
+local function campaignKey(value)
+  return type(value) == 'string' and #value == 16 and value:match('^[0-9a-f]+$')
+    and value ~= '0000000000000000' and value or nil
+end
+
+local function nonceParts(value)
+  if type(value) ~= 'string' then return nil end
+  local hi, lo = value:match('^(%d+):(%d+)$')
+  hi, lo = tonumber(hi), tonumber(lo)
+  if key(hi, lo) ~= value then return nil end
+  return hi, lo
+end
+
 local function valid(document)
   if type(document) ~= 'table' or getmetatable(document) ~= nil then return false end
   for name in pairs(document) do
-    if name ~= 'schema' and name ~= 'revision' and name ~= 'serial' and name ~= 'receipts' then return false end
+    if name ~= 'schema' and name ~= 'revision' and name ~= 'serial' and name ~= 'receipts'
+      and name ~= 'campaigns' then return false end
   end
   if document.schema ~= 1 or not integer(document.revision, 1, MAX)
     or not integer(document.serial, 1, MAX) or type(document.receipts) ~= 'table'
@@ -34,6 +48,19 @@ local function valid(document)
     count = count + 1
     if count > MAX_RECEIPTS then return false end
   end
+  -- Older schema-1 documents have no native campaign bindings. They remain
+  -- readable and acquire this optional map only on a verified later commit.
+  if document.campaigns ~= nil then
+    if type(document.campaigns) ~= 'table' or getmetatable(document.campaigns) ~= nil then return false end
+    local seen, campaigns = {}, 0
+    for campaign, nonce in pairs(document.campaigns) do
+      local hi, lo = nonceParts(nonce)
+      if not campaignKey(campaign) or not hi or lo > document.serial or seen[nonce] then return false end
+      seen[nonce] = true
+      campaigns = campaigns + 1
+      if campaigns > MAX_RECEIPTS then return false end
+    end
+  end
   return true
 end
 
@@ -41,6 +68,9 @@ local function contains(newer, older)
   if newer.serial < older.serial then return false end
   for nonce in pairs(older.receipts) do
     if newer.receipts[nonce] ~= true then return false end
+  end
+  for campaign, nonce in pairs(older.campaigns or {}) do
+    if not newer.campaigns or newer.campaigns[campaign] ~= nonce then return false end
   end
   return true
 end
@@ -98,8 +128,9 @@ function M.new(options)
 
   local function copy(document)
     local nextDocument = { schema = 1, revision = document.revision + 1,
-      serial = document.serial, receipts = {} }
+      serial = document.serial, receipts = {}, campaigns = {} }
     for nonce in pairs(document.receipts) do nextDocument.receipts[nonce] = true end
+    for campaign, nonce in pairs(document.campaigns or {}) do nextDocument.campaigns[campaign] = nonce end
     return nextDocument
   end
 
@@ -128,6 +159,45 @@ function M.new(options)
     if not key(hi, lo) then return nil end
     local nextDocument = copy(document)
     nextDocument.serial = lo
+    if not commit(nextDocument, active) then return nil end
+    return hi, lo
+  end
+
+  -- Called only after the adapter observes a selected native save load and a
+  -- fresh attached world. Identification is not evidence of an earned ending.
+  -- Nonzero save-local identities are never replaced or shared by campaigns.
+  function self:identify(campaign, hi, lo)
+    if not campaignKey(campaign) then return nil end
+    local empty = (hi == nil or hi == 0) and (lo == nil or lo == 0)
+    local supplied = not empty and key(hi, lo) or nil
+    if not empty and not supplied then return nil end
+    local document, active, damaged = load()
+    if not document then return nil end
+    local existing = (document.campaigns or {})[campaign]
+    if existing then
+      if supplied and existing ~= supplied then return nil end
+      return nonceParts(existing)
+    end
+    if damaged or document.revision >= MAX then return nil end
+    local count = 0
+    for _, nonce in pairs(document.campaigns or {}) do
+      if supplied and nonce == supplied then return nil end
+      count = count + 1
+    end
+    if count >= MAX_RECEIPTS then return nil end
+    local nextDocument = copy(document)
+    if supplied then
+      if lo > document.serial then return nil end
+    else
+      if document.serial >= MAX then return nil end
+      local ok, now = pcall(clock)
+      if not ok or not integer(now, 1, 9007199254740991) then return nil end
+      hi, lo = now % MOD, document.serial + 1
+      supplied = key(hi, lo)
+      if not supplied then return nil end
+      nextDocument.serial = lo
+    end
+    nextDocument.campaigns[campaign] = supplied
     if not commit(nextDocument, active) then return nil end
     return hi, lo
   end

@@ -23,38 +23,22 @@ $scene.Header.ArchiveFileName = 'panam_happy_ending\scenes\tower_reunion.scene'
 $root = $scene.Data.RootChunk
 $nodes = $root.sceneGraph.Data.graph
 
-# Own the reunion actor lifecycle. Installed Panam mods can legitimately hide or
-# relocate the persistent #panam spawn set, so the scene must not depend on it.
+# Borrow the native camp's exact Panam spawn-set entry. A separate scene puppet
+# would remain visible alongside the resident supplied by the camp's own mods.
 $panam = $root.actors | Where-Object { $_.actorId.id -eq 0 } | Select-Object -First 1
 if (-not $panam) {
     throw 'The native scene template no longer contains Panam actor 0.'
 }
-$panam.acquisitionPlan = 'spawnDespawn'
-$panam.specCharacterRecordId = [pscustomobject]@{
-    '$type' = 'TweakDBID'
-    '$storage' = 'string'
-    '$value' = 'Character.Panam'
+if ($panam.acquisitionPlan -ne 'spawnSet' -or
+    $panam.spawnSetParams.reference.'$value' -ne '#panam' -or
+    $panam.spawnSetParams.entryName.'$value' -ne 'panam') {
+    throw 'The native Panam spawn-set acquisition contract changed.'
 }
-$panam.spawnDespawnParams.appearance.'$value' = 'default'
-$panam.spawnDespawnParams.alwaysSpawned = 1
-$panam.spawnDespawnParams.dynamicEntityUniqueName.'$value' = 'phe_tower_reunion_panam'
-$panam.spawnDespawnParams.findInWorld = 0
-$panam.spawnDespawnParams.forceMaxVisibility = 1
-$panam.spawnDespawnParams.keepAlive = 0
-$panam.spawnDespawnParams.prefetchAppearance = 1
-$panam.spawnDespawnParams.spawnMarkerNodeRef = [pscustomobject]@{
-    '$type' = 'NodeRef'
-    '$storage' = 'string'
-    '$value' = '#sq027_09_sm_new_camp_wakeup'
-}
-$panam.spawnDespawnParams.spawnMarkerType = 'Global'
-$panam.spawnDespawnParams.spawnOnStart = 1
-$panam.spawnDespawnParams.specRecordId = [pscustomobject]@{
-    '$type' = 'TweakDBID'
-    '$storage' = 'string'
-    '$value' = 'Character.Panam'
-}
-$panam.spawnDespawnParams.validateSpawnPostion = 1
+# Keep the native entry, appearance and release contract. No fallback can create
+# another Panam if that entry is hidden, busy or unavailable.
+$panam.spawnDespawnParams.isEnabled = 0
+$panam.spawnDespawnParams.spawnOnStart = 0
+$panam.spawnDespawnParams.alwaysSpawned = 0
 # Keep indexed actor records, but the isolated reunion performs only Panam and V.
 # Unused spawn-set acquisitions would otherwise claim the camp's own residents.
 $johnny = $root.actors | Where-Object { $_.actorName -eq 'Johnny' } | Select-Object -First 1
@@ -75,19 +59,7 @@ foreach ($prop in $root.props) {
     $prop.spawnDespawnParams.alwaysSpawned = 0
 }
 
-# Interrupt/return distance checks must follow the scene-owned reunion actor,
-# not the unrelated persistent camp puppet selected by the vanilla template.
-foreach ($scenario in $root.interruptionScenarios) {
-    foreach ($condition in @($scenario.interruptConditions) + @($scenario.returnConditions)) {
-        $target = $condition.Data.params.targetEntity
-        if ($target -and $target.reference.'$value' -eq '#panam') {
-            $target.dynamicEntityUniqueName.'$value' = 'phe_tower_reunion_panam'
-            $target.reference.'$storage' = 'uint64'
-            $target.reference.'$value' = '0'
-            $target.names = @()
-        }
-    }
-}
+# Native interrupt/return checks already reference the same #panam entry.
 
 function Get-SceneNode([int] $id) {
     $node = $nodes | Where-Object { $_.Data.nodeId.id -eq $id } | Select-Object -First 1

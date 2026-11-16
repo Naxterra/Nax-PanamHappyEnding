@@ -33,7 +33,12 @@ public class PHETowerArrivalGate extends ScriptableSystem {
 
   public func Check(player: ref<PlayerPuppet>) -> Void {
     let game = this.GetGameInstance();
-    if !IsDefined(player) || !PHEConfig.Get(game).towerArrival {
+    if !IsDefined(player) {
+      this.m_closeTicks = 0;
+      return;
+    }
+    PHEPartner.PreservePendingTowerHandoff(game);
+    if !PHEConfig.Get(game).towerArrival {
       this.m_closeTicks = 0;
       return;
     }
@@ -54,19 +59,29 @@ public class PHETowerArrivalGate extends ScriptableSystem {
       this.m_closeTicks = 0;
       return;
     }
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
     if !PHEStandaloneCompanion.Get(game).NativeStoryActorReleased() {
       this.m_closeTicks = 0;
-      let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
       if this.m_lastHint <= 0.0 || now - this.m_lastHint > 30.0 {
         this.m_lastHint = now;
         PHEDeps.Notify(game, "Look away from your travelling companion so she can yield to the reunion. If she is waiting here, ask her to go home first.");
-        PHELog.Info(game, "quest", "Tower arrival waits for confirmed release of the owned companion before the native reunion actor can spawn.");
+        PHELog.Info(game, "quest", "Tower arrival waits for confirmed release of the owned companion before acquiring the native camp actor.");
+      }
+      return;
+    }
+    if !PHEPartner.NativeCampReunionReady(game) {
+      this.m_closeTicks = 0;
+      if this.m_lastHint <= 0.0 || now - this.m_lastHint > 30.0 {
+        this.m_lastHint = now;
+        PHEDeps.Notify(game, "Panam's camp activity must finish before the reunion can begin.");
+        PHELog.Info(game, "quest", "Tower arrival waits for one attached, living and free native #panam/panam entry; no replacement requested.");
       }
       return;
     }
     this.m_closeTicks += 1;
     if this.m_closeTicks < 3 { return; }
     this.m_closeTicks = 0;
+    quests.SetFact(n"phe_tower_native_actor_handoff", 1);
     quests.SetFact(n"phe_tower_reunion_arrived", 1);
     PHELog.Info(game, "quest", "Tower camp arrival: V is " + FloatToStringPrec(distance, 1) + " m from the reunion spot and free on foot for three checks; phe_tower_reunion_arrived=1.");
   }

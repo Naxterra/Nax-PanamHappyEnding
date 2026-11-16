@@ -348,4 +348,77 @@ do
   s.events.onUpdate(.1)
   assert(failures()==2, "placement polling did not recover and report a later failure")
 end
+
+do
+  local s=fresh(true,true)
+  local verified=0
+  s.control.verify=function() verified=verified+1 end
+  s.mod.Hug()
+  s.facts.phe_affection_request=0
+  s.provider.TakeMenuAction=nil -- The native system can outlive its projected methods.
+  s.events.onUpdate(0)
+  assert(verified==1 and not s.body.suspensions.PanamHappyEnding,
+    "missing menu method interrupted ownership/body cleanup")
+  local queued=6
+  s.provider.TakeMenuAction=function() local kind=queued;queued=0;return kind end
+  s.events.onUpdate(0);s.events.onUpdate(0)
+  assert(#s.requests==2 and s.requests[2]==6,
+    "a recovered menu action was lost or replayed")
+end
+
+do
+  local s=fresh(false,true)
+  local menu={}
+  s.systems["PanamHappyEnding.PHECompanionMenu"]=menu
+  local verified,ticks=0,0
+  s.control.verify=function() verified=verified+1 end
+  s.events.onUpdate(0)
+  assert(verified==1, "missing native menu Tick interrupted control cleanup")
+  menu.Tick=function() ticks=ticks+1 end
+  s.events.onUpdate(0)
+  assert(ticks==1 and verified==2, "native menu did not recover on the next frame")
+end
+
+do
+  local s=fresh(false,true)
+  local menu={Tick=function() error("native menu expired during transition") end}
+  s.systems["PanamHappyEnding.PHECompanionMenu"]=menu
+  local verified,polls=0,0
+  s.control.verify=function() verified=verified+1 end
+  local queued=6
+  s.provider.TakeMenuAction=function() polls=polls+1;local kind=queued;queued=0;return kind end
+  local function failures()
+    local count=0
+    for _,line in ipairs(s.logged) do
+      if line:find("standalone menu poll deferred",1,true) then count=count+1 end
+    end
+    return count
+  end
+  s.events.onUpdate(0);s.events.onUpdate(0)
+  assert(verified==2 and polls==0 and #s.requests==0 and failures()==1,
+    "failed menu polling consumed a request or interrupted/repeated transition handling")
+  menu.Tick=function() end
+  s.events.onUpdate(0);s.events.onUpdate(0)
+  assert(#s.requests==1 and s.requests[1]==6, "menu recovery did not dispatch exactly once")
+  s.provider.TakeMenuAction=function() error("native action method expired") end
+  s.events.onUpdate(0);s.events.onUpdate(0)
+  assert(verified==6 and failures()==2,
+    "menu polling did not recover and report a later action-method failure once")
+end
+
+do
+  local s=fresh(false,true)
+  local verified=0
+  s.control.verify=function() verified=verified+1 end
+  setmetatable(s.systems,{__index=function(_,name)
+    if name=="PanamHappyEnding.PHECompanionMenu" then error("native menu lookup unavailable") end
+  end})
+  s.events.onUpdate(0)
+  assert(verified==1, "native menu lookup failure interrupted later control updates")
+  setmetatable(s.systems,nil)
+  local queued=6
+  s.provider.TakeMenuAction=function() local kind=queued;queued=0;return kind end
+  s.events.onUpdate(0);s.events.onUpdate(0)
+  assert(#s.requests==1 and s.requests[1]==6, "lookup failure permanently disabled menu polling")
+end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

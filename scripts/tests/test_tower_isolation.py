@@ -118,20 +118,25 @@ class TowerIsolationTests(unittest.TestCase):
                             'playerActors', 'workspots', 'workspotInstances', 'referencePoints'):
                     self.assertEqual(root[key], self.native_root[key], key)
 
-    def test_only_scene_owned_panam_can_be_acquired(self):
+    def test_only_the_exact_native_camp_entry_can_be_acquired(self):
         for path, document in self.scenes:
             with self.subTest(resource=str(path)):
                 root = document['Data']['RootChunk']
                 actors = {x['actorId']['id']: x for x in root['actors']}
                 self.assertEqual(set(actors), set(range(8)))
                 panam = actors[0]
-                self.assertEqual(panam['acquisitionPlan'], 'spawnDespawn')
-                self.assertEqual(panam['specCharacterRecordId']['$value'], 'Character.Panam')
+                self.assertEqual(panam['acquisitionPlan'], 'spawnSet')
+                expected = json.loads(json.dumps(self.native_root['actors'][0]))
+                for key in ('isEnabled', 'spawnOnStart', 'alwaysSpawned'):
+                    expected['spawnDespawnParams'][key] = 0
+                self.assertEqual(canonical(panam), expected,
+                                 'native entry, appearance and release contract changed')
+                self.assertEqual(panam['spawnSetParams']['reference']['$value'], '#panam')
+                self.assertEqual(panam['spawnSetParams']['entryName']['$value'], 'panam')
                 params = panam['spawnDespawnParams']
-                self.assertEqual(params['dynamicEntityUniqueName']['$value'], 'phe_tower_reunion_panam')
-                self.assertEqual(params['spawnMarkerNodeRef']['$value'], '#sq027_09_sm_new_camp_wakeup')
-                for key in ('isEnabled', 'spawnOnStart', 'alwaysSpawned', 'forceMaxVisibility', 'prefetchAppearance'):
-                    self.assertEqual(params[key], 1, key)
+                self.assertEqual(params['dynamicEntityUniqueName']['$value'], 'None')
+                for key in ('isEnabled', 'spawnOnStart', 'alwaysSpawned'):
+                    self.assertEqual(params[key], 0, key)
                 self.assertEqual((params['findInWorld'], params['keepAlive']), (0, 0))
                 for ident in range(1, 8):
                     actor = actors[ident]
@@ -241,12 +246,13 @@ class TowerIsolationTests(unittest.TestCase):
                                     for e in index[2416]['events'] if e['Data']['$type'] == 'scnDialogLineEvent')
                 self.assertLessEqual(last_line_end, kiss['sectionDuration']['stu'])
 
-    def test_interrupt_and_return_measure_the_owned_actor(self):
+    def test_interrupt_and_return_measure_the_native_camp_entry(self):
         for path, document in self.scenes:
             with self.subTest(resource=str(path)):
                 scenarios = document['Data']['RootChunk']['interruptionScenarios']
                 self.assertEqual(len(scenarios), 1)
                 scenario = scenarios[0]
+                self.assertEqual(canonical(scenarios), self.native_root['interruptionScenarios'])
                 self.assertEqual((scenario['enabled'], scenario['name']['$value']), (1, 'Default'))
                 for key, kind, comparison, distance in (
                     ('interruptConditions', 'scnCheckPlayerTargetEntityDistanceInterruptCondition', 'Greater', 35),
@@ -259,8 +265,8 @@ class TowerIsolationTests(unittest.TestCase):
                     self.assertEqual((params['comparisonType'], params['distance']), (comparison, distance))
                     target = params['targetEntity']
                     self.assertEqual(target['type'], 'EntityRef')
-                    self.assertEqual(target['dynamicEntityUniqueName']['$value'], 'phe_tower_reunion_panam')
-                    self.assertEqual(str(target['reference']['$value']), '0')
+                    self.assertEqual(target['dynamicEntityUniqueName']['$value'], 'None')
+                    self.assertEqual(target['reference']['$value'], '#panam')
                     self.assertEqual(target['names'], [])
 
     def test_native_scene_phase_interrupts_never_complete_or_restart(self):

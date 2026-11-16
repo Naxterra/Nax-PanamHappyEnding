@@ -34,6 +34,15 @@ public class PHEEndingBridge extends ScriptableSystem {
     }
   }
 
+  // A confirmed native save selection can identify an older campaign even in
+  // its ending. This permits only our identity, never a completion receipt.
+  public func CanIdentifyObservedTimeline() -> Bool {
+    let player = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
+    if !IsDefined(player) || !player.IsAttached() { return false; }
+    let board = player.GetPlayerStateMachineBlackboard();
+    return IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) >= 1;
+  }
+
   public func CanContinue() -> Bool {
     let game = this.GetGameInstance();
     let q = GameInstance.GetQuestsSystem(game);

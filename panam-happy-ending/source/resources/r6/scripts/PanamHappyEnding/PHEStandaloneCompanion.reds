@@ -106,6 +106,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_waitResumeTick = 0u;
     this.m_correctedID = new EntityID();
     this.m_listenerRegistered = false;
+    PHEPartner.PreservePendingTowerHandoff(this.GetGameInstance());
     this.EnsureListener();
   }
   private func OnAttach() -> Void { this.EnsureListener(); }
@@ -679,6 +680,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.DeleteOwnedWhenFree();
       return;
     }
+    this.FinishNativeCampReturn(player);
     if this.ProcessSuspension(player) { return; }
     if this.Mode() == 0 && PHEPartner.IsPartner(this.GetGameInstance()) && !this.StoryPending() { this.SetMode(1); }
     let actor = this.Actor();
@@ -691,7 +693,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     }
     if this.Mode() != 1 && this.Mode() != 2 { return; }
     // Yield an already loaded companion before the eligibility guard returns.
-    // Keep her exact registration suspended for the reunion's own actor.
+    // Keep her exact registration suspended for the native camp actor.
     if this.StoryPending() {
       if IsDefined(actor) && !this.m_borrowed && !this.ScenePending() { this.YieldToActivity(player, actor); }
       return;
@@ -766,12 +768,37 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
   private func StoryPending() -> Bool {
     let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
-    return PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) || q.GetFact(n"phe_epilogue_active") > 0 || (q.GetFact(n"phe_tower_reunion_arrival_watch") > 0
+    return PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) || this.NativeCampReturnBlocked(GetPlayer(this.GetGameInstance()))
+      || q.GetFact(n"phe_epilogue_active") > 0 || (q.GetFact(n"phe_tower_reunion_arrival_watch") > 0
       && q.GetFact(n"phe_tower_reunion_scene_done") == 0);
   }
 
-  // The Tower scene creates its own actor. A pending spawn/despawn must never
-  // be mistaken for absence and allowed to overlap that native actor.
+  // The native resident returns to her camp. The existing owned-companion
+  // catch-up remains pending until V leaves, so it cannot introduce a visible
+  // second Panam immediately after that resident's reunion scene releases.
+  private func NativeCampReturnBlocked(player: ref<PlayerPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    let q = GameInstance.GetQuestsSystem(game);
+    if q.GetFact(n"phe_tower_native_actor_handoff") <= 0 || q.GetFact(n"phe_tower_reunion_scene_done") <= 0 { return false; }
+    if !IsDefined(player) { return true; }
+    if Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 100.0 { return true; }
+    let resident = PHEPartner.NativeCampPanam(game);
+    return IsDefined(resident) && (Vector4.Distance(player.GetWorldPosition(), resident.GetWorldPosition()) <= 80.0
+      || GameInstance.GetCameraSystem(game).IsInCameraFrustum(resident, 2.0, 0.8));
+  }
+
+  private func FinishNativeCampReturn(player: ref<PlayerPuppet>) -> Void {
+    let game = this.GetGameInstance();
+    let q = GameInstance.GetQuestsSystem(game);
+    if q.GetFact(n"phe_tower_native_actor_handoff") > 0 && q.GetFact(n"phe_tower_reunion_scene_done") > 0
+      && !this.ScenePending() && this.Free(player) && !this.NativeCampReturnBlocked(player) {
+      q.SetFact(n"phe_tower_native_actor_handoff", 0);
+      this.State("V left the native camp actor; the original companion registration may resume for the pending catch-up.");
+    }
+  }
+
+  // The Tower scene borrows the exact native camp entry. A pending owned
+  // spawn/despawn must never be mistaken for absence and overlap that actor.
   public func NativeStoryActorReleased() -> Bool {
     if !this.UsesStandalone() { return true; }
     let entities = GameInstance.GetDynamicEntitySystem();

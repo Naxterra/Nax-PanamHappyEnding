@@ -62,6 +62,41 @@ public class PHEPartner extends ScriptableSystem {
   public static func MeetingPosition() -> Vector4 { return new Vector4(1762.9629, 2248.6345, 180.4496, 1.0); }
   public static func TextsPath() -> String { return "contacts/panam/phe_partner_texts"; }
 
+  // Resolve the same explicit community entry used by the native wake-up
+  // scene. Proximity and appearance never identify ownership of a quest actor.
+  public static func NativeCampPanam(game: GameInstance) -> ref<ScriptedPuppet> {
+    let names: array<CName>;
+    ArrayPush(names, n"panam");
+    let reference = CreateEntityReference("#panam", names);
+    let ids: array<EntityID>;
+    GetFixedEntityIdsFromEntityReference(reference, game, ids);
+    if ArraySize(ids) != 1 { return null; }
+    let actor = GameInstance.FindEntityByID(game, ids[0]) as ScriptedPuppet;
+    if !IsDefined(actor) || !actor.IsAttached() || actor.GetRecordID() != t"Character.Panam" { return null; }
+    return actor;
+  }
+
+  public static func NativeCampReunionReady(game: GameInstance) -> Bool {
+    let actor = PHEPartner.NativeCampPanam(game);
+    // The native scene acquires/releases its own camp entry and idle workspot.
+    // No script stops a foreign workspot or replaces the resident's AI role.
+    return IsDefined(actor) && !actor.IsDead() && !ScriptedPuppet.IsDefeated(actor)
+      && !NPCPuppet.IsInCombat(actor) && !IsDefined(GetMountedVehicle(actor))
+      && !GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInScene(actor.GetEntityID());
+  }
+
+  // An older save may already be inside the reunion without the new return
+  // receipt. This defers only our later companion return. It makes no claim
+  // about whether the restored scene acquired a native or legacy scene actor.
+  public static func PreservePendingTowerHandoff(game: GameInstance) -> Void {
+    let q = GameInstance.GetQuestsSystem(game);
+    if q.GetFact(n"phe_tower_reunion_started") > 0 && q.GetFact(n"phe_tower_reunion_arrived") > 0
+      && q.GetFact(n"phe_tower_reunion_scene_done") == 0 && q.GetFact(n"phe_tower_native_actor_handoff") == 0 {
+      q.SetFact(n"phe_tower_native_actor_handoff", 1);
+      PHELog.Info(game, "quest", "preserved the pending reunion's companion-return deferral; its current native scene ownership is unchanged.");
+    }
+  }
+
   // Choosing the Tower follow-up retires appointments from the playable
   // checkpoint. The story must not later punish V for a meeting it prevented.
   public func PrepareTowerContinuation() -> Bool {
@@ -1153,6 +1188,15 @@ public class PHEPartner extends ScriptableSystem {
 
   // ---------------------------------------------------------------- test entry points
 
+  // Read-only support diagnostics; observing a conversation grants no credit.
+  public func DebugState() -> String {
+    let speaker: EntityID;
+    if IsDefined(this.m_talkSpeaker) { speaker = this.m_talkSpeaker.GetEntityID(); }
+    return "m_talkKind=" + NameToString(this.m_talkKind) + "|m_activityToken=" + IntToString(this.m_activityToken)
+      + "|m_talkDay=" + IntToString(this.m_talkDay) + "|m_lineStarted=" + (this.m_lineStarted ? "1" : "0")
+      + "|m_lineRequest=" + IntToString(this.m_lineRequest) + "|m_pendingWake=" + (this.m_pendingWake ? "1" : "0")
+      + "|m_pendingWakeMinute=" + IntToString(this.m_pendingWakeMinute) + "|m_talkSpeaker=" + EntityID.ToDebugString(speaker);
+  }
   public func Status() -> String {
     let game: GameInstance = this.GetGameInstance();
     let ids: array<String> = PHEPartner.TextIds();

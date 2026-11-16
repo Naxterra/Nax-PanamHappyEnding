@@ -312,16 +312,72 @@ test('invalid clock values cannot issue zero fractional or nonfinite identities'
   assert(#c.writes == 0)
 end)
 
-test('only proof fields persist and native game globals are never touched', function()
+test('only proof and identity metadata persist and native game globals are never touched', function()
   local prior = _G.Game; _G.Game = setmetatable({}, { __index = function() error('native access forbidden') end })
   local c = fixture(); local hi, lo = allocated(c)
   assert(c.store:record(hi, lo, { towerDone = true, lover = true, finalBoards = true, applyNextLoad = true }))
   for _, raw in pairs(c.files) do
     local value = c:decode(raw)
-    for field in pairs(value) do assert(field == 'schema' or field == 'revision' or field == 'serial' or field == 'receipts') end
+    for field in pairs(value) do assert(field == 'schema' or field == 'revision' or field == 'serial' or field == 'receipts' or field == 'campaigns') end
     for _, proof in pairs(value.receipts) do assert(proof == true) end
   end
   _G.Game = prior
+end)
+
+local CAMPAIGN, FOREIGN = '65119c4470fea4c1', '6922234fd808cf51'
+test('native campaign identification survives restart without earning proof', function()
+  local c=fixture();local hi,lo=c.store:identify(CAMPAIGN,0,0)
+  assert(hi==c.now and lo==1 and not c.store:has(hi,lo))
+  local writes=#c.writes;c:restart();c.now=c.now+10
+  local againHi,againLo=c.store:identify(CAMPAIGN,0,0)
+  assert(againHi==hi and againLo==lo and #c.writes==writes)
+  assert(c.store:record(hi,lo,PROOF) and c.store:has(hi,lo))
+end)
+test('foreign campaigns receive independent identities and cannot reuse proof', function()
+  local c=fixture();local hi,lo=c.store:identify(CAMPAIGN,0,0)
+  assert(c.store:record(hi,lo,PROOF))
+  local hi2,lo2=c.store:identify(FOREIGN,0,0)
+  assert(hi2==hi and lo2~=lo and not c.store:has(hi2,lo2))
+  assert(c.store:identify(FOREIGN,hi,lo)==nil)
+end)
+test('existing own nonce binds once but a native campaign mismatch never overwrites it', function()
+  local c=fixture();local hi,lo=allocated(c)
+  local h,l=c.store:identify(CAMPAIGN,hi,lo);assert(h==hi and l==lo)
+  local writes=#c.writes
+  assert(c.store:identify(CAMPAIGN,hi+1,lo)==nil)
+  assert(c.store:identify(FOREIGN,hi,lo)==nil and #c.writes==writes)
+  assert(c.store:identify(CAMPAIGN,hi,lo)==hi)
+end)
+test('old schema one receipts upgrade without losing previously earned proof', function()
+  local c=fixture();c:seed('endings_a.json',doc(2,3,{['12:2']=true}))
+  assert(c.store:has(12,2));assert(c.store:identify(CAMPAIGN,12,2)==12)
+  c:restart();assert(c.store:has(12,2) and c.store:identify(CAMPAIGN,0,0)==12)
+end)
+test('native campaign commit failure preserves the older valid slot', function()
+  local c=fixture();local hi,lo=earned(c);local before=clone(c.files)
+  c.writeFault=function(name,raw)c.files[name]='partial';return true end
+  assert(c.store:identify(CAMPAIGN,0,0)==nil)
+  local retained=false;for name,raw in pairs(before)do if c.files[name]==raw then retained=true end end
+  assert(retained and c.store:has(hi,lo))
+  assert(c.store:identify(CAMPAIGN,0,0)==nil)
+end)
+test('malformed campaign IDs and partial or unallocated nonces fail closed', function()
+  local c=fixture()
+  for _,id in ipairs({'','0000000000000000','65119C4470FEA4C1','65119c4470fea4c','../endings_a.json'})do
+    assert(c.store:identify(id,0,0)==nil)
+  end
+  assert(c.store:identify(CAMPAIGN,1,0)==nil)
+  assert(c.store:identify(CAMPAIGN,1,1)==nil and #c.writes==0)
+end)
+test('conflicting or rolled back native bindings are not silently selected', function()
+  local c=fixture();local old=doc(2,2);old.campaigns={[CAMPAIGN]='12:1'}
+  local changed=doc(3,3);changed.campaigns={[CAMPAIGN]='12:2'}
+  c:seed('endings_a.json',old);c:seed('endings_b.json',changed)
+  assert(c.store:identify(CAMPAIGN,0,0)==nil and #c.writes==0)
+  local duplicate=doc(4,3);duplicate.campaigns={[CAMPAIGN]='12:1',[FOREIGN]='12:1'}
+  c:seed('endings_a.json',duplicate)
+  c.files['endings_b.json']=nil
+  assert(c.store:identify(CAMPAIGN,0,0)==nil)
 end)
 
 print(cases .. ' ending receipt checks passed')

@@ -462,6 +462,14 @@ public class PHEActivities extends ScriptableSystem {
     this.EndJournal(true);
     this.Clear();
   }
+  // Read-only support diagnostics; no activity state or receipts are changed.
+  public func DebugState() -> String {
+    return "m_phase=" + IntToString(this.m_phase) + "|m_day=" + IntToString(this.m_day)
+      + "|m_sequence=" + IntToString(this.m_sequence) + "|m_cursor=" + IntToString(this.m_cursor)
+      + "|m_target=" + ToString(this.m_target) + "|m_talkActive=" + (this.m_talkActive ? "1" : "0")
+      + "|m_wakeDay=" + IntToString(this.m_wakeDay) + "|m_nativeMorningArmed=" + (this.m_nativeMorningArmed ? "1" : "0")
+      + "|m_actor=" + EntityID.ToDebugString(this.m_actor);
+  }
   public func Status() -> String {
     if !this.Active() { return "No shared plan is waiting."; }
     if PHEOutings.IsDate(this.m_kind) { return PHEOutings.Title(this.m_kind) + ": " + (this.m_phase <= 41 ? "travel to your marker and talk together." : this.m_phase == 43 ? "talk with Panam before leaving." : Equals(this.m_kind, n"out_bar") ? "have a drink together here." : "share a kiss, hug or hold, and a quiet moment by the water."); }

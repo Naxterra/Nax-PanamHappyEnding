@@ -59,10 +59,11 @@ class TowerHandoffTests(unittest.TestCase):
                           'CreateEntity(', 'SetCurrentRole', 'StopCommands', 'Teleport'):
             self.assertNotIn(forbidden, body)
 
-    def test_native_reunion_defers_foreground_owners_and_unsafe_actor_states(self):
+    def test_native_reunion_allows_idle_scene_but_defers_dialogue_and_unsafe_actor_states(self):
         body = function_body(self.partner, 'NativeCampReunionReady')
-        for changed in (None, 'missing', 'dead', 'defeated', 'combat', 'mounted', 'scene'):
-            flags = {name:name == changed for name in ('dead', 'defeated', 'combat', 'mounted', 'scene')}
+        for changed in (None, 'missing', 'dead', 'defeated', 'combat', 'mounted', 'dialogue', 'idle_scene'):
+            flags = {name:name == changed for name in ('dead', 'defeated', 'combat', 'mounted', 'dialogue')}
+            flags['scene'] = changed in ('dialogue', 'idle_scene')
             actor = None if changed == 'missing' else NS(IsDead=lambda:flags['dead'], GetEntityID=lambda:91)
             bindings = {
                 'actor':actor, 'game':'game',
@@ -70,9 +71,10 @@ class TowerHandoffTests(unittest.TestCase):
                 'NPCPuppet':NS(IsInCombat=lambda value:flags['combat']),
                 'GetMountedVehicle':lambda value:object() if flags['mounted'] else None,
                 'GameInstance':NS(GetSceneSystem=lambda game:NS(GetScriptInterface=lambda:NS(
-                    IsEntityInScene=lambda value:flags['scene']))),
+                    IsEntityInScene=lambda value:flags['scene'], IsEntityInDialogue=lambda value:flags['dialogue']))),
             }
-            self.assertEqual(evaluate(last_return(body), bindings=bindings), changed is None)
+            with self.subTest(state=changed):
+                self.assertEqual(evaluate(last_return(body), bindings=bindings), changed in (None, 'idle_scene'))
         self.assertNotIn('StopCommands', body)
         self.assertNotIn('SetCurrentRole', body)
         self.assertNotIn('StopInDevice', body)

@@ -80,9 +80,12 @@ public class PHEPartner extends ScriptableSystem {
     let actor = PHEPartner.NativeCampPanam(game);
     // The native scene acquires/releases its own camp entry and idle workspot.
     // No script stops a foreign workspot or replaces the resident's AI role.
+    // A resident may remain in a nonterminating default-dialogue scene while
+    // idle. Native spawn-set arbitration, not its broad scene flag, owns
+    // this handoff; active dialogue still defers the requested reunion.
     return IsDefined(actor) && !actor.IsDead() && !ScriptedPuppet.IsDefeated(actor)
       && !NPCPuppet.IsInCombat(actor) && !IsDefined(GetMountedVehicle(actor))
-      && !GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInScene(actor.GetEntityID());
+      && !GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInDialogue(actor.GetEntityID());
   }
 
   // An older save may already be inside the reunion without the new return

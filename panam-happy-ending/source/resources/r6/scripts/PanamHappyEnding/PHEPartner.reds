@@ -62,6 +62,28 @@ public class PHEPartner extends ScriptableSystem {
   public static func MeetingPosition() -> Vector4 { return new Vector4(1762.9629, 2248.6345, 180.4496, 1.0); }
   public static func TextsPath() -> String { return "contacts/panam/phe_partner_texts"; }
 
+  // Choosing the Tower follow-up retires appointments from the playable
+  // checkpoint. The story must not later punish V for a meeting it prevented.
+  public func PrepareTowerContinuation() -> Bool {
+    if this.IsTalking() { return false; }
+    if this.Fact(n"phe_evening_invite_day") > 0 {
+      this.CloseInvitation(gameJournalEntryState.Inactive, "closed the pending camp invitation for the chosen Tower follow-up, without a missed-meeting penalty.");
+    }
+    let morning = this.Fact(n"phe_morning_after_day");
+    if morning > 0 {
+      this.CloseMorning(this.MorningCompleted(morning - 1) ? gameJournalEntryState.Succeeded : gameJournalEntryState.Inactive);
+    }
+    this.ClearWake();
+    this.m_campArrivalAppointment = 0;
+    this.m_campArrivalMorning = false;
+    this.m_eveningArrivalReadyAt = 0.0;
+    this.m_eveningArrivalCheckAt = 0.0;
+    this.m_eveningArrivalStatus = n"";
+    this.m_morningObjectiveDay = 0;
+    this.m_closeTicks = 0;
+    return true;
+  }
+
   // Her texts in the order she sends them. An id containing "invite" also invites V to the camp
   // that evening. The ids match source\epilogue\epilogue.json (partner_conversation).
   public static func TextIds() -> array<String> {

@@ -55,6 +55,7 @@ public class PHEEndingBridge extends ScriptableSystem {
 
   public func Continue() -> Bool {
     if !this.CanContinue() { return false; }
+    if !PHEPartner.Get(this.GetGameInstance()).PrepareTowerContinuation() { return false; }
     // This explicit choice begins only our own follow-up. The checkpoint's
     // native q307_done, romance, inventory and native quest state stay intact.
     GameInstance.GetQuestsSystem(this.GetGameInstance()).SetFact(n"phe_tower_continue", 1);

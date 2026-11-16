@@ -8,8 +8,8 @@ public class PHEMotionSpeechCallback extends DelayCallback {
   }
 }
 
-// An isolated voiceset performance on the exact existing companion. This path
-// has no AI lease, role changes, body animation, camera or player scene tier.
+// An isolated field voiceset performance on the exact existing companion,
+// whether moving or stationary. No AI lease, body animation, camera or tier.
 public class PHEMotionSpeech extends ScriptableSystem {
   private let m_actor: wref<ScriptedPuppet>;
   private let m_id: EntityID;

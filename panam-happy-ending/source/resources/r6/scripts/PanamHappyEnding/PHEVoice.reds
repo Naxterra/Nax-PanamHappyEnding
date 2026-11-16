@@ -154,16 +154,14 @@ public class PHEVoice extends ScriptableSystem {
       || Equals(category, n"married");
   }
 
-  // Greetings wait for the existing companion to settle. Field reactions use
-  // the standing performance only when she is already ready; urgent, moving,
-  // combat and vehicle speech must not borrow or stop the companion.
+  // Quiet ambient lines wait for the existing companion to settle. Urgent,
+  // moving, combat and vehicle speech must not borrow or stop the companion.
   public func WantsAmbientPresentation(category: CName, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !PHEConfig.Get(this.GetGameInstance()).partnerPresentation || !PHEVoice.IsAmbientPresentation(category)
       || !IsDefined(player) || !IsDefined(actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
       || PHEMotionSpeech.Moving(player, actor) { return false; }
     let state = player.GetPlayerStateMachineBlackboard();
-    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
-      && (!PHEVoice.IsStationaryFieldPresentation(category) || this.AmbientPresentationReady(player, actor));
+    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1;
   }
 
   public static func AmbientStill(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
@@ -316,11 +314,11 @@ public class PHEVoice extends ScriptableSystem {
     this.m_source = source;
     if PHEConfig.Get(game).partnerPresentation && !PHEVoice.IsConversation(category)
       && PHEStandaloneCompanion.Get(game).UsesStandalone()
-      && indexPresentation > 0 && PHEMotionSpeech.Moving(player, panam) {
+      && indexPresentation > 0 && (PHEMotionSpeech.Moving(player, panam) || !PHEVoice.IsAmbientPresentation(category)) {
       this.m_pendingPresentation = true;
       this.m_busyUntil = this.m_startedAt + duration + 6.0;
       if PHEMotionSpeech.Get(game).Begin(panam, indexPresentation, this.m_request, duration) {
-        PHELog.Info(game, "voice", "reserved " + entry + " for a facial-only moving performance; request " + IntToString(this.m_request) + ".");
+        PHELog.Info(game, "voice", "reserved " + entry + " for a facial-only field performance; request " + IntToString(this.m_request) + ".");
         return true;
       }
       this.m_pendingPresentation = false;

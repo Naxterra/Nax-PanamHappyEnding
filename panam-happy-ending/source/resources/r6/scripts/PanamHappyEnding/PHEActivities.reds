@@ -693,9 +693,13 @@ public class PHEActivities extends ScriptableSystem {
       return;
     }
     if Equals(this.m_kind, n"home") {
+      // Let a queued partner conversation settle before expiring the wake
+      // receipt. Only its matching morning callback can finish the objective.
+      let settlingMorning = this.m_phase == 4 && PHEPartner.Get(this.GetGameInstance()).IsTalking();
       if this.m_phase == 3 && (this.Today() > this.m_day || this.Today() == this.m_day && this.Hour() >= 12) { this.Cancel(); return; }
       if this.m_phase == 1 && this.NightDay() > this.m_day { this.Cancel(); return; }
-      if this.Today() + 1 > this.m_day + 1 || this.m_phase == 4 && (this.Today() + 1 > this.m_wakeDay || this.Hour() >= 12) { this.Cancel(); return; }
+      if !settlingMorning && (this.Today() + 1 > this.m_day + 1
+        || this.m_phase == 4 && (this.Today() + 1 > this.m_wakeDay || this.Hour() >= 12)) { this.Cancel(); return; }
       if this.m_phase == 4 && this.m_nativeMorningArmed && this.Fact(n"mq055_sleeping_done") > 0
         && this.Today() + 1 == this.m_wakeDay && this.Hour() >= 5 && this.Hour() < 12 && PHEActivities.AtHome(player) {
         let sleeper = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_sleepActor) as ScriptedPuppet;
@@ -716,8 +720,10 @@ public class PHEActivities extends ScriptableSystem {
       return;
     }
     if Equals(this.m_kind, n"raid") {
-      if this.m_phase == 10 && this.NightDay() > this.m_day { this.Cancel(); return; }
-      if this.m_phase == 10 && (this.Hour() >= 19 || this.Hour() < 4) && this.Ready(player, actor)
+      // The night window gates a new preparation, not an accepted exchange.
+      // A saved cursor resumes only its unheard lines after interruption/load.
+      if this.m_phase == 10 && this.NightDay() > this.m_day && this.m_cursor == 0 && !this.m_talkActive { this.Cancel(); return; }
+      if this.m_phase == 10 && (this.Hour() >= 19 || this.Hour() < 4 || this.m_cursor > 0) && this.Ready(player, actor)
         && Equals(actor.GetEntityID(), this.m_actor) { this.Talk(n"raid_prepare", actor); }
       if this.m_phase == 11 { this.PinRaid(); }
       return;

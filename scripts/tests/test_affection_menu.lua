@@ -2,7 +2,7 @@
 local source = assert(arg[1], "Pass the path to the CET init.lua")
 local cases = 0
 local function fresh(withBodyApi, standalone, deferProvider)
-  local events, keys, hooks, facts, requests, messages = {}, {}, {}, {}, {}, {}
+  local events, keys, hooks, facts, requests, messages, logged = {}, {}, {}, {}, {}, {}, {}
   local npc = { record = "Character.Panam", performing = false, held = true }
   local entity = { id = {hash="10410343ULL"} }
   function entity:GetEntityID() return self.id end
@@ -72,7 +72,7 @@ local function fresh(withBodyApi, standalone, deferProvider)
     registerForEvent = function(event, callback) assert(events[event] == nil); events[event] = callback end,
     registerHotkey = function(id, _, callback) assert(keys[id] == nil); keys[id] = callback end,
     print = function(text) messages[#messages+1] = text end,
-    io = {open=function() return {write=function() end,close=function() end} end},
+    io = {open=function() return {write=function(_, line) logged[#logged+1]=line end,close=function() end} end},
     spdlog = {info=function() end},
     json = {encode=function() return "{}" end,decode=function() return {} end},
     GetMod = function(name)
@@ -106,7 +106,7 @@ local function fresh(withBodyApi, standalone, deferProvider)
   cases = cases + 1
   return {events=events,keys=keys,npc=npc,menu=menu,scene=scene,facts=facts,requests=requests,
           route=route,mod=mod,messages=messages,systems=systems,body=body,hooks=hooks,control=control,
-          focus=focus,entity=entity,provider=provider,overrideCounts=overrideCounts}
+          focus=focus,entity=entity,provider=provider,overrideCounts=overrideCounts,logged=logged}
 end
 
 for tag, kind in pairs({kiss_pm=1,talk_pm=4,phe_hug=2}) do
@@ -316,5 +316,36 @@ do
   assert(s.mod.ArrangeDate("shooting")==false, "retired practice booking was accepted")
   assert(s.mod.ArrangeDate("range")==false, "unknown practice alias was accepted")
   assert(s.mod.ArrangeDate("out_range")==false, "saved internal practice kind was accepted")
+end
+do
+  local s=fresh(false,true)
+  s.provider.PollLoadingPlacement=nil -- The container can expose a tearing-down native handle.
+  s.events.onUpdate(.1)
+  local polls=0
+  s.provider.PollLoadingPlacement=function() polls=polls+1 end
+  s.events.onUpdate(0) -- Loading continues even while simulation time is paused.
+  assert(polls==1, "placement polling did not resume after the native method returned")
+end
+
+do
+  local s=fresh()
+  local function failures()
+    local total=0
+    for _,line in ipairs(s.logged) do
+      if line:find("placement poll deferred",1,true) then total=total+1 end
+    end
+    return total
+  end
+  s.provider.PollLoadingPlacement=function() error("native handle expired during menu transition") end
+  s.route("kiss_pm")
+  s.events.onUpdate(.3)
+  assert(s.requests[1]==1, "placement teardown interrupted unrelated control updates")
+  s.events.onUpdate(.1)
+  assert(failures()==1, "placement failure was not logged once per failed interval")
+  s.provider.PollLoadingPlacement=function() end
+  s.events.onUpdate(0)
+  s.provider.PollLoadingPlacement=function() error("another native handle expired") end
+  s.events.onUpdate(.1)
+  assert(failures()==2, "placement polling did not recover and report a later failure")
 end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

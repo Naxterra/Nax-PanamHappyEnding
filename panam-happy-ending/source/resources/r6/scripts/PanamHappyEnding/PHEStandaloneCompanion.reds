@@ -666,7 +666,11 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if !IsDefined(entities) || !entities.IsReady() { return; }
     this.EnsureListener();
     this.TryRestoreWaiting(player);
-    if this.m_waitRestorePending || this.m_waitRestoreFailed { return; }
+    // An unissued saved wait must be allowed to yield to the Tower story.
+    // Suspension preserves its receipt and rearms it after the story releases.
+    // An issued or failed movement still blocks every other ownership path.
+    if this.m_waitRestoreFailed || this.m_waitRestorePending
+      && (!this.StoryPending() || this.m_waitRestoreIssued || IsDefined(this.m_waitAction)) { return; }
     let playerState = player.GetPlayerStateMachineBlackboard();
     if !IsDefined(playerState) || playerState.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 { return; }
     if this.m_readyAt <= 0.0 { this.m_readyAt = this.Now() + 8.0; }
@@ -817,9 +821,11 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let player = GetPlayer(this.GetGameInstance());
     let waiting = this.Mode() == 2 && PHEConfig.Get(this.GetGameInstance()).preserveCompanionPosition
       && this.m_waitEligible && Equals(this.m_waitID, actor.GetEntityID());
+    let deferredStoryWait = waiting && this.StoryPending() && this.m_waitRestorePending
+      && !this.m_waitRestoreIssued && !this.m_waitRestoreFailed && !IsDefined(this.m_waitAction);
     if !PHEConfig.Get(this.GetGameInstance()).nativeActorCoordination || !this.m_nativeAnchorKnown
       || NotEquals(this.m_nativeAnchorID, actor.GetEntityID()) || this.Mode() != 1 && !waiting
-      || this.m_waitRestorePending || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
+      || this.m_waitRestorePending && !deferredStoryWait || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
       || this.m_borrowed || this.ScenePending() || this.InScene(actor) || this.m_suspended
       || PHEVoice.Get(this.GetGameInstance()).IsBusy()
       || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
@@ -832,6 +838,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_suspendedID = actor.GetEntityID();
     this.m_suspended = true;
     this.m_resumeRequested = false;
+    if deferredStoryWait {
+      // CapturePosition above refuses the unrestored pose. Retain the exact
+      // saved wait ID/position/facing while clearing only transient movement.
+      this.RearmWaitingReceipt();
+      this.m_waitRestorePending = false;
+    }
     // Disable may change spec.active even when its Boolean result is false.
     // Preserve the receipt and reconcile the actual asynchronous lifecycle.
     GameInstance.GetDynamicEntitySystem().DisableEntity(this.m_suspendedID);

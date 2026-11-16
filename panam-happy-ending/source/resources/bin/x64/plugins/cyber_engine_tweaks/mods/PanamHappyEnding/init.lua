@@ -22,6 +22,7 @@ local bridgeInstalled, bridgeAge = false, 0
 local overlayOpen = false
 local focusWatch, focusAge = false, 0
 local tickInteractionFocus
+local placementPollFailed = false
 
 -- CET's own spdlog file keeps recent lines in memory, so a test could not be read until the
 -- game closed. Each line is appended and the file closed again, which writes it out at once.
@@ -129,8 +130,16 @@ end)
 registerForEvent("onUpdate", function(delta)
   -- Sim-time callbacks stop at the loading-screen continue gate. Keep the
   -- exact-ID wait restoration available there even when delta is zero.
-  local placement = system("PanamHappyEnding.PHEStandaloneCompanion")
-  if placement ~= nil then placement:PollLoadingPlacement() end
+  -- Native handles can lose their methods while returning to the main menu.
+  -- Retry on the next frame without interrupting the other helper updates.
+  local placementOk, placementError = pcall(function()
+    local placement = system("PanamHappyEnding.PHEStandaloneCompanion")
+    if placement ~= nil and placement.PollLoadingPlacement ~= nil then placement:PollLoadingPlacement() end
+  end)
+  if not placementOk and not placementPollFailed then
+    log("[PHE][companion] placement poll deferred during a native transition: "..tostring(placementError))
+  end
+  placementPollFailed = not placementOk
   if not bridgeInstalled then
     bridgeAge = bridgeAge + delta
     if bridgeAge >= 1 then bridgeAge = 0; installMenuBridge() end

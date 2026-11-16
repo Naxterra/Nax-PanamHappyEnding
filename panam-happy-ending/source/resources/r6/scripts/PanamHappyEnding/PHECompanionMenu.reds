@@ -10,6 +10,8 @@ public class PHECompanionMenu extends ScriptableSystem {
   private let m_player: wref<PlayerPuppet>;
   private let m_reopenAt: Float;
   private let m_rowCount: Int32;
+  private let m_actions: array<Int32>;
+  private let m_rows: String;
   public static func Get(game: GameInstance) -> ref<PHECompanionMenu> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHECompanionMenu") as PHECompanionMenu;
   }
@@ -52,6 +54,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     let actor = provider.Actor();
     if !provider.Enabled() || !IsDefined(player) || !IsDefined(actor) || provider.Mode() == 3
       || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)
+      || NPCPuppet.IsInCombat(actor) || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
       || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor))
       || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 3.5
       || StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) > 0 { return false; }
@@ -68,14 +71,20 @@ public class PHECompanionMenu extends ScriptableSystem {
     this.m_nextUpdate = now + 0.1;
     let bb = this.Board();
     let shown = now >= this.m_reopenAt && this.Focused() && this.NativeFree();
-    let count = PHERelationship.Get(this.GetGameInstance()).RefusesAffection() ? 3 : 7;
-    let changed = NotEquals(shown, this.m_shown) || count != this.m_rowCount;
+    let actions = this.Actions();
+    let rows: String;
+    for item in actions { rows += ":" + IntToString(item); }
+    let count = ArraySize(actions);
+    let changed = NotEquals(shown, this.m_shown) || NotEquals(rows, this.m_rows);
+    if NotEquals(rows, this.m_rows) { this.m_index = 0; }
+    this.m_rows = rows;
+    this.m_actions = actions;
     this.m_rowCount = count;
     if shown {
       if !this.m_shown {
         this.m_index = 0;
       }
-      if PHERelationship.Get(this.GetGameInstance()).RefusesAffection() { this.m_index = Min(this.m_index, 2); }
+      this.m_index = Min(this.m_index, count - 1);
       bb.SetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID, PHECompanionMenu.HubID(), true);
       bb.SetInt(GetAllBlackboardDefs().UIInteractions.SelectedIndex, this.m_index, true);
     } else if this.m_shown && bb.GetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID) == PHECompanionMenu.HubID() {
@@ -105,6 +114,35 @@ public class PHECompanionMenu extends ScriptableSystem {
     ChoiceTypeWrapper.SetType(row.type, gameinteractionsChoiceType.Blueline);
     return row;
   }
+  private func Actions() -> array<Int32> {
+    let actions: array<Int32> = [0, 1, 2];
+    let activities = PHEActivities.Get(this.GetGameInstance());
+    if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
+      ArrayPush(actions, 3); ArrayPush(actions, 4); ArrayPush(actions, 5); ArrayPush(actions, 6);
+      if !activities.Active() {
+        if activities.CanHome(GetPlayer(this.GetGameInstance())) { ArrayPush(actions, 7); }
+        if activities.CanRaid() { ArrayPush(actions, 8); }
+        if activities.CanDate() { ArrayPush(actions, 9); }
+      }
+    }
+    if activities.Active() { ArrayPush(actions, 10); }
+    return actions;
+  }
+  private func Label(action: Int32) -> String {
+    switch action {
+      case 0: return "Follow me";
+      case 1: return "Wait here";
+      case 2: return "Go home";
+      case 3: return "Kiss";
+      case 4: return "Hug";
+      case 5: return "Hold hands";
+      case 6: return "Greet";
+      case 7: return "Spend the evening here";
+      case 8: return "Plan a raid together";
+      case 9: return "Arrange a date";
+      default: return "Cancel our current plan";
+    }
+  }
   public func Augment(value: Variant) -> Variant {
     let data: DialogChoiceHubs = FromVariant<DialogChoiceHubs>(value);
     if ArraySize(data.choiceHubs) != 0 || !this.m_shown || !this.Focused() || !this.NativeFree() { return value; }
@@ -114,15 +152,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     hub.id = PHECompanionMenu.HubID();
     hub.title = "Panam";
     hub.activityState = EVisualizerActivityState.Active;
-    ArrayPush(hub.choices, this.Choice("Follow me"));
-    ArrayPush(hub.choices, this.Choice("Wait here"));
-    ArrayPush(hub.choices, this.Choice("Go home"));
-    if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
-      ArrayPush(hub.choices, this.Choice("Kiss"));
-      ArrayPush(hub.choices, this.Choice("Hug"));
-      ArrayPush(hub.choices, this.Choice("Hold hands"));
-      ArrayPush(hub.choices, this.Choice("Greet"));
-    }
+    for item in this.m_actions { ArrayPush(hub.choices, this.Choice(this.Label(item))); }
     ArrayPush(data.choiceHubs, hub);
     return ToVariant(data);
   }
@@ -136,7 +166,8 @@ public class PHECompanionMenu extends ScriptableSystem {
     if active != -1 && active != PHECompanionMenu.HubID() { return false; }
     let actionName = ListenerAction.GetName(action);
     if Equals(actionName, n"ChoiceScrollUp") || Equals(actionName, n"ChoiceScrollDown") {
-      let count = PHERelationship.Get(this.GetGameInstance()).RefusesAffection() ? 3 : 7;
+      let count = ArraySize(this.m_actions);
+      if count <= 0 { return false; }
       this.m_index = (this.m_index + (Equals(actionName, n"ChoiceScrollDown") ? 1 : count - 1)) % count;
       bb.SetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID, PHECompanionMenu.HubID(), true);
       bb.SetInt(GetAllBlackboardDefs().UIInteractions.SelectedIndex, this.m_index, true);
@@ -144,8 +175,10 @@ public class PHECompanionMenu extends ScriptableSystem {
       return true;
     }
     if NotEquals(actionName, n"ChoiceApply") { return false; }
-    let index = this.m_index;
-    if index >= 3 && PHERelationship.Get(this.GetGameInstance()).RefusesAffection() { return false; }
+    if this.m_index < 0 || this.m_index >= ArraySize(this.m_actions) { return false; }
+    let index = this.m_actions[this.m_index];
+    let allowed = this.Actions();
+    if !ArrayContains(allowed, index) { return false; }
     let provider = PHEStandaloneCompanion.Get(this.GetGameInstance());
     switch index {
       case 0: provider.Call(); break;
@@ -155,6 +188,10 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 4: provider.QueueAffection(2); break;
       case 5: provider.QueueAffection(4); break;
       case 6: provider.QueueAffection(3); break;
+      case 7: PHEActivities.Get(this.GetGameInstance()).StartHome(); break;
+      case 8: PHEActivities.Get(this.GetGameInstance()).StartRaid(); break;
+      case 9: PHEActivities.Get(this.GetGameInstance()).StartDate(); break;
+      case 10: PHEActivities.Get(this.GetGameInstance()).Cancel(); break;
       default: return false;
     }
     ListenerActionConsumer.Consume(consumer);

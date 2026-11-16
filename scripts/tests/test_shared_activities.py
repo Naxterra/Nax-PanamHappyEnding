@@ -1,0 +1,102 @@
+"""Check shipped journal/audio joins and the curated automatic dialogue data."""
+import importlib.util
+import json
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+PROJECT = ROOT / 'panam-happy-ending'
+spec = importlib.util.spec_from_file_location('voice_bank', ROOT / 'scripts/build-voice-bank.py')
+voice = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(voice)
+
+
+def load(path):
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def walk(value):
+    if isinstance(value, dict):
+        yield value
+        for item in value.values():
+            yield from walk(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from walk(item)
+
+
+class ActivityResourceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.selection = load(PROJECT / 'source/voice/selection.json')
+        cls.epilogue = load(PROJECT / 'source/epilogue/epilogue.json')
+
+    def test_every_activity_objective_is_in_the_generated_journal_and_localization(self):
+        journal = load(PROJECT / '_build/journal/panam_happy_ending.journal.json')
+        local = load(PROJECT / '_build/journal/panam_happy_ending.en-us.json')
+        localized = {entry['primaryKey']: entry for entry in local['Data']['RootChunk']['root']['Data']['entries']}
+        for activity in self.epilogue['activity_quests']:
+            quests = [row for row in walk(journal) if row.get('$type') == 'gameJournalQuest' and row.get('id') == activity['id']]
+            self.assertEqual(len(quests), 1, activity['id'])
+            phases = [row for row in walk(quests[0]) if row.get('$type') == 'gameJournalQuestPhase']
+            self.assertEqual([row['id'] for row in phases], ['together'])
+            objectives = [row for row in walk(phases[0]) if row.get('$type') == 'gameJournalQuestObjective']
+            self.assertCountEqual([row['id'] for row in objectives], [row['id'] for row in activity['objectives']])
+            texts = {row['id']: row['text'] for row in activity['objectives']}
+            for objective in objectives:
+                key = objective['description']['value'].removeprefix('LocKey#')
+                self.assertEqual(localized[key]['femaleVariant'], texts[objective['id']])
+
+    def test_delivered_story_and_raid_lines_are_addressable_with_the_correct_speaker(self):
+        records = voice.selected_lines(self.selection, voice.load(ROOT / 'research/voice/panam_vo_catalog.json'),
+                                       voice.load(ROOT / 'research/voice/v_vo_catalog.json'))
+        by_id = {row['string_id']: row for row in records}
+        code = (PROJECT / 'source/resources/r6/scripts/PanamHappyEnding/PHEVoiceBank.reds').read_text(encoding='utf-8-sig')
+        self.assertEqual([row['string_id'] for row in self.selection['categories']['tower_catchup']],
+                         ['phe_new_p20', 'phe_new_p21', 'phe_new_v20', 'phe_new_p22'])
+        for ident in ('phe_new_p20', 'phe_new_p21', 'phe_new_v20', 'phe_new_p22', 'phe_new_p38', 'phe_new_v30'):
+            self.assertIn(ident, by_id)
+            self.assertEqual(by_id[ident]['speaker'], 'v' if '_v' in ident else 'panam')
+            self.assertIn('"' + ident + '"', code)
+            audio = PROJECT / ('source/resources/r6/audioware/PanamHappyEnding/phe_vo_' + ident + '.ogg')
+            self.assertTrue(audio.is_file(), ident)
+        for category in ('home_evening', 'raid_prepare', 'quest_arrival'):
+            native = [row for row in self.selection['categories'][category] if not row['string_id'].startswith('phe_new_')]
+            self.assertTrue(native, category + ' has no voice-pack-off fallback')
+
+    def test_unmatched_lines_are_retained_without_being_automatic_reactions(self):
+        retired = {
+            'dir_storm': {'1711479453297463300', '1896559854225600528', '2259535803757993992'},
+            'gift_food': {'1896559853269299216'},
+            'gift_drink': {'2259536241056129032'},
+            'celebrate': {'1854813602862407680'},
+            'married': {'1790828210897080320', '1824067975555706880', '1708295620414722048'},
+            'combat_bark': {'2248159134246674440', '1796536126265081860'},
+            'kill_by_v': {'2248159134129233928'},
+            'combat_end': {'2248159130421469192'},
+        }
+        retained = {row['string_id'] for row in self.selection['categories']['retained_context_only']}
+        for category, ids in retired.items():
+            selected = {row['string_id'] for row in self.selection['categories'][category]}
+            self.assertFalse(selected & ids, category)
+            self.assertTrue(ids <= retained, category)
+        day = {row['string_id'] for row in self.selection['categories']['married_combat_end_day']}
+        self.assertNotIn('phe_new_p34', day)
+
+    def test_new_dialogue_keeps_distinct_aligned_resource_ids(self):
+        lines = load(PROJECT / 'source/partner-presentation/lines.json')
+        by_id = {row['string_id']: row for row in lines}
+        for category in ('home_evening', 'raid_prepare', 'quest_arrival', 'tower_catchup'):
+            for entry in self.selection['categories'][category]:
+                if entry.get('speaker') == 'v':
+                    continue
+                self.assertIn(entry['string_id'], by_id)
+        ids = {int(row['ruid']) for row in lines}
+        self.assertEqual(len(ids), len(lines))
+        self.assertFalse(ids & {value + 4 for value in ids})
+        self.assertTrue(all(re.fullmatch(r'[fm]_[0-9A-F]{16}', row['name']) for row in lines))
+
+
+if __name__ == '__main__':
+    unittest.main()

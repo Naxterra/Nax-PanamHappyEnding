@@ -92,3 +92,10 @@ After installing the same-actor update, its automatic check must confirm that th
 Immersive Third Person was previously disabled at the owner's request and remains outside the active mod loaders. This audit did not disable or alter any other installed mod.
 
 Historical loader observations from July are not evidence of current NCA localization failures. The current audit found no basis to carry that old claim forward as an active compatibility defect.
+
+
+## Shared-plan additions, 16 November 2026
+
+The new home, raid, tracked-objective commentary and date-booking paths have resource checks, installed-stack compilation and independent source review. They have not received a new native gameplay run. Native home visits retain their resident actor. A waiting owned actor now uses the same offscreen suspension protocol, with a fresh exact-ID wait correction before Hold on return; this extension is also unverified in game.
+
+Go on a Date (Panam) remains required for the optional date booking. Only its supported public booking method is called, after the owned companion has yielded. Unknown or missing provider state retains an existing reservation; a stale heartbeat does not fabricate an idle receipt. Cancelling the project plan never cancels or resets the provider. Its active-to-idle transition is not interpreted as a successful date. Independent date replacement and removal of that mod remain open.

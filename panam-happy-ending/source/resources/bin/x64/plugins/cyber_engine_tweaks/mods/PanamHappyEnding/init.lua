@@ -15,6 +15,7 @@ local menuLeaseAge = 0
 local tickMenuRequest, installMenuBridge, releaseMenu
 local companionControl
 local activityContext
+local dateBridge
 local standaloneMode = false
 local bridgeInstalled, bridgeAge = false, 0
 local overlayOpen = false
@@ -102,6 +103,7 @@ registerForEvent("onUpdate", function(delta)
     if bridgeAge >= 1 then bridgeAge = 0; installMenuBridge() end
   end
   if activityContext ~= nil then activityContext:tick(delta) end
+  if dateBridge ~= nil then dateBridge:tick(delta) end
   tickMenuRequest(delta)
   tickInteractionFocus(delta)
   sinceKick = sinceKick + delta
@@ -420,6 +422,7 @@ tickInteractionFocus = function(delta)
 end
 
 installMenuBridge = function()
+  if dateBridge == nil then dateBridge = require("date_bridge").new({ GetMod=GetMod, system=system, log=log }) end
   if activityContext == nil then
     activityContext = require("activity_context").new({
       GetMod=GetMod, system=system, Observe=Observe, log=log,
@@ -579,6 +582,20 @@ end
 function PHE.CallPanam() companionAction("call") end
 function PHE.WaitHere() companionAction("wait") end
 function PHE.DismissPanam() companionAction("dismiss") end
+function PHE.CancelPlan()
+  local activity = system("PanamHappyEnding.PHEActivities")
+  if activity ~= nil then activity:Cancel(); say("[PHE][activities] " .. activity:Status()) end
+end
+function PHE.BlockLine(id)
+  local companion = system("PanamHappyEnding.PHECompanion")
+  if companion ~= nil then return companion:BlockLine(tostring(id), true) end
+  return false
+end
+function PHE.UnblockLine(id)
+  local companion = system("PanamHappyEnding.PHECompanion")
+  if companion ~= nil then return companion:BlockLine(tostring(id), false) end
+  return false
+end
 registerHotkey("phe_call_panam", "Call Panam / resume following", PHE.CallPanam)
 registerHotkey("phe_dismiss_panam", "Send Panam home", PHE.DismissPanam)
 registerForEvent("onOverlayOpen", function() overlayOpen = true end)
@@ -588,6 +605,12 @@ registerForEvent("onDraw", function()
   if ImGui.Begin("Panam", ImGuiWindowFlags.AlwaysAutoResize) then
     if ImGui.Button("Join me / follow me") then PHE.CallPanam() end
     if ImGui.Button("Wait here") then PHE.WaitHere() end
+    local activity = system("PanamHappyEnding.PHEActivities")
+    if activity ~= nil then
+      ImGui.TextWrapped(activity:Status())
+      if activity:Active() and ImGui.Button("Cancel our current plan") then PHE.CancelPlan() end
+      if activity:CanRecoverTravellingActor() and ImGui.Button("Resume travelling together") then activity:RecoverTravellingActor() end
+    end
     if ImGui.Button("Go home") then PHE.DismissPanam() end
   end
   ImGui.End()

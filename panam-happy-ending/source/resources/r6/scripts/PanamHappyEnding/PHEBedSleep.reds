@@ -34,6 +34,7 @@ protected cb func OnInitialize() -> Bool {
   observation.fromBed = !IsDefined(this.m_data) && inWorkspot || bedFact && tier >= 3;
   let partner = PHEPartner.Get(this.m_gameInstance);
   if observation.fromBed && IsDefined(partner) {
+    PHEActivities.Get(this.m_gameInstance).ObserveBedStart(player);
     observation.actor = partner.BedSleepCompanion(player);
     if IsDefined(observation.actor) { observation.actorID = observation.actor.GetEntityID(); }
   }

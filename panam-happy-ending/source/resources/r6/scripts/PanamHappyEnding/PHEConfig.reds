@@ -163,6 +163,30 @@ public class PHEConfig {
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Evenings at home")
+  @runtimeProperty("ModSettings.description", "Spend an evening together in V's H10 apartment, with a bedtime invitation and a morning after actual bed sleep. Existing Panam visits keep their own actor and scenes.")
+  public let homeEvenings: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Raids together")
+  @runtimeProperty("ModSettings.description", "Plan an evening raid on a real unfinished scanner activity. Shared participation and native completion are required before celebrating together.")
+  public let sharedRaids: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Arrange a date")
+  @runtimeProperty("ModSettings.description", "Book a supported installed Panam date from her conversation menu. Her travelling actor yields before the date starts and returns after native ownership ends.")
+  public let sharedDates: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Quest arrival conversations")
+  @runtimeProperty("ModSettings.description", "A brief recorded exchange when you and Panam arrive together at a supported job. Waits for free gameplay and never changes the job's facts.")
+  public let questCommentary: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Her new lines")
   @runtimeProperty("ModSettings.description", "Lines from your own voice pack that the game never recorded: the vow and 'I love you' by the fire, married life, fights and jobs together, evenings and mornings. Off, she only uses her recorded lines.")
   public let packLines: Bool = true;

@@ -391,6 +391,7 @@ public class PHEAffection extends ScriptableSystem {
     if IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat) {
       return "V is in a fight";
     }
+    if NPCPuppet.IsInCombat(panam) { return "Panam is still in a fight"; }
     if GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) {
       return "V is in another animation";
     }

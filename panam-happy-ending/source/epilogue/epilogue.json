@@ -4,49 +4,176 @@
     "title": "The Open Road",
     "phase": "epilogue",
     "objectives": [
-      { "id": "leave_city", "text": "Rest at the Aldecaldo camp until the convoy leaves at dawn" },
-      { "id": "rehab", "text": "Recover with the Aldecaldos" },
-      { "id": "campfire", "text": "Meet Panam at the quiet spot west of camp after dark", "mappin": "phe_campfire_marker", "markerOffset": [-30.0, 0.0, 0.8] },
-      { "id": "meet_panam_quiet", "text": "Spend some time alone with Panam at the quiet camp spot", "mappin": "phe_quiet_marker", "markerOffset": [-30.0, 0.0, 0.8] }
+      {
+        "id": "leave_city",
+        "text": "Rest at the Aldecaldo camp until the convoy leaves at dawn"
+      },
+      {
+        "id": "rehab",
+        "text": "Recover with the Aldecaldos"
+      },
+      {
+        "id": "campfire",
+        "text": "Meet Panam at the quiet spot west of camp after dark",
+        "mappin": "phe_campfire_marker",
+        "markerOffset": [
+          -30.0,
+          0.0,
+          0.8
+        ]
+      },
+      {
+        "id": "meet_panam_quiet",
+        "text": "Spend some time alone with Panam at the quiet camp spot",
+        "mappin": "phe_quiet_marker",
+        "markerOffset": [
+          -30.0,
+          0.0,
+          0.8
+        ]
+      }
     ]
   },
   "conversation": {
     "id": "phe_open_road_texts",
     "title": "The Open Road",
     "messages": [
-      { "id": "phe_road_msg_01", "text": "Convoy rolls out at dawn. Get some sleep, V. You're not doing this alone anymore." },
-      { "id": "phe_road_msg_02", "text": "Night City's in the rearview. First time I've seen you look this calm." },
-      { "id": "phe_road_msg_03", "text": "Clan ripper's got you booked all day. Behave, and I'll bring you real food tonight." },
-      { "id": "phe_road_msg_04", "text": "You walked half the camp today without stopping. Mitch owes me twenty eddies." },
-      { "id": "phe_road_msg_05", "text": "Scans came back. The Relic's gone and the damage is holding steady. Doc says you'll live a long, boring life. I told him we'll see about boring." },
-      { "id": "phe_road_msg_06", "text": "The family says welcome home. Come find me on the quiet west side of camp tonight. I want some time with you." },
-      { "id": "phe_road_msg_07", "text": "When the others turn in, stay out here with me. Just you and me. I want you there." },
-      { "id": "phe_road_msg_vow", "text": "Couldn't find the words earlier, so here it is. Marry me, V. Nomad style. No priests, no paperwork. Just the family, the road and us. For good." },
-      { "id": "phe_road_msg_08", "text": "Saul says it's official now. We're married, V. Me, married. Who'd have thought. Welcome home, for good." }
+      {
+        "id": "phe_road_msg_01",
+        "text": "Convoy rolls out at dawn. Get some sleep, V. You're not doing this alone anymore."
+      },
+      {
+        "id": "phe_road_msg_02",
+        "text": "Night City's in the rearview. First time I've seen you look this calm."
+      },
+      {
+        "id": "phe_road_msg_03",
+        "text": "Clan ripper's got you booked all day. Behave, and I'll bring you real food tonight."
+      },
+      {
+        "id": "phe_road_msg_04",
+        "text": "You walked half the camp today without stopping. Mitch owes me twenty eddies."
+      },
+      {
+        "id": "phe_road_msg_05",
+        "text": "Scans came back. The Relic's gone and the damage is holding steady. Doc says you'll live a long, boring life. I told him we'll see about boring."
+      },
+      {
+        "id": "phe_road_msg_06",
+        "text": "The family says welcome home. Come find me on the quiet west side of camp tonight. I want some time with you."
+      },
+      {
+        "id": "phe_road_msg_07",
+        "text": "When the others turn in, stay out here with me. Just you and me. I want you there."
+      },
+      {
+        "id": "phe_road_msg_vow",
+        "text": "Couldn't find the words earlier, so here it is. Marry me, V. Nomad style. No priests, no paperwork. Just the family, the road and us. For good."
+      },
+      {
+        "id": "phe_road_msg_08",
+        "text": "Saul says it's official now. We're married, V. Me, married. Who'd have thought. Welcome home, for good."
+      }
     ]
   },
   "vanilla_text_overrides": {
     "why": "Phantom Liberty Tower ending: while V is in the clinic and the coma, Panam's texts turn on V (thread 'I could use a hand'). The owner approved replacing them on 2 November 2026 so she stands by V instead. Each entry replaces the vanilla text with this primary key.",
     "entries": [
-      { "primaryKey": "83221", "secondaryKey": "Story-base-journal-contacts-panam-Q307_panam_reachout_title", "text": "Wherever you are" },
-      { "primaryKey": "86492", "secondaryKey": "Story-base-journal-contacts-panam-Q307_panam_reachout_title0", "text": "Wherever you are" },
-      { "primaryKey": "83222", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_01_text", "text": "Hey. Haven't heard from you in a bit. Call me when you can, okay?" },
-      { "primaryKey": "86493", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_01_text0", "text": "Hey. Haven't heard from you in a bit. Call me when you can, okay?" },
-      { "primaryKey": "83223", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_02_text", "text": "Mitch says you went off for some kind of treatment. Whatever it is, I'm with you. You're not doing this alone." },
-      { "primaryKey": "86494", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_02_text0", "text": "Mitch says you went off for some kind of treatment. Whatever it is, I'm with you. You're not doing this alone." },
-      { "primaryKey": "86495", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_03_text", "text": "The family's talking about leaving NC. I told Saul I'm not going anywhere until you're back on your feet." },
-      { "primaryKey": "86496", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_04_romance_text", "text": "You don't have to say a word. I'm staying. I'll be right here when you wake up." },
-      { "primaryKey": "86497", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_05_text", "text": "No answer, and that's okay. I'll keep writing anyway. Someone has to tell you what you're missing." },
-      { "primaryKey": "86498", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_06_text", "text": "Took the Thorton out to the dunes today. Kept your seat warm." },
-      { "primaryKey": "86499", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_07_text", "text": "Some days are harder than others. Today was one of them. I miss you, V." },
-      { "primaryKey": "86500", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_08_text", "text": "I know you're fighting. Keep fighting. Come back to me." },
-      { "primaryKey": "86501", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_09_text", "text": "Still here, V." },
-      { "primaryKey": "86502", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_10_text", "text": "Take all the time you need. I'm not going anywhere." },
-      { "primaryKey": "86503", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_11_text", "text": "Wake up soon, okay? The camp's too quiet without you." },
-      { "primaryKey": "86504", "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_12_text", "text": "55 messages from Panam Palmer" },
-      { "primaryKey": "94349", "secondaryKey": "Story-ep1-journal-contacts-q307_panam-Q307_reachout_called_01_text", "text": "New year. Raised a glass for you at the fire. Next one you're raising with me." },
-      { "primaryKey": "94350", "secondaryKey": "Story-ep1-journal-contacts-q307_panam-Q307_reachout_called_02_text", "text": "Another month. I'm still counting. Still waiting." },
-      { "primaryKey": "94351", "secondaryKey": "Story-ep1-journal-contacts-q307_panam-Q307_reachout_called_03_text", "text": "You said you were coming back. I believe you." }
+      {
+        "primaryKey": "83221",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_panam_reachout_title",
+        "text": "Wherever you are"
+      },
+      {
+        "primaryKey": "86492",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_panam_reachout_title0",
+        "text": "Wherever you are"
+      },
+      {
+        "primaryKey": "83222",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_01_text",
+        "text": "Hey. Haven't heard from you in a bit. Call me when you can, okay?"
+      },
+      {
+        "primaryKey": "86493",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_01_text0",
+        "text": "Hey. Haven't heard from you in a bit. Call me when you can, okay?"
+      },
+      {
+        "primaryKey": "83223",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_02_text",
+        "text": "Mitch says you went off for some kind of treatment. Whatever it is, I'm with you. You're not doing this alone."
+      },
+      {
+        "primaryKey": "86494",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_02_text0",
+        "text": "Mitch says you went off for some kind of treatment. Whatever it is, I'm with you. You're not doing this alone."
+      },
+      {
+        "primaryKey": "86495",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_03_text",
+        "text": "The family's talking about leaving NC. I told Saul I'm not going anywhere until you're back on your feet."
+      },
+      {
+        "primaryKey": "86496",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_04_romance_text",
+        "text": "You don't have to say a word. I'm staying. I'll be right here when you wake up."
+      },
+      {
+        "primaryKey": "86497",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_05_text",
+        "text": "No answer, and that's okay. I'll keep writing anyway. Someone has to tell you what you're missing."
+      },
+      {
+        "primaryKey": "86498",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_06_text",
+        "text": "Took the Thorton out to the dunes today. Kept your seat warm."
+      },
+      {
+        "primaryKey": "86499",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_07_text",
+        "text": "Some days are harder than others. Today was one of them. I miss you, V."
+      },
+      {
+        "primaryKey": "86500",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_08_text",
+        "text": "I know you're fighting. Keep fighting. Come back to me."
+      },
+      {
+        "primaryKey": "86501",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_09_text",
+        "text": "Still here, V."
+      },
+      {
+        "primaryKey": "86502",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_10_text",
+        "text": "Take all the time you need. I'm not going anywhere."
+      },
+      {
+        "primaryKey": "86503",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_11_text",
+        "text": "Wake up soon, okay? The camp's too quiet without you."
+      },
+      {
+        "primaryKey": "86504",
+        "secondaryKey": "Story-base-journal-contacts-panam-Q307_reachout_12_text",
+        "text": "55 messages from Panam Palmer"
+      },
+      {
+        "primaryKey": "94349",
+        "secondaryKey": "Story-ep1-journal-contacts-q307_panam-Q307_reachout_called_01_text",
+        "text": "New year. Raised a glass for you at the fire. Next one you're raising with me."
+      },
+      {
+        "primaryKey": "94350",
+        "secondaryKey": "Story-ep1-journal-contacts-q307_panam-Q307_reachout_called_02_text",
+        "text": "Another month. I'm still counting. Still waiting."
+      },
+      {
+        "primaryKey": "94351",
+        "secondaryKey": "Story-ep1-journal-contacts-q307_panam-Q307_reachout_called_03_text",
+        "text": "You said you were coming back. I believe you."
+      }
     ]
   },
   "partner_quest": {
@@ -54,38 +181,128 @@
     "title": "Evenings with Panam",
     "phase": "together",
     "objectives": [
-      { "id": "evening_at_camp", "text": "Meet Panam at the quiet spot west of camp between 19:00 and 04:00", "mappin": "phe_evening_marker", "markerOffset": [-30.0, 0.0, 0.8] },
-      { "id": "morning_after", "text": "Spend the morning with Panam at the quiet camp spot between 06:00 and 12:00", "mappin": "phe_morning_marker", "markerOffset": [-30.0, 0.0, 0.8] }
+      {
+        "id": "evening_at_camp",
+        "text": "Meet Panam at the quiet spot west of camp between 19:00 and 04:00",
+        "mappin": "phe_evening_marker",
+        "markerOffset": [
+          -30.0,
+          0.0,
+          0.8
+        ]
+      },
+      {
+        "id": "morning_after",
+        "text": "Spend the morning with Panam at the quiet camp spot between 06:00 and 12:00",
+        "mappin": "phe_morning_marker",
+        "markerOffset": [
+          -30.0,
+          0.0,
+          0.8
+        ]
+      }
     ]
   },
   "partner_conversation": {
     "id": "phe_partner_texts",
     "title": "Panam",
     "messages": [
-      { "id": "phe_partner_msg_01", "text": "Can't sleep. The camp's too quiet without you. Don't tell anyone I said that." },
-      { "id": "phe_partner_msg_02", "text": "Mitch says you looked tired last time he saw you. Eat something. That's an order." },
-      { "id": "phe_partner_invite_03", "text": "Fire's going tonight and Saul broke out the good stuff. Come by the camp? I saved you a seat." },
-      { "id": "phe_partner_msg_04", "text": "Saw a sunset out past the dunes today. Thought about you the whole time. Gross, right?" },
-      { "id": "phe_partner_msg_05", "text": "If you're doing something stupid right now, at least make it the fun kind of stupid." },
-      { "id": "phe_partner_msg_06", "text": "Fixed the Thorton's carburetor all by myself. You owe me a drive." },
-      { "id": "phe_partner_invite_07", "text": "Quiet night at the camp. Just me, the stars and too much coffee. Come keep me company." },
-      { "id": "phe_partner_msg_08", "text": "Saw the news feeds. Tell me none of those bodies are yours." },
-      { "id": "phe_partner_msg_09", "text": "I know you hate it when I worry. Too bad. I'm worrying." },
-      { "id": "phe_partner_msg_10", "text": "The kids at camp asked when you're coming back. I told them soon. Don't make me a liar." },
-      { "id": "phe_partner_invite_11", "text": "I cooked tonight. Actually cooked. Come eat before Cassidy steals all of it." },
-      { "id": "phe_partner_msg_12", "text": "Just checking you're still breathing. Text back, choom." },
-      { "id": "phe_partner_msg_13", "text": "Found my old jacket from when I was a kid. Still fits. Don't laugh." },
-      { "id": "phe_partner_msg_14", "text": "Sandstorm's rolling in. Glad you're in the city for once. Never thought I'd say that." },
-      { "id": "phe_partner_invite_15", "text": "Nothing to fix and nobody to shoot. Feels weird. Come sit with me tonight?" },
-      { "id": "phe_partner_msg_16", "text": "You know what I like about you? You always come back." },
-      { "id": "phe_partner_msg_17", "text": "Carol swears she saw you on a billboard. Tell me you didn't sign up for an ad." },
-      { "id": "phe_partner_msg_18", "text": "Heard a song on the radio that reminded me of you. Not telling you which one." },
-      { "id": "phe_partner_invite_19", "text": "Clear skies tonight. Perfect for doing absolutely nothing together. Come home?" },
-      { "id": "phe_partner_msg_20", "text": "Whatever you're carrying today, you don't have to carry it alone." },
-      { "id": "phe_partner_msg_21", "text": "Mitch is teaching the new kids to drive. I'm hiding. Rescue me." },
-      { "id": "phe_partner_msg_22", "text": "Just wanted to say it. I love you, V. Now go do your thing." },
-      { "id": "phe_partner_invite_23", "text": "Fire's warm, the beer's cold and my bed's too big without you. Come home tonight." },
-      { "id": "phe_partner_msg_24", "text": "Still here. Still yours. Always." }
+      {
+        "id": "phe_partner_msg_01",
+        "text": "Can't sleep. The camp's too quiet without you. Don't tell anyone I said that."
+      },
+      {
+        "id": "phe_partner_msg_02",
+        "text": "Mitch says you looked tired last time he saw you. Eat something. That's an order."
+      },
+      {
+        "id": "phe_partner_invite_03",
+        "text": "Fire's going tonight and Saul broke out the good stuff. Come by the camp? I saved you a seat."
+      },
+      {
+        "id": "phe_partner_msg_04",
+        "text": "Saw a sunset out past the dunes today. Thought about you the whole time. Gross, right?"
+      },
+      {
+        "id": "phe_partner_msg_05",
+        "text": "If you're doing something stupid right now, at least make it the fun kind of stupid."
+      },
+      {
+        "id": "phe_partner_msg_06",
+        "text": "Fixed the Thorton's carburetor all by myself. You owe me a drive."
+      },
+      {
+        "id": "phe_partner_invite_07",
+        "text": "Quiet night at the camp. Just me, the stars and too much coffee. Come keep me company."
+      },
+      {
+        "id": "phe_partner_msg_08",
+        "text": "Saw the news feeds. Tell me none of those bodies are yours."
+      },
+      {
+        "id": "phe_partner_msg_09",
+        "text": "I know you hate it when I worry. Too bad. I'm worrying."
+      },
+      {
+        "id": "phe_partner_msg_10",
+        "text": "The kids at camp asked when you're coming back. I told them soon. Don't make me a liar."
+      },
+      {
+        "id": "phe_partner_invite_11",
+        "text": "I cooked tonight. Actually cooked. Come eat before Cassidy steals all of it."
+      },
+      {
+        "id": "phe_partner_msg_12",
+        "text": "Just checking you're still breathing. Text back, choom."
+      },
+      {
+        "id": "phe_partner_msg_13",
+        "text": "Found my old jacket from when I was a kid. Still fits. Don't laugh."
+      },
+      {
+        "id": "phe_partner_msg_14",
+        "text": "Sandstorm's rolling in. Glad you're in the city for once. Never thought I'd say that."
+      },
+      {
+        "id": "phe_partner_invite_15",
+        "text": "Nothing to fix and nobody to shoot. Feels weird. Come sit with me tonight?"
+      },
+      {
+        "id": "phe_partner_msg_16",
+        "text": "You know what I like about you? You always come back."
+      },
+      {
+        "id": "phe_partner_msg_17",
+        "text": "Carol swears she saw you on a billboard. Tell me you didn't sign up for an ad."
+      },
+      {
+        "id": "phe_partner_msg_18",
+        "text": "Heard a song on the radio that reminded me of you. Not telling you which one."
+      },
+      {
+        "id": "phe_partner_invite_19",
+        "text": "Clear skies tonight. Perfect for doing absolutely nothing together. Come home?"
+      },
+      {
+        "id": "phe_partner_msg_20",
+        "text": "Whatever you're carrying today, you don't have to carry it alone."
+      },
+      {
+        "id": "phe_partner_msg_21",
+        "text": "Mitch is teaching the new kids to drive. I'm hiding. Rescue me."
+      },
+      {
+        "id": "phe_partner_msg_22",
+        "text": "Just wanted to say it. I love you, V. Now go do your thing."
+      },
+      {
+        "id": "phe_partner_invite_23",
+        "text": "Fire's warm, the beer's cold and my bed's too big without you. Come home tonight."
+      },
+      {
+        "id": "phe_partner_msg_24",
+        "text": "Still here. Still yours. Always."
+      }
     ]
   },
   "mood_conversations": [
@@ -93,45 +310,141 @@
       "id": "phe_mood_missed",
       "title": "Panam",
       "messages": [
-        { "id": "phe_mood_missed_invite_01", "text": "Waited by the fire half the night. Guess something came up. Tonight then. Don't make me wait twice." },
-        { "id": "phe_mood_missed_invite_02", "text": "You stood me up again, V. I'm not mad. Okay, I'm a little mad. Camp, tonight. We talk." },
-        { "id": "phe_mood_missed_invite_03", "text": "Third time. Saul asked if you're still alive. I didn't know what to tell him. Come tonight. Please." }
+        {
+          "id": "phe_mood_missed_invite_01",
+          "text": "Waited by the fire half the night. Guess something came up. Tonight then. Don't make me wait twice."
+        },
+        {
+          "id": "phe_mood_missed_invite_02",
+          "text": "You stood me up again, V. I'm not mad. Okay, I'm a little mad. Camp, tonight. We talk."
+        },
+        {
+          "id": "phe_mood_missed_invite_03",
+          "text": "Third time. Saul asked if you're still alive. I didn't know what to tell him. Come tonight. Please."
+        }
       ]
     },
     {
       "id": "phe_mood_absence",
       "title": "Panam",
       "messages": [
-        { "id": "phe_mood_absence_invite_01", "text": "Three days, V. Not a word. I don't need much, but I need to know you're breathing. Come home tonight." },
-        { "id": "phe_mood_absence_invite_02", "text": "Starting to feel like I'm the only one who remembers we're together. Camp. Tonight." },
-        { "id": "phe_mood_absence_invite_03", "text": "I'm done chasing you, V. You know where I am. Come tonight, or don't." }
+        {
+          "id": "phe_mood_absence_invite_01",
+          "text": "Three days, V. Not a word. I don't need much, but I need to know you're breathing. Come home tonight."
+        },
+        {
+          "id": "phe_mood_absence_invite_02",
+          "text": "Starting to feel like I'm the only one who remembers we're together. Camp. Tonight."
+        },
+        {
+          "id": "phe_mood_absence_invite_03",
+          "text": "I'm done chasing you, V. You know where I am. Come tonight, or don't."
+        }
       ]
     },
     {
       "id": "phe_mood_joytoy",
       "title": "Panam",
       "messages": [
-        { "id": "phe_mood_joytoy_invite_01", "text": "Jig-Jig Street, V? Really? Everyone hears everything out here. Don't you ever do that to me again. Camp, tonight. We talk." },
-        { "id": "phe_mood_joytoy_invite_02", "text": "Again? I'm not some girl you come home to between joytoys. Tonight, at the camp, or don't bother coming at all." },
-        { "id": "phe_mood_joytoy_invite_03", "text": "I keep telling myself it meant nothing. It still hurts. Come tonight. Please don't make me ask again." }
+        {
+          "id": "phe_mood_joytoy_invite_01",
+          "text": "Jig-Jig Street, V? Really? Everyone hears everything out here. Don't you ever do that to me again. Camp, tonight. We talk."
+        },
+        {
+          "id": "phe_mood_joytoy_invite_02",
+          "text": "Again? I'm not some girl you come home to between joytoys. Tonight, at the camp, or don't bother coming at all."
+        },
+        {
+          "id": "phe_mood_joytoy_invite_03",
+          "text": "I keep telling myself it meant nothing. It still hurts. Come tonight. Please don't make me ask again."
+        }
       ]
     },
     {
       "id": "phe_mood_rival",
       "title": "Panam",
       "messages": [
-        { "id": "phe_mood_rival_invite_01", "text": "I know about you and someone else, V. Don't lie to me. I'm not sharing you. Come to the camp tonight and tell me to my face." },
-        { "id": "phe_mood_rival_invite_02", "text": "Again. I'm angry and I'm hurt, and I still want you here. Tonight." },
-        { "id": "phe_mood_rival_invite_03", "text": "Last time I'm saying it. It's me or it's not. Come tonight if it's me." }
+        {
+          "id": "phe_mood_rival_invite_01",
+          "text": "I know about you and someone else, V. Don't lie to me. I'm not sharing you. Come to the camp tonight and tell me to my face."
+        },
+        {
+          "id": "phe_mood_rival_invite_02",
+          "text": "Again. I'm angry and I'm hurt, and I still want you here. Tonight."
+        },
+        {
+          "id": "phe_mood_rival_invite_03",
+          "text": "Last time I'm saying it. It's me or it's not. Come tonight if it's me."
+        }
       ]
     },
     {
       "id": "phe_mood_makeup",
       "title": "Panam",
       "messages": [
-        { "id": "phe_mood_makeup_01", "text": "Last night was good. Really good. Don't make me miss you like that again." },
-        { "id": "phe_mood_makeup_02", "text": "We're okay. Better than okay. Just talk to me next time, alright?" },
-        { "id": "phe_mood_makeup_03", "text": "Woke up smiling. Blame yourself." }
+        {
+          "id": "phe_mood_makeup_01",
+          "text": "Last night was good. Really good. Don't make me miss you like that again."
+        },
+        {
+          "id": "phe_mood_makeup_02",
+          "text": "We're okay. Better than okay. Just talk to me next time, alright?"
+        },
+        {
+          "id": "phe_mood_makeup_03",
+          "text": "Woke up smiling. Blame yourself."
+        }
+      ]
+    }
+  ],
+  "activity_quests": [
+    {
+      "id": "phe_home",
+      "title": "A Place for Us",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "evening",
+          "text": "Spend the evening with Panam at V's H10 apartment between 19:00 and 04:00"
+        },
+        {
+          "id": "sleep",
+          "text": "Stay together through a real night in the apartment bed"
+        },
+        {
+          "id": "morning",
+          "text": "Wake up together after a night in the apartment"
+        }
+      ]
+    },
+    {
+      "id": "phe_raid",
+      "title": "We Come Back Together",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "prepare",
+          "text": "Prepare for tonight's raid with Panam after 19:00"
+        },
+        {
+          "id": "job",
+          "text": "Complete the marked scanner activity together with Panam"
+        },
+        {
+          "id": "celebrate",
+          "text": "Spend an evening with Panam at the quiet camp spot"
+        }
+      ]
+    },
+    {
+      "id": "phe_date",
+      "title": "Time for Us",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "arrange",
+          "text": "Arrange a date with Panam through the supported activity provider"
+        }
       ]
     }
   ]

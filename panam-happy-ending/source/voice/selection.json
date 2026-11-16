@@ -39,10 +39,6 @@
     ],
     "combat_end": [
       {
-        "string_id": "2248159130421469192",
-        "text": "That's all of them."
-      },
-      {
         "string_id": "2248159130455023624",
         "text": "Well, that's that."
       },
@@ -107,10 +103,6 @@
         "text": "Tidy work, V!"
       },
       {
-        "string_id": "2248159134129233928",
-        "text": "Hell yeah! Quite the fireworks show!"
-      },
-      {
         "string_id": "2248159134045347848",
         "text": "Haha! Fuckin' right!"
       }
@@ -149,10 +141,6 @@
         "text": "I don't know what I would do without you."
       },
       {
-        "string_id": "1690802419239874560",
-        "text": "I'm glad we met, too."
-      },
-      {
         "string_id": "1896726949961805840",
         "text": "Oh? And what did you have in mind?"
       },
@@ -171,10 +159,6 @@
       {
         "string_id": "1883866768744402944",
         "text": "Well, watch out, now."
-      },
-      {
-        "string_id": "1897947471387176968",
-        "text": "More like... this."
       },
       {
         "string_id": "1913073515275034624",
@@ -373,16 +357,8 @@
     ],
     "after_fight": [
       {
-        "string_id": "2024304363373719552",
-        "text": "Oh, stop. The odds had us face down in the mud long past. But we beat them. We have the right to be pleased."
-      },
-      {
         "string_id": "1690802615466192896",
         "text": "That could've been a damned tough day. But thanks to you, it all went well."
-      },
-      {
-        "string_id": "1752977084250714112",
-        "text": "Not the cleanest job, perhaps, but it still went well."
       },
       {
         "string_id": "2008412392362102784",
@@ -397,20 +373,12 @@
         "text": "I don't know if I could have done it without you."
       },
       {
-        "string_id": "1892264079254167552",
-        "text": "Woooo! We got 'em!"
-      },
-      {
         "string_id": "1773693698549362688",
         "text": "Haha, beautiful!"
       },
       {
         "string_id": "1791369425094201348",
         "text": "There's room for improvement."
-      },
-      {
-        "string_id": "1946017931140395008",
-        "text": "I'm a bit bruised, is all. I've endured worse."
       }
     ],
     "worried": [
@@ -463,10 +431,6 @@
     ],
     "married": [
       {
-        "string_id": "1790828210897080320",
-        "text": "I'm just... I'm so lucky to have you, V. You can't even begin to imagine how much it means to me, how--"
-      },
-      {
         "string_id": "1790833509292888064",
         "text": "So I just wanna say thank you – for all you've done for me. I'd still be lost if you hadn't set me on the right track."
       },
@@ -479,16 +443,8 @@
         "text": "So you are where you need to be."
       },
       {
-        "string_id": "1824067975555706880",
-        "text": "They're my family, V. I can't abandon them. I wouldn't want to. And I'm glad I won't have to choose."
-      },
-      {
         "string_id": "1825409456715460608",
         "text": "Of course, our new lives will be nothing but pure fucking chaos."
-      },
-      {
-        "string_id": "1708295620414722048",
-        "text": "All in all, you're right. And I have you. And the rest of these clowns."
       },
       {
         "string_id": "1947313530640920576",
@@ -619,14 +575,6 @@
       {
         "string_id": "4136691981871419432",
         "text": "Ooph, I'm starting to feel that stress go away."
-      },
-      {
-        "string_id": "1854813602862407680",
-        "text": "Come on. Everybody's waiting at camp."
-      },
-      {
-        "string_id": "4136691981871419464",
-        "text": "Fuck, V. It is awesome!"
       }
     ],
     "good_morning": [
@@ -907,22 +855,6 @@
         "text": "Great."
       },
       {
-        "string_id": "1683802107090169856",
-        "text": "No. But thanks for reminding me."
-      },
-      {
-        "string_id": "1882373306073239552",
-        "text": "OK. If you say so."
-      },
-      {
-        "string_id": "1664795085317468160",
-        "text": "Don't tell me what to do."
-      },
-      {
-        "string_id": "1751853522869678080",
-        "text": "Whatever gave you that idea?"
-      },
-      {
         "string_id": "1683792021651320832",
         "text": "And?"
       }
@@ -935,10 +867,6 @@
       {
         "string_id": "1655931913009491968",
         "text": "Mhm... So what is it you want?"
-      },
-      {
-        "string_id": "1810883058274209792",
-        "text": "Sure... Where did you get that impression? All I heard was silence."
       }
     ],
     "makeup_talk_1": [
@@ -968,10 +896,6 @@
     ],
     "violence": [
       {
-        "string_id": "1811099400440434692",
-        "text": "Hey, no firing at civilians!"
-      },
-      {
         "string_id": "1822633049249165312",
         "text": "Have you lost your damned mind?!"
       },
@@ -1000,26 +924,8 @@
         "text": "The city of endless potential, endless possibilities. The city that was a lie…"
       }
     ],
-    "dir_storm": [
-      {
-        "string_id": "1711479453297463300",
-        "text": "I can smell the ozone, even through the air conditioning."
-      },
-      {
-        "string_id": "1896559854225600528",
-        "text": "All I hear is the fucking wind."
-      },
-      {
-        "string_id": "2259535803757993992",
-        "text": "Sounds like we're smack in the middle of the storm."
-      }
-    ],
-    "dir_storm_drive": [
-      {
-        "string_id": "1905305190059761664",
-        "text": "What are you thinking? These storms are no joke!"
-      }
-    ],
+    "dir_storm": [],
+    "dir_storm_drive": [],
     "dir_tease": [
       {
         "string_id": "1823974981427130368",
@@ -1100,14 +1006,6 @@
       {
         "string_id": "2248159134213120008",
         "text": "V, you better step it up before they do!"
-      },
-      {
-        "string_id": "2248159134246674440",
-        "text": "Shit! You aimin' at air?!"
-      },
-      {
-        "string_id": "1796536126265081860",
-        "text": "They're on their last legs!"
       }
     ],
     "drive_start": [
@@ -1126,17 +1024,8 @@
         "text": "Now come here! I have a surprise for you!"
       }
     ],
-    "gift_food": [
-      {
-        "string_id": "1896559853269299216",
-        "text": "Expiration date's from before the last war, so hopefully it hasn't turned to poison."
-      }
-    ],
+    "gift_food": [],
     "gift_drink": [
-      {
-        "string_id": "2259536241056129032",
-        "text": "Blech…! Now that packs octane."
-      },
       {
         "string_id": "1896559853504180240",
         "text": "To haboobs!"
@@ -1338,6 +1227,175 @@
       {
         "string_id": "1894187775896080384",
         "text": "An... interesting day."
+      }
+    ],
+    "home_evening": [
+      {
+        "string_id": "1935994097876201472"
+      },
+      {
+        "string_id": "phe_new_v10",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p19"
+      },
+      {
+        "string_id": "4158114185706450944"
+      },
+      {
+        "string_id": "1873657765196222464"
+      }
+    ],
+    "raid_prepare": [
+      {
+        "string_id": "2025733367125372928"
+      },
+      {
+        "string_id": "phe_new_p38"
+      },
+      {
+        "string_id": "phe_new_v30",
+        "speaker": "v"
+      }
+    ],
+    "quest_arrival": [
+      {
+        "string_id": "1775177777418670080"
+      },
+      {
+        "string_id": "phe_new_v30",
+        "speaker": "v"
+      }
+    ],
+    "tower_catchup": [
+      {
+        "string_id": "phe_new_p20"
+      },
+      {
+        "string_id": "phe_new_p21"
+      },
+      {
+        "string_id": "phe_new_v20",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p22"
+      }
+    ],
+    "retained_context_only": [
+      {
+        "string_id": "1711479453297463300",
+        "text": "I can smell the ozone, even through the air conditioning."
+      },
+      {
+        "string_id": "1896559854225600528",
+        "text": "All I hear is the fucking wind."
+      },
+      {
+        "string_id": "2259535803757993992",
+        "text": "Sounds like we're smack in the middle of the storm."
+      },
+      {
+        "string_id": "1905305190059761664",
+        "text": "What are you thinking? These storms are no joke!"
+      },
+      {
+        "string_id": "1896559853269299216",
+        "text": "Expiration date's from before the last war, so hopefully it hasn't turned to poison."
+      },
+      {
+        "string_id": "2259536241056129032",
+        "text": "Blech…! Now that packs octane."
+      },
+      {
+        "string_id": "1854813602862407680",
+        "text": "Come on. Everybody's waiting at camp."
+      },
+      {
+        "string_id": "4136691981871419464",
+        "text": "Fuck, V. It is awesome!"
+      },
+      {
+        "string_id": "1790828210897080320",
+        "text": "I'm just... I'm so lucky to have you, V. You can't even begin to imagine how much it means to me, how--"
+      },
+      {
+        "string_id": "1824067975555706880",
+        "text": "They're my family, V. I can't abandon them. I wouldn't want to. And I'm glad I won't have to choose."
+      },
+      {
+        "string_id": "1708295620414722048",
+        "text": "All in all, you're right. And I have you. And the rest of these clowns."
+      },
+      {
+        "string_id": "1690802419239874560",
+        "text": "I'm glad we met, too."
+      },
+      {
+        "string_id": "1897947471387176968",
+        "text": "More like... this."
+      },
+      {
+        "string_id": "1683802107090169856",
+        "text": "No. But thanks for reminding me."
+      },
+      {
+        "string_id": "1882373306073239552",
+        "text": "OK. If you say so."
+      },
+      {
+        "string_id": "1664795085317468160",
+        "text": "Don't tell me what to do."
+      },
+      {
+        "string_id": "1751853522869678080",
+        "text": "Whatever gave you that idea?"
+      },
+      {
+        "string_id": "1810883058274209792",
+        "text": "Sure... Where did you get that impression? All I heard was silence."
+      },
+      {
+        "string_id": "2248159134246674440",
+        "text": "Shit! You aimin' at air?!"
+      },
+      {
+        "string_id": "1796536126265081860",
+        "text": "They're on their last legs!"
+      },
+      {
+        "string_id": "2248159134129233928",
+        "text": "Hell yeah! Quite the fireworks show!"
+      },
+      {
+        "string_id": "1811099400440434692",
+        "text": "Hey, no firing at civilians!"
+      },
+      {
+        "string_id": "2248159130421469192",
+        "text": "That's all of them."
+      },
+      {
+        "string_id": "2024304363373719552",
+        "text": "Oh, stop. The odds had us face down in the mud long past. But we beat them. We have the right to be pleased."
+      },
+      {
+        "string_id": "1752977084250714112",
+        "text": "Not the cleanest job, perhaps, but it still went well."
+      },
+      {
+        "string_id": "1892264079254167552",
+        "text": "Woooo! We got 'em!"
+      },
+      {
+        "string_id": "1946017931140395008",
+        "text": "I'm a bit bruised, is all. I've endured worse."
+      }
+    ],
+    "married_combat_end_day": [
+      {
+        "string_id": "phe_new_p33"
       }
     ]
   },

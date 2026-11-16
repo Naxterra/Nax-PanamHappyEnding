@@ -15,8 +15,10 @@ public abstract class PHEDirector {
   public static func PlaceCity() -> Int32 { return 0; }
   public static func PlaceBadlands() -> Int32 { return 1; }
   public static func PlaceCamp() -> Int32 { return 2; }
+  public static func PlaceHome() -> Int32 { return 3; }
 
   public static func Place(player: ref<PlayerPuppet>) -> Int32 {
+    if PHEActivities.AtHome(player) { return PHEDirector.PlaceHome(); }
     if Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 80.0 {
       return PHEDirector.PlaceCamp();
     }
@@ -32,6 +34,7 @@ public abstract class PHEDirector {
     switch place {
       case 1: return "the Badlands";
       case 2: return "the camp";
+      case 3: return "home";
       default: return "the city";
     }
   }
@@ -46,13 +49,15 @@ public abstract class PHEDirector {
   public static func QuietCategory(turn: Int32, married: Bool, place: Int32, raining: Bool, hour: Int32) -> CName {
     switch turn % 4 {
       case 1:
+        if place == PHEDirector.PlaceHome() { return married ? n"married" : n"quiet_moment"; }
         if place == PHEDirector.PlaceCamp() {
           return n"dir_camp";
         }
         return place == PHEDirector.PlaceBadlands() ? n"dir_badlands" : n"dir_city";
       case 2:
+        if place == PHEDirector.PlaceHome() { return n"quiet_moment"; }
         if raining {
-          return n"dir_storm";
+          return n"quiet_moment";
         }
         return hour >= 23 || hour < 4 ? n"dir_tired" : n"dir_tease";
       case 3:

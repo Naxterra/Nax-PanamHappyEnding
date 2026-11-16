@@ -45,6 +45,7 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     let distance: Float = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition());
     let board = player.GetPlayerStateMachineBlackboard();
     if distance > PHETowerArrival.Radius() || player.IsDead() || !IsDefined(board)
+      || PHEActivities.Get(game).ReservesNativeActor()
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
       || IsDefined(GetMountedVehicle(player))

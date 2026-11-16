@@ -20,6 +20,10 @@ Waiting-position preservation is enabled. A native movement action restores the 
 
 Everyday greetings and morning/night/reunion responses now have facial animation, including married and cold variants. Quiet on-foot delivery waits for both actors to settle; disabled or deferred greetings no longer block unrelated field dialogue. Appointment timing, duplicate morning rewards and queued epilogue playback have also received repairs. These changes have file and compiler validation; their new visible behavior remains unverified in game.
 
+Look at Panam to arrange an evening at V's H10 apartment, plan a raid on an unfinished combat scanner activity, or book a supported installed date. Plans retain their dialogue progress through loading. Home nights require the real bed; raids require the same companion's observed participation and native job completion. Existing home visits keep their own actor and wake sequence. The CET window also shows the current plan and allows cancellation.
+
+Date booking currently uses Go on a Date (Panam). It confirms booking, yields the travelling actor before starting, and grants no success reward from an activity merely ending. Independent replacements for the remaining date/gift/voicemail mods and the complete Tower-to-married-life acceptance run remain unfinished. This remains an alpha.
+
 ## Building
 
 Tell the scripts where the game is installed, either with the environment variable `PHE_GAME_DIR` or with a `local.settings.json` file in the repository root:

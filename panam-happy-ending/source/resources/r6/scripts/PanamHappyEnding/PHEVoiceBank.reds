@@ -105,6 +105,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "1873602703480606720");
     ArrayPush(values, "1873652948373622784");
     ArrayPush(values, "1873657120682692608");
+    ArrayPush(values, "1873657765196222464");
     ArrayPush(values, "1873668483823980544");
     ArrayPush(values, "1873669289415561216");
     ArrayPush(values, "1874856673272418304");
@@ -245,6 +246,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "phe_new_p17");
     ArrayPush(values, "phe_new_p18");
     ArrayPush(values, "phe_new_p19");
+    ArrayPush(values, "phe_new_p20");
+    ArrayPush(values, "phe_new_p21");
+    ArrayPush(values, "phe_new_p22");
     ArrayPush(values, "phe_new_p30");
     ArrayPush(values, "phe_new_p31");
     ArrayPush(values, "phe_new_p32");
@@ -253,6 +257,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "phe_new_p35");
     ArrayPush(values, "phe_new_p36");
     ArrayPush(values, "phe_new_p37");
+    ArrayPush(values, "phe_new_p38");
     ArrayPush(values, "phe_new_p39");
     ArrayPush(values, "phe_new_p40");
     ArrayPush(values, "phe_new_p50");
@@ -263,6 +268,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "phe_new_v01");
     ArrayPush(values, "phe_new_v02");
     ArrayPush(values, "phe_new_v10");
+    ArrayPush(values, "phe_new_v20");
+    ArrayPush(values, "phe_new_v30");
     ArrayPush(values, "phe_new_v50");
     ArrayPush(values, "phe_new_v51");
     return values;
@@ -367,6 +374,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Not true. But this is nice.");
     ArrayPush(values, "That another area of your expertise? Got maps of the heavens in your library, too?");
     ArrayPush(values, "Of course. That's the Big Dipper. And do you see the small flickering star to the right?");
+    ArrayPush(values, "Goodnight, V.");
     ArrayPush(values, "You do? Oh dear, that means Ursa Major leak!");
     ArrayPush(values, "Yeeaah...?");
     ArrayPush(values, "Missed you, pretty bad.");
@@ -507,6 +515,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "There you are. Missed you, wife.");
     ArrayPush(values, "This. Just this. Every night.");
     ArrayPush(values, "Mmm. I love you too.");
+    ArrayPush(values, "V? ...You came back. I told them you would.");
+    ArrayPush(values, "Two years. I wrote to you every week. Did you even read them?");
+    ArrayPush(values, "Come here. You're not going anywhere ever again.");
     ArrayPush(values, "Same as always. You go left, I go loud.");
     ArrayPush(values, "Nobody touches my wife. Nobody.");
     ArrayPush(values, "Stay close. I'm not losing you to some gonk with a gun.");
@@ -515,6 +526,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Don't you ever scare me like that again.");
     ArrayPush(values, "Job's done. Let's go home.");
     ArrayPush(values, "Best partner in the Badlands. And I married you.");
+    ArrayPush(values, "Raid's tonight. Whatever happens out there, we come back together.");
     ArrayPush(values, "Where to next? Doesn't matter. As long as it's with you.");
     ArrayPush(values, "Roll the window down. I wanna smell the desert.");
     ArrayPush(values, "Come here. I've been thinking about this all day.");
@@ -525,6 +537,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "For good.");
     ArrayPush(values, "I love you too, Panam.");
     ArrayPush(values, "Love you, Panam.");
+    ArrayPush(values, "Every one of them. They kept me going.");
+    ArrayPush(values, "Ready when you are, Panam.");
     ArrayPush(values, "Wouldn't want to be anywhere else.");
     ArrayPush(values, "Good morning, beautiful.");
     return values;
@@ -629,6 +643,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Not true. But this is nice.");
     ArrayPush(values, "That another area of your expertise? Got maps of the heavens in your library, too?");
     ArrayPush(values, "Of course. That's the Big Dipper. And do you see the small flickering star to the right?");
+    ArrayPush(values, "Goodnight, V.");
     ArrayPush(values, "You do? Oh dear, that means Ursa Major leak!");
     ArrayPush(values, "Uh, yeeaah...?");
     ArrayPush(values, "Missed you, pretty bad.");
@@ -769,6 +784,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "There you are. Missed you, husband.");
     ArrayPush(values, "This. Just this. Every night.");
     ArrayPush(values, "Mmm. I love you too.");
+    ArrayPush(values, "V? ...You came back. I told them you would.");
+    ArrayPush(values, "Two years. I wrote to you every week. Did you even read them?");
+    ArrayPush(values, "Come here. You're not going anywhere ever again.");
     ArrayPush(values, "Same as always. You go left, I go loud.");
     ArrayPush(values, "Nobody touches my husband. Nobody.");
     ArrayPush(values, "Stay close. I'm not losing you to some gonk with a gun.");
@@ -777,6 +795,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Don't you ever scare me like that again.");
     ArrayPush(values, "Job's done. Let's go home.");
     ArrayPush(values, "Best partner in the Badlands. And I married you.");
+    ArrayPush(values, "Raid's tonight. Whatever happens out there, we come back together.");
     ArrayPush(values, "Where to next? Doesn't matter. As long as it's with you.");
     ArrayPush(values, "Roll the window down. I wanna smell the desert.");
     ArrayPush(values, "Come here. I've been thinking about this all day.");
@@ -787,6 +806,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "For good.");
     ArrayPush(values, "I love you too, Panam.");
     ArrayPush(values, "Love you, Panam.");
+    ArrayPush(values, "Every one of them. They kept me going.");
+    ArrayPush(values, "Ready when you are, Panam.");
     ArrayPush(values, "Wouldn't want to be anywhere else.");
     ArrayPush(values, "Good morning, beautiful.");
     return values;
@@ -892,48 +913,23 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
     ArrayPush(values, false);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, true);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, true);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, true);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, true);
-    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -947,6 +943,11 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -954,7 +955,11 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -970,42 +975,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1015,6 +986,50 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1032,7 +1047,20 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1154,35 +1182,11 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
-    ArrayPush(values, true);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, true);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, true);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
@@ -1195,13 +1199,25 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1222,44 +1238,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
     ArrayPush(values, true);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1308,6 +1287,62 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, true);
@@ -1331,7 +1366,6 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1796536125912760324");
     }
     if Equals(name, n"combat_end") {
-      ArrayPush(values, "2248159130421469192");
       ArrayPush(values, "2248159130455023624");
       ArrayPush(values, "1796536126583848960");
       ArrayPush(values, "2248159130488578056");
@@ -1354,7 +1388,6 @@ public abstract class PHEVoiceBank {
     if Equals(name, n"kill_by_v") {
       ArrayPush(values, "2248159133793689608");
       ArrayPush(values, "2248159133995016200");
-      ArrayPush(values, "2248159134129233928");
       ArrayPush(values, "2248159134045347848");
     }
     if Equals(name, n"stealth_start") {
@@ -1369,13 +1402,11 @@ public abstract class PHEVoiceBank {
     }
     if Equals(name, n"affection") {
       ArrayPush(values, "1817194727429951488");
-      ArrayPush(values, "1690802419239874560");
       ArrayPush(values, "1896726949961805840");
       ArrayPush(values, "1896726949978583044");
       ArrayPush(values, "4158114185706450944");
       ArrayPush(values, "1796536126785175556");
       ArrayPush(values, "1883866768744402944");
-      ArrayPush(values, "1897947471387176968");
       ArrayPush(values, "1913073515275034624");
       ArrayPush(values, "1935997050112569344");
       ArrayPush(values, "1896726950263795736");
@@ -1437,16 +1468,12 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1775177777418670080");
     }
     if Equals(name, n"after_fight") {
-      ArrayPush(values, "2024304363373719552");
       ArrayPush(values, "1690802615466192896");
-      ArrayPush(values, "1752977084250714112");
       ArrayPush(values, "2008412392362102784");
       ArrayPush(values, "1894189366007058432");
       ArrayPush(values, "1947331508585492480");
-      ArrayPush(values, "1892264079254167552");
       ArrayPush(values, "1773693698549362688");
       ArrayPush(values, "1791369425094201348");
-      ArrayPush(values, "1946017931140395008");
     }
     if Equals(name, n"worried") {
       ArrayPush(values, "1853018463147991040");
@@ -1464,13 +1491,10 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1790650012083855364");
     }
     if Equals(name, n"married") {
-      ArrayPush(values, "1790828210897080320");
       ArrayPush(values, "1790833509292888064");
       ArrayPush(values, "1790833304711516160");
       ArrayPush(values, "1883408330260082688");
-      ArrayPush(values, "1824067975555706880");
       ArrayPush(values, "1825409456715460608");
-      ArrayPush(values, "1708295620414722048");
       ArrayPush(values, "1947313530640920576");
       ArrayPush(values, "2025733367125372928");
       ArrayPush(values, "1671892989878333440");
@@ -1508,8 +1532,6 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1785164310250123264");
       ArrayPush(values, "4089864457732546560");
       ArrayPush(values, "4136691981871419432");
-      ArrayPush(values, "1854813602862407680");
-      ArrayPush(values, "4136691981871419464");
     }
     if Equals(name, n"good_morning") {
       ArrayPush(values, "1756117848378318848");
@@ -1592,16 +1614,11 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1692215973608288256");
       ArrayPush(values, "1729907828588146688");
       ArrayPush(values, "1998343528344317952");
-      ArrayPush(values, "1683802107090169856");
-      ArrayPush(values, "1882373306073239552");
-      ArrayPush(values, "1664795085317468160");
-      ArrayPush(values, "1751853522869678080");
       ArrayPush(values, "1683792021651320832");
     }
     if Equals(name, n"cold_greeting") {
       ArrayPush(values, "1670588494712008704");
       ArrayPush(values, "1655931913009491968");
-      ArrayPush(values, "1810883058274209792");
     }
     if Equals(name, n"makeup_talk_1") {
       ArrayPush(values, "1885215143611879424");
@@ -1613,7 +1630,6 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1807032211182260224");
     }
     if Equals(name, n"violence") {
-      ArrayPush(values, "1811099400440434692");
       ArrayPush(values, "1822633049249165312");
       ArrayPush(values, "1885320108200185856");
     }
@@ -1626,12 +1642,8 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1825414171264151552");
     }
     if Equals(name, n"dir_storm") {
-      ArrayPush(values, "1711479453297463300");
-      ArrayPush(values, "1896559854225600528");
-      ArrayPush(values, "2259535803757993992");
     }
     if Equals(name, n"dir_storm_drive") {
-      ArrayPush(values, "1905305190059761664");
     }
     if Equals(name, n"dir_tease") {
       ArrayPush(values, "1823974981427130368");
@@ -1660,8 +1672,6 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "2248159136343826432");
       ArrayPush(values, "2248159130236919816");
       ArrayPush(values, "2248159134213120008");
-      ArrayPush(values, "2248159134246674440");
-      ArrayPush(values, "1796536126265081860");
     }
     if Equals(name, n"drive_start") {
       ArrayPush(values, "1905254988635566080");
@@ -1671,10 +1681,8 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1781095669984014336");
     }
     if Equals(name, n"gift_food") {
-      ArrayPush(values, "1896559853269299216");
     }
     if Equals(name, n"gift_drink") {
-      ArrayPush(values, "2259536241056129032");
       ArrayPush(values, "1896559853504180240");
     }
     if Equals(name, n"married_morning") {
@@ -1759,6 +1767,60 @@ public abstract class PHEVoiceBank {
     if Equals(name, n"partner_job_story") {
       ArrayPush(values, "1800812060849524736");
       ArrayPush(values, "1894187775896080384");
+    }
+    if Equals(name, n"home_evening") {
+      ArrayPush(values, "1935994097876201472");
+      ArrayPush(values, "phe_new_v10");
+      ArrayPush(values, "phe_new_p19");
+      ArrayPush(values, "4158114185706450944");
+      ArrayPush(values, "1873657765196222464");
+    }
+    if Equals(name, n"raid_prepare") {
+      ArrayPush(values, "2025733367125372928");
+      ArrayPush(values, "phe_new_p38");
+      ArrayPush(values, "phe_new_v30");
+    }
+    if Equals(name, n"quest_arrival") {
+      ArrayPush(values, "1775177777418670080");
+      ArrayPush(values, "phe_new_v30");
+    }
+    if Equals(name, n"tower_catchup") {
+      ArrayPush(values, "phe_new_p20");
+      ArrayPush(values, "phe_new_p21");
+      ArrayPush(values, "phe_new_v20");
+      ArrayPush(values, "phe_new_p22");
+    }
+    if Equals(name, n"retained_context_only") {
+      ArrayPush(values, "1711479453297463300");
+      ArrayPush(values, "1896559854225600528");
+      ArrayPush(values, "2259535803757993992");
+      ArrayPush(values, "1905305190059761664");
+      ArrayPush(values, "1896559853269299216");
+      ArrayPush(values, "2259536241056129032");
+      ArrayPush(values, "1854813602862407680");
+      ArrayPush(values, "4136691981871419464");
+      ArrayPush(values, "1790828210897080320");
+      ArrayPush(values, "1824067975555706880");
+      ArrayPush(values, "1708295620414722048");
+      ArrayPush(values, "1690802419239874560");
+      ArrayPush(values, "1897947471387176968");
+      ArrayPush(values, "1683802107090169856");
+      ArrayPush(values, "1882373306073239552");
+      ArrayPush(values, "1664795085317468160");
+      ArrayPush(values, "1751853522869678080");
+      ArrayPush(values, "1810883058274209792");
+      ArrayPush(values, "2248159134246674440");
+      ArrayPush(values, "1796536126265081860");
+      ArrayPush(values, "2248159134129233928");
+      ArrayPush(values, "1811099400440434692");
+      ArrayPush(values, "2248159130421469192");
+      ArrayPush(values, "2024304363373719552");
+      ArrayPush(values, "1752977084250714112");
+      ArrayPush(values, "1892264079254167552");
+      ArrayPush(values, "1946017931140395008");
+    }
+    if Equals(name, n"married_combat_end_day") {
+      ArrayPush(values, "phe_new_p33");
     }
     return values;
   }

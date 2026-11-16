@@ -26,6 +26,7 @@ public class PHEPartner extends ScriptableSystem {
   private let m_talkAwaySince: Float;
   private let m_lineStarted: Bool;
   private let m_lineRequest: Int32;
+  private let m_activityToken: Int32;
   private let m_lastHint: Float;
   private let m_jobPendingUntil: Float;
   private let m_jobCategory: CName;
@@ -242,6 +243,8 @@ public class PHEPartner extends ScriptableSystem {
     PHEDeps.Notify(this.GetGameInstance(), "Panam wants to celebrate with you at the camp tonight.");
   }
 
+  public func InviteAfterRaid() -> Void { this.InviteToCelebrate(); }
+
   // Opens an invitation for tonight unless one is open already. Used by the relationship model
   // when she wants to talk a grudge out.
   public func InviteTonight(reason: String) -> Void {
@@ -287,6 +290,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkAwaySince = 0.0;
     this.m_lineStarted = false;
     this.m_lineRequest = 0;
+    this.m_activityToken = 0;
   }
 
   // ---------------------------------------------------------------- tick
@@ -318,11 +322,14 @@ public class PHEPartner extends ScriptableSystem {
     }
     // Participation observation continues while a conversation is paused by
     // combat; the queued conversation still has priority over new speech.
-    if config.partnerJobs {
+    if config.partnerJobs || config.questCommentary || PHEActivities.Get(game).NeedsJobObservation() {
       let observer = PHEJobs.Get(game);
       observer.Observe(player);
       let completed = observer.TakeCompleted();
-      for job in completed { this.RecordSharedJob(job.id, job.category); }
+      for job in completed {
+        PHEActivities.Get(game).OnSharedJob(job.hash, job.actor);
+        if config.partnerJobs { this.RecordSharedJob(job.id, job.category); }
+      }
     }
     // A conversation in progress comes first and runs to its end, whatever the clock says.
     if ArraySize(this.m_talk) > 0 {
@@ -564,7 +571,9 @@ public class PHEPartner extends ScriptableSystem {
         }
       }
       let evenings: Int32 = this.Fact(n"phe_evenings_together");
-      let talk: array<String> = this.Conversation(n"evening", evenings % 3);
+      // The automatic meeting does not stage whiskey or glasses. Retain that
+      // recorded exchange for a matched drinking scene, not this standing talk.
+      let talk: array<String> = this.Conversation(n"evening", 1 + evenings % 2);
       let i: Int32 = 0;
       while i < ArraySize(talk) {
         ArrayPush(plan, talk[i]);
@@ -689,6 +698,7 @@ public class PHEPartner extends ScriptableSystem {
 
   private func RecordSharedSleep(panam: ref<ScriptedPuppet>, minutes: Int32, wakeAt: Int32, nativeBed: Bool) -> Void {
     let game = this.GetGameInstance();
+    if nativeBed { PHEActivities.Get(game).OnBedSleep(GetPlayer(game), panam, wakeAt); }
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
     let cold: Bool = IsDefined(relationship) && relationship.IsCold();
     this.Log((nativeBed ? "native bed sleep confirmed: " : "simulated bed sleep: ")
@@ -906,6 +916,7 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func StartTalk(kind: CName, panam: ref<ScriptedPuppet>, lines: array<String>, opt campMorning: Bool) -> Void {
+    this.m_activityToken = 0;
     if Equals(kind, n"morning") { this.m_wakeTogether = false; }
     this.m_talkFulfillsCampMorning = campMorning;
     this.m_talkDay = Equals(kind, n"morning") ? this.Today() + 1 : this.Fact(n"phe_evening_invite_day");
@@ -923,6 +934,8 @@ public class PHEPartner extends ScriptableSystem {
   // Interrupted conversations leave the invitation open for another try and grant no relationship
   // rewards. In particular, meeting her without finishing the apology must not clear her grudges.
   private func DropTalk(reason: String) -> Void {
+    let activityToken = this.m_activityToken;
+    this.m_activityToken = 0;
     let campMorning: Bool = this.m_talkFulfillsCampMorning;
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
@@ -937,6 +950,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_lineStarted = false;
     this.m_pendingAffectionResponse = -1;
     this.m_closeTicks = 0;
+    if activityToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnTalkStopped(activityToken); }
     // A dropped evening may start again while V stays with her, but after the second drop the
     // invitation is closed, so a line that keeps failing can never restart the conversation all
     // night. It closes without the evening's reward: no evening counted, no morning after, and an
@@ -963,6 +977,8 @@ public class PHEPartner extends ScriptableSystem {
   // What a finished conversation leaves behind: an evening closes its invitation and sets up the
   // morning after.
   private func FinishTalk() -> Void {
+    let activityToken = this.m_activityToken;
+    this.m_activityToken = 0;
     let campMorning: Bool = this.m_talkFulfillsCampMorning;
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
@@ -991,6 +1007,7 @@ public class PHEPartner extends ScriptableSystem {
       if IsDefined(relationship) {
         relationship.OnEveningTogether();
       }
+      PHEActivities.Get(this.GetGameInstance()).OnCampEveningCompleted();
     } else if Equals(kind, n"morning") {
       this.ClearWake();
       if campMorning && this.Fact(n"phe_morning_after_day") > 0 { this.CloseMorning(gameJournalEntryState.Succeeded); }
@@ -1002,9 +1019,11 @@ public class PHEPartner extends ScriptableSystem {
         if IsDefined(relationship) { relationship.OnMorningTogether(); }
       }
       this.Log("the morning conversation is done.");
+      PHEActivities.Get(this.GetGameInstance()).OnMorningCompleted(completedDay);
     } else {
       this.Log("the " + NameToString(kind) + " conversation is done.");
     }
+    if activityToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnTalkCompleted(activityToken); }
   }
 
   // Speaks the conversation line by line. Her lines come from the Panam V found, V's replies from
@@ -1012,6 +1031,15 @@ public class PHEPartner extends ScriptableSystem {
   // than granting the rewards for an unheard exchange. She waits while V steps away or is busy.
   private func SpeakTalk(player: ref<PlayerPuppet>) -> Void {
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
+    if this.m_activityToken > 0 && !PHEActivities.Get(this.GetGameInstance()).TalkContext(this.m_activityToken, player, this.m_talkSpeaker) {
+      if this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest && voice.IsBusy() {
+        voice.Cancel(this.m_lineRequest, true);
+        this.m_lineStarted = false;
+      }
+      if this.m_talkAwaySince <= 0.0 { this.m_talkAwaySince = this.Now(); }
+      else if this.Now() - this.m_talkAwaySince > 60.0 { this.DropTalk("the shared plan's location or original actor is unavailable"); }
+      return;
+    }
     if !this.OutOfCombat(player) {
       if this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest && voice.IsBusy() {
         voice.Cancel(this.m_lineRequest);
@@ -1028,6 +1056,7 @@ public class PHEPartner extends ScriptableSystem {
         this.DropTalk("a line did not play to its end");
         return;
       }
+      if this.m_activityToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnTalkLine(this.m_activityToken); }
       ArrayErase(this.m_talk, 0);
       if ArraySize(this.m_talk) == 0 {
         this.FinishTalk();
@@ -1071,6 +1100,23 @@ public class PHEPartner extends ScriptableSystem {
     return PHEVoice.AvailablePanam(this.GetGameInstance(), panam)
       && (!PHEConfig.Get(this.GetGameInstance()).partnerPresentation
         || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(panam));
+  }
+
+  public func StartActivityTalk(kind: CName, panam: ref<ScriptedPuppet>, category: CName, token: Int32, cursor: Int32) -> Bool {
+    if token <= 0 || cursor < 0 || this.IsTalking() || this.Cold() || !this.ReadyToTalk(panam)
+      || PHEVoice.Get(this.GetGameInstance()).IsBusy() { return false; }
+    let all = PHEVoiceBank.Category(category);
+    let lines = PHEVoice.Usable(this.GetGameInstance(), all);
+    if cursor >= ArraySize(lines) { return false; }
+    let i = 0;
+    while i < cursor { ArrayErase(lines, 0); i += 1; }
+    this.StartTalk(kind, panam, lines);
+    this.m_activityToken = token;
+    return this.IsTalking();
+  }
+
+  public func CancelActivityTalk(token: Int32) -> Void {
+    if token > 0 && token == this.m_activityToken && this.IsTalking() { this.DropTalk("the shared plan was cancelled"); }
   }
 
   // ---------------------------------------------------------------- test entry points

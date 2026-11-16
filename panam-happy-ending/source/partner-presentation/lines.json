@@ -679,5 +679,45 @@
     "text": "And?",
     "female_duration": 1.066667,
     "duration": 1.066667
+  },
+  {
+    "string_id": "1873657765196222464",
+    "ruid": "2545305450652248048",
+    "name": "f_2352BDD25EFE27F0",
+    "text": "Goodnight, V.",
+    "female_duration": 1.333333,
+    "duration": 1.333333
+  },
+  {
+    "string_id": "phe_new_p38",
+    "ruid": "11882125702632189448",
+    "name": "f_A4E5CA5F51EE2E08",
+    "text": "Raid's tonight. Whatever happens out there, we come back together.",
+    "female_duration": 3.7,
+    "duration": 3.7
+  },
+  {
+    "string_id": "phe_new_p20",
+    "ruid": "11881160331422809416",
+    "name": "f_A4E25C5F51EB3D48",
+    "text": "V? ...You came back. I told them you would.",
+    "female_duration": 2.833333,
+    "duration": 2.833333
+  },
+  {
+    "string_id": "phe_new_p21",
+    "ruid": "11881161430934437628",
+    "name": "f_A4E25D5F51EB3EFC",
+    "text": "Two years. I wrote to you every week. Did you even read them?",
+    "female_duration": 3.333333,
+    "duration": 3.333333
+  },
+  {
+    "string_id": "phe_new_p22",
+    "ruid": "11881158132399552996",
+    "name": "f_A4E25A5F51EB39E4",
+    "text": "Come here. You're not going anywhere ever again.",
+    "female_duration": 2.566667,
+    "duration": 2.566667
   }
 ]

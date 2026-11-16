@@ -27,7 +27,8 @@ class PresentationTests(unittest.TestCase):
         for category in ('commitment', 'epilogue_leave', 'epilogue_road', 'epilogue_welcome',
                          'partner_job_gig', 'partner_job_ncpd', 'partner_job_story',
                          'greeting', 'morning', 'night', 'reunion',
-                         'married_morning', 'married_night', 'married_reunion', 'cold'):
+                         'married_morning', 'married_night', 'married_reunion', 'cold',
+                         'home_evening', 'raid_prepare', 'quest_arrival', 'tower_catchup'):
             for entry in selection['categories'][category]:
                 if entry.get('speaker') == 'v':
                     continue

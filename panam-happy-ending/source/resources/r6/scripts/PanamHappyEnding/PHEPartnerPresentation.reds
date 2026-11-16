@@ -168,7 +168,7 @@ public class PHEPartnerPresentation extends ScriptableSystem {
   }
 
   private func Safe(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
-    if !IsDefined(player) || !IsDefined(actor) || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)
+    if !IsDefined(player) || !IsDefined(actor) || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
       || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 6.0 { return false; }
     let state = player.GetPlayerStateMachineBlackboard();
     return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat)

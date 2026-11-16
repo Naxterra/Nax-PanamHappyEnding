@@ -21,6 +21,7 @@ KEY_BASES = {
     "partner_quest": 4881732006000,
     "partner_conversation": 4881732007000,
     "mood_conversations": 4881732008000,
+    "activity_quests": 4881732012000,
 }
 # Each mood conversation (her texts about a grudge or a make-up) gets 100 keys of its own.
 MOOD_KEY_STEP = 100
@@ -162,7 +163,10 @@ def main():
     for name, key_base in KEY_BASES.items():
         if name not in epilogue:
             continue
-        if name.endswith("quest"):
+        if name == "activity_quests":
+            for index, quest in enumerate(epilogue[name]):
+                add_quest(quest, key_base + index * 100)
+        elif name.endswith("quest"):
             add_quest(epilogue[name], key_base)
         elif name == "mood_conversations":
             for index, conversation in enumerate(epilogue[name]):

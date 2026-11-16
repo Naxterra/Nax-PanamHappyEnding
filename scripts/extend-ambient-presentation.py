@@ -12,7 +12,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "panam-happy-ending"
-CATEGORIES = ("greeting", "morning", "night", "reunion", "married_morning", "married_night", "married_reunion", "cold")
+CATEGORIES = ("greeting", "morning", "night", "reunion", "married_morning", "married_night", "married_reunion", "cold",
+              "home_evening", "raid_prepare", "quest_arrival", "tower_catchup")
 
 
 def main():

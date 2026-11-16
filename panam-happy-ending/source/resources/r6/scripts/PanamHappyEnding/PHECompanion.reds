@@ -84,6 +84,7 @@ public class PHECompanion extends ScriptableSystem {
   private let m_marriedTurn: Int32;
   private let m_fieldRequest: Int32;
   private let m_fieldCategory: CName;
+  private persistent let m_blockedLines: array<CName>;
   private let m_priorityReaction: CName;
   private let m_priorityReactionUntil: Float;
   private let m_combatPraiseUntil: Float;
@@ -344,7 +345,11 @@ public class PHECompanion extends ScriptableSystem {
   // Picks a line from a category, avoiding the ones she said most recently.
   private func Pick(category: CName) -> String {
     let all: array<String> = PHEVoiceBank.Category(category);
-    let lines: array<String> = PHEVoice.Usable(this.GetGameInstance(), all);
+    let usable: array<String> = PHEVoice.Usable(this.GetGameInstance(), all);
+    let lines: array<String>;
+    for line in usable {
+      if !ArrayContains(this.m_blockedLines, StringToName(line)) { ArrayPush(lines, line); }
+    }
     let count: Int32 = ArraySize(lines);
     if count == 0 {
       return "";
@@ -361,6 +366,15 @@ public class PHECompanion extends ScriptableSystem {
     }
     this.Remember(lines[start]);
     return lines[start];
+  }
+  public func BlockLine(id: String, blocked: Bool) -> Bool {
+    let ids = PHEVoiceBank.Ids();
+    if !ArrayContains(ids, id) { return false; }
+    let key = StringToName(id);
+    let index = ArrayFindFirst(this.m_blockedLines, key);
+    if blocked && index < 0 { ArrayPush(this.m_blockedLines, key); }
+    if !blocked && index >= 0 { ArrayErase(this.m_blockedLines, index); }
+    return true;
   }
 
   private func Remember(stringId: String) -> Void {
@@ -573,6 +587,7 @@ public class PHECompanion extends ScriptableSystem {
     if IsDefined(partner) {
       partner.Tick(player, withV);
     }
+    PHEActivities.Get(game).Tick(player);
     if !withV {
       // Forget the fight state while she is away, so she never comments on a fight she missed.
       this.m_greetPending = false;
@@ -666,18 +681,18 @@ public class PHECompanion extends ScriptableSystem {
     } else if Equals(category, n"reunion") {
       married = n"married_reunion";
     } else if Equals(category, n"after_fight") {
-      married = n"married_after_fight";
+      if this.m_hardFight { married = n"married_after_fight"; }
     } else if Equals(category, n"combat_start") {
       married = n"married_combat_start";
     } else if Equals(category, n"combat_end") {
-      married = n"married_combat_end";
+      let hour = GameTime.Hours(GameInstance.GetTimeSystem(game).GetGameTime());
+      married = hour >= 20 || hour < 4 ? n"married_combat_end" : n"married_combat_end_day";
     } else if Equals(category, n"combat_end_hard") {
       married = n"married_combat_end_hard";
     } else if Equals(category, n"job_done") {
       married = n"married_job_done";
     } else if Equals(category, n"drive_together") {
-      married = IsDefined(player) && PHEDirector.Place(player) == PHEDirector.PlaceBadlands() && this.m_marriedTurn % 4 == 1
-        ? n"married_drive_badlands" : n"married_drive";
+      married = n"married_drive";
     }
     if !IsNameValid(married) {
       return category;
@@ -852,11 +867,7 @@ public class PHECompanion extends ScriptableSystem {
         }
       }
       if now - this.m_drivingSince > 30.0 && now - this.m_lastLineAt > 240.0 {
-        if config.everydayTalk && PHEDirector.Raining(game) && this.CooldownReady(n"dir_storm_drive") {
-          this.TrySpeak(n"dir_storm_drive", true, 1200.0, panam, player);
-        } else {
-          this.TrySpeak(n"drive_together", true, 360.0, panam, player);
-        }
+        this.TrySpeak(n"drive_together", true, 360.0, panam, player);
       }
       return;
     }
@@ -900,7 +911,8 @@ public class PHECompanion extends ScriptableSystem {
       this.m_stillPosition = player.GetWorldPosition();
       this.m_stillSince = now;
     } else if config.everydayTalk && now - this.m_stillSince > 90.0 && hour >= 8 && hour < 22
-      && PHEDirector.Place(player) != PHEDirector.PlaceCamp() && this.TrySpeak(n"dir_nudge", true, 1200.0, panam, player) {
+      && PHEDirector.Place(player) != PHEDirector.PlaceCamp() && PHEDirector.Place(player) != PHEDirector.PlaceHome()
+      && this.TrySpeak(n"dir_nudge", true, 1200.0, panam, player) {
       this.m_stillSince = now;
       return;
     }
@@ -949,14 +961,16 @@ public class PHECompanion extends ScriptableSystem {
     let day: Int32 = GameTime.Days(GameInstance.GetTimeSystem(game).GetGameTime());
     let index: Int32 = quests.GetFact(n"phe_gifts_given");
     let item: TweakDBID = PHEDirector.GiftItem(index);
-    quests.SetFact(n"phe_gift_day", day + 1);
-    quests.SetFact(n"phe_gifts_given", index + 1);
     let given: Bool = PHEDirector.Give(game, player, item);
-    PHELog.Info(game, "companion", "Panam gave V " + TDBID.ToStringDEBUG(item) + (given ? "." : ", but the game refused the item."));
     if given {
-      this.m_giftLine = PHEDirector.GiftLine(index);
-      this.m_giftLineUntil = this.Now() + 20.0;
+      quests.SetFact(n"phe_gift_day", day + 1);
+      quests.SetFact(n"phe_gifts_given", index + 1);
     }
+    PHELog.Info(game, "companion", "Panam gave V " + TDBID.ToStringDEBUG(item) + (given ? "." : ", but the game refused the item."));
+    // Adding an inventory item proves neither drinking nor tasting. The voiced
+    // offer already accompanied the real gift; no consumption reply is invented.
+    this.m_giftLine = n"";
+    this.m_giftLineUntil = 0.0;
   }
 
   private func OnCombatChanged(previous: Int32, current: Int32, panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Void {

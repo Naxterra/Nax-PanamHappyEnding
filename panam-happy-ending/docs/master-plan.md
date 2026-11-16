@@ -30,6 +30,12 @@ One model drives everything she says and does, so her behaviour is consistent in
 
 Her lines are chosen by stage, mood and situation together. For example, after a joytoy she is cold: no affection lines, short answers, a sharp remark in the next quiet moment, and an angry text. A make-up evening at the camp ends it.
 
+## Current implementation milestone
+
+The file build adds persistent H10 evening/bed/wake plans, accepted nighttime raids on real unfinished combat POIs with camp celebration, bounded currently tracked main/side-objective arrival exchanges, and the six previously unused Tower/raid recordings. It also adds a supported date-booking bridge and native-visit handling for an eligible waiting companion. Resource joins, full installed-stack compilation and independent source review cover these additions; new gameplay behavior remains unverified.
+
+The independent date, apartment-gift and wanted-message replacements in batch 11 are still open. Booking an installed provider is not a completed takeover. The full batch 14 acceptance run also remains open. Optional runtime phone generation is not part of the required core build. The mod must not be labeled complete from compilation or an inflated check count.
+
 ## The systems
 
 | System | What it does | Status |

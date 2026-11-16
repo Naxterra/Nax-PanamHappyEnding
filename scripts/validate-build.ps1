@@ -44,7 +44,9 @@ if (Test-Path -LiteralPath $validationDirectory) {
 }
 New-Item -ItemType Directory -Force -Path $validationDirectory | Out-Null
 
-& $wkit cr2w $sourceArchive --serialize --outpath $validationDirectory --verbosity Minimal
+# Silent WEMs are PCM audio, not CR2W containers. Their headers and exact
+# durations are validated by the presentation suite instead of the serializer.
+& $wkit cr2w $sourceArchive --serialize --regex '(?i)^(?!.*\.wem$).+' --outpath $validationDirectory --verbosity Minimal
 if ($LASTEXITCODE -ne 0) {
     throw 'WolvenKit could not serialize the generated resources for validation.'
 }
@@ -292,7 +294,7 @@ Assert-True ($eventsScript.Contains('quests.UnregisterListener(')) 'the romance 
 # Everyday talk: every pool the director names exists in the selection and is used, her gifts
 # are the game's own nomad items, and she gives at most one a game day.
 $directorScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHEDirector.reds') -Raw
-foreach ($category in @('dir_badlands', 'dir_city', 'dir_camp', 'dir_storm', 'dir_storm_drive', 'dir_tease', 'dir_tired', 'dir_nudge', 'combat_bark', 'drive_start', 'gift', 'gift_food', 'gift_drink')) {
+foreach ($category in @('dir_badlands', 'dir_city', 'dir_camp', 'dir_tease', 'dir_tired', 'dir_nudge', 'combat_bark', 'drive_start', 'gift')) {
     Assert-True ($selectionNames -contains $category) "her everyday lines $category are missing from the selection"
     Assert-True (($directorScript + $companionScript).Contains("n`"$category`"")) "her everyday lines $category are never used"
 }
@@ -504,6 +506,10 @@ foreach ($actor in @('panam', 'player')) {
 & python -I (Join-Path $PSScriptRoot 'tests\test_camp_meeting.py')
 if ($LASTEXITCODE -ne 0) {
     throw 'Camp meeting geometry and journal checks failed.'
+}
+& python -I (Join-Path $PSScriptRoot 'tests\test_shared_activities.py')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Shared activity journal, recording and context joins failed.'
 }
 & python -I (Join-Path $PSScriptRoot 'tests\test_tower_isolation.py')
 if ($LASTEXITCODE -ne 0) {

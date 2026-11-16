@@ -246,6 +246,8 @@ voices:
     en-us: phe_vo_1873652948373622784_m.ogg
   phe_vo_1873657120682692608:
     en-us: phe_vo_1873657120682692608.ogg
+  phe_vo_1873657765196222464:
+    en-us: phe_vo_1873657765196222464.ogg
   phe_vo_1873668483823980544:
     en-us: phe_vo_1873668483823980544.ogg
   phe_vo_1873669289415561216:
@@ -584,6 +586,12 @@ voices:
     en-us: phe_vo_phe_new_p18.ogg
   phe_vo_phe_new_p19:
     en-us: phe_vo_phe_new_p19.ogg
+  phe_vo_phe_new_p20:
+    en-us: phe_vo_phe_new_p20.ogg
+  phe_vo_phe_new_p21:
+    en-us: phe_vo_phe_new_p21.ogg
+  phe_vo_phe_new_p22:
+    en-us: phe_vo_phe_new_p22.ogg
   phe_vo_phe_new_p30:
     en-us: phe_vo_phe_new_p30.ogg
   phe_vo_phe_new_p31:
@@ -602,6 +610,8 @@ voices:
     en-us: phe_vo_phe_new_p36.ogg
   phe_vo_phe_new_p37:
     en-us: phe_vo_phe_new_p37.ogg
+  phe_vo_phe_new_p38:
+    en-us: phe_vo_phe_new_p38.ogg
   phe_vo_phe_new_p39:
     en-us: phe_vo_phe_new_p39.ogg
   phe_vo_phe_new_p40:
@@ -622,6 +632,10 @@ voices:
     en-us: phe_vo_phe_new_v02.ogg
   phe_vo_phe_new_v10:
     en-us: phe_vo_phe_new_v10.ogg
+  phe_vo_phe_new_v20:
+    en-us: phe_vo_phe_new_v20.ogg
+  phe_vo_phe_new_v30:
+    en-us: phe_vo_phe_new_v30.ogg
   phe_vo_phe_new_v50:
     en-us: phe_vo_phe_new_v50.ogg
   phe_vo_phe_new_v51:

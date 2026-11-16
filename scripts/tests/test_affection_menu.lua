@@ -36,6 +36,7 @@ local function fresh(withBodyApi, standalone, deferProvider)
     ["PanamHappyEnding.PHEAffection"] = scene,
     ["PanamHappyEnding.PHEStandaloneCompanion"] = {
       UsesStandalone=function() return standalone==true end,
+      PollLoadingPlacement=function() end,
       TakeMenuAction=function() return 0 end
     },
     ["NightCityAllies.UI.NCAInteractionMenu"] = menu
@@ -60,7 +61,7 @@ local function fresh(withBodyApi, standalone, deferProvider)
     CName = {new=function(x) return x end}, TweakDBID = {new=function(x) return x end},
     Observe = function() end,
     require = function(name)
-      assert(name=="companion_control" or name=="standalone_control" or name=="vehicle_control" or name=="activity_context")
+      assert(name=="companion_control" or name=="standalone_control" or name=="vehicle_control" or name=="activity_context" or name=="date_bridge")
       return {new=function() return control end}
     end,
     Override = function(class, method, callback)
@@ -292,5 +293,19 @@ do
   s.events.onUpdate(1.1)
   assert(s.overrideCounts["PanamHappyEnding.PHEPartnerPresentation.Begin"]==1)
   s.mod.Kiss();assert(s.requests[1]==1)
+end
+do
+  local s=fresh(true,true)
+  local queued=6
+  s.provider.TakeMenuAction=function() local kind=queued;queued=0;return kind end
+  s.events.onUpdate(.2)
+  assert(s.requests[1]==6 and #s.requests==1, "private time did not use the existing exact-actor request path")
+  assert(s.body.suspensions.PanamHappyEnding and s.menu.hides==0)
+  s.facts.phe_affection_request=0;s.facts.phe_affection_return=1
+  s.events.onUpdate(.2)
+  assert(s.body.suspensions.PanamHappyEnding, "private body lease released before the companion returned")
+  s.facts.phe_affection_return=0;s.events.onUpdate(.2)
+  assert(not s.body.suspensions.PanamHappyEnding and s.body.suspensions.OtherMod)
+  assert(#s.requests==1, "private request was duplicated")
 end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

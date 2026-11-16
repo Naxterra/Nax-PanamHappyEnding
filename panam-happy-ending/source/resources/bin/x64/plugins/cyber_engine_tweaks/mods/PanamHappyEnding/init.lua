@@ -534,7 +534,7 @@ tickMenuRequest = function(delta)
     local actor = system("PanamHappyEnding.PHEStandaloneCompanion")
     if actor ~= nil then
       local kind = actor:TakeMenuAction()
-      if kind > 0 then request(kind, ({"kiss", "hug", "greeting", "hand-holding"})[kind]) end
+      if kind > 0 then request(kind, ({[1]="kiss", [2]="hug", [3]="greeting", [4]="hand-holding", [6]="private time"})[kind]) end
     end
   end
   if companionControl ~= nil then
@@ -582,6 +582,21 @@ end
 function PHE.CallPanam() companionAction("call") end
 function PHE.WaitHere() companionAction("wait") end
 function PHE.DismissPanam() companionAction("dismiss") end
+function PHE.ArrangeDate(venue)
+  local activity = system("PanamHappyEnding.PHEActivities")
+  local kinds = { beach="out_beach", bar="out_bar", shooting="out_range" }
+  local kind = kinds[venue or "beach"]
+  if activity == nil or kind == nil then return false end
+  return activity:StartOuting(CName.new(kind))
+end
+function PHE.PrivateTime()
+  local activity = system("PanamHappyEnding.PHEActivities")
+  return activity ~= nil and activity:StartPrivate()
+end
+function PHE.StayTogether()
+  local activity = system("PanamHappyEnding.PHEActivities")
+  return activity ~= nil and activity:ConfirmPrivate()
+end
 function PHE.CancelPlan()
   local activity = system("PanamHappyEnding.PHEActivities")
   if activity ~= nil then activity:Cancel(); say("[PHE][activities] " .. activity:Status()) end
@@ -608,6 +623,11 @@ registerForEvent("onDraw", function()
     local activity = system("PanamHappyEnding.PHEActivities")
     if activity ~= nil then
       ImGui.TextWrapped(activity:Status())
+      if activity:CanOuting(CName.new("out_beach")) and ImGui.Button("Go to the coast") then PHE.ArrangeDate("beach") end
+      if activity:CanOuting(CName.new("out_range")) and ImGui.Button("Target practice together") then PHE.ArrangeDate("shooting") end
+      if activity:CanOuting(CName.new("out_bar")) and ImGui.Button("Get a drink together") then PHE.ArrangeDate("bar") end
+      if activity:CanPrivate(Game.GetPlayer()) and ImGui.Button("Some time alone?") then PHE.PrivateTime() end
+      if activity:CanConfirmPrivate() and ImGui.Button("Yes. Stay with me") then PHE.StayTogether() end
       if activity:Active() and ImGui.Button("Cancel our current plan") then PHE.CancelPlan() end
       if activity:CanRecoverTravellingActor() and ImGui.Button("Resume travelling together") then activity:RecoverTravellingActor() end
     end

@@ -10,6 +10,9 @@ public class PHEHomeLife extends ScriptableSystem {
   private persistent let m_wantedUntil: Int32;
   private persistent let m_wantedReceipt: Int32;
   private persistent let m_wantedTexts: Int32;
+  private persistent let m_privateInvite: Bool;
+  private persistent let m_privateInviteDue: Int32;
+  private persistent let m_privateInviteCount: Int32;
   private let m_ownersKnown: Bool;
   private let m_ownersAt: Float;
   private let m_giftProvider: Bool;
@@ -27,6 +30,11 @@ public class PHEHomeLife extends ScriptableSystem {
   private func Minute() -> Int32 {
     let time = GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTime();
     return GameTime.Days(time) * 1440 + GameTime.Hours(time) * 60 + GameTime.Minutes(time);
+  }
+  public func QueuePrivateInvite() -> Void {
+    if PHEConfig.Get(this.GetGameInstance()).privateMoments && this.Minute() >= this.m_privateInviteDue {
+      this.m_privateInvite = true;
+    }
   }
   public func UpdateProviders(gifts: Bool, wanted: Bool) -> Void {
     this.m_ownersKnown = true;
@@ -131,6 +139,14 @@ public class PHEHomeLife extends ScriptableSystem {
       }
     }
     if !config.partnerTexts || !this.ProvidersFresh() || !this.Free(player) { return; }
+    if this.m_privateInvite && config.privateMoments && this.Apart(player, withV)
+      && !PHERelationship.Get(this.GetGameInstance()).IsCold() {
+      this.m_privateInvite = false;
+      this.m_privateInviteDue = minute + 2 * 1440;
+      this.Send(n"private_invitation", this.m_privateInviteCount);
+      this.m_privateInviteCount += 1;
+      return;
+    }
     if this.m_wantedDue > 0 {
       if !config.wantedTexts || this.m_wantedProvider || minute > this.m_wantedUntil {
         this.m_wantedDue = 0;

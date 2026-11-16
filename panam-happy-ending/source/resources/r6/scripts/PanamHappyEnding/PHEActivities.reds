@@ -22,6 +22,22 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_wakeDay: Int32;
   private persistent let m_nativeMorningArmed: Bool;
   private persistent let m_sleepActor: EntityID;
+  private persistent let m_untilMinute: Int32;
+  private persistent let m_dateSeconds: Float;
+  private persistent let m_beachMoment: Bool;
+  private persistent let m_practiceHits: Int32;
+  private persistent let m_drinkObserved: Bool;
+  private persistent let m_privateReturned: Bool;
+  private persistent let m_resumeHome: Bool;
+  private persistent let m_savedHomeDay: Int32;
+  private persistent let m_savedHomeActor: EntityID;
+  private let m_targetCreatedAt: Float;
+  private let m_targetAttempts: Int32;
+  private let m_dateTickAt: Float;
+  private let m_targetEntity: EntityID;
+  private let m_targetSequence: Int32;
+  private let m_lastPracticeHit: Float;
+  private let m_privateConsent: Bool;
   private let m_talkActive: Bool;
   private let m_retryAt: Float;
   private let m_failures: Int32;
@@ -50,6 +66,10 @@ public class PHEActivities extends ScriptableSystem {
   private func Now() -> Float { return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance())); }
   private func Fact(name: CName) -> Int32 { return GameInstance.GetQuestsSystem(this.GetGameInstance()).GetFact(name); }
   private func Set(name: CName, value: Int32) -> Void { GameInstance.GetQuestsSystem(this.GetGameInstance()).SetFact(name, value); }
+  private func Minute() -> Int32 {
+    let time = GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTime();
+    return GameTime.Days(time) * 1440 + GameTime.Hours(time) * 60 + GameTime.Minutes(time);
+  }
   private func Today() -> Int32 { return GameTime.Days(GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTime()); }
   private func Hour() -> Int32 { return GameTime.Hours(GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTime()); }
   private func NightDay() -> Int32 { return this.Today() + (this.Hour() < 4 ? 0 : 1); }
@@ -66,6 +86,11 @@ public class PHEActivities extends ScriptableSystem {
   }
   private func Open(kind: CName, objective: String) -> Void {
     let journal = GameInstance.GetJournalManager(this.GetGameInstance());
+    if PHEOutings.IsDate(kind) || Equals(kind, n"private") {
+      this.Entry(kind, "arrive", gameJournalEntryState.Inactive);
+      this.Entry(kind, "share", gameJournalEntryState.Inactive);
+      this.Entry(kind, "finish", gameJournalEntryState.Inactive);
+    }
     if Equals(kind, n"home") {
       this.Entry(kind, "evening", gameJournalEntryState.Inactive);
       this.Entry(kind, "sleep", gameJournalEntryState.Inactive);
@@ -80,7 +105,8 @@ public class PHEActivities extends ScriptableSystem {
     this.Entry(kind, objective, gameJournalEntryState.Active);
   }
   private func EndJournal(success: Bool) -> Void {
-    if !Equals(this.m_kind, n"home") && !Equals(this.m_kind, n"raid") && !Equals(this.m_kind, n"date") { return; }
+    if !Equals(this.m_kind, n"home") && !Equals(this.m_kind, n"raid") && !Equals(this.m_kind, n"date")
+      && !PHEOutings.IsDate(this.m_kind) && !Equals(this.m_kind, n"private") { return; }
     GameInstance.GetJournalManager(this.GetGameInstance()).ChangeEntryState(this.Path(this.m_kind), "gameJournalQuest",
       success ? gameJournalEntryState.Succeeded : gameJournalEntryState.Inactive, JournalNotifyOption.Notify);
   }
@@ -147,9 +173,222 @@ public class PHEActivities extends ScriptableSystem {
     return !this.Active() && PHEConfig.Get(this.GetGameInstance()).sharedRaids
       && PHEConfig.Get(this.GetGameInstance()).partnerEvenings;
   }
+  public func CanOuting(kind: CName) -> Bool {
+    let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+    return PHEOutings.IsDate(kind) && !this.Active() && PHEConfig.Get(this.GetGameInstance()).independentDates
+      && (!Equals(kind, n"out_beach") || PHEConfig.Get(this.GetGameInstance()).sceneAffection)
+      && owner.Enabled() && owner.UsesStandalone() && (owner.Mode() == 1 || owner.Mode() == 2);
+  }
+  public func StartOuting(kind: CName) -> Bool {
+    let player = GetPlayer(this.GetGameInstance());
+    let state: String;
+    let actor = PHEDeps.FindPanam(state);
+    if !this.CanOuting(kind) || !this.Ready(player, actor) || PHEPartner.Get(this.GetGameInstance()).IsTalking() { return false; }
+    if !PHEStandaloneCompanion.Get(this.GetGameInstance()).Call() { return false; }
+    this.Begin(kind, 40, actor);
+    this.m_position = PHEOutings.Position(kind);
+    this.m_untilMinute = this.Minute() + 2 * 1440;
+    this.m_dateSeconds = 0.0;
+    this.m_beachMoment = false;
+    this.m_practiceHits = 0;
+    this.m_targetAttempts = 0;
+    this.m_drinkObserved = false;
+    this.Open(kind, "arrive");
+    this.PinRaid();
+    this.Hint("Travel together to the marked meeting place. You can cancel your plan whenever you want.");
+    return true;
+  }
+  public func CanPrivate(player: ref<PlayerPuppet>) -> Bool {
+    let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+    return (!this.Active() || Equals(this.m_kind, n"home") && this.m_phase == 3)
+      && PHEConfig.Get(this.GetGameInstance()).privateMoments
+      && PHEConfig.Get(this.GetGameInstance()).sceneAffection && PHEVoice.IsMaleV(this.GetGameInstance())
+      && owner.Enabled() && owner.UsesStandalone() && PHEOutings.PrivatePlace(player);
+  }
+  public func StartPrivate() -> Bool {
+    let player = GetPlayer(this.GetGameInstance());
+    let state: String;
+    let actor = PHEDeps.FindPanam(state);
+    if !this.CanPrivate(player) || !this.Ready(player, actor) || PHEPartner.Get(this.GetGameInstance()).IsTalking()
+      || this.Active() && NotEquals(actor.GetEntityID(), this.m_actor) { return false; }
+    this.m_resumeHome = Equals(this.m_kind, n"home") && this.m_phase == 3;
+    if this.m_resumeHome { this.m_savedHomeDay = this.m_day; this.m_savedHomeActor = this.m_actor; }
+    this.Begin(n"private", 50, actor);
+    this.m_position = player.GetWorldPosition();
+    this.m_untilMinute = this.Minute() + 180;
+    this.m_privateConsent = false;
+    this.m_privateReturned = false;
+    this.Open(n"private", "arrive");
+    return true;
+  }
+  public func CanConfirmPrivate() -> Bool {
+    return Equals(this.m_kind, n"private") && this.m_phase == 51 && !this.m_talkActive;
+  }
+  public func ConfirmPrivate() -> Bool {
+    let player = GetPlayer(this.GetGameInstance());
+    let state: String;
+    let actor = PHEDeps.FindPanam(state);
+    if !this.CanConfirmPrivate() || !this.Ready(player, actor) || !this.OwnedVenue(player, actor) { return false; }
+    this.m_privateConsent = true;
+    this.m_phase = 52;
+    this.m_startedAt = this.Now();
+    PHEFacts.SetIntimacyOptIn(this.GetGameInstance(), true);
+    PHEStandaloneCompanion.Get(this.GetGameInstance()).QueueAffection(6);
+    return true;
+  }
+  public func PrivateAuthorized(actor: EntityID) -> Bool {
+    return Equals(this.m_kind, n"private") && this.m_phase == 52 && this.m_privateConsent
+      && Equals(actor, this.m_actor) && PHEConfig.Get(this.GetGameInstance()).privateMoments;
+  }
+  public func OnPrivateReturn(actor: EntityID, completed: Bool) -> Void {
+    if !Equals(this.m_kind, n"private") || this.m_phase != 52 || NotEquals(actor, this.m_actor) { return; }
+    this.m_privateConsent = false;
+    if !completed { this.Cancel(); return; }
+    this.m_privateReturned = true;
+    this.m_phase = 53;
+    this.m_cursor = 0;
+    this.Entry(n"private", "share", gameJournalEntryState.Succeeded);
+    this.Entry(n"private", "finish", gameJournalEntryState.Active);
+  }
+  private func OwnedVenue(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(player) || !IsDefined(actor) || NotEquals(actor.GetEntityID(), this.m_actor)
+      || !PHEStandaloneCompanion.Get(this.GetGameInstance()).Owns(this.m_actor) { return false; }
+    if Equals(this.m_kind, n"private") { return PHEOutings.PrivatePlace(player)
+      && Vector4.Distance(player.GetWorldPosition(), this.m_position) <= 10.0; }
+    return Vector4.Distance(player.GetWorldPosition(), this.m_position) <= 35.0
+      && Vector4.Distance(actor.GetWorldPosition(), this.m_position) <= 40.0;
+  }
+  public func OnDateMoment(actorID: EntityID, kind: Int32, completed: Bool) -> Bool {
+    if !Equals(this.m_kind, n"out_beach") || this.m_phase != 42 || !completed
+      || (kind != 1 && kind != 2 && kind != 4) || NotEquals(actorID, this.m_actor) { return false; }
+    let actor = GameInstance.FindEntityByID(this.GetGameInstance(), actorID) as ScriptedPuppet;
+    if !this.OwnedVenue(GetPlayer(this.GetGameInstance()), actor) { return false; }
+    this.m_beachMoment = true;
+    this.Log("the coast date's affectionate beat completed and returned the exact companion at the venue.");
+    return true;
+  }
+  public func OnDateDrink(player: ref<PlayerPuppet>) -> Void {
+    if !Equals(this.m_kind, n"out_bar") || this.m_phase != 42 { return; }
+    let state: String;
+    let actor = PHEDeps.FindPanam(state);
+    if this.OwnedVenue(player, actor) && !player.IsInCombat() && !NPCPuppet.IsInCombat(actor)
+      && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 8.0 {
+      this.m_drinkObserved = true;
+      this.Log("observed a completed native drink consumption with the exact date companion at the venue.");
+    }
+  }
+  public func OnPracticeHit(target: ref<GameObject>, hit: ref<gameHitEvent>) -> Void {
+    if !Equals(this.m_kind, n"out_range") || this.m_phase != 42 || this.m_targetSequence != this.m_sequence
+      || !IsDefined(target) || NotEquals(target.GetEntityID(), this.m_targetEntity)
+      || !IsDefined(hit) || !IsDefined(hit.attackData) || !IsDefined(hit.attackData.GetInstigator()) || this.Now() - this.m_lastPracticeHit < 0.2 { return; }
+    let player = GetPlayer(this.GetGameInstance());
+    let state: String;
+    let actor = PHEDeps.FindPanam(state);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !entities.IsManaged(this.m_targetEntity) || !entities.IsTagged(this.m_targetEntity, n"phe_date_practice_target")
+      || !IsDefined(player) || NotEquals(hit.attackData.GetInstigator().GetEntityID(), player.GetEntityID())
+      || NotEquals(hit.attackData.GetAttackType(), gamedataAttackType.Ranged)
+      || !this.OwnedVenue(player, actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
+      || Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition()) < 5.0
+      || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 12.0 { return; }
+    this.m_lastPracticeHit = this.Now();
+    this.m_practiceHits = Min(10, this.m_practiceHits + 1);
+    this.Hint("Target practice: " + IntToString(this.m_practiceHits) + "/10 hits.");
+  }
+  private func ClearPracticeTarget() -> Void {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let ids = entities.GetTaggedIDs(n"phe_date_practice_target");
+    for id in ids { if entities.IsManaged(id) { entities.DeleteEntity(id); } }
+    this.m_targetEntity = new EntityID();
+    this.m_targetSequence = 0;
+  }
+  private func PracticeTarget() -> Void {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !entities.IsReady() { return; }
+    if EntityID.IsDefined(this.m_targetEntity) && entities.IsManaged(this.m_targetEntity) {
+      if this.Now() - this.m_targetCreatedAt > 10.0 && !IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), this.m_targetEntity)) {
+        this.Hint("The practice target could not load. Your date has been cancelled."); this.Cancel();
+      }
+      return;
+    }
+    if this.m_targetAttempts >= 3 { this.Hint("The practice target is unavailable here. Try another plan."); this.Cancel(); return; }
+    this.ClearPracticeTarget();
+    let spec = new DynamicEntitySpec();
+    spec.templatePath = r"panam_happy_ending\\entities\\practice_target.ent";
+    spec.position = this.m_position + new Vector4(0.0, 12.0, 0.0, 0.0);
+    let angle = new EulerAngles();
+    angle.Yaw = 180.0;
+    spec.orientation = EulerAngles.ToQuat(angle);
+    spec.persistState = false;
+    spec.persistSpawn = false;
+    spec.alwaysSpawned = true;
+    spec.spawnInView = true;
+    spec.active = true;
+    ArrayPush(spec.tags, n"phe_date_practice_target");
+    this.m_targetAttempts += 1;
+    this.m_targetCreatedAt = this.Now();
+    this.m_targetEntity = entities.CreateEntity(spec);
+    this.m_targetSequence = this.m_sequence;
+  }
+  private func TickOwnedPlan(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    let now = this.Now();
+    let elapsed = this.m_dateTickAt > 0.0 ? ClampF(now - this.m_dateTickAt, 0.0, 1.0) : 0.0;
+    this.m_dateTickAt = now;
+    if Equals(this.m_kind, n"out_beach") && !PHEConfig.Get(this.GetGameInstance()).sceneAffection { this.Cancel(); return; }
+    if this.Minute() > this.m_untilMinute || !PHEConfig.Get(this.GetGameInstance()).independentDates && PHEOutings.IsDate(this.m_kind)
+      || Equals(this.m_kind, n"private") && (!PHEConfig.Get(this.GetGameInstance()).privateMoments
+        || !PHEConfig.Get(this.GetGameInstance()).sceneAffection)
+      || PHERelationship.Get(this.GetGameInstance()).IsCold() { this.Cancel(); return; }
+    if !IsDefined(actor) || NotEquals(actor.GetEntityID(), this.m_actor) {
+      if this.m_unavailableSince <= 0.0 { this.m_unavailableSince = now; }
+      if now - this.m_unavailableSince > 120.0 { this.Cancel(); }
+      return;
+    }
+    this.m_unavailableSince = 0.0;
+    if this.m_phase == 52 {
+      if now - this.m_startedAt > 15.0 && !PHEAffection.Get(this.GetGameInstance()).SuppressesCompanionSpawn() {
+        this.m_privateConsent = false;
+        PHEFacts.SetIntimacyOptIn(this.GetGameInstance(), false);
+        this.m_phase = 51;
+        this.Hint("Private time could not start here. Move to clear ground, then choose to stay together again.");
+      }
+      return;
+    }
+    if PHEOutings.IsDate(this.m_kind) && this.m_phase == 40 { this.PinRaid(); }
+    if !this.OwnedVenue(player, actor) { return; }
+    if this.m_phase == 42 {
+      if player.IsInCombat() || NPCPuppet.IsInCombat(actor) || IsDefined(GetMountedVehicle(player))
+        || IsDefined(GetMountedVehicle(actor)) || !PHEVoice.AvailablePanam(this.GetGameInstance(), actor)
+        || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 8.0
+        || StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) > 0 { return; }
+    } else if !this.Ready(player, actor) { return; }
+    if this.m_phase == 40 {
+      this.ClearPin();
+      this.m_phase = 41;
+      this.Entry(this.m_kind, "arrive", gameJournalEntryState.Succeeded);
+      this.Entry(this.m_kind, "share", gameJournalEntryState.Active);
+    }
+    if this.m_phase == 41 { this.Talk(PHEOutings.ArrivalTalk(this.m_kind), actor); return; }
+    if this.m_phase == 50 { this.Talk(n"private_invite", actor); return; }
+    if this.m_phase == 53 { this.Talk(n"private_after", actor); return; }
+    if this.m_phase == 43 { this.Talk(n"date_finish", actor); return; }
+    if this.m_phase != 42 { return; }
+    this.m_dateSeconds += elapsed;
+    if Equals(this.m_kind, n"out_range") { this.PracticeTarget(); }
+    if Equals(this.m_kind, n"out_beach") && this.m_beachMoment && this.m_dateSeconds >= 90.0
+      || Equals(this.m_kind, n"out_bar") && this.m_drinkObserved && this.m_dateSeconds >= 20.0
+      || Equals(this.m_kind, n"out_range") && this.m_practiceHits >= 10 {
+      this.ClearPracticeTarget();
+      this.m_phase = 43;
+      this.m_cursor = 0;
+      this.Entry(this.m_kind, "share", gameJournalEntryState.Succeeded);
+      this.Entry(this.m_kind, "finish", gameJournalEntryState.Active);
+    }
+  }
   public func CanDate() -> Bool {
     return !this.Active() && this.m_dateAvailable && this.Now() - this.m_dateStatusAt <= 2.0
       && !this.m_dateBusy && PHEConfig.Get(this.GetGameInstance()).sharedDates
+      && !PHEConfig.Get(this.GetGameInstance()).independentDates
       && PHEConfig.Get(this.GetGameInstance()).nativeActorCoordination
       && PHEStandaloneCompanion.Get(this.GetGameInstance()).UsesStandalone()
       && PHEStandaloneCompanion.Get(this.GetGameInstance()).Mode() == 1;
@@ -220,7 +459,7 @@ public class PHEActivities extends ScriptableSystem {
     data.variant = gamedataMappinVariant.CustomPositionVariant;
     data.active = true;
     data.visibleThroughWalls = true;
-    data.debugCaption = "Raid with Panam";
+    data.debugCaption = PHEOutings.IsDate(this.m_kind) ? PHEOutings.Title(this.m_kind) : "Raid with Panam";
     this.m_pin = GameInstance.GetMappinSystem(this.GetGameInstance()).RegisterMappin(data, this.m_position);
   }
   public func OnSharedJob(hash: Uint32, actor: EntityID) -> Void {
@@ -271,6 +510,8 @@ public class PHEActivities extends ScriptableSystem {
   }
   public func Status() -> String {
     if !this.Active() { return "No shared plan is waiting."; }
+    if PHEOutings.IsDate(this.m_kind) { return PHEOutings.Title(this.m_kind) + ": " + (this.m_phase <= 41 ? "travel to your marker and talk together." : this.m_phase == 43 ? "talk with Panam before leaving." : Equals(this.m_kind, n"out_bar") ? "have a drink together here." : Equals(this.m_kind, n"out_range") ? IntToString(this.m_practiceHits) + "/10 practice hits." : "share a kiss, hug or hold, and a quiet moment by the water."); }
+    if Equals(this.m_kind, n"private") { return this.m_phase == 51 ? "Look at Panam and choose whether to stay together." : this.m_phase == 52 ? "A private moment together." : "Share a quiet conversation with Panam."; }
     if Equals(this.m_kind, n"home") { return this.m_phase < 3 ? "An evening at home is planned." : this.m_phase == 3 ? "Stay the night together using the apartment bed." : "Share the morning after waking up."; }
     if Equals(this.m_kind, n"raid") { return this.m_phase == 10 ? "Prepare with Panam for tonight's raid." : this.m_phase == 11 ? "Complete the marked raid together." : "Celebrate together at camp."; }
     if Equals(this.m_kind, n"date") { return this.m_dateSeen ? "Your arranged date has control until its activity ends." : "Panam is arranging a date."; }
@@ -278,6 +519,9 @@ public class PHEActivities extends ScriptableSystem {
   }
   private func Clear() -> Void {
     this.ClearPin();
+    this.ClearPracticeTarget();
+    this.m_privateConsent = false;
+    this.m_dateTickAt = 0.0;
     this.m_kind = n"";
     this.m_phase = 0;
     this.m_cursor = 0;
@@ -286,10 +530,25 @@ public class PHEActivities extends ScriptableSystem {
     this.m_nativeBedArmed = false;
     this.m_dateDispatched = false;
     this.m_dateSeen = false;
+    if this.m_resumeHome {
+      this.m_resumeHome = false;
+      this.m_kind = n"home";
+      this.m_phase = 3;
+      this.m_actor = this.m_savedHomeActor;
+      this.m_day = this.m_savedHomeDay;
+      this.m_sequence += 1;
+      this.m_startedAt = this.Now();
+      this.m_unavailableSince = 0.0;
+      this.Hint("Your evening at home continues. Use the real bed when you are ready to sleep.");
+    }
   }
   public func Cancel() -> Void {
     if !this.Active() { return; }
     this.EndJournal(false);
+    if Equals(this.m_kind, n"private") {
+      PHEAffection.Get(this.GetGameInstance()).AbortPrivate(this.m_actor);
+      PHEFacts.SetIntimacyOptIn(this.GetGameInstance(), false);
+    }
     if Equals(this.m_kind, n"date") && (this.m_dateBusy
       || (!this.m_dateKnown || this.Now() - this.m_dateStatusAt > 2.0) && (this.m_dateSeen || this.m_dateDispatched)) {
       this.m_phase = 22;
@@ -328,6 +587,37 @@ public class PHEActivities extends ScriptableSystem {
     if !this.Active() || token != this.m_sequence { return; }
     this.m_talkActive = false;
     this.m_cursor = 0;
+    if PHEOutings.IsDate(this.m_kind) {
+      if this.m_phase == 41 {
+        this.m_phase = 42;
+        this.m_dateTickAt = 0.0;
+        this.Hint(Equals(this.m_kind, n"out_bar") ? "Have a drink from your inventory here. Alcohol is optional." : Equals(this.m_kind, n"out_range") ? "Hit the marked practice target ten times from at least five metres away." : "Stay together by the coast and share a kiss, hug or hand-hold from her menu. You remain free to walk and look around.");
+      } else if this.m_phase == 43 {
+        this.Entry(this.m_kind, "finish", gameJournalEntryState.Succeeded);
+        this.Set(n"phe_dates_together", this.Fact(n"phe_dates_together") + 1);
+        PHERelationship.Get(this.GetGameInstance()).OnEveningTogether();
+        PHEHomeLife.Get(this.GetGameInstance()).QueuePrivateInvite();
+        this.EndJournal(true);
+        this.Clear();
+      }
+      return;
+    }
+    if Equals(this.m_kind, n"private") {
+      if this.m_phase == 50 {
+        this.m_phase = 51;
+        this.Entry(n"private", "arrive", gameJournalEntryState.Succeeded);
+        this.Entry(n"private", "share", gameJournalEntryState.Active);
+        this.Hint("Choose whether to stay together. Another time is always fine.");
+      } else if this.m_phase == 53 && this.m_privateReturned {
+        this.Entry(n"private", "finish", gameJournalEntryState.Succeeded);
+        this.Set(n"phe_private_moments", this.Fact(n"phe_private_moments") + 1);
+        PHERelationship.Get(this.GetGameInstance()).OnEveningTogether();
+        PHEFacts.SetIntimacyOptIn(this.GetGameInstance(), false);
+        this.EndJournal(true);
+        this.Clear();
+      }
+      return;
+    }
     if Equals(this.m_kind, n"home") && this.m_phase == 2 {
       this.m_phase = 3;
       this.Set(n"phe_home_evening_day", this.m_day);
@@ -361,6 +651,7 @@ public class PHEActivities extends ScriptableSystem {
   public func TalkContext(token: Int32, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !this.Active() || token != this.m_sequence || !IsDefined(player) || !IsDefined(actor)
       || NotEquals(actor.GetEntityID(), this.m_actor) { return false; }
+    if PHEOutings.IsDate(this.m_kind) || Equals(this.m_kind, n"private") { return this.OwnedVenue(player, actor); }
     if Equals(this.m_kind, n"home") { return PHEActivities.AtHome(player); }
     if Equals(this.m_kind, n"arrival") { return this.ArrivalActive(this.m_target) && Vector4.Distance(player.GetWorldPosition(), this.m_position) <= 80.0; }
     return true;
@@ -438,6 +729,10 @@ public class PHEActivities extends ScriptableSystem {
       || this.Now() - this.m_startedAt > 8.0 && entities.IsReady() && !entities.IsManaged(this.m_actor) && !IsDefined(original) {
       this.Cancel(); return;
     }
+    if PHEOutings.IsDate(this.m_kind) || Equals(this.m_kind, n"private") {
+      this.TickOwnedPlan(player, actor);
+      return;
+    }
     if Equals(this.m_kind, n"home") {
       if this.m_phase == 3 && (this.Today() > this.m_day || this.Today() == this.m_day && this.Hour() >= 12) { this.Cancel(); return; }
       if this.m_phase == 1 && this.NightDay() > this.m_day { this.Cancel(); return; }
@@ -482,6 +777,13 @@ public class PHEActivities extends ScriptableSystem {
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_talkActive = false;
+    this.m_privateConsent = false;
+    this.m_dateTickAt = 0.0;
+    this.m_targetEntity = new EntityID();
+    this.m_targetSequence = 0;
+    // Restored consent cannot start another private scene. A genuinely completed
+    // return may resume its closing exchange; an interrupted moment asks again.
+    if Equals(this.m_kind, n"private") && this.m_phase == 52 { this.m_phase = 51; }
     this.m_retryAt = 0.0;
     this.m_failures = 0;
     this.m_startedAt = this.Now();
@@ -492,10 +794,12 @@ public class PHEActivities extends ScriptableSystem {
     this.m_arrival = 0u;
     if Equals(this.m_kind, n"date") { this.m_dateDispatched = this.m_phase == 21; }
   }
-  private func OnDetach() -> Void { this.ClearPin(); }
+  private func OnDetach() -> Void { this.ClearPin(); this.ClearPracticeTarget(); }
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
     if !IsDefined(request.owner as PlayerPuppet) { return; }
     this.ClearPin();
+    this.ClearPracticeTarget();
+    this.m_privateConsent = false;
     this.m_talkActive = false;
     this.m_arrival = 0u;
     this.m_dateAvailable = false;

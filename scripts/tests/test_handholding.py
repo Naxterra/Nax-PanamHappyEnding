@@ -135,6 +135,25 @@ class HandHoldingTests(unittest.TestCase):
             v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i]);cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
             camera=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1));face=H.add(self.p.point(p,'Head'),(0,.08,0))
             self.assertGreater(H.dot(forward,H.unit(H.sub(face,camera))),.999)
+
+    def test_imported_finger_fit_reduces_excess_reach_without_changing_palm_contact(self):
+        before=[];after=[]
+        for time in (6.5,8,10,11.5):
+            source_local=H.native_pose(self.source,self.roots,H.SOURCE_B,H.source_time(time))
+            native=self.source.world(source_local)
+            baseline=H.retarget(self.source,self.target,source_local)
+            H.correct_hands(self.source,self.target,source_local,baseline)
+            old=self.target.world(baseline)
+            imported=self.v.world(self.vposes[round(time*H.FPS)])
+            for side in ('Left','Right'):
+                for finger in ('Thumb','Index','Middle','Ring','Pinky'):
+                    source_tip=next(side+'Hand'+finger+str(i) for i in (3,2,1) if side+'Hand'+finger+str(i) in self.source.names)
+                    target_tip=next(side+'Hand'+finger+str(i) for i in (3,2,1) if side+'Hand'+finger+str(i) in self.v.names)
+                    desired=H.in_frame(native[self.source.names[source_tip]],H.fingertip_offset(self.source,side,finger))
+                    before.append(H.length(H.sub(H.in_frame(old[self.target.names[target_tip]],H.fingertip_offset(self.target,side,finger)),desired)))
+                    after.append(H.length(H.sub(H.in_frame(imported[self.v.names[target_tip]],H.fingertip_offset(self.v,side,finger)),desired)))
+        self.assertLess(sum(after)/len(after),.005)
+        self.assertLess(sum(after),sum(before)*.15, 'a no-op or rotational-only retarget retains excess male finger reach')
         # The animation graph also reads the target/up tripod, not only Aim's quaternion.
         for local in self.vposes:
             w=self.v.world(local);camera,q=w[self.v.names['Torso_fppCamera_Aim_JNT']]
@@ -155,9 +174,13 @@ class HandHoldingTests(unittest.TestCase):
                     self.assertAlmostEqual(H.length(local[node][1]),1,places=4)
                 self.assertLess(H.length(local[model.names['Root']][0]),.4)
                 if i:
-                    for name in ('LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','Head','Spine','Spine1','Spine2','Spine3'):
+                    names=['LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','Head','Spine','Spine1','Spine2','Spine3']
+                    if model is self.v:
+                        names += [n for n in model.names if n.startswith(('LeftHand','RightHand')) and n[-1:] in ('1','2','3')]
+                    for name in names:
                         node=model.names[name];angle=2*math.degrees(math.acos(min(1,abs(H.dot(local[node][1],poses[i-1][node][1])))))
-                        self.assertLess(angle,25,f'{name} at {i/H.FPS:g}s')
+                        bound=8.1 if name.startswith(('LeftHand','RightHand')) and name[-1:] in ('1','2','3') else 25
+                        self.assertLess(angle,bound,f'{name} at {i/H.FPS:g}s')
             if model is self.v:
                 for i in range(1,len(poses)):
                     a=model.world(poses[i-1])[model.names['Torso_fppCamera_Aim_JNT']];b=model.world(poses[i])[model.names['Torso_fppCamera_Aim_JNT']]

@@ -190,7 +190,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return action;
   }
   public func QueueAffection(kind: Int32) -> Void {
-    if kind >= 1 && kind <= 4 && this.m_menuAction == 0 { this.m_menuAction = kind; }
+    if (kind >= 1 && kind <= 4 || kind == 6) && this.m_menuAction == 0 { this.m_menuAction = kind; }
   }
   public func Spawned() -> Bool {
     let entities = GameInstance.GetDynamicEntitySystem();

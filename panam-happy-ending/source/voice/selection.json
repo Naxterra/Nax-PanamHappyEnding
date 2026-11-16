@@ -1397,6 +1397,66 @@
       {
         "string_id": "phe_new_p33"
       }
+    ],
+    "date_beach_arrival": [
+      {
+        "string_id": "4120463431552000000"
+      },
+      {
+        "string_id": "1942880318548209664",
+        "speaker": "v"
+      }
+    ],
+    "date_bar_arrival": [
+      {
+        "string_id": "4136691981871419448"
+      },
+      {
+        "string_id": "phe_new_v30",
+        "speaker": "v"
+      }
+    ],
+    "date_range_arrival": [
+      {
+        "string_id": "1775177777418670080"
+      },
+      {
+        "string_id": "phe_new_v30",
+        "speaker": "v"
+      }
+    ],
+    "date_finish": [
+      {
+        "string_id": "4158114185706450944"
+      },
+      {
+        "string_id": "phe_new_v10",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p19"
+      }
+    ],
+    "private_invite": [
+      {
+        "string_id": "1793778635877699588",
+        "speaker": "v"
+      },
+      {
+        "string_id": "4158112734661816320"
+      }
+    ],
+    "private_after": [
+      {
+        "string_id": "4158114185706450944"
+      },
+      {
+        "string_id": "phe_new_v10",
+        "speaker": "v"
+      },
+      {
+        "string_id": "phe_new_p19"
+      }
     ]
   },
   "variant_test_line": "1817194727429951488"

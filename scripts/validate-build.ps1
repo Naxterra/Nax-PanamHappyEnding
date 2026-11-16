@@ -565,6 +565,9 @@ foreach ($json in Get-ChildItem -LiteralPath $validationDirectory -Recurse -File
 
 # ---------------------------------------------------------------- Redscript against the installed mod set
 
+& python -B -I (Join-Path $PSScriptRoot 'tests/test_outings_resources.py')
+if ($LASTEXITCODE -ne 0) { throw 'Independent date resource checks failed.' }
+
 & (Join-Path $PSScriptRoot 'compile-redscript.ps1') -GameDirectory $gameDirectory
 if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
     throw 'Build validation failed: Redscript compilation against the installed mod set failed.'

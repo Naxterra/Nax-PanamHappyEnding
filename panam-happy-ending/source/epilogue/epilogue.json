@@ -446,6 +446,82 @@
           "text": "Arrange a date with Panam through the supported activity provider"
         }
       ]
+    },
+    {
+      "id": "phe_out_beach",
+      "title": "By the coast with Panam",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "arrive",
+          "text": "Travel with Panam to the marked meeting place"
+        },
+        {
+          "id": "share",
+          "text": "Share a kiss, hug or hand-hold, and spend a quiet moment together by the coast"
+        },
+        {
+          "id": "finish",
+          "text": "Talk together before returning to your day"
+        }
+      ]
+    },
+    {
+      "id": "phe_out_bar",
+      "title": "A drink with Panam",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "arrive",
+          "text": "Travel with Panam to the marked meeting place"
+        },
+        {
+          "id": "share",
+          "text": "Have a drink here with Panam; alcohol is optional"
+        },
+        {
+          "id": "finish",
+          "text": "Talk together before returning to your day"
+        }
+      ]
+    },
+    {
+      "id": "phe_out_range",
+      "title": "Target practice with Panam",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "arrive",
+          "text": "Travel with Panam to the marked meeting place"
+        },
+        {
+          "id": "share",
+          "text": "Land ten ranged hits on the practice target from at least five metres"
+        },
+        {
+          "id": "finish",
+          "text": "Talk together before returning to your day"
+        }
+      ]
+    },
+    {
+      "id": "phe_private",
+      "title": "Just the two of us",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "arrive",
+          "text": "Talk with Panam in a quiet place"
+        },
+        {
+          "id": "share",
+          "text": "Choose whether to stay and share a private moment"
+        },
+        {
+          "id": "finish",
+          "text": "Talk together before returning to your day"
+        }
+      ]
     }
   ],
   "life_conversations": [
@@ -490,6 +566,28 @@
         {
           "id": "phe_home_delivery_4",
           "text": "Supplies arrived for you. Nothing fancy. Just wanted you to have something from us."
+        }
+      ]
+    },
+    {
+      "id": "phe_private_invitation",
+      "title": "Just us",
+      "messages": [
+        {
+          "id": "phe_private_invitation_1",
+          "text": "V, let us steal some time for ourselves. No jobs, no running around. Come find me when you are ready."
+        },
+        {
+          "id": "phe_private_invitation_2",
+          "text": "I keep thinking about you. Find me when we can have a little peace and quiet together."
+        },
+        {
+          "id": "phe_private_invitation_3",
+          "text": "The city can wait for once. I want a quiet moment with you. Just us."
+        },
+        {
+          "id": "phe_private_invitation_4",
+          "text": "No promises to fix the whole world tonight, all right? Come find me. I would rather have you close."
         }
       ]
     }

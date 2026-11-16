@@ -29,6 +29,7 @@ class SceneExecution:
         self.sections, self.pauses, self.queue = set(), set(), []
         self.visited, self.cuts, self.events = [], [], []
         self.tier = 'Tier1_FullGameplay'
+        self.black = False
         self.exit = None
         self.queue.append((B.N_START, 0, 0))
         self.drain()
@@ -79,8 +80,12 @@ class SceneExecution:
                 else:
                     if quest['$type'] == 'questSceneManagerNodeDefinition':
                         self.tier = quest['type']['Data']['tier']
+                    elif quest['$type'] == 'questFactsDBManagerNodeDefinition':
+                        setter = quest['type']['Data']
+                        self.facts[setter['factName']] = setter['value']
                     else:
                         assert quest['$type'] == 'questRenderFxManagerNodeDefinition'
+                        self.black = not bool(quest['type']['Data']['fadeIn'])
                     self.output(node_id)
             elif kind == 'scnCutControlNode':
                 # Native cuts are applied before the node continues on its normal output.
@@ -156,6 +161,43 @@ class NativeAbortTests(unittest.TestCase):
                     self.assertEqual(scene.tier, 'Tier1_FullGameplay')
                     self.assertEqual(scene.exit, B.EXIT_NAME)
                     self.assertNotIn(B.N_ABORT_SECTION, scene.visited)
+
+    def test_private_time_reveals_and_hands_back_before_success(self):
+        for label, document in self.docs:
+            with self.subTest(resource=label):
+                scene = SceneExecution(document, 6)
+                self.assertIn(B.N_PRIVATE_KISS, scene.sections)
+                scene.finish(B.N_PRIVATE_KISS)
+                self.assertTrue(scene.black)
+                self.assertEqual(scene.facts[B.FACT_PRIVATE_BLACK], 1)
+                self.assertIn(B.N_PRIVATE_HOLD, scene.sections)
+                self.assertIsNone(scene.exit)
+                scene.finish(B.N_PRIVATE_HOLD)
+                self.assertFalse(scene.black)
+                self.assertEqual(scene.facts[B.FACT_PRIVATE_BLACK], 0)
+                self.assertIn(B.N_PRIVATE_RETURN, scene.sections)
+                scene.finish(B.N_PRIVATE_RETURN)
+                self.assertEqual(scene.exit, B.EXIT_NAME)
+                self.assertEqual(scene.tier, 'Tier1_FullGameplay')
+                self.assertIn('scnUnmountEvent', scene.events)
+
+    def test_private_abort_at_each_beat_reveals_without_success(self):
+        for label, document in self.docs:
+            for stop_at in (B.N_PRIVATE_KISS, B.N_PRIVATE_HOLD, B.N_PRIVATE_RETURN):
+                with self.subTest(resource=label, beat=stop_at):
+                    scene = SceneExecution(document, 6)
+                    for beat in (B.N_PRIVATE_KISS, B.N_PRIVATE_HOLD):
+                        if beat == stop_at: break
+                        scene.finish(beat)
+                    self.assertIn(stop_at, scene.sections)
+                    scene.abort()
+                    self.assertFalse(scene.black)
+                    self.assertEqual(scene.facts[B.FACT_PRIVATE_BLACK], 0)
+                    self.assertIn(stop_at, scene.cuts)
+                    self.assertIn(B.N_ABORT_SECTION, scene.sections)
+                    scene.finish(B.N_ABORT_SECTION)
+                    self.assertEqual(scene.exit, B.ABORT_EXIT_NAME)
+                    self.assertEqual(scene.tier, 'Tier1_FullGameplay')
 
     def test_missing_abort_tier1_reproduces_sticky_tier_regression(self):
         # A counterexample demonstrates that merely ending/cutting the scene is

@@ -1822,6 +1822,32 @@ public abstract class PHEVoiceBank {
     if Equals(name, n"married_combat_end_day") {
       ArrayPush(values, "phe_new_p33");
     }
+    if Equals(name, n"date_beach_arrival") {
+      ArrayPush(values, "4120463431552000000");
+      ArrayPush(values, "1942880318548209664");
+    }
+    if Equals(name, n"date_bar_arrival") {
+      ArrayPush(values, "4136691981871419448");
+      ArrayPush(values, "phe_new_v30");
+    }
+    if Equals(name, n"date_range_arrival") {
+      ArrayPush(values, "1775177777418670080");
+      ArrayPush(values, "phe_new_v30");
+    }
+    if Equals(name, n"date_finish") {
+      ArrayPush(values, "4158114185706450944");
+      ArrayPush(values, "phe_new_v10");
+      ArrayPush(values, "phe_new_p19");
+    }
+    if Equals(name, n"private_invite") {
+      ArrayPush(values, "1793778635877699588");
+      ArrayPush(values, "4158112734661816320");
+    }
+    if Equals(name, n"private_after") {
+      ArrayPush(values, "4158114185706450944");
+      ArrayPush(values, "phe_new_v10");
+      ArrayPush(values, "phe_new_p19");
+    }
     return values;
   }
 }

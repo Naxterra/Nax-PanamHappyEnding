@@ -145,7 +145,7 @@ def phase():
     for name in ('REQUEST', 'GO', 'RUNNING', 'ABORT', 'DONE'):
         setattr(a, 'FACT_' + name, 'phe_presentation_' + name.lower())
     a.validate_phase = lambda d: None
-    d = a.build_phase(str(ROOT / 'research/scenes'))
+    d = a.build_phase(str(ROOT / 'research/scenes'), private_time=False)
     nodes, edges = a.phase_graph(d)
     # This phase never fades or controls V. Reuse the proven single-cleanup wiring.
     nodes[8]['$type'] = 'questFactsDBManagerNodeDefinition'

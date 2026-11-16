@@ -36,7 +36,7 @@ class AffectionPhaseTests(unittest.TestCase):
         """Deliver a terminal scene/abort event and execute its actual cleanup connections."""
         nodes, edges = AFFECTION.phase_graph(document)
         # After go an interruption leaves the incoming quest's fade alone, before go it fades in.
-        expected_fades = 0 if output == (3, "Default INT") and facts.get(AFFECTION.FACT_GO, 0) == 1 else 1
+        expected_fades = 0 if output == (3, "Default INT") and facts.get(AFFECTION.FACT_GO, 0) == 1 and not facts.get(AFFECTION.FACT_PRIVATE_BLACK, 0) else 1
         events = [output]
         cuts = set()
         rearmed = False
@@ -167,6 +167,19 @@ class AffectionPhaseTests(unittest.TestCase):
                 cuts = self.follow(document, (3, "Default INT"), facts)
                 self.assertIn(3, cuts)
                 self.assertEqual(facts[AFFECTION.FACT_DONE], 17)
+
+    def test_private_black_interruption_reveals_without_counting_success(self):
+        for name, document in self.documents:
+            for black in (0, 1):
+                with self.subTest(graph=name, private_black=black):
+                    facts = self.initial_facts()
+                    facts.update({AFFECTION.FACT_REQUEST: 6, AFFECTION.FACT_PRIVATE_BLACK: black})
+                    self.follow(document, (3, "Default INT"), facts)
+                    self.assertEqual(facts[AFFECTION.FACT_DONE], 17)
+                    self.assertEqual(facts[AFFECTION.FACT_PRIVATE_BLACK], 0)
+                    nodes, _ = AFFECTION.phase_graph(document)
+                    self.assertFalse(any(n['$type'] == 'questSceneManagerNodeDefinition' for n in nodes.values()),
+                                     'an incoming story scene retains its tier')
 
     def test_interruption_reported_after_an_abort_does_not_clean_up_twice(self):
         for name, document in self.documents:

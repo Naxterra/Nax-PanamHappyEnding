@@ -43,6 +43,9 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+& (Join-Path $PSScriptRoot 'prepare-outings.ps1')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 & $generateQuestAssets
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE

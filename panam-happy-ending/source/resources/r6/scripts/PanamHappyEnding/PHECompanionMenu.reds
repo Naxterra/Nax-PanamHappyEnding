@@ -123,9 +123,15 @@ public class PHECompanionMenu extends ScriptableSystem {
         if activities.CanHome(GetPlayer(this.GetGameInstance())) { ArrayPush(actions, 7); }
         if activities.CanRaid() { ArrayPush(actions, 8); }
         if activities.CanDate() { ArrayPush(actions, 9); }
+        if activities.CanOuting(n"out_beach") { ArrayPush(actions, 11); }
+        if activities.CanOuting(n"out_range") { ArrayPush(actions, 12); }
+        if activities.CanOuting(n"out_bar") { ArrayPush(actions, 13); }
       }
     }
+    if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection()
+      && activities.CanPrivate(GetPlayer(this.GetGameInstance())) { ArrayPush(actions, 14); }
     if activities.Active() { ArrayPush(actions, 10); }
+    if activities.CanConfirmPrivate() { ArrayPush(actions, 15); }
     return actions;
   }
   private func Label(action: Int32) -> String {
@@ -139,8 +145,13 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 6: return "Greet";
       case 7: return "Spend the evening here";
       case 8: return "Plan a raid together";
-      case 9: return "Arrange a date";
-      default: return "Cancel our current plan";
+      case 9: return "Book an outside date";
+      case 11: return "Let's go to the coast";
+      case 12: return "Target practice together";
+      case 13: return "Let's get a drink";
+      case 14: return "Some time alone?";
+      case 15: return "Yes. Stay with me";
+      default: return PHEActivities.Get(this.GetGameInstance()).CanConfirmPrivate() ? "Another time" : "Cancel our current plan";
     }
   }
   public func Augment(value: Variant) -> Variant {
@@ -192,6 +203,11 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 8: PHEActivities.Get(this.GetGameInstance()).StartRaid(); break;
       case 9: PHEActivities.Get(this.GetGameInstance()).StartDate(); break;
       case 10: PHEActivities.Get(this.GetGameInstance()).Cancel(); break;
+      case 11: PHEActivities.Get(this.GetGameInstance()).StartOuting(n"out_beach"); break;
+      case 12: PHEActivities.Get(this.GetGameInstance()).StartOuting(n"out_range"); break;
+      case 13: PHEActivities.Get(this.GetGameInstance()).StartOuting(n"out_bar"); break;
+      case 14: PHEActivities.Get(this.GetGameInstance()).StartPrivate(); break;
+      case 15: PHEActivities.Get(this.GetGameInstance()).ConfirmPrivate(); break;
       default: return false;
     }
     ListenerActionConsumer.Consume(consumer);

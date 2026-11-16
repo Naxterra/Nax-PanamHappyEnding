@@ -177,6 +177,72 @@ def correct_hands(source,target,source_local,target_local):
         wrist=sub(source_grip,rotate(correction,sub(target_grip,world[i][0])))
         solve_arm(target,target_local,side,wrist,source.point(source_world,side+'ForeArm'),rotation)
 
+def fingertip_offset(model,side,finger):
+    """A bounded distal extension, expressed in the last phalanx's frame."""
+    chain=[model.names[side+'Hand'+finger+str(i)] for i in (1,2,3) if side+'Hand'+finger+str(i) in model.names]
+    a=model.rest_world[chain[-2]]
+    b=model.rest_world[chain[-1]]
+    return rotate(qinv(b[1]),scale(sub(b[0],a[0]),.65))
+
+def fit_fingers(source,target,source_local,target_local):
+    """Fit the larger male fingers to the native paired grasp without moving palms.
+
+    Rest-pose rotation retargeting alone preserves the longer male distal reach,
+    putting fingertips through the other hand. Constrained three-joint CCD
+    shortens that reach by curling, preserving bone lengths and knuckle anchors.
+    """
+    sw=source.world(source_local);tw=target.world(target_local)
+    for side in ('Left','Right'):
+        for finger in ('Thumb','Index','Middle','Ring','Pinky'):
+            names=[side+'Hand'+finger+str(i) for i in (1,2,3) if side+'Hand'+finger+str(i) in target.names]
+            indices=[target.names[n] for n in names]
+            parent=target.parents[indices[0]];parent_pose=tw[parent]
+            original=[target_local[i][1] for i in indices]
+            end_offset=fingertip_offset(target,side,finger)
+            source_tip=next(side+'Hand'+finger+str(i) for i in (3,2,1) if side+'Hand'+finger+str(i) in source.names)
+            desired=in_frame(sw[source.names[source_tip]],fingertip_offset(source,side,finger))
+            def chain():
+                poses=[];at,q=parent_pose
+                for i in indices:
+                    p,r=target_local[i];at=add(at,rotate(q,p));q=qmul(q,r);poses.append((at,q))
+                return poses
+            for _ in range(5):
+                for joint in reversed(range(len(indices))):
+                    world=chain();tip=in_frame(world[-1],end_offset)
+                    a=sub(tip,world[joint][0]);b=sub(desired,world[joint][0])
+                    if length(a)<1e-6 or length(b)<1e-6:continue
+                    rotation=qmul(between(a,b),world[joint][1])
+                    before=parent_pose[1] if joint==0 else world[joint-1][1]
+                    local=qmul(qinv(before),rotation)
+                    angle=2*math.acos(min(1,abs(dot(original[joint],local))))
+                    if angle>math.radians(35):local=slerp(original[joint],local,math.radians(35)/angle)
+                    i=indices[joint];target_local[i]=(target_local[i][0],local)
+
+def clear_approach_clothing(target,local,time):
+    """Keep reaching wrists outside bulky sleeves before the actual grasp.
+
+    The installed jacket's static skinned envelope intersects the unmodified
+    approach. Ease the hands eight centimetres toward V during that reach;
+    remove the correction entirely before the native contact window begins.
+    """
+    weight=smooth(min(1,max(0,(time-.75)/1.0)))*smooth(min(1,max(0,(CONTACT_START-time)/2.0)))
+    if weight<=0:return
+    world=target.world(local)
+    for side in ('Left','Right'):
+        hand=world[target.names[side+'Hand']]
+        toward=sub(world[target.names['Spine3']][0],hand[0]);toward=(toward[0],0,toward[2])
+        if length(toward)<1e-6:continue
+        wrist=add(hand[0],scale(unit(toward),.08*weight))
+        solve_arm(target,local,side,wrist,world[target.names[side+'ForeArm']][0],hand[1])
+
+def limit_finger_step(model,local,previous):
+    if previous is None:return
+    for name,node in model.names.items():
+        if not name.startswith(('LeftHand','RightHand')) or name[-1:] not in ('1','2','3'):continue
+        before=previous[node][1];after=local[node][1]
+        angle=2*math.acos(min(1,abs(dot(before,after))))
+        if angle>math.radians(8):local[node]=(local[node][0],slerp(before,after,math.radians(8)/angle))
+
 def author_player_controls(model,local,solver):
     """Keep the player control rig consistent with the retargeted deform skeleton.
 
@@ -342,6 +408,9 @@ def build(workspace):
             # Settle at the final standing root rather than sliding back to the spawn point.
             a[source.names['Root']]=last_a[source.names['Root']];b[source.names['Root']]=last_b[source.names['Root']]
         v=retarget(source,target,b);correct_hands(source,target,b,v)
+        fit_fingers(source,target,b,v)
+        limit_finger_step(target,v,male[-1] if male else None)
+        clear_approach_clothing(target,v,time)
         author_player_controls(target,v,solver)
         aw=source.world(a);author_camera(target,v,aw,source,frame,time)
         female.append(a);male.append(v)

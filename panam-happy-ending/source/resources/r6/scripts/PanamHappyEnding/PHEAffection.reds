@@ -23,6 +23,7 @@ public class PHEAffectionCallback extends DelayCallback {
 
 public class PHEAffection extends ScriptableSystem {
   private let m_probeDeferred: Bool;
+  private let m_restoredPrivate: Bool;
   private let m_generation: Int32;
   private let m_phase: Int32;
   private let m_kind: Int32;
@@ -67,6 +68,7 @@ public class PHEAffection extends ScriptableSystem {
       case 3: return "greeting";
       case 4: return "hand-holding";
       case 5: return "companion binding check";
+      case 6: return "private time";
       default: return "nothing";
     }
   }
@@ -140,6 +142,8 @@ public class PHEAffection extends ScriptableSystem {
     this.m_bindingVerified = false;
     this.m_probeAttempted = false;
     this.m_probeDeferred = false;
+    this.m_restoredPrivate = PHEFacts.IsIntimacySceneActive(this.GetGameInstance());
+    if this.m_restoredPrivate { this.m_restoreCheck = true; this.m_restoreUntil = 0.0; }
     // Covers legacy swapped saves too. A restored NCA actor is preferred;
     // reconstruction is restricted to persisted Squad and a genuinely absent actor.
     if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 || this.Fact(n"phe_affection_return") > 0 {
@@ -154,7 +158,16 @@ public class PHEAffection extends ScriptableSystem {
   public func Tick(player: ref<PlayerPuppet>) -> Void {
     if !IsDefined(player) { return; }
     if this.m_restoreCheck && this.Fact(n"phe_affection_running") == 0 {
+      if this.m_restoredPrivate {
+        let ids = GameInstance.GetDynamicEntitySystem().GetTaggedIDs(n"phe_affection_borrowed_companion");
+        for id in ids { if GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(id) { return; } }
+      }
       this.RestoreSavedCompanion();
+      if this.m_restoredPrivate && !this.m_restoreCheck {
+        PHEFacts.SetIntimacySceneActive(this.GetGameInstance(), false);
+        PHEFacts.SetIntimacyOptIn(this.GetGameInstance(), false);
+        this.m_restoredPrivate = false;
+      }
     }
     if !this.m_returnPending { return; }
     let elapsed: Float = this.Now() - this.m_returnPendingSince;
@@ -188,6 +201,13 @@ public class PHEAffection extends ScriptableSystem {
     this.m_borrowedHandle = null;
     this.m_scenePanam = null;
     this.SetFactValue(n"phe_affection_return", 0);
+    if (this.m_kind == 6) {
+      PHEFacts.SetIntimacySceneActive(this.GetGameInstance(), false);
+      PHEActivities.Get(this.GetGameInstance()).OnPrivateReturn(this.m_borrowedID, returned && this.m_completed);
+    }
+    if PHEActivities.Get(this.GetGameInstance()).OnDateMoment(this.m_borrowedID, this.m_kind, returned && this.m_completed) {
+      this.m_afterAffectionPending = false;
+    }
     if this.m_afterAffectionPending {
       this.m_afterAffectionPending = false;
       let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
@@ -325,7 +345,7 @@ public class PHEAffection extends ScriptableSystem {
 
   private func Refusal(kind: Int32, opt skipBridgeCheck: Bool) -> String {
     let game: GameInstance = this.GetGameInstance();
-    if kind < 1 || kind > 5 {
+    if kind < 1 || kind > 6 {
       return "unknown moment";
     }
     if !PHEConfig.Get(game).sceneAffection {
@@ -359,6 +379,10 @@ public class PHEAffection extends ScriptableSystem {
     let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
     if !IsDefined(player) || !IsDefined(panam) {
       return "Panam is " + state;
+    }
+    if kind == 6 && (!PHEActivities.Get(game).PrivateAuthorized(panam.GetEntityID())
+      || !PHEFacts.IsIntimacyOptedIn(game) || !PHEOutings.PrivatePlace(player)) {
+      return "private time needs a fresh choice to stay together at home or camp";
     }
     if !PHEDeps.HasNightCityAllies() && !PHEStandaloneCompanion.Get(game).CanBorrow(panam.GetEntityID()) {
       return "Panam is occupied; companion control has not released her";
@@ -410,7 +434,21 @@ public class PHEAffection extends ScriptableSystem {
       return false;
     }
     let wall: ref<NavigationFindWallResult> = navigation.FindWallInLineForCharacter(from, spot, 0.3, player);
-    return IsDefined(wall) && Equals(wall.status, worldNavigationRequestStatus.OK) && !wall.isHit;
+    if !IsDefined(wall) || NotEquals(wall.status, worldNavigationRequestStatus.OK) || wall.isHit { return false; }
+    // A walkable foot point does not prove that the actors, arms and camera fit
+    // beside a bonnet, railing or wall. Check the entire paired body envelope.
+    let direction = spot - from;
+    let distance = Vector4.Length(direction);
+    direction.Z = 0.0;
+    if Vector4.Length(direction) < 0.01 { direction = player.GetWorldForward(); }
+    let angle = Quaternion.ToEulerAngles(Quaternion.BuildFromDirectionVector(Vector4.Normalize(direction)));
+    let dimensions = new Vector4(0.55, distance * 0.5 + 0.55, 0.9, 0.0);
+    let center = (from + spot) * 0.5;
+    center.Z = MinF(from.Z, spot.Z) + 1.1;
+    let trace: TraceResult;
+    let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+    return IsDefined(spatial) && !spatial.Overlap(dimensions, center, angle, n"Static", trace)
+      && !spatial.Overlap(dimensions, center, angle, n"Vehicle", trace);
   }
   private func Schedule(delay: Float) -> Void {
     let callback: ref<PHEAffectionCallback> = new PHEAffectionCallback();
@@ -493,6 +531,7 @@ public class PHEAffection extends ScriptableSystem {
     this.SetFactValue(n"phe_affection_go", 0);
     this.SetFactValue(n"phe_affection_abort", 0);
     this.SetFactValue(n"phe_affection_request", kind);
+    if kind == 6 { PHEFacts.SetIntimacySceneActive(this.GetGameInstance(), true); }
     this.Log("request " + PHEAffection.KindName(kind) + " on the original companion.");
     this.Schedule(0.1);
     return "";
@@ -569,7 +608,7 @@ public class PHEAffection extends ScriptableSystem {
   private func Finish() -> Void {
     this.m_completed = true;
     this.Log("the " + PHEAffection.KindName(this.m_kind) + " ended after " + FloatToStringPrec(this.Now() - this.m_phaseAt, 1) + " s; returning control of the same entity.");
-    this.m_afterAffectionPending = this.m_kind != 3 && this.m_kind != 5;
+    this.m_afterAffectionPending = this.m_kind != 3 && this.m_kind != 5 && this.m_kind != 6;
     this.BeginReturn();
   }
 
@@ -580,6 +619,12 @@ public class PHEAffection extends ScriptableSystem {
     this.m_returnPendingSince = this.Now();
     this.m_releaseWarned = false;
     this.Schedule(0.1);
+  }
+
+  public func AbortPrivate(actor: EntityID) -> Void {
+    if this.m_kind == 6 && Equals(actor, this.m_borrowedID) && this.SuppressesCompanionSpawn() {
+      this.DebugAbort();
+    }
   }
 
   private func Fail(reason: String) -> Void {

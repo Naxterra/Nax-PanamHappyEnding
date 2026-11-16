@@ -193,6 +193,18 @@ public class PHEConfig {
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Dates together")
+  @runtimeProperty("ModSettings.description", "Independent coast, bar and target-practice outings with your travelling Panam. Choose a date from her menu; no date mod is required.")
+  public let independentDates: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
+  @runtimeProperty("ModSettings.displayName", "Private time together")
+  @runtimeProperty("ModSettings.description", "Optional affectionate private moments at home or camp, with an invitation, a separate choice to stay, and a brief fade. Does not count as bed sleep.")
+  public let privateMoments: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Quest arrival conversations")
   @runtimeProperty("ModSettings.description", "A brief recorded exchange when you and Panam arrive together at a supported job. Waits for free gameplay and never changes the job's facts.")
   public let questCommentary: Bool = true;

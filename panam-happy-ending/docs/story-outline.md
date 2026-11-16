@@ -24,7 +24,7 @@ Departure and rehabilitation are conveyed by messages and elapsed game time. The
 
 Repeatable kiss, hug, greeting and standing hand-holding scenes use the owned companion and return her to companion control. Affection is optional, and another active Panam scene retains its own actors and control. Standing hand-holding does not provide continuous walking hand-in-hand.
 
-Partner life includes recorded conversations, shared jobs, camp evenings and mornings, relationship moods and jealousy. New apartment evening plans require actual bed sleep for their morning progression. Native apartment visits retain their resident actor and wake sequence. Love scenes and dates continue through their installed providers until independently implemented replacements pass their own checks.
+Partner life includes recorded conversations, shared jobs, camp evenings and mornings, relationship moods and jealousy. New apartment evening plans require actual bed sleep for their morning progression. Native apartment visits retain their resident actor and wake sequence. Independent coast, bar and target-practice dates now use the travelling companion. Optional private time uses an invitation, a separate choice to stay, an affectionate beat and a brief implied interval before native handback. It can return to an existing apartment evening before real bed sleep. The new independent date and private-time presentation still requires native acceptance; installed external activities retain ownership when active.
 
 ## Voice and presentation
 

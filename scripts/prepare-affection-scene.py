@@ -33,7 +33,8 @@ FACT_GO = 'phe_affection_go'
 FACT_RUNNING = 'phe_affection_running'
 FACT_ABORT = 'phe_affection_abort'
 FACT_DONE = 'phe_affection_done'
-ALL_FACTS = {FACT_REQUEST, FACT_GO, FACT_RUNNING, FACT_ABORT, FACT_DONE}
+FACT_PRIVATE_BLACK = 'phe_affection_private_black'
+ALL_FACTS = {FACT_REQUEST, FACT_GO, FACT_RUNNING, FACT_ABORT, FACT_DONE, FACT_PRIVATE_BLACK}
 
 PANAM_ACTOR = 0
 HOLO_ACTOR = 1
@@ -70,6 +71,17 @@ NEW_NODE_IDS = [N_FADE_OUT, N_WAIT_GO, N_FADE_IN, N_IS_KISS, N_IS_HUG, N_IS_GREE
                 N_GREET_TIER3, N_GREET, N_GREET_TIER1, N_IS_HOLD, N_HOLD_TIER3, N_HOLD, N_HOLD_TIER1,
                 N_ABORT_SECTION, N_ABORT_TIER1, N_ABORT_END]
 NEW_NODE_IDS += [node for route in ABORT_ROUTES.values() for node in route[2:]]
+N_IS_PRIVATE, N_PRIVATE_TIER3, N_PRIVATE_KISS = 1060, 1061, 1062
+N_PRIVATE_MARK, N_PRIVATE_DARKEN, N_PRIVATE_HOLD_ENTRY, N_PRIVATE_HOLD = 1066, 1067, 1068, 1069
+N_PRIVATE_REVEAL, N_PRIVATE_CLEAR, N_PRIVATE_RETURN_ENTRY, N_PRIVATE_RETURN = 1073, 1074, 1075, 1076
+N_PRIVATE_TIER1, N_PRIVATE_ABORT_REVEAL, N_PRIVATE_ABORT_CLEAR = 1080, 1081, 1082
+PRIVATE_ROUTES = {
+    N_PRIVATE_KISS: (N_PRIVATE_TIER3, N_PRIVATE_MARK, 1063, 1064, 1065),
+    N_PRIVATE_HOLD: (N_PRIVATE_HOLD_ENTRY, N_PRIVATE_REVEAL, 1070, 1071, 1072),
+    N_PRIVATE_RETURN: (N_PRIVATE_RETURN_ENTRY, N_PRIVATE_TIER1, 1077, 1078, 1079),
+}
+NEW_NODE_IDS += list(range(1060, 1083))
+
 
 SQ027_FEMALE = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__female_average.anims'
 SQ027_PLAYER = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__player_male.anims'
@@ -604,6 +616,12 @@ def build_scene(research):
         kinds[node_id] = 'scnQuestNode'
     for node_id in (N_KISS, N_HUG, N_GREET, N_HOLD):
         kinds[node_id] = 'scnSectionNode'
+    for node_id in range(1060, 1083):
+        kinds[node_id] = 'scnQuestNode'
+    for node_id in PRIVATE_ROUTES:
+        kinds[node_id] = 'scnSectionNode'
+    for _, _, watcher, normal_cut, abort_cut in PRIVATE_ROUTES.values():
+        kinds[normal_cut] = kinds[abort_cut] = 'scnCutControlNode'
     kinds[N_ABORT_SECTION] = 'scnSectionNode'
     kinds[N_ABORT_TIER1] = 'scnQuestNode'
     kinds[N_ABORT_END] = 'scnEndNode'
@@ -677,7 +695,8 @@ def build_scene(research):
         fact_branch(N_IS_KISS, FACT_REQUEST, 1, N_KISS_TIER3, N_IS_HUG),
         fact_branch(N_IS_HUG, FACT_REQUEST, 2, N_HUG_TIER3, N_IS_GREET),
         fact_branch(N_IS_GREET, FACT_REQUEST, 3, N_GREET_TIER3, N_IS_HOLD),
-        fact_branch(N_IS_HOLD, FACT_REQUEST, 4, N_HOLD_TIER3, N_END),
+        fact_branch(N_IS_HOLD, FACT_REQUEST, 4, N_HOLD_TIER3, N_IS_PRIVATE),
+        fact_branch(N_IS_PRIVATE, FACT_REQUEST, 6, N_PRIVATE_TIER3, N_END),
         tier(N_KISS_TIER3, tier3_template, N_KISS),
         tier(N_KISS_TIER1, tier1_template, N_END),
         tier(N_HUG_TIER3, tier3_template, N_HUG),
@@ -688,6 +707,35 @@ def build_scene(research):
         tier(N_HOLD_TIER1, tier1_template, N_END),
         tier(N_ABORT_TIER1, tier1_template, N_ABORT_END),
     ]
+    def set_fact(node_id, fact, value, next_node):
+        node = fresh_copy(fade_out_template, sq027_handles)
+        node['Data']['nodeId']['id'] = node_id
+        node['Data']['questNode']['Data'] = {
+            '$type': 'questFactsDBManagerNodeDefinition', 'id': node_id, 'sockets': [],
+            'type': {'HandleId': str(900000 + node_id), 'Data': {'$type': 'questSetVar_NodeType',
+                'factName': fact, 'setExactValue': 1, 'value': value}}}
+        node['Data']['outputSockets'] = [output_socket(0, 0, [input_of(next_node, kinds)])]
+        return node
+
+    new_nodes += [
+        tier(N_PRIVATE_TIER3, tier3_template, N_PRIVATE_KISS),
+        set_fact(N_PRIVATE_MARK, FACT_PRIVATE_BLACK, 1, N_PRIVATE_DARKEN),
+        fade(N_PRIVATE_DARKEN, fade_out_template, sq027_handles, 0, 0.3, N_PRIVATE_HOLD_ENTRY),
+        set_fact(N_PRIVATE_HOLD_ENTRY, FACT_PRIVATE_BLACK, 1, N_PRIVATE_HOLD),
+        fade(N_PRIVATE_REVEAL, fade_in_template, sq027_handles, 1, 0.5, N_PRIVATE_CLEAR),
+        set_fact(N_PRIVATE_CLEAR, FACT_PRIVATE_BLACK, 0, N_PRIVATE_RETURN_ENTRY),
+        set_fact(N_PRIVATE_RETURN_ENTRY, FACT_PRIVATE_BLACK, 0, N_PRIVATE_RETURN),
+        tier(N_PRIVATE_TIER1, tier1_template, N_END),
+        fade(N_PRIVATE_ABORT_REVEAL, fade_in_template, sq027_handles, 1, 0.5, N_PRIVATE_ABORT_CLEAR),
+        set_fact(N_PRIVATE_ABORT_CLEAR, FACT_PRIVATE_BLACK, 0, N_ABORT_SECTION),
+    ]
+    for section, (entry_id, next_id, watcher, normal_cut, abort_cut) in PRIVATE_ROUTES.items():
+        entry_node = next(n for n in new_nodes if n['Data']['nodeId']['id'] == entry_id)
+        entry_node['Data']['outputSockets'][0]['destinations'].append(input_of(watcher, kinds))
+        new_nodes += [fact_pause(watcher, FACT_ABORT, 1, abort_cut),
+                      cut(normal_cut, watcher, next_id),
+                      cut(abort_cut, section, N_PRIVATE_ABORT_REVEAL)]
+
     for section, (tier3_id, tier1_id, watcher, normal_cut, abort_cut) in ABORT_ROUTES.items():
         # Keep the cleanup inside this still-active scene. A phase-level hard
         # cut skips its explicit Tier1 restoration and leaves V in limited gameplay.
@@ -826,6 +874,24 @@ def build_scene(research):
     # The usual hand-back to gameplay runs after the explicit release, with a half-second section
     # tail so the final unmount cannot be lost at a section boundary.
     hold_events += transition_events(q203_section, q203_handles, N_HOLD, 2, hold_duration)
+
+    # Private time keeps both actors clothed: the owned kiss, a short implied
+    # private interval, then an explicit reveal and the same native handback.
+    private_events = []
+    for event in kiss_events:
+        if event['Data']['$type'] in ('scnGameplayTransitionEvent', 'scneventsSetAnimFeatureEvent', 'scnUnmountEvent'):
+            continue
+        copied = fresh_copy(event, Handles(event))
+        private_events.append(finish_event(copied, N_PRIVATE_KISS, len(private_events), copied['Data']['startTime']))
+    new_nodes += [
+        build_section(section_template, base_handles, N_PRIVATE_KISS, private_events, 7000,
+                      PRIVATE_ROUTES[N_PRIVATE_KISS][3], kinds),
+        build_section(section_template, base_handles, N_PRIVATE_HOLD, [], 3000,
+                      PRIVATE_ROUTES[N_PRIVATE_HOLD][3], kinds),
+        build_section(section_template, base_handles, N_PRIVATE_RETURN,
+                      transition_events(q203_section, q203_handles, N_PRIVATE_RETURN, 0, 500), 750,
+                      PRIVATE_ROUTES[N_PRIVATE_RETURN][3], kinds),
+    ]
 
     new_nodes += [
         build_section(section_template, base_handles, N_KISS, kiss_events, 7000, ABORT_ROUTES[N_KISS][3], kinds),
@@ -1109,7 +1175,7 @@ def fact_comparison(fact, comparison, value):
                        'type': ('HANDLE', {'$type': 'questVarComparison_ConditionType', 'comparisonType': comparison, 'factName': fact, 'value': value})})
 
 
-def build_phase(research):
+def build_phase(research, private_time=True):
     scene_doc = load(os.path.join(research, 'sq027_09_new_camp_wakeup.scene.json'))
     fade_template = scene_nodes(scene_doc['Data']['RootChunk'])[668]['Data']['questNode']['Data']['type']['Data']
     check(fade_template['$type'] == 'questSetFadeInOut_NodeType', 'vanilla sq027_09 node 668 is no longer a fade')
@@ -1169,9 +1235,14 @@ def build_phase(research):
                          std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
     s_exit_aborted = node(22, 'questConditionNodeDefinition', {'condition': fact_comparison(FACT_ABORT, 'Equal', 1)},
                           std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
+    if private_time:
+        s_private_interrupt = node(24, 'questConditionNodeDefinition',
+            {'condition': fact_comparison(FACT_PRIVATE_BLACK, 'Equal', 1)},
+            std(cut, ('In', 'Input'), ('True', 'Output'), ('False', 'Output')))
     resets = []
-    for node_id, fact, exact, value in ((9, FACT_REQUEST, 1, 0), (10, FACT_RUNNING, 1, 0), (11, FACT_GO, 1, 0),
-                                         (12, FACT_ABORT, 1, 0)):
+    flags = [(9, FACT_REQUEST, 1, 0), (10, FACT_RUNNING, 1, 0), (11, FACT_GO, 1, 0), (12, FACT_ABORT, 1, 0)]
+    if private_time: flags.append((23, FACT_PRIVATE_BLACK, 1, 0))
+    for node_id, fact, exact, value in flags:
         resets.append(node(node_id, 'questFactsDBManagerNodeDefinition',
                            {'type': ('HANDLE', {'$type': 'questSetVar_NodeType', 'factName': fact, 'setExactValue': exact, 'value': value})},
                            std(cut, ('In', 'Input'), ('Out', 'Output'))))
@@ -1217,7 +1288,12 @@ def build_phase(research):
     Connection(s_interrupt['CutSource'], s_scene['CutDestination'])
     Connection(s_interrupt['Out'], s_interrupt_abort['In'])
     Connection(s_interrupt_abort['CutSource'], s_abort['CutDestination'])
-    Connection(s_interrupt_abort['Out'], resets[0]['In'])
+    if private_time:
+        Connection(s_interrupt_abort['Out'], s_private_interrupt['In'])
+        Connection(s_private_interrupt['True'], s_fade['In'])
+        Connection(s_private_interrupt['False'], resets[0]['In'])
+    else:
+        Connection(s_interrupt_abort['Out'], resets[0]['In'])
 
     writer = PhaseWriter()
 
@@ -1324,7 +1400,9 @@ EXPECTED_EDGES = {
     (15, 'CutSource', 3, 'CutDestination'),
     (15, 'Out', 16, 'In'),
     (16, 'CutSource', 4, 'CutDestination'),
-    (16, 'Out', 9, 'In'),
+    (16, 'Out', 24, 'In'),
+    (24, 'True', 8, 'In'),
+    (24, 'False', 9, 'In'),
     (5, 'CutSource', 3, 'CutDestination'),
     (5, 'Out', 6, 'In'),
     (7, 'Out1', 8, 'In'),
@@ -1332,7 +1410,8 @@ EXPECTED_EDGES = {
     (9, 'Out', 10, 'In'),
     (10, 'Out', 11, 'In'),
     (11, 'Out', 12, 'In'),
-    (12, 'Out', 1, 'In'),
+    (12, 'Out', 23, 'In'),
+    (23, 'Out', 1, 'In'),
 }
 
 
@@ -1352,8 +1431,8 @@ def validate_phase(document):
             comparison = data['condition']['Data']['type']['Data']
             reads.add((comparison['factName'], comparison['comparisonType'], comparison['value']))
     check(writes == {2: (FACT_RUNNING, 1, 1), 9: (FACT_REQUEST, 1, 0), 10: (FACT_RUNNING, 1, 0), 11: (FACT_GO, 1, 0),
-                     12: (FACT_ABORT, 1, 0), 13: (FACT_DONE, 0, 1), 17: (FACT_RUNNING, 1, 0)}, f'the phase writes unexpected facts: {writes}')
-    check(reads == {(FACT_REQUEST, 'Greater', 0), (FACT_REQUEST, 'Equal', 5), (FACT_ABORT, 'Equal', 1), (FACT_RUNNING, 'Equal', 1), (FACT_GO, 'Equal', 1)},
+                     12: (FACT_ABORT, 1, 0), 13: (FACT_DONE, 0, 1), 17: (FACT_RUNNING, 1, 0), 23: (FACT_PRIVATE_BLACK, 1, 0)}, f'the phase writes unexpected facts: {writes}')
+    check(reads == {(FACT_REQUEST, 'Greater', 0), (FACT_REQUEST, 'Equal', 5), (FACT_ABORT, 'Equal', 1), (FACT_RUNNING, 'Equal', 1), (FACT_GO, 'Equal', 1), (FACT_PRIVATE_BLACK, 'Equal', 1)},
           f'the phase reads unexpected facts: {reads}')
     for fact, _, _ in writes.values():
         text_facts.add(fact)
@@ -1521,7 +1600,7 @@ def build(workspace):
              '// Navigation and scene placement use the same coordinates.',
              'public abstract class PHEAffectionLayout {',
              '  public static func Offset(kind: Int32) -> Vector4 {', '    switch kind {']
-    for kind, node_id in ((1, N_KISS), (2, N_HUG), (3, N_GREET), (4, N_HOLD)):
+    for kind, node_id in ((1, N_KISS), (2, N_HUG), (3, N_GREET), (4, N_HOLD), (6, N_KISS)):
         p, q = layouts[node_id]
         xyz = ', '.join(format(v, '.10f') for v in p)
         lines.append(f'      case {kind}: return new Vector4({xyz}, 0.0);')

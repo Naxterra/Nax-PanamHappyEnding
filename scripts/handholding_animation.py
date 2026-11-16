@@ -322,11 +322,14 @@ def author_camera(model,local,panam_world,panam,player_frame,time):
     face=unit(sub(add(phead,(0,.08,0)),camera))
     hold=unit(sub(hands,camera))
     direction=unit(lerp(face,hold,contact))
-    rotation=look_rotation(direction)
+    target=add(camera,direction)
+    # Keep the downward glance ahead of V's collar instead of looking through his jacket.
+    # Preserve the original world target and ease out before normal camera control resumes.
+    camera=add(camera,scale(facing,.06*contact))
+    rotation=look_rotation(unit(sub(target,camera)))
     aim_rest=model.rest[model.names['Torso_fppCamera_Aim_JNT']][1]
     model.set_world(local,'Torso_fppCamera_Control_GRP',position=camera,rotation=qmul(rotation,qinv(aim_rest)))
     model.set_world(local,'Torso_fppCamera_Aim_JNT',position=camera,rotation=rotation)
-    target=add(camera,direction)
     model.set_world(local,'Torso_fppCamera_Target_JNT',position=target)
     model.set_world(local,'Torso_fppCamera_Up_GRP',position=add(target,scale(rotate(rotation,(0,1,0)),.2)))
 

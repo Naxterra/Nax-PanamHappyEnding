@@ -1,6 +1,7 @@
 #Requires -Version 7
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$BuildDirectory, [Parameter(Mandatory)][string]$GameDirectory)
+param([Parameter(Mandatory)][string]$BuildDirectory, [Parameter(Mandatory)][string]$GameDirectory,
+      [string[]]$AnimationNames = @('phe_holdhands_panam','phe_holdhands_player'))
 
 # The CLI import command defaults to meshes and does not initialize game archives. Use its public
 # animation importer with an archive manager, so the template's exact target rig can be resolved.
@@ -36,17 +37,20 @@ try {
     $options = [WolvenKit.Common.Model.Arguments.GltfImportArgs]::new()
     $options.Keep = $true
     $options.ImportFormat = [WolvenKit.Common.Model.Arguments.GltfImportAsFormat]::Anims
-    foreach ($name in @('panam','player')) {
-        $animation = Join-Path $BuildDirectory "compiled\phe_holdhands_$name.anims"
+    foreach ($name in $AnimationNames) {
+        $animation = Join-Path $BuildDirectory "compiled\$name.anims"
         foreach($pass in @('raw','pose')) {
-            $raw = Join-Path $BuildDirectory "$pass\phe_holdhands_$name.anims.glb"
+            $raw = Join-Path $BuildDirectory "$pass\$name.anims.glb"
             $stream = [IO.File]::Open($animation, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite)
             try {
+                # ImportAnims first reads the existing rig/template, then truncates
+                # this stream before writing its complete replacement. Truncating
+                # here would destroy the template before the importer reads it.
                 if (-not $modTools.ImportAnims([IO.FileInfo]::new($raw), $stream, $options)) {
-                    throw "WolvenKit rejected the $name hand-holding animation ($pass)."
+                    throw "WolvenKit rejected animation $name ($pass)."
                 }
             } finally { $stream.Dispose() }
         }
-        Write-Output "Imported target-rig hand-holding animation: $name"
+        Write-Output "Imported target-rig animation: $name"
     }
 } finally { [AppDomain]::CurrentDomain.remove_AssemblyResolve($resolve) }

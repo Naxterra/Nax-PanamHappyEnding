@@ -421,4 +421,31 @@ do
   s.events.onUpdate(0);s.events.onUpdate(0)
   assert(#s.requests==1 and s.requests[1]==6, "lookup failure permanently disabled menu polling")
 end
+do
+  local s=fresh(false,true)
+  local calls=0
+  s.scene.BindingVerified=function() return false end
+  s.control.verify=function(_,delta,manual)
+    assert(delta==0 and manual==true);calls=calls+1;return true
+  end
+  assert(s.mod.VerifyAffection() and calls==1 and #s.requests==0,
+    "manual binding retry must not replay a visible affection request")
+  s.scene.BindingVerified=function() return true end
+  assert(s.mod.VerifyAffection() and calls==1,"an already verified binding was rechecked")
+end
+do
+  local s=fresh(false,true)
+  s.systems['PanamHappyEnding.PHEActivities']={RecoveryStatus=function() error('tearing down') end}
+  s.focus.player=nil
+  assert(pcall(s.mod.Status),"read-only diagnostics failed during a native transition")
+end
+do
+  local s=fresh(false,true)
+  local prepared=0
+  s.provider.PrepareUninstall=function() prepared=prepared+1;return false end
+  s.provider.UninstallReady=function() return false end
+  assert(not s.mod.PrepareUninstall() and prepared==1,"unfinished cleanup was reported ready")
+  s.provider.UninstallReady=function() return true end
+  assert(s.mod.PrepareUninstall() and prepared==2,"ready cleanup was not acknowledged")
+end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

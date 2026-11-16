@@ -44,8 +44,10 @@ public class PHEAffection extends ScriptableSystem {
   private let m_homeHolding: Bool;
   private let m_restoreCheck: Bool;
   private let m_restoreUntil: Float;
+  private let m_restoreWarned: Bool;
   private let m_bindingVerified: Bool;
-  private let m_probeAttempted: Bool;
+  private let m_probeAttempts: Int32;
+  private let m_nextProbeAt: Float;
   private let m_borrowAcquired: Bool;
   private let m_completed: Bool;
   private let m_releaseWarned: Bool;
@@ -120,14 +122,30 @@ public class PHEAffection extends ScriptableSystem {
     return this.m_phase != PHEAffection.Idle() || this.m_returnPending;
   }
 
-  public func BorrowProbeReady() -> Bool {
-    return !this.m_probeAttempted && !this.m_bindingVerified && !PHEVoice.Get(this.GetGameInstance()).IsBusy()
+  public func BindingVerified() -> Bool { return this.m_bindingVerified; }
+
+  private func AutomaticProbeReady() -> Bool {
+    return PHEConfig.Get(this.GetGameInstance()).autoBindingCheck && this.m_probeAttempts < 3 && this.Now() >= this.m_nextProbeAt;
+  }
+
+  public func BorrowProbeReady(opt manual: Bool) -> Bool {
+    return !this.m_bindingVerified && (manual || this.AutomaticProbeReady()) && !PHEVoice.Get(this.GetGameInstance()).IsBusy()
       && StrLen(this.Refusal(5, true)) == 0;
   }
 
   public func RejectBorrowProbe(reason: String) -> Void {
-    this.m_probeAttempted = true;
-    PHELog.Warn(this.GetGameInstance(), "affection", "automatic companion binding check could not start: " + reason + ". Affection stays disabled.");
+    this.m_probeAttempts += 1;
+    this.ProbeFailed("the companion binding check could not start: " + reason);
+  }
+
+  private func ProbeFailed(reason: String) -> Void {
+    let delay: Float = this.m_probeAttempts <= 1 ? 30.0 : 60.0;
+    this.m_nextProbeAt = this.Now() + delay;
+    let action = this.m_probeAttempts < 3 && PHEConfig.Get(this.GetGameInstance()).autoBindingCheck
+      ? "It will retry when gameplay is quiet, in at least " + FloatToStringPrec(delay, 0) + " seconds."
+      : "Use GetMod(\"PanamHappyEnding\").VerifyAffection() in CET after her current activity ends.";
+    PHELog.Warn(this.GetGameInstance(), "affection", reason + ". " + action);
+    PHEDeps.Notify(this.GetGameInstance(), "Panam's scene handoff check did not pass. " + action);
   }
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
@@ -140,13 +158,18 @@ public class PHEAffection extends ScriptableSystem {
     this.m_returnPending = false;
     this.m_afterAffectionPending = false;
     this.m_bindingVerified = false;
-    this.m_probeAttempted = false;
+    this.m_probeAttempts = 0;
+    this.m_nextProbeAt = 0.0;
     this.m_probeDeferred = false;
+    this.m_restoreCheck = false;
+    this.m_restoreUntil = 0.0;
+    this.m_restoreWarned = false;
     this.m_restoredPrivate = PHEFacts.IsIntimacySceneActive(this.GetGameInstance());
     if this.m_restoredPrivate { this.m_restoreCheck = true; this.m_restoreUntil = 0.0; }
     // Covers legacy swapped saves too. A restored NCA actor is preferred;
     // reconstruction is restricted to persisted Squad and a genuinely absent actor.
-    if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 || this.Fact(n"phe_affection_return") > 0 {
+    if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0
+      || this.Fact(n"phe_affection_go") > 0 || this.Fact(n"phe_affection_return") > 0 {
       this.SetFactValue(n"phe_affection_abort", 1);
       // The phase owns request/go cleanup. Preserve whether playback was
       // permitted so a restored post-go scene can run its own native handback.
@@ -157,10 +180,17 @@ public class PHEAffection extends ScriptableSystem {
 
   public func Tick(player: ref<PlayerPuppet>) -> Void {
     if !IsDefined(player) { return; }
-    if this.m_restoreCheck && this.Fact(n"phe_affection_running") == 0 {
-      if this.m_restoredPrivate {
-        let ids = GameInstance.GetDynamicEntitySystem().GetTaggedIDs(n"phe_affection_borrowed_companion");
-        for id in ids { if GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(id) { return; } }
+    if this.m_restoreCheck {
+      // A restored request can still acquire an actor later. Only the native
+      // phase's complete idle acknowledgement permits return-bookkeeping cleanup.
+      if this.m_restoreUntil <= 0.0 { this.m_restoreUntil = this.Now() + 10.0; }
+      if !this.RestoredPhaseIdle() {
+        if this.Now() >= this.m_restoreUntil && !this.m_restoreWarned {
+          this.m_restoreWarned = true;
+          PHELog.Warn(this.GetGameInstance(), "affection", "a restored moment has not acknowledged native idle; its facts and actor are preserved.");
+          PHEDeps.Notify(this.GetGameInstance(), "A saved Panam moment is still closing. Use GetMod(\"PanamHappyEnding\").AffectionAbort() in CET to request its normal exit.");
+        }
+        return;
       }
       this.RestoreSavedCompanion();
       if this.m_restoredPrivate && !this.m_restoreCheck {
@@ -189,12 +219,11 @@ public class PHEAffection extends ScriptableSystem {
     if this.m_kind == 5 && returned && this.m_borrowAcquired && this.m_completed
       && this.Fact(n"phe_affection_done") != this.m_doneBefore {
       this.m_bindingVerified = true;
-      this.Log("automatic same-entity acquisition and return verified; affection is ready.");
+      this.Log("same-entity acquisition and return verified; affection is ready.");
     }
-    if this.m_kind == 5 && returned && this.m_probeDeferred {
-      this.m_probeAttempted = false;
+    if this.m_kind == 5 && !this.m_bindingVerified {
+      this.ProbeFailed(this.m_probeDeferred ? "the binding check yielded to another activity" : "the binding check did not complete a verified same-entity return");
       this.m_probeDeferred = false;
-      this.Log("binding check yielded to another activity; it may retry once the context is quiet.");
     }
     this.m_returnPending = false;
     this.m_borrowArmed = false;
@@ -213,6 +242,17 @@ public class PHEAffection extends ScriptableSystem {
       let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
       if IsDefined(partner) { partner.AfterAffection(); }
     }
+  }
+
+  private func RestoredPhaseIdle() -> Bool {
+    if this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 || this.Fact(n"phe_affection_go") > 0 { return false; }
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(entities) || !entities.IsReady() { return false; }
+    let tagged = entities.GetTaggedIDs(n"phe_affection_borrowed_companion");
+    for id in tagged {
+      if GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(id) { return false; }
+    }
+    return true;
   }
 
   @if(ModuleExists("NightCityAllies.Npc"))
@@ -351,9 +391,6 @@ public class PHEAffection extends ScriptableSystem {
     if !PHEConfig.Get(game).sceneAffection {
       return "the switch is off";
     }
-    if kind != 5 && !this.m_bindingVerified {
-      return "the automatic same-entity binding check has not passed";
-    }
     if kind == 4 && !PHEConfig.Get(game).handHolding {
       return "hand-holding is switched off";
     }
@@ -386,6 +423,9 @@ public class PHEAffection extends ScriptableSystem {
     }
     if !PHEDeps.HasNightCityAllies() && !PHEStandaloneCompanion.Get(game).CanBorrow(panam.GetEntityID()) {
       return "Panam is occupied; companion control has not released her";
+    }
+    if kind != 5 && !this.m_bindingVerified {
+      return "the companion scene handoff is not verified; wait for its quiet check or use GetMod(\"PanamHappyEnding\").VerifyAffection() in CET";
     }
     if !skipBridgeCheck && (!this.m_borrowArmed || NotEquals(panam.GetEntityID(), this.m_borrowedID)) {
       return "the companion's exact-entity scene handoff has not passed its preflight";
@@ -469,13 +509,22 @@ public class PHEAffection extends ScriptableSystem {
     return spot;
   }
   private func LogFraming(player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float) -> Void {
+    if now - this.m_lastFramingLog < 0.5 { return; }
     let cameras: ref<CameraSystem> = GameInstance.GetCameraSystem(this.GetGameInstance());
     let transform: Transform;
     if !cameras.GetActiveCameraWorldTransform(transform) {
       return;
     }
-    let head: Vector4 = panam.GetWorldPosition();
-    head.Z += 1.62;
+    let slots = panam.GetSlotComponent();
+    let headTransform: WorldTransform;
+    if !IsDefined(slots) || !slots.GetSlotTransform(n"Head", headTransform) {
+      if now - this.m_lastFramingLog >= 0.5 {
+        this.m_lastFramingLog = now;
+        PHELog.Trace(this.GetGameInstance(), "affection", "framing unavailable: Panam's animated Head slot is not resolved.");
+      }
+      return;
+    }
+    let head: Vector4 = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(headTransform));
     let camera: Vector4 = Transform.GetPosition(transform);
     let toHead: Vector4 = head - camera;
     let distance: Float = Vector4.Length(toHead);
@@ -498,7 +547,10 @@ public class PHEAffection extends ScriptableSystem {
     return "scene moments " + (PHEConfig.Get(this.GetGameInstance()).sceneAffection ? "on" : "off")
       + ", now " + (this.m_phase == PHEAffection.Idle() ? "idle" : PHEAffection.KindName(this.m_kind) + (this.m_phase == PHEAffection.WaitingForScene() ? " waiting for the scene" : " running"))
       + ", facts request " + IntToString(this.Fact(n"phe_affection_request")) + " running " + IntToString(this.Fact(n"phe_affection_running"))
-      + " go " + IntToString(this.Fact(n"phe_affection_go")) + " done " + IntToString(this.Fact(n"phe_affection_done"));
+      + " go " + IntToString(this.Fact(n"phe_affection_go")) + " done " + IntToString(this.Fact(n"phe_affection_done"))
+      + ", binding " + (this.m_bindingVerified ? "verified" : "not verified") + " attempts " + IntToString(this.m_probeAttempts)
+      + " next automatic check in at least " + FloatToStringPrec(MaxF(0.0, this.m_nextProbeAt - this.Now()), 0) + " s"
+      + ", restore " + (this.m_restoreCheck ? "waiting for native idle" : "clear");
   }
 
   public func Request(kind: Int32) -> String {
@@ -512,7 +564,7 @@ public class PHEAffection extends ScriptableSystem {
     let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
     if !this.TakeCompanion(panam) { return "the original companion could not be borrowed safely"; }
     this.m_kind = kind;
-    if kind == 5 { this.m_probeAttempted = true; }
+    if kind == 5 { this.m_probeAttempts += 1; }
     this.m_generation += 1;
     this.m_phase = PHEAffection.WaitingForScene();
     this.m_startedAt = this.Now();

@@ -715,6 +715,57 @@ function PHE.AffectionStatus()
   end
 end
 
+-- A manual binding check still uses the native idle/identity guards. It never
+-- retries the kiss, hug or other visible moment which the player requested.
+function PHE.VerifyAffection()
+  local scene = affection()
+  if scene == nil or companionControl == nil then
+    say("[PHE][affection] Load a save before checking scene binding.")
+    return false
+  end
+  if scene:BindingVerified() then say("[PHE][affection] Scene binding is already verified."); return true end
+  local started = companionControl:verify(0, true)
+  say(started and "[PHE][affection] Binding check started; wait for the native return result."
+    or "[PHE][affection] Binding check is currently blocked. Run GetMod(\"PanamHappyEnding\").Status() for details.")
+  return started
+end
+
+-- Read-only diagnostics continue past an unavailable system during transitions.
+function PHE.Status()
+  local checks = {
+    {"PHEStandaloneCompanion", "RecoveryStatus"}, {"PHEAffection", "Status"},
+    {"PHEActivities", "RecoveryStatus"}, {"PHECompanion", "Status"},
+    {"PHEPartner", "Status"}, {"PHERelationship", "Status"}, {"PHEEpilogue", "Status"}
+  }
+  for _, entry in ipairs(checks) do
+    local ok, value = pcall(function()
+      local target = system("PanamHappyEnding." .. entry[1])
+      if target == nil or target[entry[2]] == nil then return "unavailable during this transition" end
+      return target[entry[2]](target)
+    end)
+    say("[PHE][status] " .. entry[1] .. ": " .. tostring(ok and value or "unavailable during this transition"))
+  end
+  local ok, facts = pcall(function() return "affection facts: request=" .. tostring(getFact("phe_affection_request"))
+    .. ", running=" .. tostring(getFact("phe_affection_running")) .. ", go=" .. tostring(getFact("phe_affection_go"))
+    .. ", return=" .. tostring(getFact("phe_affection_return")) end)
+  say("[PHE][status] " .. tostring(ok and facts or "facts unavailable during this transition"))
+end
+
+function PHE.PrepareUninstall()
+  local actor = system("PanamHappyEnding.PHEStandaloneCompanion")
+  if actor == nil or actor.PrepareUninstall == nil then
+    say("[PHE][uninstall] Load a save with the current mod before preparing it for removal.")
+    return false
+  end
+  actor:PrepareUninstall()
+  if not actor:UninstallReady() then
+    say("[PHE][uninstall] Panam has not been released yet. Finish the current activity, then run this command again.")
+    return false
+  end
+  say("[PHE][uninstall] Save now, close the game, then run uninstall-alpha.ps1 -PreparedSave. Older saves need their own preparation.")
+  return true
+end
+
 -- Ends a stuck moment and brings the companion Panam back.
 function PHE.AffectionAbort()
   -- Cancel a queued menu choice, while keeping presentation leases through

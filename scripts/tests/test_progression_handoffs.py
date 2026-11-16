@@ -54,6 +54,8 @@ class WaitState:
         self.m_waitID = self.m_nativeAnchorID = 101
         self.m_nativeAnchorKnown = True
         self.m_borrowed = self.m_suspended = False
+        self.m_yielded = False
+        self.m_depart = None
         self.mode, self.story, self.scene, self.mount = 2, True, False, False
         self.__dict__.update(changes)
 
@@ -73,10 +75,18 @@ class ProgressionHandoffTests(unittest.TestCase):
         cls.partner = source('PHEPartner.reds')
         cls.ending = source('PHEEndingBridge.reds')
 
-    def test_unissued_story_wait_reaches_suspension(self):
+    def test_earned_continuation_cannot_start_inside_active_native_tower(self):
+        body=function_body(self.ending,'CanContinue')
+        guard=guard_containing(body,'return false;','q307_point_of_no_return')
+        for ponr,done,blocked in ((0,0,False),(1,0,True),(1,1,False)):
+            facts={'q307_point_of_no_return':ponr,'q307_done':done}
+            q=NS(GetFact=lambda name:facts[name])
+            self.assertEqual(evaluate(guard,bindings={'q':q}),blocked)
+
+    def test_wait_restore_block_runs_after_story_and_activity_yield(self):
         tick = function_body(self.provider, 'Tick')
         guard = guard_containing(tick, 'return;', 'this.m_waitRestorePending')
-        for changes, blocked in [({}, False), ({'story':False}, True),
+        for changes, blocked in [({}, True), ({'story':False}, True),
                                  ({'m_waitRestoreIssued':True}, True),
                                  ({'m_waitAction':object()}, True),
                                  ({'m_waitRestoreFailed':True}, True),
@@ -84,7 +94,8 @@ class ProgressionHandoffTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertEqual(evaluate(guard, WaitState(**changes)), blocked)
         self.assertLess(tick.index('this.TryRestoreWaiting(player);'), tick.index(guard))
-        self.assertLess(tick.index(guard), tick.index('this.ProcessSuspension(player)'))
+        self.assertLess(tick.index('this.ProcessSuspension(player)'), tick.index(guard))
+        self.assertLess(tick.index('this.YieldToActivity(player, actor)'), tick.index(guard))
 
     def suspension_context(self, state, **changes):
         flags = dict(visible=False, voice=False, combat=False, workspot=False,
@@ -114,7 +125,7 @@ class ProgressionHandoffTests(unittest.TestCase):
     def test_suspend_accepts_only_safe_exact_unissued_story_wait(self):
         cases = [({}, {}, False), ({'story':False}, {}, True),
                  ({'m_waitRestoreIssued':True}, {}, True),
-                 ({'m_waitRestoreFailed':True}, {}, True),
+                 ({'m_waitRestoreFailed':True}, {}, False),
                  ({'m_waitAction':object()}, {}, True),
                  ({'m_waitID':202}, {}, True), ({'m_nativeAnchorID':202}, {}, True),
                  ({'m_nativeAnchorKnown':False}, {}, True), ({'m_waitEligible':False}, {}, True),

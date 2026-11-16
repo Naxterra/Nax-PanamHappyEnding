@@ -155,19 +155,21 @@ function M.new(api)
     self:tick()
   end
 
-  function self:verify(delta)
+  function self:verify(delta, manual)
     self.verifyAge = self.verifyAge + delta
-    if self.verifyAge < 3 or self.lease ~= nil then return end
+    if (not manual and self.verifyAge < 3) or self.lease ~= nil then return false end
     self.verifyAge = 0
     local scene = owner(affectionOwner)
-    if scene == nil or not scene:BorrowProbeReady() then return end
+    if scene == nil or not scene:BorrowProbeReady(manual == true) then return false end
     local ok, reason = self:begin()
-    if not ok then scene:RejectBorrowProbe(tostring(reason)); return end
+    if not ok then scene:RejectBorrowProbe(tostring(reason)); return false end
     local called, result = pcall(function() return scene:Request(5) end)
     if not called or result ~= "" then
       self:cancel()
       scene:RejectBorrowProbe(tostring(result))
+      return false
     end
+    return true
   end
 
   function self:tick()

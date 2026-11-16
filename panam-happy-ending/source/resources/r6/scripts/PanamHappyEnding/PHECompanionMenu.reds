@@ -117,8 +117,13 @@ public class PHECompanionMenu extends ScriptableSystem {
   private func Actions() -> array<Int32> {
     let actions: array<Int32> = [0, 1, 2];
     let activities = PHEActivities.Get(this.GetGameInstance());
+    let config = PHEConfig.Get(this.GetGameInstance());
     if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
-      ArrayPush(actions, 3); ArrayPush(actions, 4); ArrayPush(actions, 5); ArrayPush(actions, 6);
+      if config.sceneAffection {
+        ArrayPush(actions, 3); ArrayPush(actions, 4);
+        if config.handHolding { ArrayPush(actions, 5); }
+        ArrayPush(actions, 6);
+      }
       if !activities.Active() {
         if activities.CanHome(GetPlayer(this.GetGameInstance())) { ArrayPush(actions, 7); }
         if activities.CanRaid() { ArrayPush(actions, 8); }

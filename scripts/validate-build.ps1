@@ -503,6 +503,14 @@ foreach ($actor in @('panam', 'player')) {
     Assert-True ((Test-Path -LiteralPath $asset) -and (Test-Path -LiteralPath $verified)) "hand-holding $actor animation is missing"
     Assert-True ((Get-FileHash -LiteralPath $asset).Hash -eq (Get-FileHash -LiteralPath $verified).Hash) "hand-holding $actor animation differs from verified import"
 }
+$kissAsset = Join-Path $sourceArchive 'panam_happy_ending\animations\phe_kiss_player.anims'
+$kissVerified = Join-Path $projectDirectory '_build\kiss-camera\compiled\phe_kiss_player.anims'
+Assert-True ((Test-Path -LiteralPath $kissAsset) -and (Test-Path -LiteralPath $kissVerified)) 'kiss camera animation is missing'
+Assert-True ((Get-FileHash -LiteralPath $kissAsset).Hash -eq (Get-FileHash -LiteralPath $kissVerified).Hash) 'kiss camera animation differs from the verified import'
+foreach ($suite in @('test_companion_recovery.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py')) {
+    & python -B -I (Join-Path $PSScriptRoot ('tests\' + $suite))
+    if ($LASTEXITCODE -ne 0) { throw "Recovery and feature checks failed: $suite" }
+}
 
 & python -I (Join-Path $PSScriptRoot 'tests\test_camp_meeting.py')
 if ($LASTEXITCODE -ne 0) {

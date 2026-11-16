@@ -43,6 +43,9 @@ public class PHEActivities extends ScriptableSystem {
   private let m_dateStatusAt: Float;
   private let m_dateKnown: Bool;
   private let m_dateWarned: Bool;
+  private persistent let m_dateRecoveryMinute: Int32;
+  private persistent let m_dateRecoveryClockMinute: Int32;
+  private persistent let m_dateRecoveryFailed: Bool;
   private let m_unavailableSince: Float;
   private let m_startedAt: Float;
   private let m_pin: NewMappinID;
@@ -355,6 +358,9 @@ public class PHEActivities extends ScriptableSystem {
     this.Begin(n"date", 20, actor);
     this.m_dateDispatched = false;
     this.m_dateSeen = false;
+    this.m_dateRecoveryMinute = 0;
+    this.m_dateRecoveryClockMinute = 0;
+    this.m_dateRecoveryFailed = false;
     this.Open(n"date", "arrange");
     this.Hint("Panam is arranging a date. Look away briefly so her travelling actor can yield to the activity.");
     return true;
@@ -379,6 +385,10 @@ public class PHEActivities extends ScriptableSystem {
     this.m_dateWarned = false;
     this.m_dateAvailable = available;
     this.m_dateBusy = busy;
+    if !this.m_dateRecoveryFailed {
+      this.m_dateRecoveryMinute = 0;
+      this.m_dateRecoveryClockMinute = 0;
+    }
     if !Equals(this.m_kind, n"date") || !this.Active() { return; }
     if busy && !this.m_dateDispatched {
       this.m_dateSeen = true;
@@ -476,7 +486,7 @@ public class PHEActivities extends ScriptableSystem {
     if Equals(this.m_kind, n"private") { return this.m_phase == 51 ? "Look at Panam and choose whether to stay together." : this.m_phase == 52 ? "A private moment together." : "Share a quiet conversation with Panam."; }
     if Equals(this.m_kind, n"home") { return this.m_phase < 3 ? "An evening at home is planned." : this.m_phase == 3 ? "Stay the night together using the apartment bed." : "Share the morning after waking up."; }
     if Equals(this.m_kind, n"raid") { return this.m_phase == 10 ? "Prepare with Panam for tonight's raid." : this.m_phase == 11 ? "Complete the marked raid together." : "Celebrate together at camp."; }
-    if Equals(this.m_kind, n"date") { return this.m_dateSeen ? "Your arranged date has control until its activity ends." : "Panam is arranging a date."; }
+    if Equals(this.m_kind, n"date") { return this.RecoveryStatus(); }
     return "A conversation with Panam is waiting for a quiet moment.";
   }
   private func Clear() -> Void {
@@ -492,6 +502,9 @@ public class PHEActivities extends ScriptableSystem {
     this.m_nativeBedArmed = false;
     this.m_dateDispatched = false;
     this.m_dateSeen = false;
+    this.m_dateRecoveryMinute = 0;
+    this.m_dateRecoveryClockMinute = 0;
+    this.m_dateRecoveryFailed = false;
     if this.m_resumeHome {
       this.m_resumeHome = false;
       this.m_kind = n"home";
@@ -512,7 +525,8 @@ public class PHEActivities extends ScriptableSystem {
       PHEFacts.SetIntimacyOptIn(this.GetGameInstance(), false);
     }
     if Equals(this.m_kind, n"date") && (this.m_dateBusy
-      || (!this.m_dateKnown || this.Now() - this.m_dateStatusAt > 2.0) && (this.m_dateSeen || this.m_dateDispatched)) {
+      || (!this.m_dateKnown || this.Now() - this.m_dateStatusAt > 2.0)
+        && (this.m_dateSeen || this.m_dateDispatched || this.m_phase == 22)) {
       this.m_phase = 22;
       this.Log("own date plan cancelled; retaining the actor reservation until the active provider releases.");
       return;
@@ -528,12 +542,61 @@ public class PHEActivities extends ScriptableSystem {
     if !this.CanRecoverTravellingActor() { return false; }
     this.EndJournal(false);
     this.Clear();
-    this.Log("explicit recovery released the project reservation after native free-gameplay and actor checks; external date untouched.");
+    this.Log("explicit player recovery released the project reservation after native checks; external date outcome and state untouched.");
+    this.Hint("The shared-plan hold is released. The outside date's outcome is unconfirmed; its state was not changed.");
     return true;
   }
+  private func DateStatusStale() -> Bool {
+    return !this.m_dateKnown || this.Now() - this.m_dateStatusAt > 5.0;
+  }
   public func CanRecoverTravellingActor() -> Bool {
-    return Equals(this.m_kind, n"date") && this.Now() - this.m_dateStatusAt > 5.0
+    return this.Active() && Equals(this.m_kind, n"date") && this.DateStatusStale()
       && PHEStandaloneCompanion.Get(this.GetGameInstance()).CanRecoverActivityReservation();
+  }
+  public func RecoveryStatus() -> String {
+    if !this.ReservesNativeActor() { return "No outside-date reservation needs recovery."; }
+    if !this.DateStatusStale() {
+      return this.m_dateBusy ? "The outside date still has control. Finish or leave it using that activity's own controls."
+        : "Panam is arranging a date.";
+    }
+    if this.m_dateRecoveryFailed {
+      return "The shared booking was abandoned, but the outside date may still be running. Its reservation remains until confirmed idle. After finishing that activity, use Resume travelling together in the Panam Happy Ending overlay for explicit recovery when native checks allow it.";
+    }
+    return "The outside-date status is unavailable. After ten game minutes the shared booking is abandoned, but its reservation remains until confirmed idle or explicit recovery. Finish the outside activity, then use Resume travelling together in the Panam Happy Ending overlay when native checks allow it.";
+  }
+  private func DateRecoveryDeadlineReached() -> Bool {
+    let minute = this.Minute();
+    if this.m_dateRecoveryMinute == 0 {
+      this.m_dateRecoveryMinute = minute + 10;
+      this.m_dateRecoveryClockMinute = minute;
+    }
+    // Saves preserve the remaining game-time allowance. A backwards clock
+    // change rebases that remainder instead of granting another full window.
+    if minute < this.m_dateRecoveryClockMinute {
+      this.m_dateRecoveryMinute = minute + Clamp(this.m_dateRecoveryMinute - this.m_dateRecoveryClockMinute, 0, 10);
+    }
+    this.m_dateRecoveryClockMinute = minute;
+    return minute >= this.m_dateRecoveryMinute;
+  }
+  private func RecoverStaleDate() -> Void {
+    this.m_dateAvailable = false;
+    if !this.m_dateSeen && !this.m_dateDispatched && this.m_phase != 22 { this.Cancel(); return; }
+    if !this.m_dateWarned {
+      this.m_dateWarned = true;
+      this.Log("date-provider heartbeat expired; external ownership is unknown, not idle.");
+      this.Hint("The outside date stopped reporting its status and may still be running. Finish it first; Resume travelling together in the Panam Happy Ending overlay offers explicit recovery when native checks allow it.");
+    }
+    if !this.DateRecoveryDeadlineReached() { return; }
+    if !this.m_dateRecoveryFailed {
+      this.m_dateRecoveryFailed = true;
+      this.m_phase = 22;
+      this.EndJournal(false);
+      this.Log("outside-date status remained unknown for ten game minutes; own booking abandoned without a completion reward.");
+      this.Hint("The shared booking could not be verified. If Panam stays unavailable, finish any outside activity, move away from another Panam, then choose Resume travelling together in the Panam Happy Ending overlay.");
+    }
+    // Neither a deadline nor an empty nearby-actor query proves that a distant
+    // provider is idle. Only a fresh idle heartbeat or explicit player recovery
+    // may clear this reservation; expiry never calls RecoverTravellingActor.
   }
   public func OnTalkLine(token: Int32) -> Void {
     if this.Active() && token == this.m_sequence { this.m_cursor += 1; }
@@ -678,15 +741,7 @@ public class PHEActivities extends ScriptableSystem {
       } else { return; }
     }
     if Equals(this.m_kind, n"date") {
-      if !this.m_dateKnown || this.Now() - this.m_dateStatusAt > 5.0 {
-        this.m_dateAvailable = false;
-        if !this.m_dateSeen && !this.m_dateDispatched { this.Cancel(); return; }
-        if !this.m_dateWarned {
-          this.m_dateWarned = true;
-          this.Log("date-provider heartbeat expired; retaining the actor reservation until fresh idle status or explicit native-safe recovery.");
-        }
-        return;
-      }
+      if this.DateStatusStale() { this.RecoverStaleDate(); return; }
       if !this.m_dateBusy && !this.m_dateSeen && this.Now() - this.m_startedAt > 60.0 { this.Cancel(); }
       return;
     }

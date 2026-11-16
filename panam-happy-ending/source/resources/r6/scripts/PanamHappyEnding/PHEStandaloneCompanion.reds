@@ -20,6 +20,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private let m_follow: ref<AIFollowTargetCommand>;
   private let m_hold: ref<AIHoldPositionCommand>;
   private let m_mount: ref<AICommand>;
+  private let m_depart: ref<AIMoveToCommand>;
+  private let m_departDeadline: Float;
+  private let m_yieldHinted: Bool;
   private let m_roleMode: Int32;
   private let m_borrowed: Bool;
   private let m_borrowOwner: CName;
@@ -49,11 +52,15 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private let m_waitRootMatched: Bool;
   private let m_waitResumeAt: Float;
   private let m_waitResumeTick: Uint32;
+  private let m_waitRecoveryDeadline: Float;
   private let m_correctedID: EntityID;
   private let m_listenerRegistered: Bool;
   private persistent let m_nativeAnchorID: EntityID;
   private persistent let m_nativeAnchor: Vector4;
   private persistent let m_nativeAnchorKnown: Bool;
+  private let m_storyJournalKnown: Bool;
+  private let m_storyJournalReason: String;
+  private let m_storyJournalCheckAt: Float;
 
   public static func Get(game: GameInstance) -> ref<PHEStandaloneCompanion> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEStandaloneCompanion") as PHEStandaloneCompanion;
@@ -85,6 +92,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_follow = null;
     this.m_hold = null;
     this.m_mount = null;
+    this.m_depart = null;
+    this.m_departDeadline = 0.0;
+    this.m_yieldHinted = false;
     this.m_roleMode = 0;
     this.m_borrowed = false;
     this.m_borrowActor = null;
@@ -104,8 +114,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_waitRootMatched = false;
     this.m_waitResumeAt = 0.0;
     this.m_waitResumeTick = 0u;
+    this.m_waitRecoveryDeadline = 0.0;
     this.m_correctedID = new EntityID();
     this.m_listenerRegistered = false;
+    this.m_storyJournalKnown = false;
+    this.m_storyJournalReason = "";
+    this.m_storyJournalCheckAt = 0.0;
     PHEPartner.PreservePendingTowerHandoff(this.GetGameInstance());
     this.EnsureListener();
   }
@@ -178,7 +192,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let actor = this.Actor();
     let reservation: EntityID;
     if Equals(owner, n"presentation") && PHEPartnerPresentation.Get(this.GetGameInstance()).OwnsReservation(id) { reservation = id; }
-    return this.Enabled() && this.Free(GetPlayer(this.GetGameInstance()), reservation) && !this.StoryPending()
+    return this.Enabled() && this.m_storyJournalKnown && this.Free(GetPlayer(this.GetGameInstance()), reservation) && !this.StoryPending()
       && !PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
       && !this.m_borrowed && !this.m_yielded && !this.m_suspended
       && ((!this.m_waitRestorePending && !this.m_waitRestoreFailed) || Equals(owner, n"wait_intent")) && this.Mode() != 3 && this.Owns(id)
@@ -247,12 +261,51 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return state + "; mode " + IntToString(this.Mode()) + "; entity " + EntityID.ToDebugString(this.m_id)
       + "; borrowed " + (this.m_borrowed ? "yes" : "no")
       + "; wait record " + (this.m_waitEligible ? EntityID.ToDebugString(this.m_waitID) : "none")
-      + "; wait restore " + (this.m_waitRestorePending ? "pending" : this.m_waitRestoreFailed ? "failed; new intent required" : "none")
+      + "; wait restore " + (this.m_waitRestorePending ? "pending" : this.m_waitRestoreFailed ? "failed; safe recovery pending" : "none")
       + "; waiting pose " + (this.m_waitRootMatched ? "matched" : "unconfirmed")
       + "; wait action " + (IsDefined(this.m_waitAction) ? ToString(this.m_waitAction.GetStatus()) : "released")
       + "; same wait actor " + (IsDefined(original) && Equals(actor, original)
         && this.m_waitActionEpoch == this.m_epoch ? "yes" : "no")
       + "; native anchor " + (this.m_nativeAnchorKnown ? "observed" : "unknown");
+  }
+
+  // This diagnostic does not acknowledge, cancel or repair any native owner.
+  public func RecoveryStatus() -> String {
+    let story = this.NativeStoryReason();
+    return "story " + (StrLen(story) > 0 ? story : "none")
+      + "; activity yield " + (this.m_yielded ? "yes" : "no")
+      + "; suspended " + (this.m_suspended ? "yes" : "no")
+      + "; returning " + (this.m_resumeRequested ? "yes" : "no")
+      + "; lease " + (this.m_borrowed ? "held" : "none")
+      + "; wait " + (this.m_waitRestorePending ? "pending" : this.m_waitRestoreFailed ? "safe recovery pending" : "none")
+      + "; uninstall " + (this.UninstallReady() ? "actor removed" : "actor or native cleanup still present");
+  }
+
+  // Request deletion of only this mod's registered persistent actor. The
+  // caller must wait for UninstallReady, then save before removing the files.
+  // No story/romance completion or another mod's actor is changed.
+  public func PrepareUninstall() -> Bool {
+    this.SetMode(3);
+    this.CancelWaitRestore();
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(entities) || !entities.IsReady() { return false; }
+    this.DeleteOwnedWhenFree();
+    return this.UninstallReady();
+  }
+
+  public func UninstallReady() -> Bool {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(entities) || !entities.IsReady() || this.m_borrowed || this.ScenePending()
+      || IsDefined(this.m_waitAction) { return false; }
+    let ids = entities.GetTaggedIDs(n"phe_owned_companion");
+    if ArraySize(ids) != 0 { return false; }
+    let previous: array<EntityID> = [this.m_id, this.m_specID, this.m_suspendedID, this.m_nativeAnchorID];
+    for id in previous {
+      if EntityID.IsDefined(id) && (entities.IsManaged(id) || entities.IsSpawning(id)
+        || IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), id))
+        || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(id)) { return false; }
+    }
+    return true;
   }
 
   // A creation-time spec may update DES directly during this runtime only.
@@ -282,7 +335,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let player = GetPlayer(this.GetGameInstance());
     if !IsDefined(actor) || !PHEConfig.Get(this.GetGameInstance()).preserveCompanionPosition
       && !PHEConfig.Get(this.GetGameInstance()).nativeActorCoordination || this.m_waitRestorePending || this.m_waitRestoreFailed
-      || this.m_borrowed || this.m_suspended || this.ScenePending()
+      || this.m_borrowed || this.m_suspended || this.m_yielded || IsDefined(this.m_depart) || this.ScenePending()
       || this.InScene(actor) || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
       || !IsDefined(player) || player.IsInCombat()
       || IsDefined(GetMountedVehicle(actor)) || this.MountBusy(actor)
@@ -312,6 +365,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_waitRootMatched = false;
     this.m_waitResumeAt = 0.0;
     this.m_waitResumeTick = 0u;
+    this.m_waitRecoveryDeadline = 0.0;
   }
   private func RearmWaitingReceipt() -> Void {
     this.ReleaseWaitAction(true);
@@ -324,6 +378,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_waitRootMatched = false;
     this.m_waitResumeAt = 0.0;
     this.m_waitResumeTick = 0u;
+    this.m_waitRecoveryDeadline = 0.0;
   }
   private func WaitActionActive() -> Bool {
     if !IsDefined(this.m_waitAction) { return false; }
@@ -343,11 +398,34 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private func FailWaitRestore(reason: String) -> Void {
     this.ReleaseWaitAction(true);
     this.m_waitRestorePending = false;
+    this.m_waitRestoreIssued = false;
     this.m_waitRestoreFailed = true;
     this.m_waitRootMatched = false;
-    // Preserve the saved receipt. A stale spawn point must not overwrite it.
-    // Follow, Wait here or Dismiss explicitly starts a new intent.
+    this.m_waitRecoveryDeadline = this.Now() + 2.0;
+    // Preserve the saved receipt until a free exact-ID recovery or explicit
+    // new intent. A native story still gets its yield check on every tick.
     PHELog.Warn(this.GetGameInstance(), "companion placement", reason + "; stopped without replacing the actor or changing the saved wait point.");
+    PHEDeps.Notify(this.GetGameInstance(), "Panam's waiting position could not be restored. She will follow when her original actor is free; Call Panam chooses a new follow intent.");
+  }
+
+  private func RecoverWaitingIntent(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    if !this.m_waitRestorePending && !this.m_waitRestoreFailed { return; }
+    if this.m_waitRecoveryDeadline <= 0.0 { this.m_waitRecoveryDeadline = this.Now() + 30.0; }
+    if this.Now() < this.m_waitRecoveryDeadline { return; }
+    // This is a change of our own movement intent, never a late teleport or
+    // proof of successful restoration. Unknown/replaced identities stay quiet.
+    let original: ref<ScriptedPuppet> = this.m_waitActionActor;
+    if !IsDefined(actor) || NotEquals(actor.GetEntityID(), this.m_waitID)
+      || IsDefined(original) && (NotEquals(actor, original) || this.m_waitActionEpoch != this.m_epoch)
+      || this.m_borrowed || this.m_suspended || this.m_yielded || this.ScenePending() || this.StoryPending()
+      || this.InScene(actor) || this.MountBusy(actor) || IsDefined(GetMountedVehicle(actor))
+      || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
+      || !this.Free(player) || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) { return; }
+    this.CancelWaitRestore();
+    this.SetMode(1);
+    this.m_roleMode = 0;
+    PHELog.Warn(this.GetGameInstance(), "companion placement", "saved waiting pose was not restored; resumed Follow from the original actor's current position without moving its root.");
+    PHEDeps.Notify(this.GetGameInstance(), "Panam's saved waiting spot was unavailable. She is resuming Follow from here.");
   }
   private func BehindCamera(position: Vector4) -> Bool {
     let camera = GameInstance.GetCameraSystem(this.GetGameInstance());
@@ -369,6 +447,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let entities = GameInstance.GetDynamicEntitySystem();
     if !IsDefined(entities) || !entities.IsReady() { return; }
     this.EnsureListener();
+    this.RefreshStoryEligibility();
     this.TryRestoreWaiting(player);
   }
   private func TryRestoreWaiting(player: ref<PlayerPuppet>) -> Void {
@@ -515,18 +594,31 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return true;
   }
   public func Recover() -> Void {
-    if this.ScenePending() { return; }
+    if !this.m_borrowed || this.ScenePending() { return; }
     let actor = this.Actor();
-    if !IsDefined(actor) || this.InScene(actor) { return; }
+    let original: ref<ScriptedPuppet> = this.m_borrowActor;
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(actor) || !IsDefined(original) || NotEquals(actor, original)
+      || NotEquals(actor.GetEntityID(), this.m_id) || this.InScene(actor)
+      || PHEAffection.Get(this.GetGameInstance()).OwnsBorrowedEntity(this.m_id)
+      || PHEPartnerPresentation.Get(this.GetGameInstance()).OwnsBorrowedEntity(this.m_id)
+      || entities.IsTagged(this.m_id, n"phe_affection_borrowed_companion")
+      || entities.IsTagged(this.m_id, n"phe_partner_dialogue_actor")
+      || this.MountBusy(actor) || IsDefined(GetMountedVehicle(actor))
+      || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) { return; }
     this.m_borrowed = false;
+    this.m_borrowActor = null;
+    this.m_borrowOwner = n"";
     this.m_roleMode = 0;
+    this.State("Recovered the exact original companion lease after both scene owners released it.");
     this.ApplyRole();
   }
   // Losing an actor is a failed lease, never a successful same-actor return.
   public func AbandonLostLease(id: EntityID, owner: CName) -> Bool {
     let entities = GameInstance.GetDynamicEntitySystem();
     if !this.m_borrowed || NotEquals(id, this.m_id) || NotEquals(owner, this.m_borrowOwner)
-      || !entities.IsReady() || entities.IsManaged(id)
+      || !entities.IsReady() || entities.IsManaged(id) || entities.IsSpawning(id)
+      || IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), id))
       || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(id) { return false; }
     this.m_borrowed = false;
     this.m_borrowActor = null;
@@ -544,15 +636,19 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if IsDefined(this.m_follow) { ai.CancelCommand(this.m_follow); }
     if IsDefined(this.m_hold) { ai.CancelCommand(this.m_hold); }
     if IsDefined(this.m_mount) { ai.CancelCommand(this.m_mount); }
+    if IsDefined(this.m_depart) { ai.CancelCommand(this.m_depart); }
     this.m_follow = null;
     this.m_hold = null;
     this.m_mount = null;
+    this.m_depart = null;
+    this.m_departDeadline = 0.0;
     ai.ReleaseReservedSeat();
   }
   private func ApplyRole() -> Void {
     let actor = this.Actor();
     let player = GetPlayer(this.GetGameInstance());
     if !IsDefined(actor) || !IsDefined(player) || this.m_borrowed || this.InScene(actor) || this.ScenePending()
+      || this.StoryPending() || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
       || player.IsDead() || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor) { return; }
     // Reapplying a role cancels owned commands and releases the reserved seat.
     // Let an existing mount/unmount finish before applying the desired mode.
@@ -560,6 +656,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let roleState = player.GetPlayerStateMachineBlackboard();
     if !IsDefined(roleState) || roleState.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 { return; }
     let mode = this.Mode();
+    if mode != 1 && mode != 2 { return; }
     if this.m_yielded { return; }
     if this.m_roleMode == mode {
       let command: ref<AICommand> = mode == 1 ? this.m_follow : this.m_hold;
@@ -588,17 +685,27 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       follow.teleport = true;
       follow.ignoreInCombat = true;
       follow.removeAfterCombat = false;
-      if actor.GetAIControllerComponent().SendCommand(follow) { this.m_follow = follow; }
+      if !actor.GetAIControllerComponent().SendCommand(follow) {
+        this.m_roleMode = 0;
+        this.State("Panam's Follow command was refused; native control will retry when she is free.");
+        return;
+      }
+      this.m_follow = follow;
     } else {
       AIHumanComponent.SetCurrentRole(actor, new AINoRole());
       let hold = new AIHoldPositionCommand();
       hold.duration = -1.0;
       hold.ignoreInCombat = true;
       hold.removeAfterCombat = false;
-      if actor.GetAIControllerComponent().SendCommand(hold) { this.m_hold = hold; }
+      if !actor.GetAIControllerComponent().SendCommand(hold) {
+        this.m_roleMode = 0;
+        this.State("Panam's Wait command was refused; native control will retry when she is free.");
+        return;
+      }
+      this.m_hold = hold;
     }
     this.m_roleMode = mode;
-    this.State(mode == 1 ? "Panam is following V under native companion control." : "Panam is waiting here.");
+    this.State(mode == 1 ? "Panam's native Follow command was accepted." : "Panam's native Wait command was accepted.");
   }
   private func Free(player: ref<PlayerPuppet>, opt reservation: EntityID) -> Bool {
     if !IsDefined(player) || player.IsDead() || IsDefined(GetMountedVehicle(player)) { return false; }
@@ -614,40 +721,50 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     forward.Z = 0.0;
     forward = Vector4.Normalize(forward);
     let right = Vector4.Cross(forward, new Vector4(0.0, 0.0, 1.0, 0.0));
-    let offsets: array<Vector4> = [forward * 3.0, forward * -3.0, right * 3.0,
-      right * -3.0, forward * 2.0 + right * 2.0];
+    let offsets: array<Vector4> = [forward * -4.0, forward * -4.0 + right * 3.0,
+      forward * -4.0 - right * 3.0, right * 4.0, right * -4.0];
     let navigation = GameInstance.GetAINavigationSystem(this.GetGameInstance());
     for offset in offsets {
       let point = navigation.FindPointInSphereForCharacter(position + offset, 1.0, player);
-      if Equals(point.status, worldNavigationRequestStatus.OK) && AbsF(point.point.Z - position.Z) <= 1.0 {
+      if Equals(point.status, worldNavigationRequestStatus.OK) && AbsF(point.point.Z - position.Z) <= 1.0
+        && this.BehindCamera(point.point) {
         let wall = navigation.FindWallInLineForCharacter(position, point.point, 0.3, player);
         if IsDefined(wall) && Equals(wall.status, worldNavigationRequestStatus.OK) && !wall.isHit {
-          result = point.point;
-          return true;
+          let dimensions = new Vector4(0.45, 0.45, 0.9, 0.0);
+          let center = point.point + new Vector4(0.0, 0.0, 1.0, 0.0);
+          let trace: TraceResult;
+          let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+          if IsDefined(spatial) && !spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", trace)
+            && !spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", trace) {
+            result = point.point;
+            return true;
+          }
         }
       }
     }
     return false;
   }
   private func Spawn(player: ref<PlayerPuppet>) -> Void {
-    if !this.Free(player) || this.ScenePending() || this.m_borrowed
+    if !this.Free(player) || this.ScenePending() || this.StoryPending() || this.m_borrowed
       || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor() { return; }
     let entities = GameInstance.GetDynamicEntitySystem();
     let ids = entities.GetTaggedIDs(n"phe_owned_companion");
     if ArraySize(ids) > 0 { return; }
     // A native/foreign Panam already at this location keeps her own activity.
-    let others = PHEDeps.NearbyPanams(this.GetGameInstance(), player, 20.0);
+    let others = PHEDeps.NearbyPanams(this.GetGameInstance(), player, this.ResidentRadius());
     if ArraySize(others) > 0 { this.State("Panam is already nearby in another activity; companion arrival is deferred."); return; }
     let position: Vector4;
     if !this.ArrivalPoint(player, position) { this.State("Waiting for clear walkable ground for Panam."); return; }
     let spec = new DynamicEntitySpec();
     spec.recordID = t"Character.Panam";
     spec.position = position;
-    spec.orientation = player.GetWorldOrientation();
+    let facing = player.GetWorldPosition() - position;
+    facing.Z = 0.0;
+    spec.orientation = Quaternion.BuildFromDirectionVector(Vector4.Normalize(facing));
     spec.persistState = true;
     spec.persistSpawn = true;
     spec.alwaysSpawned = true;
-    spec.spawnInView = true;
+    spec.spawnInView = false;
     spec.active = true;
     ArrayPush(spec.tags, n"phe_owned_companion");
     this.m_id = entities.CreateEntity(spec);
@@ -666,12 +783,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let entities = GameInstance.GetDynamicEntitySystem();
     if !IsDefined(entities) || !entities.IsReady() { return; }
     this.EnsureListener();
+    this.RefreshStoryEligibility();
     this.TryRestoreWaiting(player);
-    // An unissued saved wait must be allowed to yield to the Tower story.
-    // Suspension preserves its receipt and rearms it after the story releases.
-    // An issued or failed movement still blocks every other ownership path.
-    if this.m_waitRestoreFailed || this.m_waitRestorePending
-      && (!this.StoryPending() || this.m_waitRestoreIssued || IsDefined(this.m_waitAction)) { return; }
     let playerState = player.GetPlayerStateMachineBlackboard();
     if !IsDefined(playerState) || playerState.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 { return; }
     if this.m_readyAt <= 0.0 { this.m_readyAt = this.Now() + 8.0; }
@@ -684,6 +797,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if this.ProcessSuspension(player) { return; }
     if this.Mode() == 0 && PHEPartner.IsPartner(this.GetGameInstance()) && !this.StoryPending() { this.SetMode(1); }
     let actor = this.Actor();
+    if this.m_borrowed { this.Recover(); }
     if this.Mode() == 3 {
       if this.m_borrowed || this.ScenePending() || this.InScene(actor) { return; }
       this.DeleteOwnedWhenFree();
@@ -711,6 +825,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.CheckSpec(actor);
     this.CapturePosition(actor);
     if this.YieldToActivity(player, actor) { return; }
+    this.RecoverWaitingIntent(player, actor);
+    if this.m_waitRestoreFailed || this.m_waitRestorePending || IsDefined(this.m_waitAction) { return; }
     this.ApplyRole();
     this.TickVehicle(player, actor);
   }
@@ -769,9 +885,53 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private func StoryPending() -> Bool {
     let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
     return PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) || this.NativeCampReturnBlocked(GetPlayer(this.GetGameInstance()))
+      || StrLen(this.NativeStoryReason()) > 0
       || q.GetFact(n"phe_epilogue_active") > 0 || (q.GetFact(n"phe_tower_reunion_arrival_watch") > 0
       && q.GetFact(n"phe_tower_reunion_scene_done") == 0);
   }
+
+  // Use actual native journal state, rather than guessed *_active facts or
+  // permanent completed facts. No mappin/distance query runs in this check.
+  private func RefreshStoryEligibility() -> Void {
+    if this.m_storyJournalKnown && this.Now() < this.m_storyJournalCheckAt { return; }
+    this.m_storyJournalCheckAt = this.Now() + 2.0;
+    let journal = GameInstance.GetJournalManager(this.GetGameInstance());
+    if !IsDefined(journal) { this.m_storyJournalKnown = false; return; }
+    let context: JournalRequestContext;
+    context.stateFilter.active = true;
+    let entries: array<wref<JournalEntry>>;
+    journal.GetQuests(context, entries);
+    this.m_storyJournalReason = "";
+    this.m_storyJournalKnown = true;
+    for entry in entries {
+      let quest = entry as JournalQuest;
+      if IsDefined(quest) && Equals(journal.GetEntryState(quest), gameJournalEntryState.Active)
+        && PHEStandaloneCompanion.NativePanamQuest(quest.GetId()) {
+        this.m_storyJournalReason = "native Panam/ending quest " + quest.GetId();
+        return;
+      }
+    }
+  }
+  private static func NativePanamQuest(id: String) -> Bool {
+    return Equals(id, "q114") || StrBeginsWith(id, "q114_")
+      || Equals(id, "q203") || StrBeginsWith(id, "q203_")
+      || Equals(id, "sq027") || StrBeginsWith(id, "sq027_");
+  }
+  private func NativeStoryReason() -> String {
+    let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    // q116_mikoshi.questphase sets this exact native fact to one on entry
+    // and zero on each native exit; completed q116_done is never changed.
+    if q.GetFact(n"q116_active") > 0 { return "native Mikoshi ending is in progress"; }
+    if q.GetFact(n"q307_point_of_no_return") > 0 && q.GetFact(n"q307_done") == 0 {
+      return "native Tower ending is in progress";
+    }
+    if !this.m_storyJournalKnown { return "native quest journal is not ready"; }
+    return this.m_storyJournalReason;
+  }
+
+  // Resident coordination deliberately has a wider range than the twelve
+  // metre speech guard. Returning to camp must yield again on every visit.
+  private func ResidentRadius() -> Float { return 80.0; }
 
   // The native resident returns to her camp. The existing owned-companion
   // catch-up remains pending until V leaves, so it cannot introduce a visible
@@ -831,7 +991,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   public func CanRecoverActivityReservation() -> Bool {
     let player = GetPlayer(this.GetGameInstance());
     return this.UsesStandalone() && IsDefined(player) && this.Free(player) && !player.IsInCombat()
-      && this.NativeStoryActorReleased() && !this.ForeignPanamNear(player, 20.0);
+      && !this.StoryPending() && this.NativeStoryActorReleased() && !this.ForeignPanamNear(player, this.ResidentRadius());
   }
 
   private func ForeignPanamNear(player: ref<PlayerPuppet>, radius: Float) -> Bool {
@@ -848,11 +1008,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let player = GetPlayer(this.GetGameInstance());
     let waiting = this.Mode() == 2 && PHEConfig.Get(this.GetGameInstance()).preserveCompanionPosition
       && this.m_waitEligible && Equals(this.m_waitID, actor.GetEntityID());
-    let deferredStoryWait = waiting && this.StoryPending() && this.m_waitRestorePending
-      && !this.m_waitRestoreIssued && !this.m_waitRestoreFailed && !IsDefined(this.m_waitAction);
+    let deferredStoryWait = waiting && (this.StoryPending() || this.m_yielded)
+      && (this.m_waitRestorePending || this.m_waitRestoreFailed)
+      && !this.m_waitRestoreIssued && !IsDefined(this.m_waitAction);
     if !PHEConfig.Get(this.GetGameInstance()).nativeActorCoordination || !this.m_nativeAnchorKnown
       || NotEquals(this.m_nativeAnchorID, actor.GetEntityID()) || this.Mode() != 1 && !waiting
-      || this.m_waitRestorePending && !deferredStoryWait || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
+      || (this.m_waitRestorePending || this.m_waitRestoreFailed) && !deferredStoryWait || IsDefined(this.m_waitAction)
       || this.m_borrowed || this.ScenePending() || this.InScene(actor) || this.m_suspended
       || PHEVoice.Get(this.GetGameInstance()).IsBusy()
       || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
@@ -909,7 +1070,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), this.m_suspendedID))
       || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(this.m_suspendedID) { return true; }
     if this.StoryPending() || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
-      || this.ForeignPanamNear(player, PHECompanion.NativePanamActivityRadius()) || !this.Free(player)
+      || this.ForeignPanamNear(player, this.ResidentRadius()) || !this.Free(player)
       || !this.m_nativeAnchorKnown || NotEquals(this.m_nativeAnchorID, this.m_suspendedID) { return true; }
     // Enable uses the stored spec. Wait until that known position is behind the
     // actual camera; never infer it from V's position or a different actor.
@@ -928,7 +1089,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || (board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 2
         && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID()))
       || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalActivityReason()) > 0;
-    let foreign = this.ForeignPanamNear(player, PHECompanion.NativePanamActivityRadius());
+    let foreign = this.ForeignPanamNear(player, this.ResidentRadius());
     if foreign { busy = true; }
     if busy {
       // A new phone/date/scene cannot strip her follower combat role. Let the
@@ -942,17 +1103,93 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
         hold.duration = -1.0;
         if actor.GetAIControllerComponent().SendCommand(hold) { this.m_hold = hold; }
         this.m_yielded = true;
+        this.m_yieldHinted = false;
         this.State("Companion movement yields to Panam's existing activity or a native scene.");
       }
       if !IsDefined(GetMountedVehicle(player)) && !this.InScene(actor) && !this.MountBusy(actor) {
         let mounted = GetMountedVehicle(actor);
         if IsDefined(mounted) { this.RequestLeave(actor, mounted); }
       }
-      if foreign || reserved || this.StoryPending() { this.Suspend(actor); }
+      if foreign || reserved || this.StoryPending() {
+        this.Suspend(actor);
+        if !this.m_suspended { this.WalkOutForActivity(player, actor); }
+      }
       return true;
     }
-    if this.m_yielded { this.m_yielded = false; this.m_roleMode = 0; }
+    if this.m_yielded {
+      this.StopCommands(actor);
+      this.m_yielded = false;
+      this.m_yieldHinted = false;
+      this.m_roleMode = 0;
+    }
     return false;
+  }
+  private func WalkOutForActivity(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    if !PHEConfig.Get(this.GetGameInstance()).nativeActorCoordination
+      || !this.m_yielded || this.m_suspended || this.m_borrowed || this.ScenePending()
+      || this.InScene(actor) || this.m_waitRestoreIssued || IsDefined(this.m_waitAction)
+      || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor)) || this.MountBusy(actor)
+      || player.IsInCombat() || NPCPuppet.IsInCombat(actor) || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)
+      || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor)
+      || PHEVoice.Get(this.GetGameInstance()).IsBusy() { return; }
+    let board = player.GetPlayerStateMachineBlackboard();
+    if !IsDefined(board) || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1 { return; }
+    let ai = actor.GetAIControllerComponent();
+    if !IsDefined(ai) { return; }
+    if IsDefined(this.m_depart) {
+      let state = ai.GetCommandState(this.m_depart);
+      if (Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing))
+        && this.Now() < this.m_departDeadline { return; }
+      ai.CancelCommand(this.m_depart);
+      this.m_depart = null;
+    }
+    if this.m_departDeadline > 0.0 {
+      if !this.m_yieldHinted && this.Now() >= this.m_departDeadline {
+        this.m_yieldHinted = true;
+        PHEDeps.Notify(this.GetGameInstance(), "Panam is yielding to her existing activity. Look away briefly so the travelling actor can leave view.");
+      }
+      return;
+    }
+    this.m_departDeadline = this.Now() + 20.0;
+    let actorPosition = actor.GetWorldPosition();
+    let forward = GameInstance.GetCameraSystem(this.GetGameInstance()).GetActiveCameraForward();
+    forward.Z = 0.0;
+    if Vector4.Length(forward) < 0.1 { return; }
+    forward = Vector4.Normalize(forward);
+    let right = Vector4.Cross(forward, new Vector4(0.0, 0.0, 1.0, 0.0));
+    let offsets: array<Vector4> = [forward * -8.0, forward * -8.0 + right * 5.0, forward * -8.0 - right * 5.0];
+    let navigation = GameInstance.GetAINavigationSystem(this.GetGameInstance());
+    for offset in offsets {
+      let point = navigation.FindPointInSphereForCharacter(player.GetWorldPosition() + offset, 1.0, actor);
+      if Equals(point.status, worldNavigationRequestStatus.OK) && this.BehindCamera(point.point)
+        && AbsF(point.point.Z - actorPosition.Z) <= 1.5 {
+        let path = navigation.CalculatePathForCharacter(actor.GetWorldPosition(), point.point, 0.4, actor);
+        if IsDefined(path) {
+          let steps = path.path;
+          if ArraySize(steps) > 0 && Vector4.Distance(steps[ArraySize(steps) - 1], point.point) <= 0.6
+            && path.CalculateLength() <= 24.0 {
+            if IsDefined(this.m_hold) { ai.CancelCommand(this.m_hold); this.m_hold = null; }
+            let world: WorldPosition;
+            WorldPosition.SetVector4(world, point.point);
+            let move = new AIMoveToCommand();
+            AIPositionSpec.SetWorldPosition(move.movementTarget, world);
+            move.movementType = moveMovementType.Walk;
+            move.desiredDistanceFromTarget = 0.5;
+            move.finishWhenDestinationReached = true;
+            move.ignoreNavigation = false;
+            move.ignoreInCombat = false;
+            move.removeAfterCombat = true;
+            move.useStart = true;
+            move.useStop = true;
+            if ai.SendCommand(move) {
+              this.m_depart = move;
+              this.State("Requested a short native walk out of view before suspending the owned companion; no visible despawn.");
+            }
+            return;
+          }
+        }
+      }
+    }
   }
   private func TickVehicle(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
     if !IsDefined(player) || !IsDefined(actor) || !actor.IsAttached() || player.IsDead()
@@ -975,7 +1212,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.RequestLeave(actor, mounted);
       return;
     }
-    if !IsDefined(vehicle) || player.IsInCombat() || NPCPuppet.IsInCombat(actor) || AbsF(vehicle.GetCurrentSpeed()) > 0.5
+    if !PHEConfig.Get(this.GetGameInstance()).vehicleBoarding || !IsDefined(vehicle)
+      || player.IsInCombat() || NPCPuppet.IsInCombat(actor) || AbsF(vehicle.GetCurrentSpeed()) > 0.5
       || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor)
       || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 25.0 { return; }
     let board = player.GetPlayerStateMachineBlackboard();

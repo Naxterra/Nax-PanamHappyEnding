@@ -122,33 +122,43 @@ class HandHoldingTests(unittest.TestCase):
                     name=side+'Hand'+finger+'1'
                     self.assertLess(H.length(H.sub(self.v.point(v,name),self.source.point(native,name))),.018)
 
-    def test_camera_centers_contact_and_returns_to_face(self):
-        for i in range(int(H.CONTACT_START*H.FPS),int(H.CONTACT_END*H.FPS)+1):
+    def test_camera_keeps_face_visible_with_only_a_brief_bounded_glance(self):
+        down_frames=0
+        for i in range(len(self.vposes)):
             v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i]);cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
             camera=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1))
-            for side in ('Left','Right'):
-                point=H.grip(self.p,p,side);distance=H.length(H.sub(point,camera))
-                angle=math.degrees(math.acos(max(-1,min(1,H.dot(forward,H.unit(H.sub(point,camera)))))))
-                self.assertLess(angle,18)
-                self.assertGreater(distance,.2)
-        for i in (0,int(H.DURATION*H.FPS)):
-            v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i]);cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
-            camera=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1));face=H.add(self.p.point(p,'Head'),(0,.08,0))
-            self.assertGreater(H.dot(forward,H.unit(H.sub(face,camera))),.999)
+            face=H.unit(H.sub(H.add(self.p.point(p,'Head'),(0,.08,0)),camera))
+            angle=math.degrees(math.acos(max(-1,min(1,H.dot(forward,face)))))
+            pitch=math.degrees(math.asin(max(-1,min(1,forward[1]))))
+            self.assertLess(abs(pitch),29.1)
+            self.assertLess(angle,32.1)
+            if angle>5:down_frames+=1
+            if H.CONTACT_START<=i/H.FPS<=H.CONTACT_END or i in (0,len(self.vposes)-1):
+                self.assertGreater(H.dot(forward,face),.999)
+        self.assertLess(down_frames/H.FPS,2.7,'the brief glance became a sustained downward view')
 
-    def test_approach_glance_clears_turning_head_before_contact(self):
-        # The old face aim filled the view with the back of Panam's hair during
-        # her lean. Check the imported camera and both extracted actor motions,
-        # not just the authored camera curve or the stationary skeletons.
-        for i in range(round(2.4*H.FPS), round(4.0*H.FPS)+1):
+    def test_camera_stays_outside_her_head_during_approach(self):
+        # Looking at her face deliberately intersects its screen projection. The
+        # physical camera must remain outside her head through the native lean.
+        for i in range(len(self.vposes)):
             v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i])
             cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
             camera=H.in_frame(self.frame,cam)
-            forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1))
             head=H.sub(self.p.point(p,'Head'),camera)
-            along=max(0,H.dot(head,forward))
-            clearance=H.length(H.sub(head,H.scale(forward,along)))
-            self.assertGreater(clearance,.18,f'head occludes approach at {i/H.FPS:g}s')
+            self.assertGreater(H.length(head),.25,f'camera enters her head at {i/H.FPS:g}s')
+
+    def test_grasp_stays_below_neck_and_release_does_not_play_native_neck_gesture(self):
+        for i in range(round(H.CONTACT_START*H.FPS),len(self.vposes)):
+            p=self.p.world(self.pposes[i]);v=self.v.world(self.vposes[i])
+            head=self.p.point(p,'Head')
+            for side in ('Left','Right'):
+                hand=H.in_frame(self.frame,H.grip(self.v,v,side))
+                # The native quiet starting pose has a raised upper-chest hand;
+                # the grasp itself must stay lower, clear of the neck gesture.
+                clearance=.28 if i/H.FPS<=H.RELEASE_AT else .20
+                self.assertGreater(head[1]-hand[1],clearance,f'hand raised to neck at {i/H.FPS:g}s')
+        for i in range(len(self.vposes)):
+            self.assertLessEqual(H.source_time(i/H.FPS),5.9)
 
     def test_imported_finger_fit_reduces_excess_reach_without_changing_palm_contact(self):
         before=[];after=[]
@@ -200,7 +210,7 @@ class HandHoldingTests(unittest.TestCase):
                     a=model.world(poses[i-1])[model.names['Torso_fppCamera_Aim_JNT']];b=model.world(poses[i])[model.names['Torso_fppCamera_Aim_JNT']]
                     self.assertLess(H.length(H.sub(a[0],b[0])),.04)
                     self.assertLess(2*math.degrees(math.acos(min(1,abs(H.dot(a[1],b[1]))))),8)
-        for boundary in (13.5,H.SETTLE_AT):
+        for boundary in (11.2,H.RELEASE_AT,H.SETTLE_AT):
             epsilon=1e-5
             left=(H.source_time(boundary)-H.source_time(boundary-epsilon))/epsilon
             right=(H.source_time(boundary+epsilon)-H.source_time(boundary))/epsilon

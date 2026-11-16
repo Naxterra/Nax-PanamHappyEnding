@@ -95,6 +95,8 @@ LOCO_FEMALE = r'base\animations\player\female\body\player_locomotion_johnny_guit
 
 CLIP_KISS_PANAM = 'synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_female_average'
 CLIP_KISS_V = 'synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_man_player_1'
+KISS_PLAYER = r'panam_happy_ending\animations\phe_kiss_player.anims'
+CLIP_KISS_CAMERA = 'phe_kiss_player'
 CLIP_HUG_PANAM = 'synced__v_panam_final_goodbye_hug__01__panam'
 CLIP_HUG_V = 'synced__v_panam_final_goodbye_hug__01__player'
 CLIP_GREET_PANAM = 'synced__panam_greeting_apartment_female_average'
@@ -592,7 +594,9 @@ def build_scene(research):
     check(len(refs['gameplayAnimSets']) == len(refs['gameplayAnimNames']), 'vanilla gameplay anim name table is out of step')
     # The hug sets are already in vanilla panam_default and linked to Panam and the player.
     check(cinematic_index(Q203_FEMALE) >= 0 and cinematic_index(Q203_PLAYER) >= 0, 'vanilla panam_default lost its hug anim sets')
-    add_cinematic(source_cinematic(sq027, SQ027_PLAYER), [CLIP_KISS_V], player)
+    kiss_set = source_cinematic(sq027, SQ027_PLAYER)
+    kiss_set['asyncAnimSet']['DepotPath']['$value'] = KISS_PLAYER
+    add_cinematic(kiss_set, [CLIP_KISS_CAMERA], player)
     add_cinematic(source_cinematic(sq027, SQ027_FEMALE), [CLIP_KISS_PANAM], panam)
     add_cinematic(source_cinematic(mq055, MQ055_PLAYER), [CLIP_GREET_V], player)
     add_cinematic(source_cinematic(mq055, MQ055_FEMALE), [CLIP_GREET_PANAM], panam)
@@ -775,6 +779,7 @@ def build_scene(research):
     panam_kiss['Data']['animData']['basic']['blendOut'] = 0.5
     kiss_events.append(finish_event(panam_kiss, N_KISS, 1, 0, 5800))
     v_kiss = fresh_copy(find_event(kiss_source, 'scnPlaySkAnimEvent', performer=2049, clip=CLIP_KISS_V), sq027_handles)
+    set_clip(v_kiss['Data'], CLIP_KISS_CAMERA, 'None')
     player_settings(v_kiss['Data'])
     place_in_scene(v_kiss['Data'], layouts[N_KISS])
     # PRE and Deceptious both use the clip's trajectory camera frame for the entity-relative kiss.
@@ -950,6 +955,9 @@ def animation_catalog(research):
         resource = load(os.path.join(build, 'roundtrip', f'phe_holdhands_{name}.anims.json'))['Data']['RootChunk']
         catalog[depot] = {entry['Data']['animation']['Data']['name']['$value']: entry['Data']['animation']['Data']['duration']
                           for entry in resource['animations']}
+    resource = load(os.path.join(os.path.dirname(build), 'kiss-camera', 'roundtrip', 'phe_kiss_player.anims.json'))['Data']['RootChunk']
+    catalog[KISS_PLAYER] = {entry['Data']['animation']['Data']['name']['$value']: entry['Data']['animation']['Data']['duration']
+                            for entry in resource['animations']}
     return catalog
 
 

@@ -19,6 +19,12 @@ public class PHEConfig {
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Companion")
+  @runtimeProperty("ModSettings.displayName", "Join V in vehicles")
+  @runtimeProperty("ModSettings.description", "Let the travelling Panam board an available passenger seat in V's stopped vehicle.")
+  public let vehicleBoarding: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Companion")
   @runtimeProperty("ModSettings.displayName", "Yield to native Panam activities")
   @runtimeProperty("ModSettings.description", "Let the travelling Panam step out of view during native Panam visits and the Tower reunion, then return when the activity has released her.")
   public let nativeActorCoordination: Bool = true;
@@ -240,10 +246,16 @@ public class PHEConfig {
   public let sceneAffection: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Diagnostics")
+  @runtimeProperty("ModSettings.displayName", "Automatic scene binding check")
+  @runtimeProperty("ModSettings.description", "Automatically verify that affection scenes use the exact travelling Panam. Turning this off does not permit scenes with an unverified actor binding.")
+  public let autoBindingCheck: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Standing hand-holding")
-  @runtimeProperty("ModSettings.description", "A standing interaction with an approach, a sustained hold and a release. Requires male V and the scene-affection switch.")
-  public let handHolding: Bool = true;
+  @runtimeProperty("ModSettings.description", "Experimental standing interaction with an approach, a sustained hold and a release. Enable to try the revised camera and grip. Requires male V and the scene-affection switch.")
+  public let handHolding: Bool = false;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")

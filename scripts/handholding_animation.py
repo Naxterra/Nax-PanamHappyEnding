@@ -19,6 +19,8 @@ DURATION = 16.0
 SETTLE_AT = 14.9
 CONTACT_START = 6.5
 CONTACT_END = 11.5
+RELEASE_AT = 12.0
+SOURCE_STOP = 5.9
 FPS = 30
 IDENTITY = (0.0, 0.0, 0.0, 1.0)
 
@@ -315,21 +317,23 @@ def author_camera(model,local,panam_world,panam,player_frame,time):
     hands=rotate(qinv(player_frame[1]),sub(hands,player_frame[0]))
     facing=unit((phead[0]-head[0],0,phead[2]-head[2]))
     camera=add(head,add(scale(facing,.03),(0,.08,0)))
-    # A natural downward glance shows the joined hands during contact. At this close distance
-    # her face and the hands cannot both fit in a comfortable first-person field of view.
-    # Ease back to her face before handing control back; never inherit hug/kiss camera curves.
-    contact=smooth(min(1,max(0,(time-4.0)/2.5)))*smooth(min(1,max(0,(SETTLE_AT-time)/1.2)))
-    # Her native approach turns and lowers her head before the grasp. Anticipate
-    # the hands so that the camera does not stare into the back of her hair.
-    # Keep the collar-clearance translation on its original contact timing.
-    glance=smooth(min(1,max(0,(time-1.0)/1.2)))*smooth(min(1,max(0,(SETTLE_AT-time)/1.2)))
+    # One brief glance follows her reaching hands. The sustained grasp looks at her
+    # face, instead of holding the camera down for the entire performance.
+    glance=smooth(min(1,max(0,(time-2.0)/.6)))*smooth(min(1,max(0,(4.6-time)/.6)))
+    camera=add(camera,scale(facing,.06*glance))
     face=unit(sub(add(phead,(0,.08,0)),camera))
     hold=unit(sub(hands,camera))
     direction=unit(lerp(face,hold,glance))
+    angle=math.acos(max(-1,min(1,dot(face,direction))))
+    if angle>math.radians(32):direction=slerp(face,direction,math.radians(32)/angle)
+    # Limit pitch in the shared upright actor frame, including the native root turn.
+    # Keep the complete target/up/control tripod coherent with this bounded aim.
+    horizontal=math.hypot(direction[0],direction[2])
+    pitch=math.atan2(direction[1],horizontal)
+    pitch=max(math.radians(-29),min(math.radians(29),pitch))
+    heading=unit((direction[0],0,direction[2]))
+    direction=add(scale(heading,math.cos(pitch)),(0,math.sin(pitch),0))
     target=add(camera,direction)
-    # Keep the downward glance ahead of V's collar instead of looking through his jacket.
-    # Preserve the original world target and ease out before normal camera control resumes.
-    camera=add(camera,scale(facing,.06*contact))
     rotation=look_rotation(unit(sub(target,camera)))
     aim_rest=model.rest[model.names['Torso_fppCamera_Aim_JNT']][1]
     model.set_world(local,'Torso_fppCamera_Control_GRP',position=camera,rotation=qmul(rotation,qinv(aim_rest)))
@@ -340,11 +344,11 @@ def author_camera(model,local,panam_world,panam,player_frame,time):
 def source_time(time):
     def hermite(t,a,b,va,vb):
         return (2*t**3-3*t*t+1)*a+(t**3-2*t*t+t)*va+(-2*t**3+3*t*t)*b+(t**3-t*t)*vb
-    # Slow the entire standing performance consistently, including both native wrist turns.
-    # Ease to a stop before the departure, with a matching derivative at either end.
-    if time<=13.5:return time*.5
-    if time<=SETTLE_AT:return hermite((time-13.5)/1.4,6.75,7.2,.7,0)
-    return 7.2
+    # The native mourning take lifts its hands toward the other actor's neck after
+    # 6.3s. End at the actual grasp, then author a quiet release instead of that tail.
+    if time<=11.2:return time*.5
+    if time<=RELEASE_AT:return hermite((time-11.2)/.8,5.6,SOURCE_STOP,.4,0)
+    return SOURCE_STOP
 
 def extras(model):
     out=copy.deepcopy(model.doc['animations'][0]['extras'])
@@ -360,7 +364,7 @@ def extras(model):
         out['constTrackKeys'].append({'trackIndex':i,'time':0,'value':value})
     return out
 
-def write_animation(model,frames,name,path,root_motion='TransformLinearSparseFrames',neutral_root=False):
+def write_animation(model,frames,name,path,root_motion='TransformLinearSparseFrames',neutral_root=False,animation_extras=None):
     doc=copy.deepcopy(model.doc);binary=bytearray(model.binary);doc['animations']=[]
     def accessor(values,kind):
         while len(binary)%4:binary.append(0)
@@ -371,7 +375,7 @@ def write_animation(model,frames,name,path,root_motion='TransformLinearSparseFra
         a['min']=[min(v[i] for v in values) for i in range(len(values[0]))];a['max']=[max(v[i] for v in values) for i in range(len(values[0]))]
         doc['accessors'].append(a);return index
     times=accessor([(i/FPS,) for i in range(len(frames))],'SCALAR')
-    animation={'name':name,'extras':extras(model),'channels':[],'samplers':[]}
+    animation={'name':name,'extras':extras(model) if animation_extras is None else copy.deepcopy(animation_extras),'channels':[],'samplers':[]}
     animation['extras']['rootMotionType']=root_motion
     for node in model.joints:
         for field,component,kind in (('translation',0,'VEC3'),('rotation',1,'VEC4')):
@@ -403,13 +407,13 @@ def build(workspace):
     roots=json.loads((inputs/'root-motion.json').read_text(encoding='utf-8-sig'))
     scene=json.loads((inputs/'source.scene.json').read_text(encoding='utf-8-sig'))['Data']['RootChunk']
     frame=relative(event_pose(scene,SOURCE_A),event_pose(scene,SOURCE_B));female=[];male=[]
-    last_a=native_pose(source,roots,SOURCE_A,7.2);last_b=native_pose(source,roots,SOURCE_B,7.2)
+    last_a=native_pose(source,roots,SOURCE_A,SOURCE_STOP);last_b=native_pose(source,roots,SOURCE_B,SOURCE_STOP)
     start_a=native_pose(source,roots,SOURCE_A,0);start_b=native_pose(source,roots,SOURCE_B,0)
     for i in range(int(DURATION*FPS)+1):
         time=i/FPS;st=source_time(time)
         a=native_pose(source,roots,SOURCE_A,st);b=native_pose(source,roots,SOURCE_B,st)
-        if time>SETTLE_AT:
-            f=smooth((time-SETTLE_AT)/(DURATION-SETTLE_AT))
+        if time>RELEASE_AT:
+            f=smooth(min(1,(time-RELEASE_AT)/(SETTLE_AT-RELEASE_AT)))
             a=[(lerp(x[0],y[0],f),slerp(x[1],y[1],f)) for x,y in zip(last_a,start_a)]
             b=[(lerp(x[0],y[0],f),slerp(x[1],y[1],f)) for x,y in zip(last_b,start_b)]
             # Settle at the final standing root rather than sliding back to the spawn point.

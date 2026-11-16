@@ -36,16 +36,17 @@ function M.new(api)
     self.lease.owner:DisarmBorrow(self.lease.id)
     self:tick()
   end
-  function self:verify(delta)
+  function self:verify(delta, manual)
     self.age = self.age + delta
-    if self.age < 3 or self.lease ~= nil then return end
+    if (not manual and self.age < 3) or self.lease ~= nil then return false end
     self.age = 0
     local scene = api.system(affection)
-    if scene == nil or not scene:BorrowProbeReady() then return end
+    if scene == nil or not scene:BorrowProbeReady(manual == true) then return false end
     local ok, why = self:begin()
-    if not ok then scene:RejectBorrowProbe(tostring(why)); return end
+    if not ok then scene:RejectBorrowProbe(tostring(why)); return false end
     local called, result = pcall(function() return scene:Request(5) end)
-    if not called or result ~= "" then self:cancel(); scene:RejectBorrowProbe(tostring(result)) end
+    if not called or result ~= "" then self:cancel(); scene:RejectBorrowProbe(tostring(result)); return false end
+    return true
   end
   function self:owns() return false end
   function self:shutdown()

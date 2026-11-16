@@ -1,7 +1,8 @@
 #Requires -Version 7
 [CmdletBinding()]
 param(
-    [string] $GameDirectory
+    [string] $GameDirectory,
+    [switch] $PreparedSave
 )
 
 # Removes exactly the files and folders that install-alpha.ps1 writes. Everything removed is first
@@ -12,6 +13,7 @@ if (-not $GameDirectory) {
     $GameDirectory = & (Join-Path $PSScriptRoot 'game-directory.ps1')
 }
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$gameRoot = [IO.Path]::GetFullPath($GameDirectory).TrimEnd([IO.Path]::DirectorySeparatorChar)
 $backupRoot = Join-Path $workspaceRoot ("_backups\uninstall-" + (Get-Date -Format 'yyyy-MM-dd-HHmmss'))
 $paths = @(
     'archive\pc\mod\zz_PanamHappyEnding_alpha.archive',
@@ -21,9 +23,19 @@ $paths = @(
     'bin\x64\plugins\cyber_engine_tweaks\mods\PanamHappyEnding'
 )
 
+if (Get-Process -Name Cyberpunk2077 -ErrorAction SilentlyContinue) {
+    throw 'Close Cyberpunk before uninstalling its loaded mod files.'
+}
+if (-not $PreparedSave -and ($paths | Where-Object { Test-Path -LiteralPath (Join-Path $gameRoot $_) })) {
+    throw 'Before removal, load each save you intend to keep using and run GetMod("PanamHappyEnding").PrepareUninstall() in CET until it confirms readiness. Save afterwards and close the game. Then run this script with -PreparedSave to confirm that step. Older unprepared saves can retain the persistent companion; removing files cannot clean those saves.'
+}
+
 $removed = 0
 foreach ($relative in $paths) {
-    $target = Join-Path $GameDirectory $relative
+    $target = [IO.Path]::GetFullPath((Join-Path $gameRoot $relative))
+    if (-not $target.StartsWith($gameRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing an uninstall target outside the game directory: $target"
+    }
     if (-not (Test-Path -LiteralPath $target)) {
         continue
     }

@@ -38,6 +38,9 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+& (Join-Path $PSScriptRoot 'prepare-kiss-camera.ps1')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 & $prepareAffectionScene
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE

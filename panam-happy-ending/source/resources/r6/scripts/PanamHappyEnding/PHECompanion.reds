@@ -1075,7 +1075,6 @@ public class PHECompanion extends ScriptableSystem {
   }
 
   public func Status() -> String {
-    this.Kick();
     let player: ref<PlayerPuppet> = this.Player();
     let quiet: String = this.QuietReason(player);
     return "session " + IntToString(this.m_generation) + ", ticks " + IntToString(this.m_tickCount)

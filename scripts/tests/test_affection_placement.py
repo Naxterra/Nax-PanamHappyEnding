@@ -113,6 +113,8 @@ class AffectionPlacementTests(unittest.TestCase):
         native=BUILDER.find_event(BUILDER.find_section(source,600),'scnLookAtEvent')['Data']
         for _,document in self.documents:
             section=BUILDER.find_section(document['Data']['RootChunk'],BUILDER.N_KISS)
+            player=BUILDER.find_event(section,'scnPlaySkAnimEvent',performer=BUILDER.PLAYER,clip=BUILDER.CLIP_KISS_CAMERA)['Data']
+            self.assertEqual(player['gameplayAnimName']['Data']['unk1'][0]['$value'],'None')
             actual=BUILDER.find_event(section,'scnLookAtEvent')['Data']
             self.assertEqual(actual['basicData']['requests'],native['basicData']['requests'])
             face=BUILDER.find_event(section,'scnPlaySkAnimEvent',performer=BUILDER.PANAM,clip=BUILDER.CLIP_FACIAL_KISS)['Data']

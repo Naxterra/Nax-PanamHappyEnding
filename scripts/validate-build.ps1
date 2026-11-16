@@ -44,7 +44,7 @@ if (Test-Path -LiteralPath $validationDirectory) {
 }
 New-Item -ItemType Directory -Force -Path $validationDirectory | Out-Null
 
-# Silent WEMs are PCM audio, not CR2W containers. Their headers and exact
+# Silent WEMs are Wwise Vorbis audio, not CR2W containers. Their headers and exact
 # durations are validated by the presentation suite instead of the serializer.
 & $wkit cr2w $sourceArchive --serialize --regex '(?i)^(?!.*\.wem$).+' --outpath $validationDirectory --verbosity Minimal
 if ($LASTEXITCODE -ne 0) {
@@ -480,6 +480,11 @@ foreach ($user in @('PHECompanion.reds', 'PHEPartner.reds', 'PHEEpilogue.reds'))
 
 # Happy Ending compatibility invariants: none of these resources may be shipped or replaced.
 $shipped = @(Get-ChildItem -LiteralPath $sourceArchive -Recurse -File | ForEach-Object { $_.FullName.Substring($sourceArchive.Length + 1) })
+$approvedMitch='ep1\quest\main_quests\q307\scenes\final_boards\q307_ending_03_mitch.scene'
+$approvedMitchFace='base\localization\en-us\lipsync\ep1\quest\main_quests\q307\scenes\final_boards\q307_ending_03_mitch\mitch.anims'
+foreach ($resource in $shipped) {
+    Assert-True ($resource.StartsWith('panam_happy_ending\') -or $resource -eq $approvedMitch -or $resource -eq $approvedMitchFace) "unapproved native resource replacement: $resource"
+}
 foreach ($forbidden in @('mq055', 'default_dialogs', 'panam_continued', 'encore', 'hotscene', 'q203_05_afterlife', 'q203_06_cosmos')) {
     Assert-True (-not ($shipped | Where-Object { $_ -match [regex]::Escape($forbidden) })) "the archive ships a protected resource matching '$forbidden'"
     Assert-True (-not $manifest.ToLowerInvariant().Contains($forbidden)) "the ArchiveXL manifest references a protected resource matching '$forbidden'"

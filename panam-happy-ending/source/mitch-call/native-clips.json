@@ -1,0 +1,14 @@
+{
+  "native_sha256": "8d78bfe6925aa3c4f27c9667476b81bd3c62d8b810a2dd3088650a325477c2a4",
+  "native_clips": 6,
+  "new_clips": 4,
+  "merged_clips": 10,
+  "native_compressed_chunk_sha256": [
+    "ecfc65f67bf8aa1486168dd4c4ae347860516025d5376b977d656cb226c2ea98",
+    "eb2bb16a006e05c7b224aac0fa6d2c0797a5dc0f9abc9e62eb5281eccd68ec13",
+    "56412f2f50d635a14acbbe1c97d69e3ca04686c4a44ba46bafe368fd19e6d247",
+    "73c876b4c7bf248206a5650e1e46f84b1a7d2e569ffae26e79abf3b507d8054b",
+    "dea51f13723b56c610e5c0469ddd4c3542fbc511516dddcf86dd57b8271de0d4",
+    "3b45328edb1d385d66a0d68e26ea2af432c5745a6a70e701255f14cc23e3c246"
+  ]
+}

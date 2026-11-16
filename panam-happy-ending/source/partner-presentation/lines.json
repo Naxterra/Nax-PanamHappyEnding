@@ -932,5 +932,937 @@
     "text": "You know what? I'd marry you all over again.",
     "female_duration": 2.4,
     "duration": 2.4
+  },
+  {
+    "string_id": "1796536125946314752",
+    "ruid": "1275122809119048960",
+    "name": "f_11B22570628A0500",
+    "text": "Let's get them!",
+    "female_duration": 1.666667,
+    "duration": 1.666667
+  },
+  {
+    "string_id": "2248159129901375496",
+    "ruid": "8458389931670433672",
+    "name": "f_75623CD410F4EF88",
+    "text": "Let's get 'em!",
+    "female_duration": 1.666667,
+    "duration": 1.666667
+  },
+  {
+    "string_id": "2248159130169810952",
+    "ruid": "16004387364303138784",
+    "name": "f_DE1B01835109EFE0",
+    "text": "I'm on 'em! C'mon, V!",
+    "female_duration": 2.3,
+    "duration": 2.3
+  },
+  {
+    "string_id": "2248159129817489416",
+    "ruid": "9063524946539907804",
+    "name": "f_7DC81BEB13670ADC",
+    "text": "Time for the festivities.",
+    "female_duration": 2.166667,
+    "duration": 2.166667
+  },
+  {
+    "string_id": "1796536125912760324",
+    "ruid": "14708101849916816336",
+    "name": "f_CC1DACB4A48EBBD0",
+    "text": "They will regret this.",
+    "female_duration": 1.933333,
+    "duration": 1.933333
+  },
+  {
+    "string_id": "1796536126583848960",
+    "ruid": "6382639999095996944",
+    "name": "f_5893B14333510210",
+    "text": "Guess that is all she wrote.",
+    "female_duration": 2.7,
+    "duration": 2.7
+  },
+  {
+    "string_id": "2248159130488578056",
+    "ruid": "15989868229950589984",
+    "name": "f_DDE76C6FEB824C20",
+    "text": "Slick moves, V! Nice work.",
+    "female_duration": 3.733333,
+    "duration": 3.733333
+  },
+  {
+    "string_id": "2248159134078902280",
+    "ruid": "14543819871059298872",
+    "name": "f_C9D6071DC3C1CA38",
+    "text": "Mighty impressive! There, I admit it.",
+    "female_duration": 3.1,
+    "duration": 3.1
+  },
+  {
+    "string_id": "2259536137020612616",
+    "ruid": "16179369558964778288",
+    "name": "f_E088AAE453DD3530",
+    "text": "What a day\u2026",
+    "female_duration": 3.0,
+    "duration": 3.0
+  },
+  {
+    "string_id": "2259521759030386688",
+    "ruid": "5677064705420794168",
+    "name": "f_4EC8FC456D839938",
+    "text": "Phew\u2026 Much better.",
+    "female_duration": 3.066667,
+    "duration": 3.066667
+  },
+  {
+    "string_id": "2248159130522132488",
+    "ruid": "12511706460563036296",
+    "name": "f_ADA282BC6BD1D888",
+    "text": "Stay with me, V!",
+    "female_duration": 1.833333,
+    "duration": 1.833333
+  },
+  {
+    "string_id": "2248159130555686920",
+    "ruid": "5475195956824575720",
+    "name": "f_4BFBCDB6C22F0EE8",
+    "text": "Nasty hit you took there.",
+    "female_duration": 2.133333,
+    "duration": 2.133333
+  },
+  {
+    "string_id": "2248159130589241352",
+    "ruid": "1742082391786903156",
+    "name": "f_182D1EB493EBD674",
+    "text": "V! Try not to get hurt!",
+    "female_duration": 2.533333,
+    "duration": 2.533333
+  },
+  {
+    "string_id": "2248159133206487048",
+    "ruid": "575400512149267972",
+    "name": "f_07FC3BB79A3C2604",
+    "text": "V, over here! Could use help!",
+    "female_duration": 2.666667,
+    "duration": 2.666667
+  },
+  {
+    "string_id": "2248159133273595912",
+    "ruid": "6602233465432775172",
+    "name": "f_5B9FD85B4F511A04",
+    "text": "Shit... Little help, V!",
+    "female_duration": 2.8,
+    "duration": 2.8
+  },
+  {
+    "string_id": "2248159133323927560",
+    "ruid": "1515164382589646164",
+    "name": "f_1506F1FA70947554",
+    "text": "This is gettin' dicey!",
+    "female_duration": 2.233333,
+    "duration": 2.233333
+  },
+  {
+    "string_id": "2248159133793689608",
+    "ruid": "16900137107412612608",
+    "name": "f_EA8959288EB9F600",
+    "text": "That's how it's done!",
+    "female_duration": 2.133333,
+    "duration": 2.133333
+  },
+  {
+    "string_id": "2248159133995016200",
+    "ruid": "11593777301169766100",
+    "name": "f_A0E55F076935FED4",
+    "text": "Tidy work, V!",
+    "female_duration": 2.0,
+    "duration": 2.0
+  },
+  {
+    "string_id": "2248159134045347848",
+    "ruid": "1356243827829250612",
+    "name": "f_12D2589362941A34",
+    "text": "Haha! Fuckin' right!",
+    "female_duration": 3.233333,
+    "duration": 3.233333
+  },
+  {
+    "string_id": "2248159136041836552",
+    "ruid": "3246202177579309252",
+    "name": "f_2D0CD3AE6FB6D8C4",
+    "text": "Jeez, you tryin' to make new chooms?",
+    "female_duration": 2.533333,
+    "duration": 2.533333
+  },
+  {
+    "string_id": "2248159136008282120",
+    "ruid": "17916887348221741100",
+    "name": "f_F8A5921D8F72882C",
+    "text": "Christ! Be careful!",
+    "female_duration": 2.0,
+    "duration": 2.0
+  },
+  {
+    "string_id": "1896726949961805840",
+    "ruid": "1548342033796709904",
+    "name": "f_157CD0E053423E10",
+    "text": "Oh? And what did you have in mind?",
+    "female_duration": 2.866667,
+    "duration": 2.866667
+  },
+  {
+    "string_id": "1896726949978583044",
+    "ruid": "7942106615375752524",
+    "name": "f_6E3807E339C06D4C",
+    "text": "Uh, ahem, V...",
+    "female_duration": 3.066667,
+    "duration": 3.066667
+  },
+  {
+    "string_id": "1796536126785175556",
+    "ruid": "9257638257503180616",
+    "name": "f_8079BCF2358B1748",
+    "text": "What's gotten into you?",
+    "female_duration": 1.7,
+    "duration": 1.7
+  },
+  {
+    "string_id": "1883866768744402944",
+    "ruid": "5542501212651389024",
+    "name": "f_4CEAEB7CCB420060",
+    "text": "Well, watch out, now.",
+    "female_name": "f_4CEAEB7CCB420060",
+    "female_text": "Well, watch out, now.",
+    "male_name": "m_4CEAEB7CCB420060",
+    "male_text": "Well, watch out, now.",
+    "female_duration": 1.866667,
+    "duration": 1.866667,
+    "male_duration": 1.866667
+  },
+  {
+    "string_id": "1913073515275034624",
+    "ruid": "8122252253113030312",
+    "name": "f_70B8096402EB16A8",
+    "text": "Oh, yeah\u2026",
+    "female_duration": 2.2,
+    "duration": 2.2
+  },
+  {
+    "string_id": "1935997050112569344",
+    "ruid": "8033898313346824",
+    "name": "f_001C8AC9B720EF08",
+    "text": "You have no idea how much I needed that.",
+    "female_name": "f_001C8AC9B720EF08",
+    "female_text": "You have no idea how much I needed that.",
+    "male_name": "m_001C8AC9B720EF08",
+    "male_text": "You have no idea how much I needed that.",
+    "female_duration": 2.933333,
+    "duration": 2.966667,
+    "male_duration": 2.966667
+  },
+  {
+    "string_id": "1896726950263795736",
+    "ruid": "16543611449927094592",
+    "name": "f_E596B6F63EFD5140",
+    "text": "It meant a lot to me.",
+    "female_duration": 1.833333,
+    "duration": 1.833333
+  },
+  {
+    "string_id": "phe_new_p39",
+    "ruid": "11882124603120561240",
+    "name": "f_A4E5C95F51EE2C58",
+    "text": "Where to next? Doesn't matter. As long as it's with you.",
+    "female_duration": 3.066667,
+    "duration": 3.066667
+  },
+  {
+    "string_id": "1690802615466192896",
+    "ruid": "8046741734688391924",
+    "name": "f_6FABC4F9676982F4",
+    "text": "That could've been a damned tough day. But thanks to you, it all went well.",
+    "female_name": "f_6FABC4F9676982F4",
+    "female_text": "That could've been a damned tough day. But thanks to you, it all went well.",
+    "male_name": "m_6FABC4F9676982F4",
+    "male_text": "That could've been a damned tough day. But thanks to you, it all went well.",
+    "female_duration": 4.3,
+    "duration": 4.3,
+    "male_duration": 4.3
+  },
+  {
+    "string_id": "2008412392362102784",
+    "ruid": "7796240522172686208",
+    "name": "f_6C31CF72DB9BDF80",
+    "text": "I'm wondering if I really believed\u2026 believed we'd make it through.",
+    "female_duration": 4.5,
+    "duration": 4.5
+  },
+  {
+    "string_id": "1894189366007058432",
+    "ruid": "9708883172546398488",
+    "name": "f_86BCE1CE39654918",
+    "text": "I feel as if I barely evaded a rapidly approaching train.",
+    "female_duration": 4.133333,
+    "duration": 4.133333
+  },
+  {
+    "string_id": "1947331508585492480",
+    "ruid": "10265222141493824700",
+    "name": "f_8E7565267436CCBC",
+    "text": "I don't know if I could have done it without you.",
+    "female_duration": 2.5,
+    "duration": 2.5
+  },
+  {
+    "string_id": "1773693698549362688",
+    "ruid": "14703131828624209740",
+    "name": "f_CC0C047F62E2B74C",
+    "text": "Haha, beautiful!",
+    "female_duration": 2.8,
+    "duration": 2.8
+  },
+  {
+    "string_id": "1791369425094201348",
+    "ruid": "13027908852886653832",
+    "name": "f_B4CC6E13AE79CB88",
+    "text": "There's room for improvement.",
+    "female_duration": 2.066667,
+    "duration": 2.066667
+  },
+  {
+    "string_id": "1853018463147991040",
+    "ruid": "13661452699586786128",
+    "name": "f_BD973AD94AABF350",
+    "text": "You scared me, you know that?",
+    "female_name": "f_BD973AD94AABF350",
+    "female_text": "You scared me, you know that?",
+    "male_name": "m_BD973AD94AABF350",
+    "male_text": "You scared me, you know that?",
+    "female_duration": 2.066667,
+    "duration": 2.066667,
+    "male_duration": 2.066667
+  },
+  {
+    "string_id": "1853019730599550976",
+    "ruid": "13189027592428518652",
+    "name": "f_B708D6B78386FCFC",
+    "text": "Jesus, you really do look terrible.",
+    "female_duration": 2.5,
+    "duration": 2.5
+  },
+  {
+    "string_id": "2250500238611243012",
+    "ruid": "15409080735906861520",
+    "name": "f_D5D80D49DB0B11D0",
+    "text": "Come on, lean on me.",
+    "female_duration": 2.366667,
+    "duration": 2.366667
+  },
+  {
+    "string_id": "1824093411291557888",
+    "ruid": "15066046473951272116",
+    "name": "f_D1155971D9645CB4",
+    "text": "Shit, V. You're bleeding again.",
+    "female_duration": 3.0,
+    "duration": 3.0
+  },
+  {
+    "string_id": "1729744888853557304",
+    "ruid": "10753997493079484112",
+    "name": "f_953DDFBE2A71A6D0",
+    "text": "You had better see a ripperdoc after all this is over.",
+    "female_duration": 3.066667,
+    "duration": 3.066667
+  },
+  {
+    "string_id": "1804024147639930880",
+    "ruid": "12311437912113308452",
+    "name": "f_AADB038D61CA6324",
+    "text": "Can you hold off on dying for a bit?",
+    "female_duration": 2.166667,
+    "duration": 2.166667
+  },
+  {
+    "string_id": "1945981362094338048",
+    "ruid": "13633376293618594532",
+    "name": "f_BD337B819E5E32E4",
+    "text": "Be careful. Please.",
+    "female_duration": 2.533333,
+    "duration": 2.533333
+  },
+  {
+    "string_id": "1999491880998006784",
+    "ruid": "17541364939344113240",
+    "name": "f_F36F72796518EE58",
+    "text": "V, relax, everything is OK. How do you feel?",
+    "female_duration": 4.133333,
+    "duration": 4.133333
+  },
+  {
+    "string_id": "1374858925541838848",
+    "ruid": "2495717796728492864",
+    "name": "f_22A2921CFD9F5340",
+    "text": "Now, that wasn't so bad, was it?",
+    "female_duration": 2.1,
+    "duration": 2.1
+  },
+  {
+    "string_id": "1691074714831286276",
+    "ruid": "12102738951538241208",
+    "name": "f_A7F590F40FB86EB8",
+    "text": "That was a damned tough day, but still we pulled through.",
+    "female_duration": 3.866667,
+    "duration": 3.866667
+  },
+  {
+    "string_id": "1727441356161179648",
+    "ruid": "7068863263017416888",
+    "name": "f_6219A5AF6DF638B8",
+    "text": "THAT'S how you do it!",
+    "female_duration": 1.8,
+    "duration": 1.8
+  },
+  {
+    "string_id": "1734594634526248960",
+    "ruid": "2558114428073536972",
+    "name": "f_23803F84D41FEDCC",
+    "text": "That was simple.",
+    "female_duration": 1.433333,
+    "duration": 1.433333
+  },
+  {
+    "string_id": "1786743840980094988",
+    "ruid": "10205212023447991316",
+    "name": "f_8DA032440B29B414",
+    "text": "Pssh, of course it did. Just as I said it would.",
+    "female_duration": 4.0,
+    "duration": 4.0
+  },
+  {
+    "string_id": "1842054801198436352",
+    "ruid": "14797432295749101992",
+    "name": "f_CD5B0A45D804A9A8",
+    "text": "My, that was quick.",
+    "female_duration": 1.966667,
+    "duration": 1.966667
+  },
+  {
+    "string_id": "1811051739775553552",
+    "ruid": "4663777320090720488",
+    "name": "f_40B910C34B87D8E8",
+    "text": "Hell, yes! It worked!",
+    "female_duration": 2.466667,
+    "duration": 2.466667
+  },
+  {
+    "string_id": "1896559853269299228",
+    "ruid": "15399879405633510996",
+    "name": "f_D5B75CBA34A39E54",
+    "text": "Today's our lucky day.",
+    "female_duration": 2.0,
+    "duration": 2.0
+  },
+  {
+    "string_id": "1721565558993301516",
+    "ruid": "6943403201360157600",
+    "name": "f_605BEC6C8561DBA0",
+    "text": "I need a drink, now. C'mon.",
+    "female_duration": 2.533333,
+    "duration": 2.533333
+  },
+  {
+    "string_id": "1947304713207279616",
+    "ruid": "16236667646043719748",
+    "name": "f_E1543B32D2838844",
+    "text": "Beer? Lemonade?",
+    "female_duration": 2.066667,
+    "duration": 2.066667
+  },
+  {
+    "string_id": "1785164310250123264",
+    "ruid": "6623723092070116872",
+    "name": "f_5BEC310EE9642E08",
+    "text": "To what's to come.",
+    "female_duration": 1.6,
+    "duration": 1.6
+  },
+  {
+    "string_id": "4089864457732546560",
+    "ruid": "15696123039812989712",
+    "name": "f_D9D3D4BE3AE0B310",
+    "text": "Now for some fun.",
+    "female_duration": 2.566667,
+    "duration": 2.566667
+  },
+  {
+    "string_id": "4136691981871419432",
+    "ruid": "6363810539423634052",
+    "name": "f_5850CBF7FC3B9284",
+    "text": "Ooph, I'm starting to feel that stress go away.",
+    "female_duration": 3.733333,
+    "duration": 3.733333
+  },
+  {
+    "string_id": "1756117848378318848",
+    "ruid": "9957398946615020872",
+    "name": "f_8A2FC995DBD64D48",
+    "text": "Mmm, hey\u2026",
+    "female_name": "f_8A2FC995DBD64D48",
+    "female_text": "Mmm, hey\u2026",
+    "male_name": "m_8A2FC995DBD64D48",
+    "male_text": "Mmm, hey\u2026",
+    "female_duration": 2.3,
+    "duration": 2.3,
+    "male_duration": 2.3
+  },
+  {
+    "string_id": "1756117848378318884",
+    "ruid": "9953612228568219088",
+    "name": "f_8A225595DBCAFDD0",
+    "text": "Do you know what time it is\u2026?",
+    "female_name": "f_8A225595DBCAFDD0",
+    "female_text": "Do you know what time it is\u2026?",
+    "male_name": "m_8A225595DBCAFDD0",
+    "male_text": "Do you know what time it is\u2026?",
+    "female_duration": 2.4,
+    "duration": 2.433333,
+    "male_duration": 2.433333
+  },
+  {
+    "string_id": "1756117848059551768",
+    "ruid": "6858497228342248956",
+    "name": "f_5F2E46E42C5745FC",
+    "text": "Hmmm\u2026 You picked an interesting hour for it\u2026",
+    "female_name": "f_5F2E46E42C5745FC",
+    "female_text": "Hmmm\u2026 You picked an interesting hour for it\u2026",
+    "male_name": "m_5F2E46E42C5745FC",
+    "male_text": "Hmmm\u2026 You picked an interesting hour for it\u2026",
+    "female_duration": 4.3,
+    "duration": 4.3,
+    "male_duration": 4.3
+  },
+  {
+    "string_id": "1896726949995360272",
+    "ruid": "1108266181425867568",
+    "name": "f_0F615A385C77AB30",
+    "text": "It's really nice as is. Let's not spoil it, OK?",
+    "female_duration": 4.633333,
+    "duration": 4.633333
+  },
+  {
+    "string_id": "1995422532343820288",
+    "ruid": "1661091599514786228",
+    "name": "f_170D62024876D9B4",
+    "text": "Mhmmm...",
+    "female_duration": 1.8,
+    "duration": 1.8
+  },
+  {
+    "string_id": "1885320108200185856",
+    "ruid": "9525831882908441732",
+    "name": "f_84328DA0A2D91C84",
+    "text": "What the fuck are you doing?",
+    "female_duration": 2.033333,
+    "duration": 2.033333
+  },
+  {
+    "string_id": "1822633049249165312",
+    "ruid": "7884823682155799772",
+    "name": "f_6D6C855D037BE4DC",
+    "text": "Have you lost your damned mind?!",
+    "female_duration": 2.166667,
+    "duration": 2.166667
+  },
+  {
+    "string_id": "1807032211182260224",
+    "ruid": "14709687945905361392",
+    "name": "f_CC234F406488D1F0",
+    "text": "STOP IT! FUCK! Just shut up already!",
+    "female_duration": 4.8,
+    "duration": 4.8
+  },
+  {
+    "string_id": "1796536126063755268",
+    "ruid": "6817716105057390532",
+    "name": "f_5E9D64ACFD67CFC4",
+    "text": "Come on, limp-dicks!",
+    "female_duration": 2.033333,
+    "duration": 2.033333
+  },
+  {
+    "string_id": "1796536126114086916",
+    "ruid": "2924290841413084860",
+    "name": "f_28952B06D65AE6BC",
+    "text": "Hell yeah!",
+    "female_duration": 1.666667,
+    "duration": 1.666667
+  },
+  {
+    "string_id": "1796536126248304640",
+    "ruid": "12169462444457265932",
+    "name": "f_A8E29D9DDD550B0C",
+    "text": "See you in hell!",
+    "female_duration": 2.133333,
+    "duration": 2.133333
+  },
+  {
+    "string_id": "2248159133827244040",
+    "ruid": "3570761954310917772",
+    "name": "f_318DE514282E8E8C",
+    "text": "Eat lead, stay dead.",
+    "female_duration": 2.4,
+    "duration": 2.4
+  },
+  {
+    "string_id": "2248159133877575688",
+    "ruid": "11418685218760331728",
+    "name": "f_9E7751B52A3691D0",
+    "text": "How's that dirt taste?!",
+    "female_duration": 2.366667,
+    "duration": 2.366667
+  },
+  {
+    "string_id": "2248159136377380872",
+    "ruid": "10668375779323274280",
+    "name": "f_940DAF3F70F1E428",
+    "text": "That all you got?!",
+    "female_duration": 1.866667,
+    "duration": 1.866667
+  },
+  {
+    "string_id": "2248159136343826432",
+    "ruid": "12626955839754461704",
+    "name": "f_AF3BF56F8F1BE208",
+    "text": "You're mine!",
+    "female_duration": 1.733333,
+    "duration": 1.733333
+  },
+  {
+    "string_id": "2248159130236919816",
+    "ruid": "17891333133699504524",
+    "name": "f_F84AC8B15855D98C",
+    "text": "Won't get rid of us that easily!",
+    "female_duration": 2.7,
+    "duration": 2.7
+  },
+  {
+    "string_id": "2248159134213120008",
+    "ruid": "14162391771449952984",
+    "name": "f_C48AEC47D3308AD8",
+    "text": "V, you better step it up before they do!",
+    "female_duration": 2.733333,
+    "duration": 2.733333
+  },
+  {
+    "string_id": "1905254988635566080",
+    "ruid": "9078884080431784592",
+    "name": "f_7DFEACF81B15E290",
+    "text": "Let's ride!",
+    "female_duration": 1.7,
+    "duration": 1.7
+  },
+  {
+    "string_id": "1759410856795066368",
+    "ruid": "15507424364404299268",
+    "name": "f_D735704C2D8E5604",
+    "text": "Let's ride, V.",
+    "female_duration": 1.6,
+    "duration": 1.6
+  },
+  {
+    "string_id": "1781095669984014336",
+    "ruid": "10521686935310102036",
+    "name": "f_92048A857906EE14",
+    "text": "Now come here! I have a surprise for you!",
+    "female_duration": 3.0,
+    "duration": 3.0
+  },
+  {
+    "string_id": "1896559853504180240",
+    "ruid": "16509575683021061060",
+    "name": "f_E51DCB9CBAE5BBC4",
+    "text": "To haboobs!",
+    "female_duration": 1.933333,
+    "duration": 1.933333
+  },
+  {
+    "string_id": "phe_new_p16",
+    "ruid": "11880311508446019748",
+    "name": "f_A4DF585F51E900A4",
+    "text": "Next time you take a bullet for me, I'll shoot you myself. I love you, idiot.",
+    "female_duration": 4.333334,
+    "duration": 4.333334
+  },
+  {
+    "string_id": "phe_new_p30",
+    "ruid": "11882116906539163760",
+    "name": "f_A4E5C25F51EE2070",
+    "text": "Same as always. You go left, I go loud.",
+    "female_duration": 2.466667,
+    "duration": 2.466667
+  },
+  {
+    "string_id": "phe_new_p31",
+    "ruid": "11882115807027535552",
+    "name": "f_A4E5C15F51EE1EC0",
+    "text": "Nobody touches my wife. Nobody.",
+    "female_name": "f_A4E5C15F51EE1EC0",
+    "female_text": "Nobody touches my wife. Nobody.",
+    "male_name": "m_A4E5C15F51EE1EC0",
+    "male_text": "Nobody touches my husband. Nobody.",
+    "female_duration": 2.033333,
+    "duration": 2.2,
+    "male_duration": 2.2
+  },
+  {
+    "string_id": "phe_new_p32",
+    "ruid": "11882119105562420184",
+    "name": "f_A4E5C45F51EE23D8",
+    "text": "Stay close. I'm not losing you to some gonk with a gun.",
+    "female_duration": 3.133333,
+    "duration": 3.133333
+  },
+  {
+    "string_id": "phe_new_p33",
+    "ruid": "11882118006050791972",
+    "name": "f_A4E5C35F51EE2224",
+    "text": "Still breathing? Good. Me too.",
+    "female_duration": 1.933333,
+    "duration": 1.933333
+  },
+  {
+    "string_id": "phe_new_p34",
+    "ruid": "11882121304585676604",
+    "name": "f_A4E5C65F51EE273C",
+    "text": "Hell of a way to spend a date night.",
+    "female_duration": 1.966667,
+    "duration": 1.966667
+  },
+  {
+    "string_id": "phe_new_p35",
+    "ruid": "11882120205074048396",
+    "name": "f_A4E5C55F51EE258C",
+    "text": "Don't you ever scare me like that again.",
+    "female_duration": 2.066667,
+    "duration": 2.066667
+  },
+  {
+    "string_id": "phe_new_p36",
+    "ruid": "11882123503608933028",
+    "name": "f_A4E5C85F51EE2AA4",
+    "text": "Job's done. Let's go home.",
+    "female_duration": 2.166667,
+    "duration": 2.166667
+  },
+  {
+    "string_id": "phe_new_p37",
+    "ruid": "11882122404097304816",
+    "name": "f_A4E5C75F51EE28F0",
+    "text": "Best partner in the Badlands. And I married you.",
+    "female_duration": 2.6,
+    "duration": 2.6
+  },
+  {
+    "string_id": "phe_new_p40",
+    "ruid": "11883108666027620860",
+    "name": "f_A4E9485F51F139FC",
+    "text": "Roll the window down. I wanna smell the desert.",
+    "female_duration": 2.566667,
+    "duration": 2.566667
+  },
+  {
+    "string_id": "1711479453297463300",
+    "ruid": "6891383708896745832",
+    "name": "f_5FA31CF89BB45968",
+    "text": "I can smell the ozone, even through the air conditioning.",
+    "female_duration": 3.533333,
+    "duration": 3.533333
+  },
+  {
+    "string_id": "1896559854225600528",
+    "ruid": "39263294363583324",
+    "name": "f_008B7DC21940C35C",
+    "text": "All I hear is the fucking wind.",
+    "female_duration": 2.2,
+    "duration": 2.2
+  },
+  {
+    "string_id": "2259535803757993992",
+    "ruid": "17417850538598956924",
+    "name": "f_F1B8A2C7F8097F7C",
+    "text": "Sounds like we're smack in the middle of the storm.",
+    "female_duration": 2.966667,
+    "duration": 2.966667
+  },
+  {
+    "string_id": "1905305190059761664",
+    "ruid": "211501906674544400",
+    "name": "f_02EF67DD10A76F10",
+    "text": "What are you thinking? These storms are no joke!",
+    "female_duration": 3.566667,
+    "duration": 3.566667
+  },
+  {
+    "string_id": "1896559853269299216",
+    "ruid": "15400846975866147452",
+    "name": "f_D5BACCBA34A6927C",
+    "text": "Expiration date's from before the last war, so hopefully it hasn't turned to poison.",
+    "female_duration": 4.5,
+    "duration": 4.5
+  },
+  {
+    "string_id": "2259536241056129032",
+    "ruid": "7015524377243206820",
+    "name": "f_615C264052ACC4A4",
+    "text": "Blech\u2026! Now that packs octane.",
+    "female_duration": 4.066667,
+    "duration": 4.066667
+  },
+  {
+    "string_id": "1854813602862407680",
+    "ruid": "18045839610035693480",
+    "name": "f_FA6FB383ADD9E7A8",
+    "text": "Come on. Everybody's waiting at camp.",
+    "female_duration": 2.433333,
+    "duration": 2.433333
+  },
+  {
+    "string_id": "4136691981871419464",
+    "ruid": "6368591215982149352",
+    "name": "f_5861C7F7FC49FEE8",
+    "text": "Fuck, V. It is awesome!",
+    "female_duration": 2.933333,
+    "duration": 2.933333
+  },
+  {
+    "string_id": "1790828210897080320",
+    "ruid": "8201770271397780604",
+    "name": "f_71D28A9B64061C7C",
+    "text": "I'm just... I'm so lucky to have you, V. You can't even begin to imagine how much it means to me, how--",
+    "female_duration": 8.1,
+    "duration": 8.1
+  },
+  {
+    "string_id": "1824067975555706880",
+    "ruid": "18015741026314035468",
+    "name": "f_FA04C5030EE1210C",
+    "text": "They're my family, V. I can't abandon them. I wouldn't want to. And I'm glad I won't have to choose.",
+    "female_name": "f_FA04C5030EE1210C",
+    "female_text": "They're my family, V. I can't abandon them. I wouldn't want to. And I'm glad I won't have to choose.",
+    "male_name": "m_FA04C5030EE1210C",
+    "male_text": "They're my family, V. I can't abandon them. I wouldn't want to. And I'm glad I won't have to choose.",
+    "female_duration": 8.066667,
+    "duration": 8.066667,
+    "male_duration": 8.066667
+  },
+  {
+    "string_id": "1708295620414722048",
+    "ruid": "10586240188501511700",
+    "name": "f_92E9E15CF698CE14",
+    "text": "All in all, you're right. And I have you. And the rest of these clowns.",
+    "female_name": "f_92E9E15CF698CE14",
+    "female_text": "All in all, you're right. And I have you. And the rest of these clowns.",
+    "male_name": "m_92E9E15CF698CE14",
+    "male_text": "All in all, you're right. And I have you. And the rest of these clowns.",
+    "female_duration": 5.366667,
+    "duration": 5.366667,
+    "male_duration": 5.366667
+  },
+  {
+    "string_id": "1690802419239874560",
+    "ruid": "6625057936717167396",
+    "name": "f_5BF0EF17A668BB24",
+    "text": "I'm glad we met, too.",
+    "female_name": "f_5BF0EF17A668BB24",
+    "female_text": "I'm glad we met, too.",
+    "male_name": "m_5BF0EF17A668BB24",
+    "male_text": "I'm glad we met, too.",
+    "female_duration": 1.6,
+    "duration": 1.6,
+    "male_duration": 1.6
+  },
+  {
+    "string_id": "1897947471387176968",
+    "ruid": "9330234714759588004",
+    "name": "f_817BA70A144368A4",
+    "text": "More like... this.",
+    "female_name": "f_817BA70A144368A4",
+    "female_text": "More like... this.",
+    "male_name": "m_817BA70A144368A4",
+    "male_text": "More like... this.",
+    "female_duration": 2.7,
+    "duration": 2.7,
+    "male_duration": 2.7
+  },
+  {
+    "string_id": "2248159134246674440",
+    "ruid": "3482147738856709936",
+    "name": "f_305312EB55FBDF30",
+    "text": "Shit! You aimin' at air?!",
+    "female_duration": 2.7,
+    "duration": 2.7
+  },
+  {
+    "string_id": "1796536126265081860",
+    "ruid": "8600121015585210172",
+    "name": "f_7759C47F8F53FF3C",
+    "text": "They're on their last legs!",
+    "female_duration": 2.0,
+    "duration": 2.0
+  },
+  {
+    "string_id": "2248159134129233928",
+    "ruid": "478975120145659520",
+    "name": "f_06A5A95584883680",
+    "text": "Hell yeah! Quite the fireworks show!",
+    "female_duration": 3.6,
+    "duration": 3.6
+  },
+  {
+    "string_id": "1811099400440434692",
+    "ruid": "5178853924473681796",
+    "name": "f_47DEFC349FE43784",
+    "text": "Hey, no firing at civilians!",
+    "female_duration": 2.5,
+    "duration": 2.5
+  },
+  {
+    "string_id": "2248159130421469192",
+    "ruid": "16093636974646455692",
+    "name": "f_DF58158F89E4ED8C",
+    "text": "That's all of them.",
+    "female_duration": 1.733333,
+    "duration": 1.733333
+  },
+  {
+    "string_id": "2024304363373719552",
+    "ruid": "14970993387060561512",
+    "name": "f_CFC3A72A72778668",
+    "text": "Oh, stop. The odds had us face down in the mud long past. But we beat them. We have the right to be pleased.",
+    "female_duration": 6.966667,
+    "duration": 6.966667
+  },
+  {
+    "string_id": "1752977084250714112",
+    "ruid": "8413587928913005244",
+    "name": "f_74C311A4ED5FCABC",
+    "text": "Not the cleanest job, perhaps, but it still went well.",
+    "female_duration": 3.666667,
+    "duration": 3.666667
+  },
+  {
+    "string_id": "1892264079254167552",
+    "ruid": "12552515018691904844",
+    "name": "f_AE337DE746E3054C",
+    "text": "Woooo! We got 'em!",
+    "female_duration": 2.733333,
+    "duration": 2.733333
+  },
+  {
+    "string_id": "1946017931140395008",
+    "ruid": "15139297329345114072",
+    "name": "f_D21996B5A8A2AFD8",
+    "text": "I'm a bit bruised, is all. I've endured worse.",
+    "female_duration": 3.8,
+    "duration": 3.8
   }
 ]

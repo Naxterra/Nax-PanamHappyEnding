@@ -118,7 +118,7 @@ def wem_info(data):
     return {'samples': samples, 'sample_rate': rate, 'channels': channels}
 
 
-def prepare_silence(lines, archive=ARCHIVE, source=SOURCE, work=OUT):
+def prepare_silence(lines, archive=ARCHIVE, source=SOURCE, work=OUT, local=LOCAL, actor='panam'):
     """Reuse verified encoded assets, or explicitly invoke a configured encoder.
 
     The encoder is an offline authoring dependency. It is never downloaded by
@@ -130,7 +130,7 @@ def prepare_silence(lines, archive=ARCHIVE, source=SOURCE, work=OUT):
     wanted = {}
     for line in lines:
         for gender in ('female', 'male'):
-            name = 'panam_' + variant(line, gender, 'name').lower() + '.wem'
+            name = actor + '_' + variant(line, gender, 'name').lower() + '.wem'
             if Path(name).name != name or '/' in name or '\\' in name:
                 raise ValueError('Invalid facial clip filename')
             samples = math.ceil(variant(line, gender, 'duration') * SILENCE_RATE)
@@ -139,7 +139,7 @@ def prepare_silence(lines, archive=ARCHIVE, source=SOURCE, work=OUT):
             wanted[name] = samples
     encoded = {}
     missing = []
-    destination = archive / Path(LOCAL + r'\vo')
+    destination = archive / Path(local + r'\vo')
     for name, samples in wanted.items():
         path = destination / name
         if path.is_file():
@@ -360,16 +360,46 @@ public class PHEPartnerVoiceLengths extends ScriptableService {{
 '''
 
 
+def motion_resources(scene_document, phase_document):
+    """Keep the exact facial line, with no body performance or player ownership."""
+    def replace(value):
+        if isinstance(value, dict):
+            return {key: replace(child) for key, child in value.items()}
+        if isinstance(value, list):
+            return [replace(child) for child in value]
+        if isinstance(value, str):
+            return (value.replace('phe_partner_dialogue', 'phe_motion_speech')
+                    .replace('phe_presentation_', 'phe_motion_'))
+        return value
+    scene_doc, phase_doc = replace(scene_document), replace(phase_document)
+    root = scene_doc['Data']['RootChunk']
+    root['sceneCategoryTag'] = 'voiceset'
+    root['actors'][0]['bodyCinematicAnimSets'] = []
+    reached = a.reachable_nodes(root)
+    for node in root['sceneGraph']['Data']['graph']:
+        data = node['Data']
+        if data['nodeId']['id'] in reached and 'events' in data:
+            data['events'] = [event for event in data.get('events', [])
+                              if event['Data']['$type'] == 'scnDialogLineEvent']
+    # A separate exact tag prevents a standing performance acquiring this actor.
+    root['actors'][0]['findActorInWorldParams']['actorRef']['names'] = [a.cname('phe_motion_speech_actor')]
+    return scene_doc, phase_doc
+
+
 def build():
     lines = a.load(str(SOURCE / 'lines.json'))
     OUT.mkdir(parents=True, exist_ok=True)
     prepare_silence(lines)
     docs = {'phe_partner_dialogue.scene': scene(lines), 'phe_partner_dialogue.questphase': phase()}
+    motion_scene, motion_phase = motion_resources(docs['phe_partner_dialogue.scene'], docs['phe_partner_dialogue.questphase'])
+    docs.update({'phe_motion_speech.scene': motion_scene, 'phe_motion_speech.questphase': motion_phase})
     docs['partner.lipmap'] = resource(LOCAL + r'\partner.lipmap', {
         '$type': 'animLipsyncMapping', 'cookingPlatform': 'PLATFORM_PC',
         'languageCodeName': a.cname('en-us'),
-        'scenePaths': [fnv(SCENE)], 'sceneEntries': [{'$type': 'animLipsyncMappingSceneEntry',
-        'actorVoiceTags': ['1196850303899549696'], 'animSets': [ref(ANIMS)]}], 'scenePreviewPaths': [fnv(SCENE)]})
+        'scenePaths': [fnv(SCENE), fnv(SCENE.replace('phe_partner_dialogue', 'phe_motion_speech'))],
+        'sceneEntries': [{'$type': 'animLipsyncMappingSceneEntry',
+        'actorVoiceTags': ['1196850303899549696'], 'animSets': [ref(ANIMS)]} for _ in range(2)],
+        'scenePreviewPaths': [fnv(SCENE), fnv(SCENE.replace('phe_partner_dialogue', 'phe_motion_speech'))]})
     vo, subs = [], []
     for line in lines:
         paths = {}
@@ -379,6 +409,21 @@ def build():
         vo.append({'$type': 'locVoLineEntry', 'femaleResPath': ref(paths['female']), 'maleResPath': ref(paths['male']), 'stringId': line['ruid']})
         subs.append({'$type': 'localizationPersistenceSubtitleEntry', 'femaleVariant': variant(line, 'female', 'text'),
                      'maleVariant': variant(line, 'male', 'text'), 'stringId': line['ruid']})
+    # Mitch has separate actors/facial assets and native scene ownership. Only
+    # the localization registries are shared with the partner performances.
+    mitch_source = PROJECT / 'source/mitch-call/lines.json'
+    if mitch_source.is_file():
+        mitch = a.load(str(mitch_source))
+        mitch_local = DEPOT + r'\localization\en-us\mitch'
+        # Mitch retains his native map and call-specific facial-bank path.
+        # ArchiveXL appends duplicate actor tags rather than replacing them.
+        for line in mitch:
+            path = mitch_local + '\\vo\\mitch_' + line['name'].lower() + '.wem'
+            vo.append({'$type': 'locVoLineEntry', 'femaleResPath': ref(path), 'maleResPath': ref(path), 'stringId': line['ruid']})
+            subs.append({'$type': 'localizationPersistenceSubtitleEntry', 'femaleVariant': line['text'],
+                         'maleVariant': line['text'], 'stringId': line['ruid']})
+    if len({entry['stringId'] for entry in vo}) != len(vo):
+        raise ValueError('Native speech RUID collision')
     docs['partner_voiceover.json'] = json_resource(LOCAL + r'\partner_voiceover.json', 'locVoiceoverMap', vo)
     docs['partner_subtitles.json'] = json_resource(LOCAL + r'\partner_subtitles.json', 'localizationPersistenceSubtitleEntries', subs)
     docs['partner_subtitlemap.json'] = json_resource(LOCAL + r'\partner_subtitlemap.json', 'localizationPersistenceSubtitleMap', [

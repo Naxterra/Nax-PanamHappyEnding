@@ -54,7 +54,7 @@ foreach ($required in @('sun_route_coordinator', 'phe_route_selected', 'q203_don
 }
 
 $towerJson = $towerJson.Replace('sun_route_coordinator', 'tower_route_coordinator')
-$towerJson = $towerJson.Replace('phe_route_selected', 'q307_done')
+$towerJson = $towerJson.Replace('phe_route_selected', 'phe_tower_continue')
 $towerJson = $towerJson.Replace('q203_done', 'sq027_panam_lover')
 $towerJson = $towerJson.Replace('phe_sun_epilogue_ready', 'phe_tower_followup_ready')
 $towerJson = $towerJson.Replace('phe_sun_reconciliation', 'phe_tower_reconciliation')

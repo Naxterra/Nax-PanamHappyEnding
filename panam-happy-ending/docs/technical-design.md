@@ -1,5 +1,7 @@
 # Technical design
 
+The Tower continuation uses PHE-owned timeline facts and a local, redundant completion receipt. Credits observation requires the actual native Tower completion and earned romance. A matching receipt offers an explicit continuation choice at a playable checkpoint; it never restores native ending facts or automatically applies to the next loaded save. The quest coordinator starts from `phe_tower_continue`, set only by that choice. Checkpoints created before the mod saved its timeline identity cannot claim a receipt from another timeline.
+
 ## Route facts
 
 All custom facts use the `phe_` prefix.
@@ -58,10 +60,10 @@ The Sun ending stays vanilla (decided on 2 November 2026). The earlier Sun hand-
 The Tower route uses:
 
 - `q307_03a_friends_holocall.scene` for the unanswered Panam voicemail setup.
-- `q307_ending_board.questphase` and `q307_ending_03_mitch.scene` for the original negative resolution.
-- A new custom phase registered once at `base\quest\cyberpunk2077.quest`. It waits for the expansion fact `q307_done>0` and `sq027_panam_lover>0`, then sets `phe_tower_followup_ready=1`. Registering it once prevents duplicate future messages or scenes when multiple expansion roots are active.
+- The unchanged `q307_ending_board.questphase`, with a narrowly scoped replacement of `q307_ending_03_mitch.scene` for romanced V when enabled. It retains the original section and all original scene tables, and selects an added section with four new recordings and matching Mitch facial clips. Both paths use the native staging and cleanup. Unromanced V and the disabled feature select the original call.
+- A new custom phase registered once at `base\quest\cyberpunk2077.quest`. It waits for the explicit continuation choice `phe_tower_continue>0` and the earned romance `sq027_panam_lover>0`, then sets `phe_tower_followup_ready=1`. The continuation choice requires a matching local completion receipt from the actual Tower ending and credits. Registering the phase once prevents duplicate future messages or scenes when multiple expansion roots are active.
 
-No installed archive currently replaces these q307 resources. The first handoff does not modify the Mitch scene, ending board, or cleanup phase; the later reconciliation phase is registered separately through ArchiveXL.
+Only the Mitch call scene and its call-specific English facial bank replace native ending resources. The bank preserves all six original clips and adds four; the native lipmap remains unchanged. Its custom audio uses Audioware scene dialogue registration and one automatic holocall filter; genuine silent Wwise resources provide native speech clocks. The ending board and cleanup phase remain untouched. The later reconciliation phase is registered separately through ArchiveXL.
 
 The Tower coordinator activates `contacts/panam/phe_tower_reconciliation`. The thread acknowledges Mitch's corrected explanation of the coma and surgery. V's explicit reconciliation response unlocks Panam's reply and sets `phe_panam_reconciled=1`.
 
@@ -268,13 +270,13 @@ Concern observes a new wanted-state edge after loading has settled. It waits unt
 
 ### Independent dates
 
-Owned kinds `out_beach`, `out_bar` and `out_range` have separate travel, arrival, activity and closing phases. They never reserve a foreign scene actor. Their saved venue, exact companion ID, dialogue cursor and activity evidence survive loading. Participation requires both actors at the venue, proximity, free gameplay and no combat or vehicle; walking does not block coast participation. The coast plan additionally requires an observed completed kiss, hug or hold and exact same-actor native return at the venue; a timer alone cannot complete it. Stationary readiness still gates dialogue. Plans expire after two game days and cancellation changes only project state. Completion follows the matching closing-dialogue token, rather than provider inactivity or elapsed time alone.
+Owned kinds `out_beach` and `out_bar` have separate travel, arrival, activity and closing phases. They never reserve a foreign scene actor. Their saved venue, exact companion ID, dialogue cursor and activity evidence survive loading. Participation requires both actors at the venue, proximity, free gameplay and no combat or vehicle; walking does not block coast participation. The coast plan additionally requires an observed completed kiss, hug or hold and exact same-actor native return at the venue; a timer alone cannot complete it. Stationary readiness still gates dialogue. Plans expire after two game days and cancellation changes only project state. Completion follows the matching closing-dialogue token, rather than provider inactivity or elapsed time alone.
 
-The bar observes completed native `ConsumeAction` for Drink/Alcohol-tagged items executed by the player. It does not insert a drink, charge money or invent Panam's drinking animation. The practice prop is generated from the native gun-range target into a project path, with the entire native fact operation/trigger container emptied, no kill rewards and invulnerability retained. Exact managed ID/tag, current plan sequence, player instigator, ranged attack, venue, companion range and minimum shooting distance qualify hits. Spawns have bounded retries and load timeout; cancellation/detach removes only the project's tagged props. The native shooting quest receives no hit count.
+The bar observes completed native `ConsumeAction` for Drink/Alcohol-tagged items executed by the player. It does not insert a drink, charge money or invent Panam's drinking animation.
 
-The bar venue uses the walkable El Coyote interior near its stairs. The practice panel has a static upright mesh, collider and targeting point in entity-local coordinates, detached from the native ceiling animator. Its collider covers the visible panel. Native fixed-point transforms use 131072 units per metre; resource tests check the physical bounds and serialized coordinates independently. Actual ranged and explosion events from one explosive shot count as one qualified ranged hit.
+The bar venue uses the walkable El Coyote interior near its stairs. Target practice, its menu action, generator, target resource and global hit observer have been removed. A retained journal descriptor allows old `out_range` saves to hide their objective. Once the dynamic entity system is ready, the controller clears only managed entities with the project's retired target tag and cancels the matching saved conversation token. It awards no date credit and changes no native quest facts.
 
-Gameplay checks completed the bar through native drink consumption and the range through ten actual projectile hits with normal mouse firing. Each completed its closing exchange, journal objective and single relationship credit, then released the same companion. The range removed its target and left the native shooting-quest counter unchanged. The bar check observed V's drinking animation; it does not establish a paired drinking performance for Panam.
+Gameplay checks completed the bar through native drink consumption, its closing exchange, journal objective and single relationship credit, then released the same companion. The bar check observed V's drinking animation; it does not establish a paired drinking performance for Panam.
 
 ### Private time and fitting
 

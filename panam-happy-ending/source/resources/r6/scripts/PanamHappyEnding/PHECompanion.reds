@@ -393,6 +393,7 @@ public class PHECompanion extends ScriptableSystem {
 
   // Tries to speak a line of the category. Logs every reason for staying silent.
   private func TrySpeak(category: CName, switchOn: Bool, cooldown: Float, panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+    if PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) { return false; }
     let name: String = NameToString(category);
     let config: ref<PHEConfig> = PHEConfig.Get(this.GetGameInstance());
     if !config.companionVoice || !switchOn {
@@ -510,6 +511,7 @@ public class PHECompanion extends ScriptableSystem {
     if !IsDefined(player) {
       return;
     }
+    PHEEndingBridge.Get(game).RefreshCallPreference();
     PHEStandaloneCompanion.Get(game).Tick(player);
 
     // Runs on every tick, whether or not Panam is a companion right now.

@@ -85,6 +85,18 @@ public class PHEConfig {
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Quests")
+  @runtimeProperty("ModSettings.displayName", "Continue Panam's story after the Tower")
+  @runtimeProperty("ModSettings.description", "Offers a separate follow-up after a completed Tower ending when you return to a saved checkpoint from the same playthrough. Original ending facts remain unchanged.")
+  public let towerContinuation: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Quests")
+  @runtimeProperty("ModSettings.displayName", "Mitch's supportive Tower call")
+  @runtimeProperty("ModSettings.description", "When Panam is romanced, Mitch's credits call supports their reunion. Disable to retain his original call.")
+  public let mitchHappyCall: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Quests")
   @runtimeProperty("ModSettings.displayName", "Shared epilogue")
   @runtimeProperty("ModSettings.description", "Runs 'The Open Road' after the Tower reunion: leaving Night City, rehab, the Aldecaldo welcome and the commitment with Panam.")
   public let epilogue: Bool = true;

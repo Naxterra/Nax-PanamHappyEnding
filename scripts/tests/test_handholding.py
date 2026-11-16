@@ -136,6 +136,20 @@ class HandHoldingTests(unittest.TestCase):
             camera=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1));face=H.add(self.p.point(p,'Head'),(0,.08,0))
             self.assertGreater(H.dot(forward,H.unit(H.sub(face,camera))),.999)
 
+    def test_approach_glance_clears_turning_head_before_contact(self):
+        # The old face aim filled the view with the back of Panam's hair during
+        # her lean. Check the imported camera and both extracted actor motions,
+        # not just the authored camera curve or the stationary skeletons.
+        for i in range(round(2.4*H.FPS), round(4.0*H.FPS)+1):
+            v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i])
+            cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
+            camera=H.in_frame(self.frame,cam)
+            forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1))
+            head=H.sub(self.p.point(p,'Head'),camera)
+            along=max(0,H.dot(head,forward))
+            clearance=H.length(H.sub(head,H.scale(forward,along)))
+            self.assertGreater(clearance,.18,f'head occludes approach at {i/H.FPS:g}s')
+
     def test_imported_finger_fit_reduces_excess_reach_without_changing_palm_contact(self):
         before=[];after=[]
         for time in (6.5,8,10,11.5):

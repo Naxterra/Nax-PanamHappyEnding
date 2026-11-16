@@ -319,9 +319,13 @@ def author_camera(model,local,panam_world,panam,player_frame,time):
     # her face and the hands cannot both fit in a comfortable first-person field of view.
     # Ease back to her face before handing control back; never inherit hug/kiss camera curves.
     contact=smooth(min(1,max(0,(time-4.0)/2.5)))*smooth(min(1,max(0,(SETTLE_AT-time)/1.2)))
+    # Her native approach turns and lowers her head before the grasp. Anticipate
+    # the hands so that the camera does not stare into the back of her hair.
+    # Keep the collar-clearance translation on its original contact timing.
+    glance=smooth(min(1,max(0,(time-1.0)/1.2)))*smooth(min(1,max(0,(SETTLE_AT-time)/1.2)))
     face=unit(sub(add(phead,(0,.08,0)),camera))
     hold=unit(sub(hands,camera))
-    direction=unit(lerp(face,hold,contact))
+    direction=unit(lerp(face,hold,glance))
     target=add(camera,direction)
     # Keep the downward glance ahead of V's collar instead of looking through his jacket.
     # Preserve the original world target and ease out before normal camera control resumes.

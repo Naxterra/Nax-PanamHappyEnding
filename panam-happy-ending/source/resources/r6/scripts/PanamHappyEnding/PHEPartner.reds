@@ -93,10 +93,19 @@ public class PHEPartner extends ScriptableSystem {
     return ids;
   }
 
-  // True once V and Panam are together: the night in the Basilisk happened, or they are married.
+  // The Tower's historical romance fact survives the coma. It is not permission
+  // to summon a partner before the separate reconciliation and reunion finish.
+  public static func AwaitingTowerReunion(game: GameInstance) -> Bool {
+    let quests = GameInstance.GetQuestsSystem(game);
+    return (quests.GetFact(n"q307_done") > 0 || quests.GetFact(n"phe_tower_continue") > 0)
+      && quests.GetFact(n"phe_tower_reunion_scene_done") == 0
+      && quests.GetFact(n"phe_married") == 0;
+  }
+
   public static func IsPartner(game: GameInstance) -> Bool {
     let quests: ref<QuestsSystem> = GameInstance.GetQuestsSystem(game);
-    return quests.GetFact(n"sq027_panam_lover") > 0 || quests.GetFact(n"phe_married") > 0;
+    return !PHEPartner.AwaitingTowerReunion(game)
+      && (quests.GetFact(n"sq027_panam_lover") > 0 || quests.GetFact(n"phe_married") > 0);
   }
 
   public static func IsMarried(game: GameInstance) -> Bool {

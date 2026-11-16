@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "codec": "Wwise Vorbis",
+  "sample_rate": 24000,
+  "channels": 1,
+  "encoder": "wav2wem v0.1",
+  "encoder_sha256": "5a10738a73d5451ede6a526a7aa0bfe7f42b41faffe78c9b62ec9f223f91d736",
+  "files": {
+    "mitch_f_debd9e75da36e918.wem": {
+      "samples": 223201,
+      "sha256": "560e496991eb98f0b87b958edfae27d2b0f40a77d6a0c880401b6679120de987"
+    },
+    "mitch_f_debd9f75da36eac8.wem": {
+      "samples": 215201,
+      "sha256": "3ad9686abd079aedc77b51e7b64a810283271c36c976ed186efdf1d7c899cd57"
+    },
+    "mitch_f_debda175da36ee30.wem": {
+      "samples": 208001,
+      "sha256": "fc5326af2aec4f24bedffa1838600026cd987f0bf1791d64ecff1f4e2c70ae90"
+    },
+    "mitch_f_debda475da36f348.wem": {
+      "samples": 192000,
+      "sha256": "628607bdd0845447f739806dabbf2a004bc1b70ac09bf1198edd33a67b725c6a"
+    }
+  }
+}

@@ -1,7 +1,9 @@
-"""Stage missing ambient facial clips from the existing voice bank.
+"""Stage missing facial clips from the existing voice bank.
 
 Requires the separately installed lipsync animator and extracted native Panam
 templates. This never generates voice or writes to the game installation.
+The default covers ambient categories; --all-categories covers every selected
+Panam line, while retaining existing clips and excluding V's replies.
 """
 import argparse
 import copy
@@ -25,6 +27,8 @@ def main():
     parser.add_argument("--output", type=Path, default=PROJECT / "_build/ambient-presentation")
     parser.add_argument("--reuse-alignment", action="store_true",
                         help="Reuse only TextGrids whose copied audio and transcript still match.")
+    parser.add_argument("--all-categories", action="store_true",
+                        help="Stage missing Panam lines from every selected category, excluding V.")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(args.animator_dir))
@@ -41,7 +45,9 @@ def main():
     have = {row["string_id"] for row in old}
     rows, variants = [], []
     audio_root = PROJECT / "source/resources/r6/audioware/PanamHappyEnding"
-    for category in CATEGORIES:
+    categories = tuple(selection["categories"]) if args.all_categories else CATEGORIES
+    scope = "selected Panam" if args.all_categories else "ambient"
+    for category in categories:
         for entry in selection["categories"][category]:
             ident = entry["string_id"]
             record = records[ident]
@@ -66,7 +72,7 @@ def main():
                     row[gender + "_text"] = text
             rows.append(row)
     if not rows:
-        print("Ambient facial coverage already exists; no sources changed.")
+        print(f"{scope.capitalize()} facial coverage already exists; no sources changed.")
         return
     ids = {int(row["ruid"]) for row in old + rows}
     if len(ids) != len(old + rows) or ids & {value + 4 for value in ids}:
@@ -133,7 +139,7 @@ def main():
     wk.write(current, str(args.output / "panam.anims"))
     (args.output / "lines.json").write_text(json.dumps(old + rows, indent=2), encoding="utf-8")
     (args.output / "new-lines.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
-    print(f"Staged {len(rows)} logical ambient lines and {len(variants)} facial clips; existing data preserved.")
+    print(f"Staged {len(rows)} logical {scope} lines and {len(variants)} facial clips; existing data preserved.")
 
 
 if __name__ == "__main__":

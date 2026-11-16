@@ -12,6 +12,8 @@ quest:
       parent: base\quest\cyberpunk2077.quest
     - path: panam_happy_ending\quest\phe_partner_dialogue.questphase
       parent: base\quest\cyberpunk2077.quest
+    - path: panam_happy_ending\quest\phe_motion_speech.questphase
+      parent: base\quest\cyberpunk2077.quest
 journal:
   - panam_happy_ending\journal\panam_happy_ending.journal
 localization:

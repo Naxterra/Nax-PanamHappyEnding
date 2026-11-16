@@ -1,0 +1,10 @@
+version: 1.0.0
+dialogs:
+  16050165473097478984:
+    en-us: ./phe_mitch_tower_03.ogg
+  16050159975539337928:
+    en-us: ./phe_mitch_tower_04.ogg
+  16050158876027709720:
+    en-us: ./phe_mitch_tower_05.ogg
+  16050162174562594352:
+    en-us: ./phe_mitch_tower_06.ogg

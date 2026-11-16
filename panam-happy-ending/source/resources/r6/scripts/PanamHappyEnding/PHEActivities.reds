@@ -25,18 +25,13 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_untilMinute: Int32;
   private persistent let m_dateSeconds: Float;
   private persistent let m_beachMoment: Bool;
-  private persistent let m_practiceHits: Int32;
   private persistent let m_drinkObserved: Bool;
   private persistent let m_privateReturned: Bool;
   private persistent let m_resumeHome: Bool;
   private persistent let m_savedHomeDay: Int32;
   private persistent let m_savedHomeActor: EntityID;
-  private let m_targetCreatedAt: Float;
-  private let m_targetAttempts: Int32;
   private let m_dateTickAt: Float;
-  private let m_targetEntity: EntityID;
-  private let m_targetSequence: Int32;
-  private let m_lastPracticeHit: Float;
+  private let m_retiredTargetsCleaned: Bool;
   private let m_privateConsent: Bool;
   private let m_talkActive: Bool;
   private let m_retryAt: Float;
@@ -190,8 +185,6 @@ public class PHEActivities extends ScriptableSystem {
     this.m_untilMinute = this.Minute() + 2 * 1440;
     this.m_dateSeconds = 0.0;
     this.m_beachMoment = false;
-    this.m_practiceHits = 0;
-    this.m_targetAttempts = 0;
     this.m_drinkObserved = false;
     this.Open(kind, "arrive");
     this.PinRaid();
@@ -277,58 +270,22 @@ public class PHEActivities extends ScriptableSystem {
       this.Log("observed a completed native drink consumption with the exact date companion at the venue.");
     }
   }
-  public func OnPracticeHit(target: ref<GameObject>, hit: ref<gameHitEvent>) -> Void {
-    if !Equals(this.m_kind, n"out_range") || this.m_phase != 42 || this.m_targetSequence != this.m_sequence
-      || !IsDefined(target) || NotEquals(target.GetEntityID(), this.m_targetEntity)
-      || !IsDefined(hit) || !IsDefined(hit.attackData) || !IsDefined(hit.attackData.GetInstigator()) || this.Now() - this.m_lastPracticeHit < 0.2 { return; }
-    let player = GetPlayer(this.GetGameInstance());
-    let state: String;
-    let actor = PHEDeps.FindPanam(state);
-    let entities = GameInstance.GetDynamicEntitySystem();
-    if !entities.IsManaged(this.m_targetEntity) || !entities.IsTagged(this.m_targetEntity, n"phe_date_practice_target")
-      || !IsDefined(player) || NotEquals(hit.attackData.GetInstigator().GetEntityID(), player.GetEntityID())
-      || NotEquals(hit.attackData.GetAttackType(), gamedataAttackType.Ranged)
-      || !this.OwnedVenue(player, actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
-      || Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition()) < 5.0
-      || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 12.0 { return; }
-    this.m_lastPracticeHit = this.Now();
-    this.m_practiceHits = Min(10, this.m_practiceHits + 1);
-    this.Hint("Target practice: " + IntToString(this.m_practiceHits) + "/10 hits.");
-  }
-  private func ClearPracticeTarget() -> Void {
-    let entities = GameInstance.GetDynamicEntitySystem();
-    let ids = entities.GetTaggedIDs(n"phe_date_practice_target");
-    for id in ids { if entities.IsManaged(id) { entities.DeleteEntity(id); } }
-    this.m_targetEntity = new EntityID();
-    this.m_targetSequence = 0;
-  }
-  private func PracticeTarget() -> Void {
+  // Only cleanup remains for saves made before target practice was retired.
+  private func ClearRetiredPracticeTargets() -> Void {
     let entities = GameInstance.GetDynamicEntitySystem();
     if !entities.IsReady() { return; }
-    if EntityID.IsDefined(this.m_targetEntity) && entities.IsManaged(this.m_targetEntity) {
-      if this.Now() - this.m_targetCreatedAt > 10.0 && !IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), this.m_targetEntity)) {
-        this.Hint("The practice target could not load. Your date has been cancelled."); this.Cancel();
-      }
-      return;
-    }
-    if this.m_targetAttempts >= 3 { this.Hint("The practice target is unavailable here. Try another plan."); this.Cancel(); return; }
-    this.ClearPracticeTarget();
-    let spec = new DynamicEntitySpec();
-    spec.templatePath = r"panam_happy_ending\\entities\\practice_target.ent";
-    spec.position = this.m_position + new Vector4(0.0, 12.0, 0.0, 0.0);
-    let angle = new EulerAngles();
-    angle.Yaw = 180.0;
-    spec.orientation = EulerAngles.ToQuat(angle);
-    spec.persistState = false;
-    spec.persistSpawn = false;
-    spec.alwaysSpawned = true;
-    spec.spawnInView = true;
-    spec.active = true;
-    ArrayPush(spec.tags, n"phe_date_practice_target");
-    this.m_targetAttempts += 1;
-    this.m_targetCreatedAt = this.Now();
-    this.m_targetEntity = entities.CreateEntity(spec);
-    this.m_targetSequence = this.m_sequence;
+    let ids = entities.GetTaggedIDs(n"phe_date_practice_target");
+    for id in ids { if entities.IsManaged(id) { entities.DeleteEntity(id); } }
+    this.m_retiredTargetsCleaned = true;
+  }
+  private func RetirePracticePlan() -> Void {
+    let token = this.m_sequence;
+    // Retain the old journal descriptor only so a loaded objective can vanish.
+    GameInstance.GetJournalManager(this.GetGameInstance()).ChangeEntryState(this.Path(n"out_range"),
+      "gameJournalQuest", gameJournalEntryState.Inactive, JournalNotifyOption.DoNotNotify);
+    this.Clear();
+    PHEPartner.Get(this.GetGameInstance()).CancelActivityTalk(token);
+    this.Log("retired the saved practice plan without awarding completion; other activities and native quests are untouched.");
   }
   private func TickOwnedPlan(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
     let now = this.Now();
@@ -374,11 +331,8 @@ public class PHEActivities extends ScriptableSystem {
     if this.m_phase == 43 { this.Talk(n"date_finish", actor); return; }
     if this.m_phase != 42 { return; }
     this.m_dateSeconds += elapsed;
-    if Equals(this.m_kind, n"out_range") { this.PracticeTarget(); }
     if Equals(this.m_kind, n"out_beach") && this.m_beachMoment && this.m_dateSeconds >= 90.0
-      || Equals(this.m_kind, n"out_bar") && this.m_drinkObserved && this.m_dateSeconds >= 20.0
-      || Equals(this.m_kind, n"out_range") && this.m_practiceHits >= 10 {
-      this.ClearPracticeTarget();
+      || Equals(this.m_kind, n"out_bar") && this.m_drinkObserved && this.m_dateSeconds >= 20.0 {
       this.m_phase = 43;
       this.m_cursor = 0;
       this.Entry(this.m_kind, "share", gameJournalEntryState.Succeeded);
@@ -510,7 +464,7 @@ public class PHEActivities extends ScriptableSystem {
   }
   public func Status() -> String {
     if !this.Active() { return "No shared plan is waiting."; }
-    if PHEOutings.IsDate(this.m_kind) { return PHEOutings.Title(this.m_kind) + ": " + (this.m_phase <= 41 ? "travel to your marker and talk together." : this.m_phase == 43 ? "talk with Panam before leaving." : Equals(this.m_kind, n"out_bar") ? "have a drink together here." : Equals(this.m_kind, n"out_range") ? IntToString(this.m_practiceHits) + "/10 practice hits." : "share a kiss, hug or hold, and a quiet moment by the water."); }
+    if PHEOutings.IsDate(this.m_kind) { return PHEOutings.Title(this.m_kind) + ": " + (this.m_phase <= 41 ? "travel to your marker and talk together." : this.m_phase == 43 ? "talk with Panam before leaving." : Equals(this.m_kind, n"out_bar") ? "have a drink together here." : "share a kiss, hug or hold, and a quiet moment by the water."); }
     if Equals(this.m_kind, n"private") { return this.m_phase == 51 ? "Look at Panam and choose whether to stay together." : this.m_phase == 52 ? "A private moment together." : "Share a quiet conversation with Panam."; }
     if Equals(this.m_kind, n"home") { return this.m_phase < 3 ? "An evening at home is planned." : this.m_phase == 3 ? "Stay the night together using the apartment bed." : "Share the morning after waking up."; }
     if Equals(this.m_kind, n"raid") { return this.m_phase == 10 ? "Prepare with Panam for tonight's raid." : this.m_phase == 11 ? "Complete the marked raid together." : "Celebrate together at camp."; }
@@ -519,7 +473,7 @@ public class PHEActivities extends ScriptableSystem {
   }
   private func Clear() -> Void {
     this.ClearPin();
-    this.ClearPracticeTarget();
+    this.ClearRetiredPracticeTargets();
     this.m_privateConsent = false;
     this.m_dateTickAt = 0.0;
     this.m_kind = n"";
@@ -591,7 +545,7 @@ public class PHEActivities extends ScriptableSystem {
       if this.m_phase == 41 {
         this.m_phase = 42;
         this.m_dateTickAt = 0.0;
-        this.Hint(Equals(this.m_kind, n"out_bar") ? "Have a drink from your inventory here. Alcohol is optional." : Equals(this.m_kind, n"out_range") ? "Hit the marked practice target ten times from at least five metres away." : "Stay together by the coast and share a kiss, hug or hand-hold from her menu. You remain free to walk and look around.");
+        this.Hint(Equals(this.m_kind, n"out_bar") ? "Have a drink from your inventory here. Alcohol is optional." : "Stay together by the coast and share a kiss, hug or hand-hold from her menu. You remain free to walk and look around.");
       } else if this.m_phase == 43 {
         this.Entry(this.m_kind, "finish", gameJournalEntryState.Succeeded);
         this.Set(n"phe_dates_together", this.Fact(n"phe_dates_together") + 1);
@@ -683,6 +637,11 @@ public class PHEActivities extends ScriptableSystem {
     if !IsDefined(player) { return; }
     let board = player.GetPlayerStateMachineBlackboard();
     if !IsDefined(board) || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 { return; }
+    if !this.m_retiredTargetsCleaned { this.ClearRetiredPracticeTargets(); }
+    if Equals(this.m_kind, n"out_range") {
+      if GameInstance.GetDynamicEntitySystem().IsReady() { this.RetirePracticePlan(); }
+      return;
+    }
     let towerDone = this.Fact(n"phe_tower_reunion_scene_done") > 0;
     if !this.m_towerInitialized { this.m_towerInitialized = true; this.m_towerWasDone = towerDone; }
     if towerDone && !this.m_towerWasDone && this.Fact(n"phe_tower_catchup_done") == 0 { this.m_towerPending = true; }
@@ -776,11 +735,10 @@ public class PHEActivities extends ScriptableSystem {
     }
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_retiredTargetsCleaned = false;
     this.m_talkActive = false;
     this.m_privateConsent = false;
     this.m_dateTickAt = 0.0;
-    this.m_targetEntity = new EntityID();
-    this.m_targetSequence = 0;
     // Restored consent cannot start another private scene. A genuinely completed
     // return may resume its closing exchange; an interrupted moment asks again.
     if Equals(this.m_kind, n"private") && this.m_phase == 52 { this.m_phase = 51; }
@@ -794,11 +752,11 @@ public class PHEActivities extends ScriptableSystem {
     this.m_arrival = 0u;
     if Equals(this.m_kind, n"date") { this.m_dateDispatched = this.m_phase == 21; }
   }
-  private func OnDetach() -> Void { this.ClearPin(); this.ClearPracticeTarget(); }
+  private func OnDetach() -> Void { this.ClearPin(); this.ClearRetiredPracticeTargets(); }
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
     if !IsDefined(request.owner as PlayerPuppet) { return; }
     this.ClearPin();
-    this.ClearPracticeTarget();
+    this.ClearRetiredPracticeTargets();
     this.m_privateConsent = false;
     this.m_talkActive = false;
     this.m_arrival = 0u;

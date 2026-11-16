@@ -686,6 +686,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       return;
     }
     if this.Mode() != 1 && this.Mode() != 2 { return; }
+    // Yield an already loaded companion before the eligibility guard returns.
+    // Keep her exact registration suspended for the reunion's own actor.
+    if this.StoryPending() {
+      if IsDefined(actor) && !this.m_borrowed && !this.ScenePending() { this.YieldToActivity(player, actor); }
+      return;
+    }
     if !PHEPartner.IsPartner(this.GetGameInstance()) || this.m_borrowed || this.ScenePending() { return; }
     if !IsDefined(actor) {
       if this.Mode() == 1 && !this.Spawned() && !this.StoryPending() && this.Now() >= this.m_nextSpawn {
@@ -756,7 +762,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
   private func StoryPending() -> Bool {
     let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
-    return q.GetFact(n"phe_epilogue_active") > 0 || (q.GetFact(n"phe_tower_reunion_arrival_watch") > 0
+    return PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) || q.GetFact(n"phe_epilogue_active") > 0 || (q.GetFact(n"phe_tower_reunion_arrival_watch") > 0
       && q.GetFact(n"phe_tower_reunion_scene_done") == 0);
   }
 
@@ -781,6 +787,15 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       && !entities.IsSpawned(ids[0]) && !entities.IsSpawning(ids[0]) && !IsDefined(entities.GetEntity(ids[0]))
       && !IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), ids[0]))
       && !GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(ids[0]);
+  }
+  // Speech may leave ordinary movement/combat/mounting alone, but cannot race
+  // a controller-owned placement, lease or native-activity handoff.
+  public func CanSpeakWhileMoving(id: EntityID) -> Bool {
+    return this.UsesStandalone() && this.Enabled() && this.Owns(id) && (this.Mode() == 1 || this.Mode() == 2)
+      && !this.m_borrowed && !this.m_suspended && !this.m_resumeRequested && !this.m_yielded
+      && !this.m_waitRestorePending && !this.m_waitRestoreFailed && !IsDefined(this.m_waitAction)
+      && !this.ScenePending() && !this.StoryPending()
+      && !PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor();
   }
   public func CanRecoverActivityReservation() -> Bool {
     let player = GetPlayer(this.GetGameInstance());

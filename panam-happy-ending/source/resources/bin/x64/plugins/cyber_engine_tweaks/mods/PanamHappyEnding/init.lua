@@ -16,6 +16,7 @@ local tickMenuRequest, installMenuBridge, releaseMenu
 local companionControl
 local activityContext
 local dateBridge
+local endingBridge
 local standaloneMode = false
 local bridgeInstalled, bridgeAge = false, 0
 local overlayOpen = false
@@ -88,6 +89,38 @@ registerForEvent("onInit", function()
     end
   end)
   log("[PHE][cet] helper loaded")
+  local endingOk,endingError=pcall(function()
+  local receipts = require("ending_receipts").new({
+    read=function(name)
+      local file,reason,code=io.open(name,"rb")
+      if not file then
+        if code==2 then return nil end
+        error(reason or "Ending receipt could not be read")
+      end
+      local raw,readReason=file:read("*a")
+      file:close()
+      if raw==nil then error(readReason or "Existing ending receipt could not be read") end
+      return raw
+    end,
+    write=function(name,raw)
+      local file=io.open(name,"wb")
+      if not file then return false end
+      local ok=pcall(function() assert(file:write(raw));assert(file:flush()) end)
+      local closed=file:close()
+      return ok and closed~=nil
+    end,
+    encode=json.encode,decode=json.decode,clock=os.time
+  })
+  endingBridge=require("ending_bridge").new({
+    store=receipts,system=system,getFact=getFact,setFact=setFact,Observe=Observe,log=log,
+    preGame=function() return Game.GetSystemRequestsHandler():IsPreGame() end
+  })
+  endingBridge:init()
+  end)
+  if not endingOk then
+    endingBridge=nil
+    log("[PHE][ending] completion receipts unavailable: "..tostring(endingError))
+  end
   installMenuBridge()
 end)
 
@@ -104,6 +137,13 @@ registerForEvent("onUpdate", function(delta)
   end
   if activityContext ~= nil then activityContext:tick(delta) end
   if dateBridge ~= nil then dateBridge:tick(delta) end
+  if endingBridge ~= nil then
+    local ok,reason=pcall(function() endingBridge:tick(delta) end)
+    if not ok then
+      endingBridge=nil
+      log("[PHE][ending] completion receipts stopped safely: "..tostring(reason))
+    end
+  end
   tickMenuRequest(delta)
   tickInteractionFocus(delta)
   sinceKick = sinceKick + delta
@@ -584,7 +624,7 @@ function PHE.WaitHere() companionAction("wait") end
 function PHE.DismissPanam() companionAction("dismiss") end
 function PHE.ArrangeDate(venue)
   local activity = system("PanamHappyEnding.PHEActivities")
-  local kinds = { beach="out_beach", bar="out_bar", shooting="out_range" }
+  local kinds = { beach="out_beach", bar="out_bar" }
   local kind = kinds[venue or "beach"]
   if activity == nil or kind == nil then return false end
   return activity:StartOuting(CName.new(kind))
@@ -616,15 +656,22 @@ registerHotkey("phe_dismiss_panam", "Send Panam home", PHE.DismissPanam)
 registerForEvent("onOverlayOpen", function() overlayOpen = true end)
 registerForEvent("onOverlayClose", function() overlayOpen = false end)
 registerForEvent("onDraw", function()
-  if not overlayOpen or not standaloneMode then return end
+  if not overlayOpen then return end
+  local ending=system("PanamHappyEnding.PHEEndingBridge")
+  local canContinue=ending~=nil and ending:CanContinue()
+  if not standaloneMode and not canContinue then return end
   if ImGui.Begin("Panam", ImGuiWindowFlags.AlwaysAutoResize) then
+    if canContinue then
+      ImGui.TextWrapped("You completed the Tower ending on this playthrough. Continue Panam's separate follow-up from this checkpoint?")
+      if ImGui.Button("Continue Panam's story after the Tower") then PHE.ContinueTower() end
+    end
+    if standaloneMode then
     if ImGui.Button("Join me / follow me") then PHE.CallPanam() end
     if ImGui.Button("Wait here") then PHE.WaitHere() end
     local activity = system("PanamHappyEnding.PHEActivities")
     if activity ~= nil then
       ImGui.TextWrapped(activity:Status())
       if activity:CanOuting(CName.new("out_beach")) and ImGui.Button("Go to the coast") then PHE.ArrangeDate("beach") end
-      if activity:CanOuting(CName.new("out_range")) and ImGui.Button("Target practice together") then PHE.ArrangeDate("shooting") end
       if activity:CanOuting(CName.new("out_bar")) and ImGui.Button("Get a drink together") then PHE.ArrangeDate("bar") end
       if activity:CanPrivate(Game.GetPlayer()) and ImGui.Button("Some time alone?") then PHE.PrivateTime() end
       if activity:CanConfirmPrivate() and ImGui.Button("Yes. Stay with me") then PHE.StayTogether() end
@@ -632,6 +679,7 @@ registerForEvent("onDraw", function()
       if activity:CanRecoverTravellingActor() and ImGui.Button("Resume travelling together") then activity:RecoverTravellingActor() end
     end
     if ImGui.Button("Go home") then PHE.DismissPanam() end
+    end
   end
   ImGui.End()
 end)
@@ -729,6 +777,11 @@ function PHE.EpilogueNext()
 end
 
 -- Tower route test helpers (development saves only) --------------------------
+
+function PHE.ContinueTower()
+  local bridge=system("PanamHappyEnding.PHEEndingBridge")
+  return bridge~=nil and bridge:Continue() or false
+end
 
 -- Never writes the base game romance fact and never resets a reunion that already happened.
 function PHE.StartTower()

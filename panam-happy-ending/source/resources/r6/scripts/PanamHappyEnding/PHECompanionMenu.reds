@@ -124,7 +124,6 @@ public class PHECompanionMenu extends ScriptableSystem {
         if activities.CanRaid() { ArrayPush(actions, 8); }
         if activities.CanDate() { ArrayPush(actions, 9); }
         if activities.CanOuting(n"out_beach") { ArrayPush(actions, 11); }
-        if activities.CanOuting(n"out_range") { ArrayPush(actions, 12); }
         if activities.CanOuting(n"out_bar") { ArrayPush(actions, 13); }
       }
     }
@@ -132,6 +131,7 @@ public class PHECompanionMenu extends ScriptableSystem {
       && activities.CanPrivate(GetPlayer(this.GetGameInstance())) { ArrayPush(actions, 14); }
     if activities.Active() { ArrayPush(actions, 10); }
     if activities.CanConfirmPrivate() { ArrayPush(actions, 15); }
+    if PHEEndingBridge.Get(this.GetGameInstance()).CanContinue() { ArrayPush(actions, 16); }
     return actions;
   }
   private func Label(action: Int32) -> String {
@@ -147,10 +147,10 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 8: return "Plan a raid together";
       case 9: return "Book an outside date";
       case 11: return "Let's go to the coast";
-      case 12: return "Target practice together";
       case 13: return "Let's get a drink";
       case 14: return "Some time alone?";
       case 15: return "Yes. Stay with me";
+      case 16: return "Continue Panam's story after the Tower";
       default: return PHEActivities.Get(this.GetGameInstance()).CanConfirmPrivate() ? "Another time" : "Cancel our current plan";
     }
   }
@@ -190,6 +190,17 @@ public class PHECompanionMenu extends ScriptableSystem {
     let index = this.m_actions[this.m_index];
     let allowed = this.Actions();
     if !ArrayContains(allowed, index) { return false; }
+    // Record only a validated choice in this hub. Native keys and the two
+    // cursors distinguish input bindings from a rendered/dispatch mismatch.
+    let nativeKeys: array<Int32> = ListenerAction.GetKey(action);
+    let keys: String;
+    for key in nativeKeys { keys += (StrLen(keys) > 0 ? "," : "") + IntToString(key); }
+    PHELog.Info(this.GetGameInstance(), "input", "companion menu ChoiceApply accepted: keys [" + keys
+      + "]; pattern " + NameToString(ListenerAction.GetPatternName(action))
+      + "; type " + IntToString(EnumInt(ListenerAction.GetType(action)))
+      + "; hub " + IntToString(active)
+      + "; native index " + IntToString(bb.GetInt(GetAllBlackboardDefs().UIInteractions.SelectedIndex))
+      + "; local index " + IntToString(this.m_index) + "; action " + IntToString(index) + ".");
     let provider = PHEStandaloneCompanion.Get(this.GetGameInstance());
     switch index {
       case 0: provider.Call(); break;
@@ -204,10 +215,10 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 9: PHEActivities.Get(this.GetGameInstance()).StartDate(); break;
       case 10: PHEActivities.Get(this.GetGameInstance()).Cancel(); break;
       case 11: PHEActivities.Get(this.GetGameInstance()).StartOuting(n"out_beach"); break;
-      case 12: PHEActivities.Get(this.GetGameInstance()).StartOuting(n"out_range"); break;
       case 13: PHEActivities.Get(this.GetGameInstance()).StartOuting(n"out_bar"); break;
       case 14: PHEActivities.Get(this.GetGameInstance()).StartPrivate(); break;
       case 15: PHEActivities.Get(this.GetGameInstance()).ConfirmPrivate(); break;
+      case 16: PHEEndingBridge.Get(this.GetGameInstance()).Continue(); break;
       default: return false;
     }
     ListenerActionConsumer.Consume(consumer);

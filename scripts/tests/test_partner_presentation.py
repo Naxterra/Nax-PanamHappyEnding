@@ -22,17 +22,41 @@ class PresentationTests(unittest.TestCase):
     def test_native_scene_owns_only_panam_without_camera_or_placement(self):
         p.validate_scene(self.scene, self.lines)
 
-    def test_standing_dialogue_faces_cover_the_selected_panam_recordings(self):
+    def test_moving_scene_has_only_exact_facial_lines_and_no_body_or_player_events(self):
+        scene = p.a.load(str(p.OUT / 'phe_motion_speech.scene.json'))
+        root = scene['Data']['RootChunk']
+        self.assertEqual(root['sceneCategoryTag'], 'voiceset')
+        actor = root['actors'][0]
+        self.assertEqual(actor['acquisitionPlan'], 'findInWorld')
+        self.assertEqual(actor['bodyCinematicAnimSets'], [])
+        self.assertEqual(actor['findActorInWorldParams']['actorRef']['names'][0]['$value'],
+                         'phe_motion_speech_actor')
+        reached = p.a.reachable_nodes(root)
+        index = p.a.scene_nodes(root)
+        spoken = []
+        for ident in reached:
+            node = index[ident]['Data']
+            for event in node.get('events', []):
+                self.assertEqual(event['Data']['$type'], 'scnDialogLineEvent')
+                spoken.append(event['Data']['screenplayLineId']['id'])
+            serialized = json.dumps(node)
+            for forbidden in ('questSetTier', 'questSetFade', 'scnCamera', 'scnPlayerSettingsEvent'):
+                self.assertNotIn(forbidden, serialized)
+        self.assertCountEqual(spoken, [row['itemId']['id'] for row in root['screenplayStore']['lines'][-len(self.lines):]])
+        phase = p.a.load(str(p.OUT / 'phe_motion_speech.questphase.json'))
+        nodes, edges = p.a.phase_graph(phase)
+        self.assertIn((5, 'CutSource', 3, 'CutDestination'), edges)
+        self.assertNotIn('phe_presentation_', json.dumps(phase))
+        self.assertNotIn('phe_partner_dialogue', json.dumps(phase))
+        lipmap = p.a.load(str(p.OUT / 'partner.lipmap.json'))['Data']['RootChunk']
+        self.assertEqual(len(lipmap['scenePaths']), len(lipmap['sceneEntries']))
+        self.assertIn(p.fnv(p.SCENE.replace('phe_partner_dialogue', 'phe_motion_speech')), lipmap['scenePaths'])
+
+    def test_faces_cover_all_selected_panam_recordings(self):
         selection = json.loads((ROOT / 'panam-happy-ending/source/voice/selection.json').read_text(encoding='utf-8'))
         catalog = {x['string_id']: x for x in self.lines}
         bank = ROOT / 'panam-happy-ending/source/resources/r6/audioware/PanamHappyEnding'
-        for category in ('commitment', 'epilogue_leave', 'epilogue_road', 'epilogue_welcome',
-                         'partner_job_gig', 'partner_job_ncpd', 'partner_job_story',
-                         'greeting', 'morning', 'night', 'reunion',
-                         'married_morning', 'married_night', 'married_reunion', 'cold',
-                         'home_evening', 'raid_prepare', 'quest_arrival', 'tower_catchup',
-                         'quiet_moment', 'dir_city', 'stealth_start', 'dir_badlands',
-                         'dir_tease', 'dir_camp', 'dir_tired', 'dir_nudge', 'married'):
+        for category in selection['categories']:
             for entry in selection['categories'][category]:
                 if entry.get('speaker') == 'v':
                     continue
@@ -179,8 +203,10 @@ class PresentationTests(unittest.TestCase):
     def test_gender_variants_join_audio_subtitles_and_facial_names(self):
         vo = p.a.load(str(p.OUT / 'partner_voiceover.json.json'))['Data']['RootChunk']['root']['Data']['entries']
         subs = p.a.load(str(p.OUT / 'partner_subtitles.json.json'))['Data']['RootChunk']['root']['Data']['entries']
-        self.assertEqual(len(vo), len(self.lines))
-        self.assertEqual(len(subs), len(self.lines))
+        mitch=ROOT/'panam-happy-ending/source/mitch-call/lines.json'
+        extra=len(json.loads(mitch.read_text())) if mitch.is_file() else 0
+        self.assertEqual(len(vo), len(self.lines)+extra)
+        self.assertEqual(len(subs), len(self.lines)+extra)
         for line, audio, subtitle in zip(self.lines, vo, subs):
             self.assertEqual(line['ruid'], audio['stringId'])
             self.assertEqual(line['ruid'], subtitle['stringId'])
@@ -189,6 +215,24 @@ class PresentationTests(unittest.TestCase):
                 self.assertEqual(audio[gender + 'ResPath']['DepotPath']['$value'],
                                  p.LOCAL + '\\vo\\panam_' + p.variant(line, gender, 'name').lower() + '.wem')
             self.assertGreaterEqual(line['duration'], max(p.variant(line, g, 'duration') for g in ('female', 'male')))
+
+    def test_mitch_localization_joins_only_its_native_speaker_and_exact_new_lines(self):
+        source=ROOT/'panam-happy-ending/source/mitch-call/lines.json'
+        if not source.is_file():return
+        lines=json.loads(source.read_text())
+        vo=p.a.load(str(p.OUT/'partner_voiceover.json.json'))['Data']['RootChunk']['root']['Data']['entries']
+        subs=p.a.load(str(p.OUT/'partner_subtitles.json.json'))['Data']['RootChunk']['root']['Data']['entries']
+        by_vo={x['stringId']:x for x in vo};by_sub={x['stringId']:x for x in subs}
+        mapping=p.a.load(str(p.OUT/'partner.lipmap.json'))['Data']['RootChunk']
+        self.assertNotIn(p.fnv(r'ep1\quest\main_quests\q307\scenes\final_boards\q307_ending_03_mitch.scene'),mapping['scenePaths'])
+        for row in lines:
+            self.assertEqual(by_sub[row['ruid']]['femaleVariant'],row['text'])
+            self.assertEqual(by_sub[row['ruid']]['maleVariant'],row['text'])
+            for gender in ('female','male'):
+                audio=by_vo[row['ruid']][gender+'ResPath']['DepotPath']['$value']
+                self.assertEqual(audio,r'panam_happy_ending\localization\en-us\mitch\vo\mitch_'+row['name'].lower()+'.wem')
+                info=p.wem_info((p.ARCHIVE/audio).read_bytes())
+                self.assertLess(abs(info['samples']/info['sample_rate']-row['duration']),1/24000+.000001)
 
     def test_phase_has_one_cleanup_loop_and_no_player_presentation(self):
         d = p.a.load(str(p.OUT / 'phe_partner_dialogue.questphase.json'))

@@ -61,6 +61,8 @@ local function fresh(withBodyApi, standalone, deferProvider)
     CName = {new=function(x) return x end}, TweakDBID = {new=function(x) return x end},
     Observe = function() end,
     require = function(name)
+      if name=="ending_receipts" then return {new=function() return {} end} end
+      if name=="ending_bridge" then return {new=function() return {init=function() end,tick=function() end} end} end
       assert(name=="companion_control" or name=="standalone_control" or name=="vehicle_control" or name=="activity_context" or name=="date_bridge")
       return {new=function() return control end}
     end,
@@ -72,6 +74,7 @@ local function fresh(withBodyApi, standalone, deferProvider)
     print = function(text) messages[#messages+1] = text end,
     io = {open=function() return {write=function() end,close=function() end} end},
     spdlog = {info=function() end},
+    json = {encode=function() return "{}" end,decode=function() return {} end},
     GetMod = function(name)
       if body.available and name=="ImmersiveFirstPerson" then
         if body.flat then return body end
@@ -307,5 +310,11 @@ do
   s.facts.phe_affection_return=0;s.events.onUpdate(.2)
   assert(not s.body.suspensions.PanamHappyEnding and s.body.suspensions.OtherMod)
   assert(#s.requests==1, "private request was duplicated")
+end
+do
+  local s=fresh(false,true)
+  assert(s.mod.ArrangeDate("shooting")==false, "retired practice booking was accepted")
+  assert(s.mod.ArrangeDate("range")==false, "unknown practice alias was accepted")
+  assert(s.mod.ArrangeDate("out_range")==false, "saved internal practice kind was accepted")
 end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

@@ -43,9 +43,6 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& (Join-Path $PSScriptRoot 'prepare-outings.ps1')
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
 & $generateQuestAssets
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
@@ -57,6 +54,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 & (Join-Path $PSScriptRoot 'prepare-partner-presentation.ps1')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+& (Join-Path $PSScriptRoot 'prepare-mitch-call.ps1')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 & $validateBuild

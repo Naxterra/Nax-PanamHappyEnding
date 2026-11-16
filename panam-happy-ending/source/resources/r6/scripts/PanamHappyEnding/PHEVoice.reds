@@ -83,6 +83,7 @@ public class PHEVoice extends ScriptableSystem {
   private func ResetPlayback() -> Void {
     let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
     if IsDefined(presentation) { presentation.Cancel(this.m_request); }
+    PHEMotionSpeech.Get(this.GetGameInstance()).Cancel(this.m_request);
     if IsDefined(this.m_handle) { PHEDeps.StopLine(this.m_handle); }
     this.HideSubtitle();
     this.ReleaseLookAt();
@@ -106,7 +107,8 @@ public class PHEVoice extends ScriptableSystem {
 
   public func IsBusy() -> Bool {
     let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
-    return this.m_pendingPresentation || this.Now() < this.m_busyUntil || IsDefined(presentation) && presentation.IsBusy();
+    return this.m_pendingPresentation || this.Now() < this.m_busyUntil || IsDefined(presentation) && presentation.IsBusy()
+      || PHEMotionSpeech.Get(this.GetGameInstance()).IsBusy();
   }
 
   public func LastResult() -> String {
@@ -158,7 +160,7 @@ public class PHEVoice extends ScriptableSystem {
   public func WantsAmbientPresentation(category: CName, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !PHEConfig.Get(this.GetGameInstance()).partnerPresentation || !PHEVoice.IsAmbientPresentation(category)
       || !IsDefined(player) || !IsDefined(actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
-      || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor)) { return false; }
+      || PHEMotionSpeech.Moving(player, actor) { return false; }
     let state = player.GetPlayerStateMachineBlackboard();
     return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
       && (!PHEVoice.IsStationaryFieldPresentation(category) || this.AmbientPresentationReady(player, actor));
@@ -227,7 +229,8 @@ public class PHEVoice extends ScriptableSystem {
     let game: GameInstance = this.GetGameInstance();
     let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
     let companion: ref<PHECompanion> = PHECompanion.Get(game);
-    if !IsDefined(player) || IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
+    if !IsDefined(player) || PHEPartner.AwaitingTowerReunion(game)
+      || IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
       return false;
     }
     if !PHEDeps.HasAudioware() {
@@ -267,10 +270,9 @@ public class PHEVoice extends ScriptableSystem {
       return false;
     }
 
-    // A conversation pins its speaker for the whole exchange. Ambient discovery
-    // may choose a nearer actor, but it cannot redirect a conversation to a second
-    // Panam belonging to the camp or another mod.
-    let source: ref<GameObject> = PHEVoice.IsConversation(category) || PHEVoice.IsAmbientPresentation(category) ? speaker : this.ClosestPanam(speaker);
+    // Every request keeps the caller's exact actor, including moving field lines.
+    // A nearby quest or resident Panam never substitutes for the travelling companion.
+    let source: ref<GameObject> = speaker;
     if !IsDefined(source) { return false; }
     let panam = source as ScriptedPuppet;
     if PHEDeps.IsPanam(panam) && !PHEVoice.AvailablePanam(game, panam) { return false; }
@@ -312,6 +314,20 @@ public class PHEVoice extends ScriptableSystem {
     // (1.5 s) has produced a result, so no new line can cut off an unconfirmed one.
     this.m_busyUntil = this.m_startedAt + MaxF(duration + 0.6, 1.7);
     this.m_source = source;
+    if PHEConfig.Get(game).partnerPresentation && !PHEVoice.IsConversation(category)
+      && PHEStandaloneCompanion.Get(game).UsesStandalone()
+      && indexPresentation > 0 && PHEMotionSpeech.Moving(player, panam) {
+      this.m_pendingPresentation = true;
+      this.m_busyUntil = this.m_startedAt + duration + 6.0;
+      if PHEMotionSpeech.Get(game).Begin(panam, indexPresentation, this.m_request, duration) {
+        PHELog.Info(game, "voice", "reserved " + entry + " for a facial-only moving performance; request " + IntToString(this.m_request) + ".");
+        return true;
+      }
+      this.m_pendingPresentation = false;
+      this.m_busyUntil = this.Now();
+      this.ReportOutcome(false);
+      return false;
+    }
     if PHEConfig.Get(game).partnerPresentation && (PHEVoice.IsConversation(category) || ambient) && PHEDeps.IsPanam(source as ScriptedPuppet)
       && indexPresentation > 0 && PHEPartnerPresentation.Get(game).Supports(source as ScriptedPuppet) {
       this.m_pendingPresentation = true;
@@ -348,15 +364,17 @@ public class PHEVoice extends ScriptableSystem {
       this.m_lastResult = "FAILED " + this.m_entry + ": no audio handle";
       this.m_busyUntil = this.Now();
       PHEPartnerPresentation.Get(game).Cancel(this.m_request);
+      PHEMotionSpeech.Get(game).Cancel(this.m_request);
       PHELog.Warn(game, "voice", this.m_lastResult);
       this.ReportOutcome(false);
       return;
     }
-    this.FaceV(source, this.m_duration);
+    if !PHEMotionSpeech.Get(game).AllowsVoice(this.m_request) { this.FaceV(source, this.m_duration); }
     PHELog.Info(game, "voice", "requested " + this.m_entry + " for " + this.m_reason + ": \"" + this.m_text + "\" ("
       + FloatToStringPrec(this.m_duration, 2) + " s). Waiting for Audioware to confirm.");
     let presentation = PHEPartnerPresentation.Get(game);
-    if PHEConfig.Get(game).subtitles && !presentation.AllowsVoice(this.m_request) {
+    if PHEConfig.Get(game).subtitles && !presentation.AllowsVoice(this.m_request)
+      && !PHEMotionSpeech.Get(game).AllowsVoice(this.m_request) {
       this.ShowSubtitle(source, this.m_stringId, this.m_text, this.m_duration);
     }
     this.ScheduleCheck(0.3, 1);
@@ -416,6 +434,7 @@ public class PHEVoice extends ScriptableSystem {
     this.m_handle = null;
     this.m_busyUntil = this.Now() + 1.0;
     PHEPartnerPresentation.Get(game).Cancel(request);
+    PHEMotionSpeech.Get(game).Cancel(request);
     this.HideSubtitle();
     this.ReleaseLookAt();
     this.ReportOutcome(false);
@@ -428,6 +447,7 @@ public class PHEVoice extends ScriptableSystem {
     this.m_pendingPresentation = false;
     let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
     if IsDefined(presentation) { presentation.Cancel(request); }
+    PHEMotionSpeech.Get(this.GetGameInstance()).Cancel(request);
     if !pending && !IsDefined(this.m_handle) && !invalidateConfirmed { return; }
     if IsDefined(this.m_handle) { PHEDeps.StopLine(this.m_handle); }
     this.m_handle = null;
@@ -443,39 +463,6 @@ public class PHEVoice extends ScriptableSystem {
       return;
     }
     this.ReportOutcome(false);
-  }
-
-  // The Panam closest to V among those near V, or the given speaker when it is not Panam or no
-  // other Panam is near. Two Panams near V are logged with both distances.
-  private func ClosestPanam(speaker: ref<GameObject>) -> ref<GameObject> {
-    let puppet: ref<ScriptedPuppet> = speaker as ScriptedPuppet;
-    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance()) as PlayerPuppet;
-    if !PHEDeps.IsPanam(puppet) || !IsDefined(player) {
-      return speaker;
-    }
-    let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(this.GetGameInstance(), player, 30.0);
-    let best: ref<ScriptedPuppet>;
-    let bestDistance: Float = 1000000.0;
-    if PHEVoice.AvailablePanam(this.GetGameInstance(), puppet) {
-      best = puppet;
-      bestDistance = Vector4.Distance(player.GetWorldPosition(), puppet.GetWorldPosition());
-    }
-    let distances: String = "";
-    let i: Int32 = 0;
-    while i < ArraySize(found) {
-      let distance: Float = Vector4.Distance(player.GetWorldPosition(), found[i].GetWorldPosition());
-      distances += (i > 0 ? ", " : "") + FloatToStringPrec(distance, 1) + " m";
-      if PHEVoice.AvailablePanam(this.GetGameInstance(), found[i]) && distance < bestDistance {
-        best = found[i];
-        bestDistance = distance;
-      }
-      i += 1;
-    }
-    if ArraySize(found) >= 2 && IsDefined(best) {
-      PHELog.Info(this.GetGameInstance(), "voice", IntToString(ArraySize(found)) + " Panams near V (" + distances + "). The one "
-        + FloatToStringPrec(bestDistance, 1) + " m away speaks" + (Equals(best.GetEntityID(), puppet.GetEntityID()) ? "." : ", not the companion."));
-    }
-    return best;
   }
 
   // She turns her head and shoulders to V for the length of the line, out of combat only, so it

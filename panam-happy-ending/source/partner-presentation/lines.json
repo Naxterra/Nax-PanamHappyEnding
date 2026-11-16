@@ -719,5 +719,218 @@
     "text": "Come here. You're not going anywhere ever again.",
     "female_duration": 2.566667,
     "duration": 2.566667
+  },
+  {
+    "string_id": "2024299983530487808",
+    "ruid": "8227713425397154372",
+    "name": "f_722EB5C4A2828244",
+    "text": "Someday you will have to tell me how you came to be so damned cocksure about everything.",
+    "female_duration": 4.966667,
+    "duration": 4.966667
+  },
+  {
+    "string_id": "1824191804764450816",
+    "ruid": "4129505705202099148",
+    "name": "f_394EF38F508523CC",
+    "text": "This city makes false promises, many of them grand, doesn't it?",
+    "female_duration": 4.833334,
+    "duration": 4.833334
+  },
+  {
+    "string_id": "1825414171264151552",
+    "ruid": "5585960296382529076",
+    "name": "f_4D85514B3B50FE34",
+    "text": "The city of endless potential, endless possibilities. The city that was a lie\u2026",
+    "female_duration": 6.7,
+    "duration": 6.7
+  },
+  {
+    "string_id": "2248159135756623880",
+    "ruid": "7758947163368619584",
+    "name": "f_6BAD51561F9C7E40",
+    "text": "OK, let's keep quiet this time.",
+    "female_duration": 2.733333,
+    "duration": 2.733333
+  },
+  {
+    "string_id": "2248159135890841608",
+    "ruid": "11143327712442138448",
+    "name": "f_9AA50D83BBE13F50",
+    "text": "Careful they don't see us.",
+    "female_duration": 1.766667,
+    "duration": 1.766667
+  },
+  {
+    "string_id": "2248159135941173248",
+    "ruid": "2422210603895342760",
+    "name": "f_219D6BB5F85DC6A8",
+    "text": "Take it slow. No unwanted attention.",
+    "female_duration": 3.333333,
+    "duration": 3.333333
+  },
+  {
+    "string_id": "2248159136427712520",
+    "ruid": "1312144935141606572",
+    "name": "f_1235ACDDD0F184AC",
+    "text": "Keep it quiet.",
+    "female_duration": 1.533333,
+    "duration": 1.533333
+  },
+  {
+    "string_id": "1795153319751708672",
+    "ruid": "1493218493631319296",
+    "name": "f_14B8FA4EFCF04D00",
+    "text": "Nomads say all sorts of shit.",
+    "female_name": "f_14B8FA4EFCF04D00",
+    "female_text": "Nomads say all sorts of shit.",
+    "male_name": "m_14B8FA4EFCF04D00",
+    "male_text": "Nomads say all sorts of shit.",
+    "female_duration": 2.533333,
+    "duration": 2.533333,
+    "male_duration": 2.533333
+  },
+  {
+    "string_id": "1989305535668441088",
+    "ruid": "10776335096355678860",
+    "name": "f_958D3BACB6DAEA8C",
+    "text": "I know this area, back from the old routes.",
+    "female_duration": 2.9,
+    "duration": 2.9
+  },
+  {
+    "string_id": "1823974981427130368",
+    "ruid": "14242645459769880028",
+    "name": "f_C5A80A95BB69EDDC",
+    "text": "You'll not get any tearful confessions out of me.",
+    "female_duration": 3.266667,
+    "duration": 3.266667
+  },
+  {
+    "string_id": "4136124817464418304",
+    "ruid": "4253054294472472580",
+    "name": "f_3B05E258E07B3804",
+    "text": "Mmhmm... I couldn't ask for more.",
+    "female_duration": 3.8,
+    "duration": 3.8
+  },
+  {
+    "string_id": "1913968661252349952",
+    "ruid": "3664408591503482688",
+    "name": "f_32DA9832F8745F40",
+    "text": "I would settle for a soft pillow.",
+    "female_duration": 2.666667,
+    "duration": 2.666667
+  },
+  {
+    "string_id": "4136127469036298240",
+    "ruid": "4322371561495928748",
+    "name": "f_3BFC2608C6371FAC",
+    "text": "Yeah, it's been a long day.",
+    "female_duration": 3.433333,
+    "duration": 3.433333
+  },
+  {
+    "string_id": "1886701375269236736",
+    "ruid": "12881062931325528800",
+    "name": "f_B2C2BA7D3F1C2AE0",
+    "text": "I just need to get away from everything, but for a minute.",
+    "female_duration": 3.133333,
+    "duration": 3.133333
+  },
+  {
+    "string_id": "2248159135588851720",
+    "ruid": "8787086665527161388",
+    "name": "f_79F200C42D51722C",
+    "text": "C'mon, V \u2013 we have a to-do list.",
+    "female_duration": 2.633333,
+    "duration": 2.633333
+  },
+  {
+    "string_id": "2248159135622406152",
+    "ruid": "5346403342512028524",
+    "name": "f_4A323D837863FB6C",
+    "text": "Our biz won't settle itself.",
+    "female_duration": 2.266667,
+    "duration": 2.266667
+  },
+  {
+    "string_id": "2248159135672737800",
+    "ruid": "2641209115624367588",
+    "name": "f_24A775B26A5065E4",
+    "text": "Let's set to work.",
+    "female_duration": 1.5,
+    "duration": 1.5
+  },
+  {
+    "string_id": "2248159135504965640",
+    "ruid": "9432298887346366840",
+    "name": "f_82E641DD1397A978",
+    "text": "Quick feet, c'mon.",
+    "female_duration": 1.866667,
+    "duration": 1.866667
+  },
+  {
+    "string_id": "1790833509292888064",
+    "ruid": "9445728030330694612",
+    "name": "f_8315F79914CFABD4",
+    "text": "So I just wanna say thank you \u2013 for all you've done for me. I'd still be lost if you hadn't set me on the right track.",
+    "female_duration": 8.033333,
+    "duration": 8.033333
+  },
+  {
+    "string_id": "1790833304711516160",
+    "ruid": "16888948143325863256",
+    "name": "f_EA6198DAD8EE5D58",
+    "text": "And to think if it wasn't for you, I'd still be stumblin' my way through Night City...",
+    "female_duration": 4.866667,
+    "duration": 4.866667
+  },
+  {
+    "string_id": "1883408330260082688",
+    "ruid": "15573045863003327268",
+    "name": "f_D81E92B3EF2E0B24",
+    "text": "So you are where you need to be.",
+    "female_duration": 2.6,
+    "duration": 2.6
+  },
+  {
+    "string_id": "1825409456715460608",
+    "ruid": "9612844217331702132",
+    "name": "f_8567AEE277395974",
+    "text": "Of course, our new lives will be nothing but pure fucking chaos.",
+    "female_duration": 3.766667,
+    "duration": 3.766667
+  },
+  {
+    "string_id": "1947313530640920576",
+    "ruid": "5055390131272754644",
+    "name": "f_46285A8A2F8725D4",
+    "text": "To happy endings.",
+    "female_duration": 1.9,
+    "duration": 1.9
+  },
+  {
+    "string_id": "1671892989878333440",
+    "ruid": "6283444288907767332",
+    "name": "f_5733474A264DEE24",
+    "text": "Thanks for everything. Partner.",
+    "female_duration": 2.7,
+    "duration": 2.7
+  },
+  {
+    "string_id": "1913074409953632256",
+    "ruid": "11162322951412807116",
+    "name": "f_9AE88995732675CC",
+    "text": "Mmhmm... I couldn't ask for more.",
+    "female_duration": 3.733333,
+    "duration": 3.733333
+  },
+  {
+    "string_id": "phe_new_p14",
+    "ruid": "11880313707469276172",
+    "name": "f_A4DF5A5F51E9040C",
+    "text": "You know what? I'd marry you all over again.",
+    "female_duration": 2.4,
+    "duration": 2.4
   }
 ]

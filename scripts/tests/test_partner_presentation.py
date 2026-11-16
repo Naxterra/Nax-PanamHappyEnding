@@ -1,6 +1,8 @@
 """Structural and duration checks; visible lip sync still requires the game."""
 import importlib.util
+import hashlib
 import json
+import math
 from pathlib import Path
 import struct
 import unittest
@@ -28,7 +30,9 @@ class PresentationTests(unittest.TestCase):
                          'partner_job_gig', 'partner_job_ncpd', 'partner_job_story',
                          'greeting', 'morning', 'night', 'reunion',
                          'married_morning', 'married_night', 'married_reunion', 'cold',
-                         'home_evening', 'raid_prepare', 'quest_arrival', 'tower_catchup'):
+                         'home_evening', 'raid_prepare', 'quest_arrival', 'tower_catchup',
+                         'quiet_moment', 'dir_city', 'stealth_start', 'dir_badlands',
+                         'dir_tease', 'dir_camp', 'dir_tired', 'dir_nudge', 'married'):
             for entry in selection['categories'][category]:
                 if entry.get('speaker') == 'v':
                     continue
@@ -90,16 +94,65 @@ class PresentationTests(unittest.TestCase):
                 self.assertEqual(lines[value >> 8]['itemId']['id'], value)
 
     def test_silent_native_audio_has_exact_bounded_duration(self):
+        manifest = p.a.load(str(p.SOURCE / 'silent-wems.json'))
+        expected_names = set()
         for line in self.lines:
             for gender in ('female', 'male'):
                 path = p.ARCHIVE / Path(p.LOCAL + '\\vo\\panam_' + p.variant(line, gender, 'name').lower() + '.wem')
+                expected_names.add(path.name)
                 data = path.read_bytes()
-                self.assertEqual((data[:4], data[8:16], data[36:40]), (b'RIFF', b'WAVEfmt ', b'data'))
-                self.assertEqual(struct.unpack_from('<HHIIHH', data, 20), (1, 1, 16000, 32000, 2, 16))
-                length = struct.unpack_from('<I', data, 40)[0]
-                self.assertEqual(len(data) - 44, length)
-                self.assertLessEqual(abs(length / 32000 - p.variant(line, gender, 'duration')), 1 / 16000)
-                self.assertFalse(any(data[44:]))
+                # Independently parse the encoded clock, not the generator's
+                # helper. The previous 44-byte PCM WAV header is not a WEM.
+                self.assertEqual((data[:4], data[8:12]), (b'RIFF', b'WAVE'))
+                self.assertEqual(struct.unpack_from('<I', data, 4)[0] + 8, len(data))
+                offset, chunks = 12, {}
+                while offset + 8 <= len(data):
+                    name, size = struct.unpack_from('<4sI', data, offset)
+                    self.assertLessEqual(offset + 8 + size, len(data))
+                    chunks[name] = data[offset + 8:offset + 8 + size]
+                    if name == b'data':
+                        # Native WEM ends exactly at data, including odd sizes.
+                        # A WAV-style pad makes WolvenKit's WEM decoder fail.
+                        self.assertEqual(offset + 8 + size, len(data))
+                    offset += 8 + size + (size & 1)
+                fmt = chunks[b'fmt ']
+                self.assertEqual(len(fmt), 0x42)
+                self.assertEqual(struct.unpack_from('<HHI', fmt), (0xFFFF, 1, 24000))
+                samples = struct.unpack_from('<I', fmt, 0x18)[0]
+                self.assertEqual(samples, math.ceil(p.variant(line, gender, 'duration') * 24000))
+                self.assertLessEqual(abs(samples / 24000 - p.variant(line, gender, 'duration')), 1 / 24000)
+                self.assertGreater(len(chunks[b'data']), 0)
+                record = manifest['files'][path.name]
+                self.assertEqual(record['samples'], samples)
+                self.assertEqual(record['sha256'], hashlib.sha256(data).hexdigest())
+        self.assertEqual(set(manifest['files']), expected_names)
+
+    def test_odd_and_even_native_containers_survive_encoder_normalization(self):
+        kinds = set()
+        for path in (p.ARCHIVE / Path(p.LOCAL + r'\vo')).glob('*.wem'):
+            data = path.read_bytes()
+            # All preceding native chunks are even-sized, so file parity is
+            # the terminal data parity. Exercise real encoded packet streams.
+            odd = len(data) & 1
+            kinds.add(odd)
+            self.assertEqual(p.native_wem_container(data), data)
+            if odd:
+                padded = bytearray(data + b'\0')
+                struct.pack_into('<I', padded, 4, len(padded) - 8)
+                with self.assertRaisesRegex(ValueError, 'unpadded'):
+                    p.wem_info(padded)
+                normalized = p.native_wem_container(padded)
+                self.assertEqual(normalized, data)
+                self.assertEqual(p.wem_info(normalized), p.wem_info(data))
+        self.assertEqual(kinds, {0, 1})
+
+    def test_renamed_pcm_wave_is_rejected_as_a_native_voice_resource(self):
+        samples = bytes(16000 * 2)
+        fmt = struct.pack('<HHIIHH', 1, 1, 16000, 32000, 2, 16)
+        body = b'fmt ' + struct.pack('<I', len(fmt)) + fmt + b'data' + struct.pack('<I', len(samples)) + samples
+        old_placeholder = b'RIFF' + struct.pack('<I', len(body) + 4) + b'WAVE' + body
+        with self.assertRaisesRegex(ValueError, 'Wwise Vorbis'):
+            p.wem_info(old_placeholder)
 
     def test_packaged_facial_clips_match_panam_rig_and_line_durations(self):
         data = p.a.load(str(p.OUT / 'roundtrip/panam.anims.json'))['Data']['RootChunk']
@@ -126,6 +179,8 @@ class PresentationTests(unittest.TestCase):
     def test_gender_variants_join_audio_subtitles_and_facial_names(self):
         vo = p.a.load(str(p.OUT / 'partner_voiceover.json.json'))['Data']['RootChunk']['root']['Data']['entries']
         subs = p.a.load(str(p.OUT / 'partner_subtitles.json.json'))['Data']['RootChunk']['root']['Data']['entries']
+        self.assertEqual(len(vo), len(self.lines))
+        self.assertEqual(len(subs), len(self.lines))
         for line, audio, subtitle in zip(self.lines, vo, subs):
             self.assertEqual(line['ruid'], audio['stringId'])
             self.assertEqual(line['ruid'], subtitle['stringId'])

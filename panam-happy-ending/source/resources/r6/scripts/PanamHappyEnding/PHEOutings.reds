@@ -8,7 +8,8 @@ public abstract class PHEOutings {
   }
   public static func Position(kind: CName) -> Vector4 {
     if Equals(kind, n"out_beach") { return new Vector4(-2191.0, -1847.0, 1.0, 1.0); }
-    if Equals(kind, n"out_bar") { return new Vector4(-733.0, -1000.0, 8.0, 1.0); }
+    // Walkable interior space near El Coyote's stairs.
+    if Equals(kind, n"out_bar") { return new Vector4(-1263.59998, -996.33923, 12.44137, 1.0); }
     return new Vector4(2224.0, 2000.0, 178.0, 1.0);
   }
   public static func Title(kind: CName) -> String {

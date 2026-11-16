@@ -140,17 +140,28 @@ public class PHEVoice extends ScriptableSystem {
 
   public static func IsAmbientPresentation(category: CName) -> Bool {
     return Equals(category, n"greeting") || Equals(category, n"morning")
-      || Equals(category, n"night") || Equals(category, n"reunion");
+      || Equals(category, n"night") || Equals(category, n"reunion")
+      || PHEVoice.IsStationaryFieldPresentation(category);
   }
 
-  // Vehicle and combat reactions keep their audio route. A quiet greeting on
-  // foot waits for the existing companion to settle before borrowing her.
+  public static func IsStationaryFieldPresentation(category: CName) -> Bool {
+    return Equals(category, n"quiet_moment") || Equals(category, n"dir_city")
+      || Equals(category, n"stealth_start") || Equals(category, n"dir_badlands")
+      || Equals(category, n"dir_tease") || Equals(category, n"dir_camp")
+      || Equals(category, n"dir_tired") || Equals(category, n"dir_nudge")
+      || Equals(category, n"married");
+  }
+
+  // Greetings wait for the existing companion to settle. Field reactions use
+  // the standing performance only when she is already ready; urgent, moving,
+  // combat and vehicle speech must not borrow or stop the companion.
   public func WantsAmbientPresentation(category: CName, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !PHEConfig.Get(this.GetGameInstance()).partnerPresentation || !PHEVoice.IsAmbientPresentation(category)
       || !IsDefined(player) || !IsDefined(actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
       || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor)) { return false; }
     let state = player.GetPlayerStateMachineBlackboard();
-    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1;
+    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
+      && (!PHEVoice.IsStationaryFieldPresentation(category) || this.AmbientPresentationReady(player, actor));
   }
 
   public static func AmbientStill(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {

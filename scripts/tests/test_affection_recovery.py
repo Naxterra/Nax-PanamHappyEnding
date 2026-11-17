@@ -106,9 +106,9 @@ class AffectionRecoveryTests(unittest.TestCase):
         blocked = tick[tick.index('if !this.RestoredPhaseIdle()'):tick.index('this.RestoreSavedCompanion();')]
         self.assertIn('return;', blocked)
         self.assertNotIn('SetFactValue', blocked)
-        self.assertIn('AffectionAbort()', blocked)
         restored = function_body(SOURCE, 'OnRestored')
         self.assertIn('this.Fact(n"phe_affection_go") > 0', restored)
+        self.assertIn('this.SetFactValue(n"phe_affection_abort", 1);', restored)
 
     def test_refusal_reports_missing_actor_before_unverified_binding(self):
         body = function_body(SOURCE, 'Refusal')

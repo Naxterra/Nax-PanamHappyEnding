@@ -57,7 +57,7 @@ public abstract class PHELog {
       sink.Write(line);
     }
     if PHEConfig.Get(game).debugNotifications {
-      PHEDeps.Notify(game, line);
+      PHEDeps.Notify(game, line, true);
     }
   }
 }

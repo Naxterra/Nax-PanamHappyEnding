@@ -188,7 +188,7 @@ public class PHEAffection extends ScriptableSystem {
         if this.Now() >= this.m_restoreUntil && !this.m_restoreWarned {
           this.m_restoreWarned = true;
           PHELog.Warn(this.GetGameInstance(), "affection", "a restored moment has not acknowledged native idle; its facts and actor are preserved.");
-          PHEDeps.Notify(this.GetGameInstance(), "A saved Panam moment is still closing. Use GetMod(\"PanamHappyEnding\").AffectionAbort() in CET to request its normal exit.");
+          PHEDeps.Notify(this.GetGameInstance(), "A saved Panam moment is still closing. Its normal exit was requested automatically; waiting for native scene release.");
         }
         return;
       }

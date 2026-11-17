@@ -54,7 +54,7 @@ class KissCameraTests(unittest.TestCase):
                 self.assertEqual(K.contact_weight(t),0,f'lip reference after the cut at {t:g}s')
             if t>=6.4:
                 self.assertEqual(K.weight(t),0,f'after release at {t:g}s')
-            if 3.6<=t<=5.0:
+            if 3.6<=t<5.8:
                 self.assertAlmostEqual(K.contact_weight(t),1,places=12,msg=f'full contact at {t:g}s')
             if 3.6<=t<=5.8:
                 self.assertAlmostEqual(K.horizon_weight(t),1,places=12,msg=f'level horizon at {t:g}s')
@@ -67,8 +67,8 @@ class KissCameraTests(unittest.TestCase):
     def test_reference_lips_cannot_change_the_camera_after_the_cut(self):
         # A direct check of the authoring function: from 5.8 s on, two very different
         # hypothetical mouth positions, or none at all, give the identical camera. The
-        # held lens offset is the same input in every case, captured before the cut.
-        names=K.CAMERA_NODES;held=(.01,.02,.05)
+        # held lens and aim are the same inputs, captured before the cut.
+        names=K.CAMERA_NODES;held=((.01,.02,.05),H.between((0,0,-1),H.unit((.2,.1,-1))))
         for i in range(round(5.8*H.FPS),round(K.DURATION*H.FPS)+1,3):
             t=i/H.FPS;results=[]
             for mouth in (None,(0,1.6,-.3),(.4,1.2,-.1)):
@@ -80,21 +80,30 @@ class KissCameraTests(unittest.TestCase):
                     self.assertLess(H.length(H.sub(a,b)),1e-9,f'camera position at {t:g}s')
                     self.assertGreater(abs(H.dot(qa,qb)),1-1e-12,f'camera rotation at {t:g}s')
 
-    def test_release_keeps_native_aim_and_eases_the_held_lens_back(self):
-        # Between the cut and 6.4 s the camera looks along the native forward axis, and the
-        # lens offset held from the last clearance sample only shrinks, ending at native.
-        previous=None
+    def test_release_eases_the_last_performed_aim_and_lens_back(self):
+        # Keep the last lip correction at the cut, then reduce it in the native camera
+        # frame. This avoids both an early look away and following nonexistent lip poses.
+        previous=None;previous_aim=None;first_aim=None
         for i in range(round(5.8*H.FPS),round(6.4*H.FPS)+1):
             t=i/H.FPS
             native=self.v.world(H.native_pose(self.v,self.roots['player'],K.NATIVE_V,t))
             w=self.imported.world(self.pose(t))
             a=native[self.v.names['Torso_fppCamera_Aim_JNT']];b=w[self.imported.names['Torso_fppCamera_Aim_JNT']]
-            self.assertGreater(H.dot(H.rotate(a[1],(0,0,-1)),H.rotate(b[1],(0,0,-1))),.9999,f'aim at {t:g}s')
+            # Horizon levelling is independently blended. Measure the held forward
+            # correction, which does not include that roll correction.
+            forward_dot=H.dot(H.rotate(a[1],(0,0,-1)),H.rotate(b[1],(0,0,-1)))
+            aim=math.degrees(math.acos(max(-1,min(1,forward_dot))))
+            if first_aim is None:first_aim=aim
+            if previous_aim is not None:
+                self.assertLessEqual(aim,previous_aim+.1,f'held aim grows at {t:g}s')
+            previous_aim=aim
             offset=H.length(H.sub(a[0],b[0]))
             if previous is not None:
                 self.assertLessEqual(offset,previous+.002,f'held lens grows at {t:g}s')
             previous=offset
         self.assertLess(previous,.002,'lens back on the native path at 6.4 s')
+        self.assertGreater(first_aim,10,'cut must retain the performed lip aim')
+        self.assertLess(previous_aim,.1,'aim back on the native path at 6.4 s')
 
     def test_lens_keeps_reference_lip_clearance_until_her_kiss_ends(self):
         # Every frame while her kiss event plays. Bone-based reference lips are not mesh
@@ -107,8 +116,9 @@ class KissCameraTests(unittest.TestCase):
             self.assertGreaterEqual(H.length(H.sub(mouth,cam)),.199,f'lip clearance at {t:g}s')
 
     def test_contact_aims_at_native_reference_lips_in_animated_head_frame(self):
-        # Full contact only (contact envelope 1). Bone-based reference lips are not mesh proof.
-        for i in range(round(3.6*H.FPS),round(5.0*H.FPS)+1):
+        # Check the entire performed contact, including the former early-release gap.
+        # Bone-based reference lips are not mesh proof.
+        for i in range(round(3.6*H.FPS),round(5.8*H.FPS)):
             t=i/H.FPS;v=self.imported.world(self.pose(t))
             p=self.p.world(H.native_pose(self.p,self.roots['panam'],K.NATIVE_P,t))
             mouth=H.in_frame(p[self.p.names['Head']],self.anchor)

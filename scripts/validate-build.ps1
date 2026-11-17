@@ -525,7 +525,7 @@ $kissAsset = Join-Path $sourceArchive 'panam_happy_ending\animations\phe_kiss_pl
 $kissVerified = Join-Path $projectDirectory '_build\kiss-camera\compiled\phe_kiss_player.anims'
 Assert-True ((Test-Path -LiteralPath $kissAsset) -and (Test-Path -LiteralPath $kissVerified)) 'kiss camera animation is missing'
 Assert-True ((Get-FileHash -LiteralPath $kissAsset).Hash -eq (Get-FileHash -LiteralPath $kissVerified).Hash) 'kiss camera animation differs from the verified import'
-foreach ($suite in @('test_companion_recovery.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py','test_home_compatibility.py','test_tower_generator_functions.py','test_tower_arrival_geometry.py','test_commitment_reservation.py','test_commitment_controls.py','test_shared_job_reactions.py','test_private_home_lifecycle.py')) {
+foreach ($suite in @('test_companion_recovery.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py','test_home_compatibility.py','test_tower_generator_functions.py','test_tower_arrival_geometry.py','test_commitment_reservation.py','test_commitment_controls.py','test_shared_job_reactions.py','test_private_home_lifecycle.py','test_companion_departure.py','test_tower_kiss_gate.py','test_camp_morning_resume.py')) {
     & python -B -I (Join-Path $PSScriptRoot ('tests\' + $suite))
     if ($LASTEXITCODE -ne 0) { throw "Recovery and feature checks failed: $suite" }
 }

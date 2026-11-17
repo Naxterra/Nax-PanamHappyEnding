@@ -192,7 +192,7 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                           dimensions=None,center=None,angle=None,trace=None)
             self.assertEqual(evaluate(expr,bindings=bindings),expected)
 
-    def test_geometry_updates_after_arrival_but_never_mutates_completed_reunion(self):
+    def test_latched_gate_updates_after_arrival_but_never_mutates_completed_reunion(self):
         check=function_body(self.gate,'Check')
         self.assertLess(check.index('this.UpdateKissSpace(player);'),check.index('quests.GetFact(n"phe_tower_reunion_arrived") > 0'))
         body=function_body(self.gate,'UpdateKissSpace')
@@ -202,14 +202,26 @@ class TowerArrivalGeometryTests(unittest.TestCase):
             facts=dict(phe_tower_reunion_started=started,phe_tower_reunion_scene_done=done,
                        phe_tower_reunion_arrival_watch=watch,phe_tower_reunion_arrived=arrived)
             self.assertEqual(evaluate(pending_expr,bindings={'q':NS(GetFact=lambda n:facts[n])}),pending)
-        value=binding_expression(body,'value')
-        condition,left,right=re.split(r'\s*\?\s*|\s*:\s*',value)
-        for pending,enabled,clear,expected in [(True,True,True,1),(True,True,False,0),
-                                             (True,False,True,0),(False,True,True,0)]:
-            receiver=NS(KissSpaceIsClear=lambda *a:clear)
-            bindings=dict(pending=pending,game='game',player=None,actor=None,PHEConfig=NS(Get=lambda g:NS(towerArrival=enabled)))
-            self.assertEqual(int(left if evaluate(condition,receiver,bindings) else right),expected)
-        self.assertEqual(re.findall(r'SetFact\(n"([^"]+)"',body),['phe_tower_kiss_space_clear'])
+        # Execute the shipped lifecycle through the source-driven native stub:
+        # one confirmed entry sample, a stable choice during animation, then
+        # completion resets only our private guard without sampling geometry.
+        from test_tower_kiss_gate import Gate
+        gate=Gate();gate.arm();gate.enter()
+        self.assertEqual(gate.geometry_samples,1)
+        self.assertEqual(gate.facts['phe_tower_kiss_space_clear'],1)
+        gate.clear=False;gate.update()
+        self.assertEqual(gate.geometry_samples,1)
+        self.assertEqual(gate.facts['phe_tower_kiss_space_clear'],1)
+        gate.facts['phe_tower_reunion_scene_done']=1
+        completed=dict(gate.facts);gate.update()
+        self.assertEqual(gate.geometry_samples,1)
+        self.assertEqual(gate.m_kissGateState,0)
+        self.assertEqual(gate.facts['phe_tower_kiss_space_clear'],0)
+        self.assertEqual({key:value for key,value in gate.facts.items() if key!='phe_tower_kiss_space_clear'},
+                         {key:value for key,value in completed.items() if key!='phe_tower_kiss_space_clear'})
+        mutators='\n'.join(function_body(self.gate,method)
+                           for method in ('UpdateKissSpace','ArmKissGate','ResetKissGate','SetKissClear'))
+        self.assertEqual(re.findall(r'SetFact\(n"([^"]+)"',mutators),['phe_tower_kiss_space_clear'])
         for method in ('OnPlayerDetach','OnDetach','OnRestored'):
             self.assertIn('this.UpdateKissSpace(null);',function_body(self.gate,method))
 

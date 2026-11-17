@@ -32,6 +32,7 @@ public class PHEPartner extends ScriptableSystem {
   private let m_talk: array<String>;
   private let m_talkKind: CName;
   private let m_talkSpeaker: wref<ScriptedPuppet>;
+  private let m_talkActor: EntityID;
   private let m_talkFulfillsCampMorning: Bool;
   private let m_talkDay: Int32;
   private let m_talkAwaySince: Float;
@@ -61,7 +62,12 @@ public class PHEPartner extends ScriptableSystem {
   private let m_campArrivalAppointment: Int32;
   private let m_campArrivalMorning: Bool;
   private let m_morningObjectiveDay: Int32;
-  private let m_morningDrops: Int32;
+  private persistent let m_morningDrops: Int32;
+  private persistent let m_campMorningDay: Int32;
+  private persistent let m_campMorningActor: EntityID;
+  private persistent let m_campMorningPlan: array<CName>;
+  private persistent let m_campMorningCursor: Int32;
+  private persistent let m_campMorningPack: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEPartner> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEPartner") as PHEPartner;
@@ -417,9 +423,9 @@ public class PHEPartner extends ScriptableSystem {
     this.m_eveningArrivalCheckAt = 0.0;
     this.m_eveningArrivalStatus = n"";
     this.m_morningObjectiveDay = 0;
-    this.m_morningDrops = 0;
     ArrayClear(this.m_talk);
     this.m_talkSpeaker = null;
+    this.m_talkActor = new EntityID();
     this.m_talkKind = n"";
     this.m_talkFulfillsCampMorning = false;
     this.m_talkDay = 0;
@@ -768,7 +774,7 @@ public class PHEPartner extends ScriptableSystem {
     let pending: Int32 = this.Fact(n"phe_morning_after_day");
     if pending <= 0 || this.m_morningObjectiveDay == pending { return; }
     this.m_morningObjectiveDay = pending;
-    this.m_morningDrops = 0;
+    if this.m_campMorningDay != pending { this.m_morningDrops = 0; }
     this.SetEntry(PHEPartner.QuestPath(), "gameJournalQuest", gameJournalEntryState.Active);
     this.SetEntry("quests/main_quest/prologue/phe_evenings/together", "gameJournalQuestPhase", gameJournalEntryState.Active);
     this.SetEntry(PHEPartner.MorningObjectivePath(), "gameJournalQuestObjective", gameJournalEntryState.Active);
@@ -776,6 +782,7 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func CloseMorning(state: gameJournalEntryState) -> Void {
+    this.ClearCampMorningPlan();
     this.SetFactValue(n"phe_morning_after_day", 0);
     this.SetEntry(PHEPartner.MorningObjectivePath() + "/phe_morning_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
     this.SetEntry(PHEPartner.MorningObjectivePath(), "gameJournalQuestObjective", state);
@@ -1075,24 +1082,27 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func StartTalk(kind: CName, panam: ref<ScriptedPuppet>, lines: array<String>, opt campMorning: Bool) -> Void {
+    if !IsDefined(panam) { return; }
+    if campMorning && !this.PrepareCampMorning(panam, lines) { return; }
     this.m_activityToken = 0;
     if Equals(kind, n"morning") { this.m_wakeTogether = false; }
     this.m_talkFulfillsCampMorning = campMorning;
     this.m_talkDay = Equals(kind, n"morning") ? this.Today() + 1 : this.Fact(n"phe_evening_invite_day");
-    this.m_talk = lines;
+    if !campMorning { this.m_talk = lines; }
     this.m_talkKind = kind;
     this.m_talkSpeaker = panam;
+    this.m_talkActor = panam.GetEntityID();
     this.m_talkAwaySince = 0.0;
     this.m_lineStarted = false;
-    this.Log("a " + NameToString(kind) + " conversation with Panam starts (" + IntToString(ArraySize(lines)) + " lines).");
-    if ArraySize(lines) == 0 {
+    this.Log("a " + NameToString(kind) + " conversation with Panam starts (" + IntToString(ArraySize(this.m_talk)) + " lines).");
+    if ArraySize(this.m_talk) == 0 {
       this.DropTalk("there are no usable lines");
     }
   }
 
   // Interrupted conversations leave the invitation open for another try and grant no relationship
   // rewards. In particular, meeting her without finishing the apology must not clear her grudges.
-  private func DropTalk(reason: String) -> Void {
+  private func DropTalk(reason: String, opt nativeYield: Bool) -> Void {
     let activityToken = this.m_activityToken;
     this.m_activityToken = 0;
     let campMorning: Bool = this.m_talkFulfillsCampMorning;
@@ -1106,11 +1116,17 @@ public class PHEPartner extends ScriptableSystem {
     ArrayClear(this.m_talk);
     this.m_talkKind = n"";
     this.m_talkSpeaker = null;
+    this.m_talkActor = new EntityID();
     this.m_talkDay = 0;
     this.m_lineStarted = false;
     this.m_pendingAffectionResponse = -1;
     this.m_closeTicks = 0;
     if activityToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnTalkStopped(activityToken); }
+    if nativeYield && campMorning && talkDay == this.m_campMorningDay {
+      this.ClearWake();
+      this.Log("the camp morning paused for native ownership; its unheard lines remain with the original actor and day.");
+      return;
+    }
     // A dropped evening may start again while V stays with her, but after the second drop the
     // invitation is closed, so a line that keeps failing can never restart the conversation all
     // night. It closes without the evening's reward: no evening counted, no morning after, and an
@@ -1150,6 +1166,7 @@ public class PHEPartner extends ScriptableSystem {
     ArrayClear(this.m_talk);
     this.m_talkKind = n"";
     this.m_talkSpeaker = null;
+    this.m_talkActor = new EntityID();
     this.m_talkDay = 0;
     this.m_lineStarted = false;
     if Equals(kind, n"evening") {
@@ -1191,6 +1208,23 @@ public class PHEPartner extends ScriptableSystem {
   // than granting the rewards for an unheard exchange. She waits while V steps away or is busy.
   private func SpeakTalk(player: ref<PlayerPuppet>) -> Void {
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
+    let config = PHEConfig.Get(this.GetGameInstance());
+    if this.m_talkFulfillsCampMorning && (!config.partnerEvenings || !Equals(config.packLines, this.m_campMorningPack)) {
+      this.DropTalk("the camp morning voice settings changed");
+      if this.Fact(n"phe_morning_after_day") > 0 { this.CloseMorning(gameJournalEntryState.Inactive); }
+      return;
+    }
+    let original: ref<ScriptedPuppet> = this.m_talkSpeaker;
+    let preemption = PHECompanion.Get(this.GetGameInstance());
+    if this.m_talkFulfillsCampMorning && this.m_talkDay == this.m_campMorningDay
+      && (PHEStandaloneCompanion.Get(this.GetGameInstance()).DefersPartnerTalk(this.m_campMorningActor)
+        || StrLen(preemption.ExternalActivityReason()) > 0 || StrLen(preemption.NativePanamActivityReason(player)) > 0
+        || player.IsInCombat() || IsDefined(original) && NPCPuppet.IsInCombat(original)) {
+      // Drop only the transient presentation. The persistent exact plan/cursor
+      // resumes through normal camp readiness, never through a native takeover.
+      this.PauseCampMorning(voice);
+      return;
+    }
     if this.m_activityToken > 0 && !PHEActivities.Get(this.GetGameInstance()).TalkContext(this.m_activityToken, player, this.m_talkSpeaker) {
       if this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest && voice.IsBusy() {
         voice.Cancel(this.m_lineRequest, true);
@@ -1214,6 +1248,10 @@ public class PHEPartner extends ScriptableSystem {
       this.m_lineStarted = false;
       if voice.OutcomeOf(this.m_lineRequest) <= 0 {
         this.DropTalk("a line did not play to its end");
+        return;
+      }
+      if !this.CheckpointCampMorningLine() {
+        this.DropTalk("the saved camp morning line no longer matches its original plan");
         return;
       }
       if this.m_activityToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnTalkLine(this.m_activityToken); }
@@ -1262,6 +1300,124 @@ public class PHEPartner extends ScriptableSystem {
         || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(panam));
   }
 
+  private func ClearCampMorningPlan() -> Void {
+    this.m_campMorningDay = 0;
+    this.m_campMorningActor = new EntityID();
+    ArrayClear(this.m_campMorningPlan);
+    this.m_campMorningCursor = 0;
+    this.m_campMorningPack = false;
+    this.m_morningDrops = 0;
+  }
+
+  // The exact saved appointment bounds normal provider gathering/resume.
+  // Native ownership and offscreen placement remain the provider's checks.
+  public func CampMorningReturnReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
+    let config = PHEConfig.Get(this.GetGameInstance());
+    return IsDefined(player) && !player.IsDead() && !player.IsInCombat() && PHEPartner.IsPartner(this.GetGameInstance())
+      && config.partnerEvenings && Equals(config.packLines, this.m_campMorningPack) && !this.Cold()
+      && this.m_campMorningDay == this.Today() + 1 && this.Fact(n"phe_morning_after_day") == this.m_campMorningDay
+      && Equals(actor, this.m_campMorningActor) && this.Hour() >= 6 && this.Hour() < 12
+      && !this.MorningCompleted(this.Today()) && this.m_campMorningCursor >= 0
+      && this.m_campMorningCursor < ArraySize(this.m_campMorningPlan)
+      && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0;
+  }
+
+  private func PrepareCampMorning(panam: ref<ScriptedPuppet>, lines: array<String>) -> Bool {
+    let day = this.Today() + 1;
+    if !IsDefined(panam) || this.Fact(n"phe_morning_after_day") != day { return false; }
+    let pack = PHEConfig.Get(this.GetGameInstance()).packLines;
+    if this.m_campMorningDay > 0 && this.m_campMorningDay != day { this.ClearCampMorningPlan(); }
+    if this.m_campMorningDay == 0 {
+      if !this.SaveCampMorningPlan(lines) { return false; }
+      this.m_campMorningDay = day;
+      this.m_campMorningActor = panam.GetEntityID();
+      this.m_campMorningCursor = 0;
+      this.m_campMorningPack = pack;
+    }
+    if !Equals(this.m_campMorningPack, pack) || this.m_campMorningCursor < 0
+      || this.m_campMorningCursor >= ArraySize(this.m_campMorningPlan) {
+      this.CloseMorning(gameJournalEntryState.Inactive);
+      this.Log("the saved camp morning plan is unavailable; closed without a completion reward.");
+      return false;
+    }
+    if NotEquals(panam.GetEntityID(), this.m_campMorningActor) { return false; }
+    // Saved authored IDs, rather than a newly filtered or alternate plan,
+    // define what this cursor has already confirmed.
+    let restored: array<String>;
+    let i = 0;
+    while i < ArraySize(this.m_campMorningPlan) {
+      let line = this.CampMorningLineId(this.m_campMorningPlan[i]);
+      if StrLen(line) == 0 {
+        this.CloseMorning(gameJournalEntryState.Inactive);
+        this.Log("a saved camp morning line is no longer in the authored bank; closed without a completion reward.");
+        return false;
+      }
+      ArrayPush(restored, line);
+      i += 1;
+    }
+    this.m_talk = restored;
+    i = 0;
+    while i < this.m_campMorningCursor { ArrayErase(this.m_talk, 0); i += 1; }
+    return ArraySize(this.m_talk) > 0;
+  }
+
+  private func SaveCampMorningPlan(lines: array<String>) -> Bool {
+    if ArraySize(lines) == 0 { return false; }
+    let saved: array<CName>;
+    let i = 0;
+    while i < ArraySize(lines) {
+      let key = StringToName(lines[i]);
+      if !IsNameValid(key) || NotEquals(this.CampMorningLineId(key), lines[i]) { return false; }
+      ArrayPush(saved, key);
+      i += 1;
+    }
+    this.m_campMorningPlan = saved;
+    return true;
+  }
+
+  private func CampMorningLineId(key: CName) -> String {
+    // Native saves persist CName hashes, not a guaranteed runtime spelling.
+    // Resolve only through this bank's canonical authored IDs; an unknown or
+    // ambiguous key cannot select another conversation or earn completion.
+    let known = PHEVoiceBank.Ids();
+    let found: String = "";
+    let i = 0;
+    while i < ArraySize(known) {
+      if Equals(StringToName(known[i]), key) {
+        if StrLen(found) > 0 { return ""; }
+        found = known[i];
+      }
+      i += 1;
+    }
+    return found;
+  }
+
+  private func CheckpointCampMorningLine() -> Bool {
+    if !this.m_talkFulfillsCampMorning { return true; }
+    let speaker: ref<ScriptedPuppet> = this.m_talkSpeaker;
+    if this.m_talkDay != this.m_campMorningDay || NotEquals(this.m_talkActor, this.m_campMorningActor)
+      || IsDefined(speaker) && NotEquals(speaker.GetEntityID(), this.m_campMorningActor) || this.m_campMorningCursor < 0
+      || this.m_campMorningCursor >= ArraySize(this.m_campMorningPlan) || ArraySize(this.m_talk) == 0
+      || NotEquals(this.m_talk[0], this.CampMorningLineId(this.m_campMorningPlan[this.m_campMorningCursor])) { return false; }
+    this.m_campMorningCursor += 1;
+    return true;
+  }
+
+  private func PauseCampMorning(voice: ref<PHEVoice>) -> Void {
+    // A just-finished line is already heard even if native ownership changed
+    // before this tick. A cancelled/playing line stays at the same cursor.
+    if this.m_lineStarted && !voice.IsBusy() && voice.OutcomeOf(this.m_lineRequest) > 0 {
+      if !this.CheckpointCampMorningLine() {
+        this.DropTalk("the paused camp morning no longer matches its saved line");
+        return;
+      }
+      this.m_lineStarted = false;
+      ArrayErase(this.m_talk, 0);
+      if ArraySize(this.m_talk) == 0 { this.FinishTalk(); return; }
+    }
+    this.DropTalk("companion control yielded to a protected native activity", true);
+  }
+
   public func StartActivityTalk(kind: CName, panam: ref<ScriptedPuppet>, category: CName, token: Int32, cursor: Int32) -> Bool {
     if token <= 0 || cursor < 0 || this.IsTalking() || this.Cold() || !this.ReadyToTalk(panam)
       || PHEVoice.Get(this.GetGameInstance()).IsBusy() { return false; }
@@ -1299,7 +1455,9 @@ public class PHEPartner extends ScriptableSystem {
       + "|m_lineRequest=" + IntToString(this.m_lineRequest) + "|m_pendingWake=" + (this.m_pendingWake ? "1" : "0")
       + "|m_pendingWakeMinute=" + IntToString(this.m_pendingWakeMinute) + "|m_talkSpeaker=" + EntityID.ToDebugString(speaker)
       + "|jobReaction=" + this.JobReactionState(this.m_jobReaction)
-      + "|celebrateReaction=" + this.JobReactionState(this.m_celebrateReaction);
+      + "|celebrateReaction=" + this.JobReactionState(this.m_celebrateReaction)
+      + "|campMorningDay=" + IntToString(this.m_campMorningDay) + "|campMorningActor=" + EntityID.ToDebugString(this.m_campMorningActor)
+      + "|campMorningCursor=" + IntToString(this.m_campMorningCursor) + "|campMorningLines=" + IntToString(ArraySize(this.m_campMorningPlan));
   }
   public func Status() -> String {
     let game: GameInstance = this.GetGameInstance();

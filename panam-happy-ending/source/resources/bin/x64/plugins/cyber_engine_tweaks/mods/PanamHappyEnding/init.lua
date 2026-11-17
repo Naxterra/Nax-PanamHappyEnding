@@ -11,7 +11,6 @@ local PHE = {}
 local sinceKick = 0
 local menuRequest, menuLease
 local bodyLease
-local menuLeaseAge = 0
 local tickMenuRequest, installMenuBridge, releaseMenu
 local companionControl
 local activityContext
@@ -91,6 +90,11 @@ registerForEvent("onInit", function()
     end
   end)
   log("[PHE][cet] helper loaded")
+  Observe("PlayerPuppet", "OnDetach", function()
+    -- The world is leaving; stale scene facts from that world cannot retain
+    -- our named presentation leases in the menu or the next loaded save.
+    releaseMenu(true)
+  end)
   local endingOk,endingError=pcall(function()
   local receipts = require("ending_receipts").new({
     read=function(name)
@@ -367,6 +371,18 @@ local function affection()
   return system
 end
 
+local function affectionLeaseBusy()
+  local owner = system("PanamHappyEnding.PHEAffection")
+  if owner == nil or owner.SuppressesCompanionSpawn == nil then
+    error("native affection ownership is unavailable")
+  end
+  -- Native handback can outlive the running fact. Preserve the body until
+  -- the exact owner's normal cleanup also stops reserving the companion.
+  if owner:SuppressesCompanionSpawn() then return true end
+  return getFact("phe_affection_request") > 0 or getFact("phe_affection_running") > 0
+    or getFact("phe_affection_go") > 0 or getFact("phe_affection_return") > 0
+end
+
 local function request(kind, name)
   if menuRequest ~= nil then
     say("[PHE][affection] a menu request is already queued")
@@ -408,7 +424,6 @@ local function request(kind, name)
         menu:HideHub()
         menu:SetSuppressed(true)
         menuLease = menu
-        menuLeaseAge = 0
         acquiredMenu = true
       end
     end
@@ -426,11 +441,16 @@ end
 
 -- NCA's generic workspots do not load this mod's paired scene clips. Replace only Panam's
 -- affection selections, leaving every other companion and routine with its original handler.
-releaseMenu = function()
+releaseMenu = function(detached)
+  if not detached then
+    local known, busy = pcall(affectionLeaseBusy)
+    -- A read failure is not proof that the native scene ended. Shutdown and
+    -- player detach are the separate, explicit world-lifecycle cleanup paths.
+    if not known or busy then return false end
+  end
   menuRequest = nil
   local menu = menuLease
   menuLease = nil
-  menuLeaseAge = 0
   if menu ~= nil then pcall(function() menu:SetSuppressed(false) end) end
   -- The named API lease does not alter IFP's user toggle or another mod's suspension.
   local body = bodyLease
@@ -440,6 +460,7 @@ releaseMenu = function()
     log(ok and accepted and "[PHE][affection] first-person body suspension released"
       or "[PHE][affection] first-person body suspension release failed")
   end
+  return true
 end
 
 -- NCA offers its nearest companion even when the camera faces another object.
@@ -566,7 +587,6 @@ installMenuBridge = function()
       -- Hide before suppression: suppressed HideHub intentionally retains its NPC's hold.
       if menu ~= nil then menu:HideHub(); menu:SetSuppressed(true) end
       menuLease = menu
-      menuLeaseAge = 0
       if npc:IsPerformingWithPlayer() then npc:StopPerformanceWithPlayer() end
       menuRequest = { npc = npc, kind = kind, name = name, age = 0 }
       say("[PHE][affection] " .. name .. " queued from Night City Allies menu")
@@ -602,11 +622,13 @@ tickMenuRequest = function(delta)
   end
   if menuRequest == nil and menuLease == nil and bodyLease == nil then return end
   local ok, err = pcall(function()
-    menuLeaseAge = menuLeaseAge + delta
-    if menuLeaseAge > 50 then releaseMenu(); return end
+    if Game.GetPlayer() == nil then releaseMenu(true); return end
     local pending = menuRequest
     if pending ~= nil then
       pending.age = pending.age + delta
+      -- This bounds only an undispatched menu selection. Once a request has
+      -- reached the native scene, real-time delta cannot expire its body lease.
+      if pending.age > 50 then releaseMenu(); return end
       if pending.age < 0.25 then return end
       -- ConfirmSelection reopens the root page after PlayRoutine returns. Release that hold too.
       if menuLease ~= nil then menuLease:HideHub() end
@@ -614,10 +636,7 @@ tickMenuRequest = function(delta)
       if pending.npc:IsPerformingWithPlayer() and pending.age < 2 then return end
       menuRequest = nil
       if not request(pending.kind, pending.name) then releaseMenu() end
-    elseif getFact("phe_affection_request") == 0 and getFact("phe_affection_running") == 0
-      and getFact("phe_affection_return") == 0 then
-      releaseMenu()
-    end
+    else releaseMenu() end
   end)
   if not ok then
     say("[PHE][affection] menu routing failed: " .. tostring(err))
@@ -626,9 +645,15 @@ tickMenuRequest = function(delta)
 end
 
 registerForEvent("onShutdown", function()
-  if activityContext ~= nil then activityContext:shutdown() end
-  if companionControl ~= nil then companionControl:shutdown() end
-  releaseMenu()
+  if activityContext ~= nil then
+    local ok, reason = pcall(function() activityContext:shutdown() end)
+    if not ok then log("[PHE][cet] activity shutdown failed: " .. tostring(reason)) end
+  end
+  if companionControl ~= nil then
+    local ok, reason = pcall(function() companionControl:shutdown() end)
+    if not ok then log("[PHE][affection] ownership shutdown failed: " .. tostring(reason)) end
+  end
+  releaseMenu(true)
 end)
 
 local function companionAction(action)
@@ -784,12 +809,10 @@ function PHE.AffectionAbort()
   menuRequest = nil
   local system = affection()
   if system ~= nil then
-    system:DebugAbort()
+    local ok, reason = pcall(function() system:DebugAbort() end)
+    if not ok then say("[PHE][affection] abort request failed: " .. tostring(reason)) end
   end
-  if system == nil or (getFact("phe_affection_request") == 0 and getFact("phe_affection_running") == 0
-    and getFact("phe_affection_return") == 0) then
-    releaseMenu()
-  end
+  releaseMenu()
 end
 
 -- Keys can be set in the Cyber Engine Tweaks overlay under Bindings, Panam Happy Ending.

@@ -189,7 +189,7 @@ class CommitmentReservationTests(unittest.TestCase):
                                                    (True,True,False,True),(True,False,True,True)]:
             receiver=NS(ForeignPanamNear=lambda p,r:close if r<=12 else True,ResidentRadius=lambda:80,
                         ForeignPanamDialogueNear=lambda *a:dialogue)
-            self.assertEqual(evaluate(condition,receiver,{'player':Actor(1),'conversation':False,'commitment':commitment}),expected)
+            self.assertEqual(evaluate(condition,receiver,{'player':Actor(1),'conversation':False,'commitment':commitment,'morning':False}),expected)
         busy=binding_expression(body,'busy')
         self.assertNotIn('commitment',busy,'phone, date, story and scene priority remain independent')
         for method in ('Spawn','NativeCampReturnBlocked','FinishNativeCampReturn'):

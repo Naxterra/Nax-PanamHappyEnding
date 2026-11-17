@@ -29,10 +29,11 @@ def statements(source, offset=0):
             break
         if source[offset] == '}':
             return result, offset + 1
-        if source.startswith('if ', offset):
+        if source.startswith('if ', offset) or source.startswith('while ', offset):
+            keyword = 'while' if source.startswith('while ', offset) else 'if'
             opening = masked.index('{', offset)
             children, offset_after = statements(source, opening + 1)
-            result.append(('if', source[offset + 3:opening].strip(), children))
+            result.append((keyword, source[offset + len(keyword):opening].strip(), children))
             offset = offset_after
         else:
             end = masked.index(';', offset)
@@ -52,6 +53,14 @@ def run(source, method, receiver, bindings):
 
     def block(nodes):
         for node in nodes:
+            if node[0] == 'while':
+                iterations = 0
+                while expr(node[1]):
+                    iterations += 1
+                    if iterations > 1000: raise ValueError('Test runner loop bound exceeded')
+                    returned, value = block(node[2])
+                    if returned: return True, value
+                continue
             if node[0] == 'if':
                 if expr(node[1]):
                     returned, value = block(node[2])
@@ -67,13 +76,16 @@ def run(source, method, receiver, bindings):
             line = re.sub(r'^let\s+', '', line)
             line = re.sub(r'^(\w+(?:\.\w+)*)\s*\+=\s*(.+)$', r'\1 = \1 + (\2)', line)
             # A declaration such as let state: String has no initializer.
-            if re.fullmatch(r'\w+\s*:\s*\w+', line):
-                scope[line.split(':')[0].strip()] = ''
+            if re.fullmatch(r'\w+\s*:\s*(?:\w+|array<\w+>)', line):
+                scope[line.split(':')[0].strip()] = [] if 'array<' in line else ''
                 continue
             assignment = re.match(r'^(\w+(?:\.\w+)*)\s*=(?!=)\s*(.*)$', line)
             if assignment:
                 target, value = assignment.groups()
                 value = expr(value)
+                # Redscript arrays have value semantics; references to their
+                # elements remain shallow, as in the native language.
+                if isinstance(value, list): value = list(value)
                 if '.' in target:
                     owner, attribute = target.rsplit('.', 1)
                     setattr(expr(owner), attribute, value)

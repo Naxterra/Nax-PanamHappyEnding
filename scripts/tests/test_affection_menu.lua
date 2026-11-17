@@ -2,7 +2,7 @@
 local source = assert(arg[1], "Pass the path to the CET init.lua")
 local cases = 0
 local function fresh(withBodyApi, standalone, deferProvider)
-  local events, keys, hooks, facts, requests, messages, logged = {}, {}, {}, {}, {}, {}, {}
+  local events, keys, hooks, facts, requests, messages, logged, observed = {}, {}, {}, {}, {}, {}, {}, {}
   local npc = { record = "Character.Panam", performing = false, held = true }
   local entity = { id = {hash="10410343ULL"} }
   function entity:GetEntityID() return self.id end
@@ -59,7 +59,9 @@ local function fresh(withBodyApi, standalone, deferProvider)
   function body.Enable(name) body.suspensions[name]=nil;body.enabled=body.enabled+1;return true end
   local env = setmetatable({
     CName = {new=function(x) return x end}, TweakDBID = {new=function(x) return x end},
-    Observe = function() end,
+    Observe = function(class, method, callback)
+      observed[class.."."..method]=callback
+    end,
     require = function(name)
       if name=="ending_receipts" then return {new=function() return {} end} end
       if name=="ending_bridge" then return {new=function() return {init=function() end,tick=function() end} end} end
@@ -106,7 +108,7 @@ local function fresh(withBodyApi, standalone, deferProvider)
   cases = cases + 1
   return {events=events,keys=keys,npc=npc,menu=menu,scene=scene,facts=facts,requests=requests,
           route=route,mod=mod,messages=messages,systems=systems,body=body,hooks=hooks,control=control,
-          focus=focus,entity=entity,provider=provider,overrideCounts=overrideCounts,logged=logged}
+          focus=focus,entity=entity,provider=provider,overrideCounts=overrideCounts,logged=logged,observed=observed}
 end
 
 for tag, kind in pairs({kiss_pm=1,talk_pm=4,phe_hug=2}) do
@@ -464,5 +466,78 @@ do
   assert(not s.mod.PrepareUninstall() and prepared==1,"unfinished cleanup was reported ready")
   s.provider.UninstallReady=function() return true end
   assert(s.mod.PrepareUninstall() and prepared==2,"ready cleanup was not acknowledged")
+end
+do
+  local s=fresh(true,true);s.mod.Kiss()
+  s.events.onUpdate(60)
+  assert(s.body.suspensions.PanamHappyEnding and s.body.enabled==0,
+    "real-time expiry released the body while the native request was pending")
+  s.facts.phe_affection_request=0;s.facts.phe_affection_running=1
+  s.events.onUpdate(120) -- Native simulation may have progressed only a few seconds.
+  assert(s.body.suspensions.PanamHappyEnding and s.body.enabled==0)
+  s.facts.phe_affection_running=0;s.facts.phe_affection_go=1
+  s.events.onUpdate(60)
+  assert(s.body.suspensions.PanamHappyEnding, "body returned before go cleanup")
+  s.facts.phe_affection_go=0;s.facts.phe_affection_return=1
+  s.events.onUpdate(60)
+  assert(s.body.suspensions.PanamHappyEnding, "body returned before companion handback")
+  s.facts.phe_affection_return=0;s.scene.suppressSpawn=true
+  s.events.onUpdate(60)
+  assert(s.body.suspensions.PanamHappyEnding, "owner's native cleanup was ignored")
+  s.scene.suppressSpawn=false;s.events.onUpdate(0)
+  assert(s.body.enabled==1 and not s.body.suspensions.PanamHappyEnding
+    and s.body.suspensions.OtherMod and not s.body.userEnabled)
+end
+do
+  local s=fresh(true,true);s.mod.Hug()
+  s.facts.phe_affection_request=0;s.scene.suppressSpawn=true
+  for _=1,20 do s.events.onUpdate(0) end
+  assert(s.body.enabled==0 and s.body.suspensions.PanamHappyEnding,
+    "paused simulation released the native owner's lease")
+  s.mod.AffectionAbort()
+  assert(s.body.enabled==0, "abort released presentation before native owner acknowledged handback")
+  s.scene.suppressSpawn=false;s.events.onUpdate(0)
+  assert(s.body.enabled==1)
+end
+do
+  local s=fresh(true,true);s.mod.Kiss()
+  s.scene.SuppressesCompanionSpawn=function() error("native projection is temporarily unavailable") end
+  s.facts.phe_affection_request=0;s.events.onUpdate(120)
+  assert(s.body.enabled==0 and s.body.suspensions.PanamHappyEnding,
+    "unknown owner state was treated as completed cleanup")
+  s.scene.SuppressesCompanionSpawn=function() return false end;s.events.onUpdate(0)
+  assert(s.body.enabled==1)
+end
+do
+  local s=fresh(true,true);s.mod.Kiss();s.facts.phe_affection_request=0
+  s.scene.SuppressesCompanionSpawn=nil;s.events.onUpdate(120)
+  assert(s.body.enabled==0, "missing owner method was inferred to mean native idle")
+  s.systems["PanamHappyEnding.PHEAffection"]=nil;s.events.onUpdate(0)
+  assert(s.body.enabled==0, "missing owner was inferred to mean native idle")
+  s.observed["PlayerPuppet.OnDetach"]()
+  assert(s.body.enabled==1, "world detach did not release unknown stale ownership")
+end
+do
+  local s=fresh(true,true);s.mod.Kiss()
+  s.facts.phe_affection_running=1;s.scene.suppressSpawn=true
+  s.observed["PlayerPuppet.OnDetach"]()
+  assert(s.body.enabled==1 and not s.body.suspensions.PanamHappyEnding
+    and s.body.suspensions.OtherMod, "detach retained the previous world's presentation lease")
+  s.observed["PlayerPuppet.OnDetach"]()
+  assert(s.body.enabled==1, "detach released the same body lease twice")
+end
+do
+  local s=fresh(true,true);s.mod.Kiss()
+  s.facts.phe_affection_running=1;s.focus.player=nil;s.events.onUpdate(0)
+  assert(s.body.enabled==1 and not s.body.suspensions.PanamHappyEnding,
+    "a detached player left the named body suspension behind")
+end
+do
+  local s=fresh(true,true);s.mod.Kiss()
+  s.facts.phe_affection_running=1
+  s.control.shutdown=function() error("native ownership system already detached") end
+  s.events.onShutdown()
+  assert(s.body.enabled==1 and not s.body.suspensions.PanamHappyEnding
+    and s.body.suspensions.OtherMod, "shutdown error skipped named body cleanup")
 end
 print("Affection menu checks passed: "..cases.." scenarios (Lua mocks; CET playback unverified).")

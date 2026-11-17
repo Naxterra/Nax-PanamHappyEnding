@@ -316,7 +316,11 @@ public abstract class PHEDeps {
     return ArraySize(found);
   }
 
-  public static func Notify(game: GameInstance, text: String) -> Void {
+  public static func Notify(game: GameInstance, text: String, opt alreadyLogged: Bool) -> Void {
+    // Log ordinary notices directly. PHELog's optional debug toast passes true
+    // so this never re-enters the logger or duplicates that existing line.
+    let sink = PHELogSink.Get(game);
+    if !alreadyLogged && IsDefined(sink) { sink.Write("[PHE][notice] " + text); }
     let message: SimpleScreenMessage;
     message.isShown = true;
     message.duration = 4.0;

@@ -82,6 +82,11 @@ public class PHETowerArrivalGate extends ScriptableSystem {
   private let m_pin: NewMappinID;
   private let m_pinActor: EntityID;
   private let m_pinPosition: Vector4;
+  private persistent let m_kissGateState: Int32;
+  private persistent let m_kissActor: EntityID;
+  private persistent let m_kissEntryBefore: Int32;
+  private persistent let m_kissClear: Int32;
+  private let m_kissRestoreCheck: Bool;
 
   private func ClearPin() -> Void {
     if this.m_pin.value != 0ul { GameInstance.GetMappinSystem(this.GetGameInstance()).UnregisterMappin(this.m_pin); }
@@ -190,17 +195,69 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     }
     return this.ClearBodyBox(game, actorPosition, target, 0.55);
   }
+  private func SetKissClear(value: Int32) -> Void {
+    let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    if q.GetFact(n"phe_tower_kiss_space_clear") != value { q.SetFact(n"phe_tower_kiss_space_clear", value); }
+  }
+  private func ResetKissGate() -> Void {
+    this.m_kissGateState = 0;
+    this.m_kissActor = new EntityID();
+    this.m_kissEntryBefore = 0;
+    this.m_kissClear = 0;
+    this.m_kissRestoreCheck = false;
+    this.SetKissClear(0);
+  }
+  private func ArmKissGate(actor: ref<ScriptedPuppet>) -> Void {
+    this.m_kissActor = actor.GetEntityID();
+    this.m_kissEntryBefore = GameInstance.GetQuestsSystem(this.GetGameInstance()).GetFact(n"phe_tower_scene_entered_count");
+    this.m_kissGateState = 1;
+    this.m_kissClear = 0;
+    this.m_kissRestoreCheck = false;
+    this.SetKissClear(0);
+  }
   private func UpdateKissSpace(player: ref<PlayerPuppet>) -> Void {
     let game = this.GetGameInstance();
     let q = GameInstance.GetQuestsSystem(game);
     let pending = q.GetFact(n"phe_tower_reunion_started") > 0 && q.GetFact(n"phe_tower_reunion_scene_done") == 0
       && (q.GetFact(n"phe_tower_reunion_arrival_watch") > 0 || q.GetFact(n"phe_tower_reunion_arrived") > 0);
-    let actor: ref<ScriptedPuppet>;
-    if pending && PHEConfig.Get(game).towerArrival { actor = PHEPartner.NativeCampPanam(game); }
-    let value = pending && PHEConfig.Get(game).towerArrival && this.KissSpaceIsClear(player, actor) ? 1 : 0;
-    // Clearance is transient eligibility, including after completion/cancel.
-    // Only this private guard is cleared; no completed story fact is changed.
-    if q.GetFact(n"phe_tower_kiss_space_clear") != value { q.SetFact(n"phe_tower_kiss_space_clear", value); }
+    if !pending || !PHEConfig.Get(game).towerArrival { this.ResetKissGate(); return; }
+    if this.m_kissGateState == 0 { this.SetKissClear(0); return; }
+    if q.GetFact(n"phe_tower_reunion_arrived") == 0 || q.GetFact(n"phe_tower_native_actor_handoff") == 0 {
+      this.ResetKissGate(); return;
+    }
+    let actor = PHEPartner.NativeCampPanam(game);
+    if !IsDefined(player) || !IsDefined(actor) || !actor.IsAttached() { this.SetKissClear(0); return; }
+    if NotEquals(actor.GetEntityID(), this.m_kissActor) || player.IsDead() || actor.IsDead() {
+      this.ResetKissGate(); return;
+    }
+    let entered = q.GetFact(n"phe_tower_scene_entered_count");
+    // The receipt executes inside our acquired scene graph, before its first
+    // performed section. Do not reuse clearance from before a queued actor
+    // moved or turned; sample the current paired space once entry is observed.
+    if this.m_kissGateState == 1 && entered == this.m_kissEntryBefore { this.SetKissClear(0); return; }
+    if entered != this.m_kissEntryBefore + 1 { this.ResetKissGate(); return; }
+    // The scene phase clears this own lock on native INT and restores it on
+    // RET. A resident reused by a foreign scene during suspension cannot
+    // authorize our choice merely by still reporting IsEntityInScene.
+    if q.GetFact(n"phe_epilogue_active") == 0 { this.SetKissClear(0); return; }
+    let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
+    if !IsDefined(scenes) || !scenes.IsEntityInScene(actor.GetEntityID()) { this.SetKissClear(0); return; }
+    if this.m_kissGateState == 1 {
+      this.m_kissClear = 0;
+      if this.KissSpaceIsClear(player, actor) { this.m_kissClear = 1; }
+      this.m_kissGateState = 2;
+      this.m_kissRestoreCheck = false;
+    }
+    if this.m_kissRestoreCheck {
+      // A restored world can have different obstacles or a restored anchor.
+      // Revalidate a saved true result once, only after the same live scene
+      // proves its provenance. A false choice is never promoted after entry.
+      if !this.KissSpaceIsClear(player, actor) { this.m_kissClear = 0; }
+      this.m_kissRestoreCheck = false;
+    }
+    // Animation can change the actor pose and V's framing. Keep the choice
+    // stable for this same actor/entry only, including native interrupt/return.
+    this.SetKissClear(this.m_kissClear);
   }
 
   public func Check(player: ref<PlayerPuppet>) -> Void {
@@ -277,11 +334,13 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     this.m_closeTicks = 0;
     this.ClearPin();
     this.SetCampAnchor(false);
+    this.ArmKissGate(resident);
     quests.SetFact(n"phe_tower_native_actor_handoff", 1);
     quests.SetFact(n"phe_tower_reunion_arrived", 1);
     PHELog.Info(game, "quest", "Tower camp arrival: V is " + FloatToStringPrec(distance, 1) + " m from the exact native resident on the same floor; its ID, pose and heading stayed stable for three checks; phe_tower_reunion_arrived=1.");
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_kissRestoreCheck = this.m_kissGateState == 2 && this.m_kissClear > 0;
     this.m_closeTicks = 0;
     this.m_resident = new EntityID();
     this.m_pin = new NewMappinID(0ul);

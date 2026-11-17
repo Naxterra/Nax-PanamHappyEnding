@@ -1,0 +1,152 @@
+module PanamHappyEnding
+
+// This coordinator only publishes this mod's scene conditions. Movement and
+// acquisition stay in the native scene graph; it never commands the resident.
+public class PHETowerStaging extends ScriptableSystem {
+  private persistent let m_armed: Bool;
+  private persistent let m_actor: EntityID;
+  private persistent let m_entryBefore: Int32;
+  private persistent let m_completedBefore: Int32;
+  private persistent let m_failedBefore: Int32;
+  private persistent let m_playerOrigin: Vector4;
+  private persistent let m_retryBlocked: Bool;
+  private persistent let m_retryOrigin: Vector4;
+  private let m_stableTicks: Int32;
+  private let m_position: Vector4;
+  private let m_yaw: Float;
+
+  public static func Get(game: GameInstance) -> ref<PHETowerStaging> {
+    return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHETowerStaging") as PHETowerStaging;
+  }
+  private func Fact(name: CName) -> Int32 {
+    return GameInstance.GetQuestsSystem(this.GetGameInstance()).GetFact(name);
+  }
+  private func SetFact(name: CName, value: Int32) -> Void {
+    let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    if q.GetFact(name) != value { q.SetFact(name, value); }
+  }
+  private func ArrivalGate() -> ref<PHETowerArrivalGate> {
+    return GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"PanamHappyEnding.PHETowerArrivalGate") as PHETowerArrivalGate;
+  }
+  private func ApproachHint() -> Void {
+    PHEDeps.Notify(this.GetGameInstance(), "Move into an open part of camp so Panam can walk over to you.");
+  }
+  private func ReadyLog() -> Void {
+    PHELog.Info(this.GetGameInstance(), "quest", "Tower native approach reached V with the same resident and a clear, stable paired space.");
+  }
+  public func CanArm(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) { return false; }
+    if this.m_retryBlocked && Vector4.Distance(player.GetWorldPosition(), this.m_retryOrigin) >= 2.0 {
+      this.m_retryBlocked = false;
+    }
+    return !this.m_retryBlocked;
+  }
+  public func Arm(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    this.m_actor = actor.GetEntityID();
+    this.m_playerOrigin = player.GetWorldPosition();
+    this.m_entryBefore = this.Fact(n"phe_tower_scene_entered_count");
+    this.m_completedBefore = this.Fact(n"phe_tower_stage_completed_count");
+    this.m_failedBefore = this.Fact(n"phe_tower_stage_failed_count");
+    this.m_stableTicks = 0;
+    this.m_armed = true;
+    this.SetFact(n"phe_tower_stage_abort", 0);
+    this.SetFact(n"phe_tower_stage_ready", 0);
+    this.SetFact(n"phe_tower_stage_move_done", 0);
+  }
+  private func Abort(reason: String) -> Void {
+    if this.Fact(n"phe_tower_stage_abort") == 0 {
+      this.SetFact(n"phe_tower_stage_abort", 1);
+      PHELog.Info(this.GetGameInstance(), "quest", "Tower approach released without reunion credit: " + reason);
+    }
+    this.SetFact(n"phe_tower_stage_ready", 0);
+    this.m_stableTicks = 0;
+  }
+  public func Completed(actor: ref<ScriptedPuppet>) -> Bool {
+    return this.m_armed && IsDefined(actor) && Equals(actor.GetEntityID(), this.m_actor)
+      && this.Fact(n"phe_tower_scene_entered_count") == this.m_entryBefore + 1
+      && this.Fact(n"phe_tower_stage_completed_count") == this.m_completedBefore + 1
+      && this.Fact(n"phe_tower_stage_abort") == 0;
+  }
+  public func Check(player: ref<PlayerPuppet>) -> Void {
+    if !this.m_armed { return; }
+    let game = this.GetGameInstance();
+    if this.Fact(n"phe_tower_stage_failed_count") != this.m_failedBefore {
+      this.m_armed = false;
+      this.m_retryBlocked = true;
+      this.m_retryOrigin = this.m_playerOrigin;
+      if IsDefined(player) { this.m_retryOrigin = player.GetWorldPosition(); }
+      this.SetFact(n"phe_tower_stage_ready", 0);
+      this.ApproachHint();
+      return;
+    }
+    if this.Fact(n"phe_tower_reunion_scene_done") > 0 || this.Fact(n"phe_tower_reunion_started") == 0 {
+      this.m_armed = false;
+      this.m_retryBlocked = false;
+      this.SetFact(n"phe_tower_stage_ready", 0);
+      return;
+    }
+    let entered = this.Fact(n"phe_tower_scene_entered_count");
+    if entered == this.m_entryBefore { return; }
+    if entered != this.m_entryBefore + 1 { this.Abort("the scene entry changed"); return; }
+    // Native INT suspends this owned scene. Do not inspect a foreign scene's
+    // actor pose, cancel its AI, or publish permission while it is suspended.
+    if this.Fact(n"phe_epilogue_active") == 0 {
+      this.SetFact(n"phe_tower_stage_ready", 0);
+      this.m_stableTicks = 0;
+      return;
+    }
+    let actor = PHEPartner.NativeCampPanam(game);
+    if !IsDefined(player) || !IsDefined(actor) || NotEquals(actor.GetEntityID(), this.m_actor)
+      || !actor.IsAttached() || !player.IsAttached() || !PHEConfig.Get(game).towerArrival
+      || player.IsDead() || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)
+      || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
+      || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor))
+      || !PHETowerArrival.InCampArea(player, actor)
+      || StrLen(PHEStandaloneCompanion.Get(game).NativeEndingReason()) > 0
+      || StrLen(PHECompanion.Get(game).ExternalActivityReason()) > 0 {
+      this.Abort("the exact resident or free camp context became unavailable"); return;
+    }
+    let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
+    if !IsDefined(scenes) || !scenes.IsEntityInScene(actor.GetEntityID()) { this.Abort("native acquisition was lost"); return; }
+    // Once the graph acknowledges physical staging, ordinary performance and
+    // kiss animation may move the camera/body. Do not re-run approach checks.
+    if this.Completed(actor) { return; }
+    if this.Fact(n"phe_tower_stage_abort") > 0 { return; }
+    let playerPosition = player.GetWorldPosition();
+    // V can meet her halfway. Only leaving the original approach area cancels
+    // the bounded walk; the final distance and clearance are checked separately.
+    if Vector4.Distance(playerPosition, this.m_playerOrigin) > 8.0 {
+      this.Abort("V moved away during the approach"); return;
+    }
+    if this.Fact(n"phe_tower_stage_move_done") == 0 { return; }
+    let position = actor.GetWorldPosition();
+    let orientation = Quaternion.ToEulerAngles(actor.GetWorldOrientation());
+    let gate = this.ArrivalGate();
+    if Vector4.Distance(position, playerPosition) > 2.0
+      || AbsF(position.Z - playerPosition.Z) > 0.5
+      || !IsDefined(gate) || !gate.KissSpaceIsClear(player, actor) {
+      this.m_stableTicks = 0;
+      return;
+    }
+    if this.m_stableTicks == 0 || Vector4.Distance(position, this.m_position) > 0.05
+      || AbsF(AngleNormalize180(orientation.Yaw - this.m_yaw)) > 2.0 {
+      this.m_stableTicks = 1;
+      this.m_position = position;
+      this.m_yaw = orientation.Yaw;
+      return;
+    }
+    this.m_stableTicks = this.m_stableTicks + 1;
+    if this.m_stableTicks >= 2 {
+      this.SetFact(n"phe_tower_stage_ready", 1);
+      this.ReadyLog();
+    }
+  }
+  private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_stableTicks = 0;
+    // A saved positive readiness needs current native evidence again. The
+    // completed graph receipt remains useful for an already performed scene.
+    if this.m_armed && this.Fact(n"phe_tower_stage_completed_count") == this.m_completedBefore {
+      this.SetFact(n"phe_tower_stage_ready", 0);
+    }
+  }
+}

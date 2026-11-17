@@ -7,10 +7,13 @@ public abstract class PHETowerArrival {
     return new Vector4(1792.9629, 2248.6345, 180.15375, 1.0);
   }
 
-  // Close enough that the opening lines and gestures happen in front of V.
+  // The paired animation still needs V immediately beside the resident.
   public static func Radius() -> Float {
     return 3.5;
   }
+  // Acquire through the native scene before the default camp interaction's
+  // approach/look-at activity owns V. This does not widen the kiss geometry.
+  public static func ArrivalRadius() -> Float { return 8.0; }
   public static func CampAreaRadius() -> Float { return 90.0; }
   public static func AnchorPath() -> String {
     return "quests/main_quest/prologue/phe_tower_reunion/meet_panam/meet_panam_at_camp/phe_tower_camp_marker";
@@ -19,6 +22,68 @@ public abstract class PHETowerArrival {
     return IsDefined(player) && IsDefined(actor)
       && Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= PHETowerArrival.CampAreaRadius()
       && Vector4.Distance(actor.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= PHETowerArrival.CampAreaRadius();
+  }
+
+  private static func ApproachLegIsClear(game: GameInstance, legStart: Vector4, legEnd: Vector4) -> Bool {
+    let spatial = GameInstance.GetSpatialQueriesSystem(game);
+    if !IsDefined(spatial) { return false; }
+    let delta = legEnd - legStart;
+    let step = delta;
+    let subdivisions = 1.0;
+    // Short upright boxes follow ramps without sweeping a tall diagonal box
+    // through the floor. Every piece still covers a complete standing body.
+    while Vector4.Length(step) > 0.5 || AbsF(step.Z) > 0.2 {
+      subdivisions = subdivisions * 2.0;
+      if subdivisions > 128.0 { return false; }
+      step = step * 0.5;
+    }
+    let horizontal = new Vector4(step.X, step.Y, 0.0, 0.0);
+    let angle: EulerAngles;
+    if Vector4.Length(horizontal) > 0.001 {
+      angle = Quaternion.ToEulerAngles(Quaternion.BuildFromDirectionVector(Vector4.Normalize(horizontal)));
+    }
+    let dimensions = new Vector4(0.45, Vector4.Length(horizontal) * 0.5 + 0.45, 0.9, 0.0);
+    let origin = legStart;
+    let index = 0.0;
+    let trace: TraceResult;
+    while index < subdivisions {
+      let end = origin + step;
+      let center = (origin + end) * 0.5;
+      center.Z += 1.1;
+      if spatial.Overlap(dimensions, center, angle, n"Static", trace)
+        || spatial.Overlap(dimensions, center, angle, n"Vehicle", trace) { return false; }
+      origin = end;
+      index += 1.0;
+    }
+    return true;
+  }
+  public static func ApproachIsClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(player) || !IsDefined(actor) || !actor.IsAttached() { return false; }
+    let game = player.GetGame();
+    let navigation = GameInstance.GetAINavigationSystem(game);
+    if !IsDefined(navigation) { return false; }
+    let actorPosition = actor.GetWorldPosition();
+    let playerPosition = player.GetWorldPosition();
+    let path = navigation.CalculatePathForCharacter(actorPosition, playerPosition, 0.4, actor);
+    if !IsDefined(path) { return false; }
+    let points = path.path;
+    if ArraySize(points) == 0 || ArraySize(points) > 128 { return false; }
+    let length = path.CalculateLength();
+    if !(length > 0.0 && length <= 24.0)
+      || Vector4.Distance(points[0], actorPosition) > 0.6
+      || Vector4.Distance(points[ArraySize(points) - 1], playerPosition) > 0.6 { return false; }
+    let previous = actorPosition;
+    let walked = 0.0;
+    let index: Int32 = 0;
+    while index < ArraySize(points) {
+      let point = points[index];
+      walked += Vector4.Distance(previous, point);
+      if !(walked <= 24.0) || !PHETowerArrival.ApproachLegIsClear(game, previous, point) { return false; }
+      previous = point;
+      index += 1;
+    }
+    walked += Vector4.Distance(previous, playerPosition);
+    return walked <= 24.0 && PHETowerArrival.ApproachLegIsClear(game, previous, playerPosition);
   }
 
   // This narrowly permits the existing resident's idle default workspot for
@@ -37,8 +102,8 @@ public abstract class PHETowerArrival {
       || !PHEPartner.NativeCampReunionReady(game) { return false; }
     let playerPosition = player.GetWorldPosition();
     let actorPosition = actor.GetWorldPosition();
-    if Vector4.Distance(playerPosition, actorPosition) > PHETowerArrival.Radius()
-      || AbsF(playerPosition.Z - actorPosition.Z) > 0.5 { return false; }
+    if Vector4.Distance(playerPosition, actorPosition) > PHETowerArrival.ArrivalRadius()
+      || !PHETowerArrival.ApproachIsClear(player, actor) { return false; }
     let board = player.GetPlayerStateMachineBlackboard();
     let blackboards = GameInstance.GetBlackboardSystem(game);
     let ui = blackboards.Get(GetAllBlackboardDefs().UI_System);
@@ -151,7 +216,14 @@ public class PHETowerArrivalGate extends ScriptableSystem {
       this.m_residentPosition = position;
       this.m_residentYaw = orientation.Yaw;
     }
-    this.m_closeTicks += 1;
+    if this.m_closeTicks < 3 { this.m_closeTicks += 1; }
+  }
+  private func ObserveApproachingResident(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    if !PHETowerArrival.InCampArea(player, actor) || !PHEPartner.NativeCampReunionReady(this.GetGameInstance()) {
+      this.m_closeTicks = 0;
+      return;
+    }
+    this.ObserveStableResident(actor);
   }
 
   public func KissDestination(actor: ref<ScriptedPuppet>) -> Vector4 {
@@ -171,7 +243,7 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     return IsDefined(spatial) && !spatial.Overlap(dimensions, center, angle, n"Static", trace)
       && !spatial.Overlap(dimensions, center, angle, n"Vehicle", trace);
   }
-  private func KissSpaceIsClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+  public func KissSpaceIsClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     // Geometric evidence remains independent of dialogue state: the exact
     // resident is already in our queued reunion when the kiss option is shown.
     if !IsDefined(player) || !IsDefined(actor) || !PHETowerArrival.InCampArea(player, actor)
@@ -235,9 +307,9 @@ public class PHETowerArrivalGate extends ScriptableSystem {
       this.ResetKissGate(); return;
     }
     let entered = q.GetFact(n"phe_tower_scene_entered_count");
-    // The receipt executes inside our acquired scene graph, before its first
-    // performed section. Do not reuse clearance from before a queued actor
-    // moved or turned; sample the current paired space once entry is observed.
+    // The receipt follows our acquisition section. Do not reuse clearance
+    // from before a queued actor moved or turned; physical staging below must
+    // finish before the current paired space can authorize the kiss.
     if this.m_kissGateState == 1 && entered == this.m_kissEntryBefore { this.SetKissClear(0); return; }
     if entered != this.m_kissEntryBefore + 1 { this.ResetKissGate(); return; }
     // The scene phase clears this own lock on native INT and restores it on
@@ -246,6 +318,9 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     if q.GetFact(n"phe_epilogue_active") == 0 { this.SetKissClear(0); return; }
     let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
     if !IsDefined(scenes) || !scenes.IsEntityInScene(actor.GetEntityID()) { this.SetKissClear(0); return; }
+    // Entering the graph alone does not prove physical arrival. The acquired
+    // scene must first finish its native walk and acknowledge stable clearance.
+    if this.m_kissGateState == 1 && !PHETowerStaging.Get(game).Completed(actor) { this.SetKissClear(0); return; }
     if this.m_kissGateState == 1 {
       this.m_kissClear = 0;
       if this.KissSpaceIsClear(player, actor) { this.m_kissClear = 1; }
@@ -267,6 +342,7 @@ public class PHETowerArrivalGate extends ScriptableSystem {
   public func Check(player: ref<PlayerPuppet>) -> Void {
     let game = this.GetGameInstance();
     // This must run after arrival as well, until the existing scene completes.
+    PHETowerStaging.Get(game).Check(player);
     this.UpdateKissSpace(player);
     if !IsDefined(player) {
       this.m_closeTicks = 0;
@@ -301,9 +377,15 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     let playerPosition = player.GetWorldPosition();
     let residentPosition = resident.GetWorldPosition();
     let distance: Float = Vector4.Distance(playerPosition, residentPosition);
+    // Observe the resident while V approaches. Pose history is not permission
+    // to start: every gameplay and native-owner guard below still runs at the
+    // actual arrival, and the paired animation keeps its separate close gate.
+    this.ObserveApproachingResident(player, resident);
+    if distance > PHETowerArrival.ArrivalRadius() { return; }
+    if !PHETowerStaging.Get(game).CanArm(player) { this.m_closeTicks = 0; return; }
     let board = player.GetPlayerStateMachineBlackboard();
-    if !PHETowerArrival.InCampArea(player, resident) || distance > PHETowerArrival.Radius() || player.IsDead() || !IsDefined(board)
-      || AbsF(playerPosition.Z - residentPosition.Z) > 0.5
+    if !PHETowerArrival.InCampArea(player, resident) || player.IsDead() || !IsDefined(board)
+      || !PHETowerArrival.ApproachIsClear(player, resident)
       || PHEActivities.Get(game).ReservesNativeActor()
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
@@ -333,15 +415,15 @@ public class PHETowerArrivalGate extends ScriptableSystem {
       }
       return;
     }
-    this.ObserveStableResident(resident);
     if this.m_closeTicks < 3 { return; }
     this.m_closeTicks = 0;
     this.ClearPin();
     this.SetCampAnchor(false);
+    PHETowerStaging.Get(game).Arm(player, resident);
     this.ArmKissGate(resident);
     quests.SetFact(n"phe_tower_native_actor_handoff", 1);
     quests.SetFact(n"phe_tower_reunion_arrived", 1);
-    PHELog.Info(game, "quest", "Tower camp arrival: V is " + FloatToStringPrec(distance, 1) + " m from the exact native resident on the same floor; its ID, pose and heading stayed stable for three checks; phe_tower_reunion_arrived=1.");
+    PHELog.Info(game, "quest", "Tower camp arrival: V is " + FloatToStringPrec(distance, 1) + " m from the exact native resident with a clear native approach path; its ID, pose and heading stayed stable for three checks; phe_tower_reunion_arrived=1.");
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_kissRestoreCheck = this.m_kissGateState == 2 && this.m_kissClear > 0;

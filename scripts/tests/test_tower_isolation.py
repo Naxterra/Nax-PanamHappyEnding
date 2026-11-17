@@ -17,10 +17,29 @@ spec = importlib.util.spec_from_file_location('tower_resource_helpers', ROOT / '
 a = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(a)
 
-REACHABLE = {702, 4000, 593, 596, 598, 600, 1256, 1493, 1495, 2416, 2422, 2599, 238}
+STAGING = set(range(4000, 4012))
+REACHABLE = {702, 593, 596, 598, 600, 1256, 1493, 1495, 2416, 2422, 2599, 238} | STAGING
 EDGES = {
-    (702, 0, 0, 4000, 0, 1),
-    (4000, 0, 0, 593, 0, 0),
+    (702, 0, 0, 4001, 0, 0),
+    (4001, 0, 0, 4000, 0, 1),
+    (4000, 0, 0, 4002, 0, 0),
+    (4002, 0, 0, 4003, 0, 1),
+    (4002, 0, 0, 4004, 0, 1),
+    (4002, 0, 0, 4005, 0, 1),
+    (4003, 0, 0, 4006, 0, 1),
+    (4004, 0, 0, 4010, 0, 0),
+    (4005, 0, 0, 4010, 0, 0),
+    (4006, 0, 0, 4007, 0, 1),
+    (4007, 0, 0, 4008, 0, 0),
+    (4008, 0, 0, 4009, 0, 1),
+    (4008, 1, 0, 4004, 0, 0),
+    (4008, 1, 0, 4005, 0, 0),
+    (4009, 0, 0, 593, 0, 0),
+    (4010, 0, 0, 4011, 0, 0),
+    (4010, 1, 0, 4003, 0, 0),
+    (4010, 1, 0, 4004, 0, 0),
+    (4010, 1, 0, 4005, 0, 0),
+    (4010, 1, 0, 4007, 0, 0),
     (593, 2, 0, 596, 0, 0),
     (596, 0, 0, 1493, 0, 1),
     (596, 0, 1, 598, 0, 0),
@@ -47,6 +66,13 @@ PHASE_EDGES = {
     (4, 'Default RET', 11, 'In'),
     (10, 'Out', 12, 'In'),
     (11, 'Out', 13, 'In'),
+    (4, 'phe_tower_reunion_retry', 14, 'In'),
+    (14, 'Out', 15, 'In'),
+    (15, 'Out', 16, 'In'),
+    (16, 'Out', 17, 'In'),
+    (17, 'Out', 18, 'In'),
+    (18, 'Out', 19, 'In'),
+    (19, 'Out', 1, 'Active'),
 }
 
 
@@ -112,7 +138,7 @@ class TowerIsolationTests(unittest.TestCase):
                 root = canonical(document)['Data']['RootChunk']
                 index = nodes(root)
                 self.assertEqual(len(index), len(root['sceneGraph']['Data']['graph']))
-                self.assertEqual(set(index), set(self.native_nodes) | {4000})
+                self.assertEqual(set(index), set(self.native_nodes) | STAGING)
                 self.assertEqual([x['actorId']['id'] for x in root['actors']],
                                  [x['actorId']['id'] for x in self.native_root['actors']])
                 self.assertEqual([x['propId']['id'] for x in root['props']],
@@ -170,7 +196,7 @@ class TowerIsolationTests(unittest.TestCase):
                 self.assertEqual([(x['name']['$value'], x['nodeId']['id']) for x in root['entryPoints']],
                                  [('phe_tower_reunion_in', 702)])
                 self.assertEqual([(x['name']['$value'], x['nodeId']['id']) for x in root['exitPoints']],
-                                 [('phe_tower_reunion_out', 238)])
+                                 [('phe_tower_reunion_out', 238), ('phe_tower_reunion_retry', 4011)])
                 for node in index.values():
                     for edge in edges(node):
                         self.assertIn(edge[3], index, edge)
@@ -181,6 +207,7 @@ class TowerIsolationTests(unittest.TestCase):
                 self.assertEqual(set(actual), EDGES)
                 self.assertEqual(index[238]['type'], 'Terminating')
                 self.assertEqual(index[238]['outputSockets'], [])
+                self.assertEqual((index[4011]['type'], index[4011]['outputSockets']), ('Terminating', []))
 
     def test_choice_keeps_native_acceptance_sockets_without_camp_cleanup(self):
         for path, document in self.scenes:
@@ -197,27 +224,76 @@ class TowerIsolationTests(unittest.TestCase):
                 lifecycle = [edge for edge in edges(choice) if edge[1:3] == (1, 0)]
                 self.assertEqual(lifecycle, [(596, 1, 0, 2599, 0, 1)])
 
-    def test_only_own_entry_receipt_camera_and_tier1_mutations_are_reachable(self):
+    def test_only_own_staging_receipts_camera_and_tier1_mutations_are_reachable(self):
         expected = {
             1493: ('questCameraClippingPlane_NodeType', 'VeryNear'),
             1495: ('questCameraClippingPlane_NodeType', 'Normal'),
             2599: ('questSetTier_NodeType', 'Tier1_FullGameplay'),
             4000: ('questSetVar_NodeType', 'phe_tower_scene_entered_count'),
+            4006: ('questSetVar_NodeType', 'phe_tower_stage_move_done'),
+            4009: ('questSetVar_NodeType', 'phe_tower_stage_completed_count'),
         }
         for path, document in self.scenes:
             with self.subTest(resource=str(path)):
                 index = nodes(document['Data']['RootChunk'])
                 quest_nodes = {ident: index[ident] for ident in reachable(index, 702)
                                if index[ident]['$type'] == 'scnQuestNode'}
-                self.assertEqual(set(quest_nodes), set(expected), 'foreign quest mutations are reachable')
+                self.assertEqual(set(quest_nodes), set(expected) | {4003, 4004, 4005, 4007},
+                                 'foreign quest nodes are reachable')
                 actual = {}
                 for ident, node in quest_nodes.items():
+                    if ident in (4003, 4004, 4005, 4007):
+                        continue
                     mutation = node['questNode']['Data']['type']['Data']
                     actual[ident] = (mutation['$type'], mutation.get('preset', mutation.get('tier', mutation.get('factName'))))
-                    if ident == 4000:
+                    if ident in (4000, 4009):
                         self.assertEqual((mutation['setExactValue'], mutation['value']), (0, 1))
+                    if ident == 4006:
+                        self.assertEqual((mutation['setExactValue'], mutation['value']), (1, 1))
                 self.assertEqual(actual, expected)
                 self.assertEqual(index[2599]['outputSockets'][0]['destinations'], [])
+
+    def test_staging_uses_native_actor_navigation_then_independent_clearance(self):
+        for path, document in self.scenes:
+            with self.subTest(resource=str(path)):
+                index = nodes(document['Data']['RootChunk'])
+                acquisition = index[4001]
+                self.assertEqual(acquisition['sectionDuration']['stu'], 250)
+                self.assertEqual({x['actorId']['id'] for x in acquisition['actorBehaviors']}, {0, 8})
+                self.assertEqual([e['Data']['$type'] for e in acquisition['events']],
+                                 ['scnPlaySkAnimEvent', 'scneventsSocket'])
+                body, signal = [e['Data'] for e in acquisition['events']]
+                self.assertEqual((body['performer']['id'], body['rootMotionData']['enabled']), (1, 0))
+                self.assertEqual((body['convertToAdditive'], body['animData']['weight']), (0, 1))
+                self.assertIsNone(body['poseBlendOutWorkspot'])
+                self.assertEqual((signal['startTime'], signal['osockStamp']['name']), (249, 0))
+                command = index[4003]['questNode']['Data']
+                self.assertEqual(command['$type'], 'questMovePuppetNodeDefinition')
+                self.assertEqual(command['entityReference']['reference']['$value'], '#panam')
+                self.assertEqual([x['$value'] for x in command['entityReference']['names']], ['panam'])
+                params = command['nodeParams']['Data']
+                self.assertEqual((params['$type'], params['movementType'], params['desiredDistanceFromTarget']),
+                                 ('questMoveToParams', 'Walk', 1.5))
+                for key in ('movementTargetRef', 'facingTargetRef'):
+                    ref = params[key]['Data']
+                    self.assertEqual((ref['refLocalPlayer'], ref['mainPlayerObject']), (1, 0))
+                    self.assertEqual(ref['entityReference']['reference']['$value'], '0')
+                    self.assertEqual(ref['entityReference']['names'], [])
+                for key in ('useStart', 'useStop', 'finishWhenDestinationReached', 'rotateEntityTowardsFacingTarget'):
+                    self.assertEqual(params[key], 1, key)
+                for key in ('executeWhileDespawned', 'ignoreNavigation', 'ignoreInCombat', 'repeatCommandOnInterrupt'):
+                    self.assertEqual(params[key], 0, key)
+                for ident, fact in ((4004, 'phe_tower_stage_abort'), (4007, 'phe_tower_stage_ready')):
+                    condition = index[ident]['questNode']['Data']['condition']['Data']['type']['Data']
+                    self.assertEqual((condition['factName'], condition['comparisonType'], condition['value']),
+                                     (fact, 'Greater', 0))
+                delay = index[4005]['questNode']['Data']['condition']['Data']['type']['Data']
+                self.assertEqual((delay['$type'], delay['seconds'], delay['minutes'], delay['hours'], delay['miliseconds']),
+                                 ('questRealtimeDelay_ConditionType', 35, 0, 0, 0))
+                for source in (4008, 4010):
+                    for edge in edges(index[source]):
+                        if edge[1] == 1:
+                            self.assertEqual(index[edge[3]]['isockMappings'][edge[5]]['$value'], 'CutDestination')
 
     def test_native_performances_and_paired_kiss_bindings_are_unchanged(self):
         for path, document in self.scenes:
@@ -325,6 +401,17 @@ class TowerIsolationTests(unittest.TestCase):
                 self.assertEqual((index[8]['type']['Data']['factName'], index[8]['type']['Data']['value']),
                                  ('phe_tower_reunion_scene_done', 1))
                 self.assertEqual(index[9]['type'], 'Terminating')
+                for ident, fact, value, exact in (
+                    (14, 'phe_epilogue_active', 0, 1),
+                    (15, 'phe_tower_reunion_arrived', 0, 1),
+                    (16, 'phe_tower_native_actor_handoff', 0, 1),
+                    (17, 'phe_tower_kiss_space_clear', 0, 1),
+                    (18, 'phe_tower_stage_failed_count', 1, 0),
+                    (19, 'phe_tower_reunion_arrival_watch', 1, 1),
+                ):
+                    mutation = index[ident]['type']['Data']
+                    self.assertEqual((mutation['factName'], mutation['value'], mutation['setExactValue']),
+                                     (fact, value, exact))
 
     def test_existing_binary_readback_is_fresh_and_semantically_identical(self):
         readback = BUILD / 'validation/tower_reunion.scene.json'

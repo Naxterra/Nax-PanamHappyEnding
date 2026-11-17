@@ -63,13 +63,15 @@ Assert-True ($panam[0].spawnSetParams.reference.'$value' -eq '#panam' -and $pana
 Assert-True ($panam[0].spawnDespawnParams.isEnabled -eq 0 -and $panam[0].spawnDespawnParams.spawnOnStart -eq 0 -and $panam[0].spawnDespawnParams.alwaysSpawned -eq 0) 'Tower must never create a replacement Panam'
 
 Assert-True ($root.entryPoints.Count -eq 1 -and $root.entryPoints[0].name.'$value' -eq 'phe_tower_reunion_in' -and $root.entryPoints[0].nodeId.id -eq 702) 'Tower scene entry point is invalid'
-Assert-True ($root.exitPoints.Count -eq 1 -and $root.exitPoints[0].name.'$value' -eq 'phe_tower_reunion_out' -and $root.exitPoints[0].nodeId.id -eq 238) 'Tower scene exit point is invalid'
+Assert-True ($root.exitPoints.Count -eq 2 -and $root.exitPoints[0].name.'$value' -eq 'phe_tower_reunion_out' -and $root.exitPoints[0].nodeId.id -eq 238 -and $root.exitPoints[1].name.'$value' -eq 'phe_tower_reunion_retry' -and $root.exitPoints[1].nodeId.id -eq 4011) 'Tower scene must separate performed completion from approach failure'
 
 $start = Get-SceneNode $scene 702
 $entryReceipt = Get-SceneNode $scene 4000
-Assert-True ($start.outputSockets[0].destinations[0].nodeId.id -eq 4000 -and $start.outputSockets[0].destinations[0].isockStamp.ordinal -eq 1) 'Tower scene must enter its own scene receipt'
+Assert-True ($start.outputSockets[0].destinations[0].nodeId.id -eq 4001) 'Tower scene must acquire its native actors before its entry receipt'
 Assert-True ($entryReceipt.questNode.Data.type.Data.factName -eq 'phe_tower_scene_entered_count' -and $entryReceipt.questNode.Data.type.Data.setExactValue -eq 0 -and $entryReceipt.questNode.Data.type.Data.value -eq 1) 'Tower scene entry must increment only its own diagnostic receipt'
-Assert-True ($entryReceipt.outputSockets[0].destinations[0].nodeId.id -eq 593) 'Tower scene must continue to the native voiced reassurance section'
+Assert-True ($entryReceipt.outputSockets[0].destinations[0].nodeId.id -eq 4002) 'Tower scene must stage the acquired resident before its voiced reassurance'
+$stageComplete = Get-SceneNode $scene 4009
+Assert-True ($stageComplete.questNode.Data.type.Data.factName -eq 'phe_tower_stage_completed_count' -and $stageComplete.questNode.Data.type.Data.setExactValue -eq 0 -and $stageComplete.outputSockets[0].destinations[0].nodeId.id -eq 593) 'Only acknowledged physical staging may enter reassurance'
 
 $choice = Get-SceneNode $scene 596
 $optionIds = @($choice.options | ForEach-Object { $_.screenplayOptionId.id })
@@ -335,6 +337,7 @@ $sceneInput = $epilogueOut[0].Data.connections[0].Data.destination
 Assert-True ($sceneInput.Data.name.'$value' -eq 'phe_tower_reunion_in' -and $sceneInput.Data.type -eq 'Input') 'scene entry connection uses the wrong socket name'
 Assert-True (@($sceneQuestNode.sockets | Where-Object { $_.HandleRefId -eq $sceneInput.HandleId }).Count -eq 1) 'scene node does not reference its entry socket'
 Assert-True (@($sceneQuestNode.sockets | Where-Object { $_.Data.name.'$value' -eq 'phe_tower_reunion_out' }).Count -eq 1) 'scene exit socket is missing'
+Assert-True (@($sceneQuestNode.sockets | Where-Object { $_.Data.name.'$value' -eq 'phe_tower_reunion_retry' }).Count -eq 1) 'scene failed-approach exit socket is missing'
 Assert-True ((Get-QuestNode $scenePhase 6).type.Data.factName -eq 'phe_epilogue_active' -and (Get-QuestNode $scenePhase 6).type.Data.value -eq 0) 'scene cleanup does not clear the overlap lock'
 Assert-True ((Get-QuestNode $scenePhase 8).type.Data.factName -eq 'phe_tower_reunion_scene_done') 'scene completion fact changed'
 foreach ($spec in @(
@@ -525,7 +528,7 @@ $kissAsset = Join-Path $sourceArchive 'panam_happy_ending\animations\phe_kiss_pl
 $kissVerified = Join-Path $projectDirectory '_build\kiss-camera\compiled\phe_kiss_player.anims'
 Assert-True ((Test-Path -LiteralPath $kissAsset) -and (Test-Path -LiteralPath $kissVerified)) 'kiss camera animation is missing'
 Assert-True ((Get-FileHash -LiteralPath $kissAsset).Hash -eq (Get-FileHash -LiteralPath $kissVerified).Hash) 'kiss camera animation differs from the verified import'
-foreach ($suite in @('test_companion_recovery.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py','test_home_compatibility.py','test_tower_generator_functions.py','test_tower_arrival_geometry.py','test_commitment_reservation.py','test_commitment_controls.py','test_shared_job_reactions.py','test_private_home_lifecycle.py','test_companion_departure.py','test_tower_kiss_gate.py','test_camp_morning_resume.py')) {
+foreach ($suite in @('test_companion_recovery.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py','test_home_compatibility.py','test_tower_generator_functions.py','test_tower_retry_phase.py','test_tower_arrival_geometry.py','test_tower_approach.py','test_tower_staging.py','test_commitment_reservation.py','test_commitment_controls.py','test_shared_job_reactions.py','test_private_home_lifecycle.py','test_companion_departure.py','test_tower_kiss_gate.py','test_camp_morning_resume.py')) {
     & python -B -I (Join-Path $PSScriptRoot ('tests\' + $suite))
     if ($LASTEXITCODE -ne 0) { throw "Recovery and feature checks failed: $suite" }
 }

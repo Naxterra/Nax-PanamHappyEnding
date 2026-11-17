@@ -30,6 +30,7 @@ class Gate:
         self.actor_id, self.attached, self.dead = 101, True, False
         self.player, self.player_dead, self.actor_present = object(), False, True
         self.in_scene, self.config, self.clear = True, True, True
+        self.staged = True
         self.geometry_samples, self.resets = 0, 0
         self.actor = NS(GetEntityID=lambda:self.actor_id, IsAttached=lambda:self.attached, IsDead=lambda:self.dead)
         self.player = NS(IsDead=lambda:self.player_dead)
@@ -38,6 +39,7 @@ class Gate:
                               GetSceneSystem=lambda game:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda ident:self.in_scene))),
             'PHEConfig':NS(Get=lambda game:NS(towerArrival=self.config)),
             'PHEPartner':NS(NativeCampPanam=lambda game:self.actor if self.actor_present else None),
+            'PHETowerStaging':NS(Get=lambda game:NS(Completed=lambda actor:self.staged)),
         }
 
     def GetGameInstance(self): return None
@@ -64,6 +66,14 @@ class Gate:
 
 
 class TowerKissGateTests(unittest.TestCase):
+    def test_acquired_entry_cannot_sample_before_native_walk_is_acknowledged(self):
+        gate = Gate(); gate.staged = False; gate.arm(); gate.enter()
+        self.assertEqual(gate.geometry_samples, 0)
+        self.assertEqual(gate.facts['phe_tower_kiss_space_clear'], 0)
+        gate.staged = True; gate.update()
+        self.assertEqual(gate.geometry_samples, 1)
+        self.assertEqual(gate.facts['phe_tower_kiss_space_clear'], 1)
+
     def test_queue_never_reuses_clearance_before_actual_native_entry(self):
         gate = Gate(); gate.arm(); gate.update()
         self.assertEqual(gate.geometry_samples, 0)

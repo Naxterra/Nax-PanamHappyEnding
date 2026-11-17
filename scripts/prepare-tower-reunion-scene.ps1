@@ -117,8 +117,165 @@ function New-TowerEntryReceipt() {
     $mutation.factName = 'phe_tower_scene_entered_count'
     $mutation.setExactValue = 0
     $mutation.value = 1
-    Set-SocketDestination $receipt.Data.outputSockets[0] 593
+    Set-SocketDestination $receipt.Data.outputSockets[0] 4002
     return $receipt
+}
+
+function Copy-TowerStagingNode($template, [int] $id, [int] $handleBase) {
+    $json = $template | ConvertTo-Json -Depth 100
+    $defined = @([regex]::Matches($json, '"HandleId"\s*:\s*"([0-9]+)"') | ForEach-Object { $_.Groups[1].Value })
+    $references = @([regex]::Matches($json, '"HandleRefId"\s*:\s*"([0-9]+)"') | ForEach-Object { $_.Groups[1].Value })
+    if (@($references | Where-Object { $_ -notin $defined }).Count) {
+        throw "Tower staging template $id contains a nonlocal handle reference."
+    }
+    $handles = @{}
+    $json = [regex]::Replace($json, '"Handle(Id|RefId)"\s*:\s*"([0-9]+)"', {
+        param($match)
+        $old = $match.Groups[2].Value
+        if (-not $handles.ContainsKey($old)) { $handles[$old] = [string]($handleBase + $handles.Count) }
+        return '"Handle' + $match.Groups[1].Value + '": "' + $handles[$old] + '"'
+    })
+    if ($handles.Count -ge 100) { throw "Tower staging node $id exceeds its reserved handle range." }
+    $copy = $json | ConvertFrom-Json -Depth 100
+    $copy.Data.nodeId.id = $id
+    if ($copy.Data.'$type' -eq 'scnQuestNode') { $copy.Data.questNode.Data.id = $id }
+    foreach ($socket in $copy.Data.outputSockets) { $socket.destinations = @() }
+    return $copy
+}
+
+function New-TowerStagingNodes() {
+    # Stage only after the scene has acquired its exact native actor. The short
+    # nonmoving section supplies that barrier before the entered receipt fires.
+    $nativeSection = $nodes | Where-Object { $_.Data.nodeId.id -eq 593 } | Select-Object -First 1
+    $section = $nativeSection | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+    $body = $section.Data.events | Where-Object {
+        $_.Data.'$type' -eq 'scnPlaySkAnimEvent' -and $_.Data.actorComponent.'$value' -eq 'body'
+    } | Select-Object -First 1
+    $signal = $section.Data.events | Where-Object { $_.Data.'$type' -eq 'scneventsSocket' } | Select-Object -First 1
+    if (-not $body -or -not $signal -or $body.Data.poseBlendOutWorkspot) {
+        throw 'The native nonmoving acquisition-event templates changed.'
+    }
+    $section.Data.events = @($body, $signal)
+    $acquire = Copy-TowerStagingNode $section 4001 910100
+    $acquire.Data.sectionDuration.stu = 250
+    $acquire.Data.actorBehaviors = @($acquire.Data.actorBehaviors | Where-Object { $_.actorId.id -in @(0, 8) })
+    $body = $acquire.Data.events[0].Data
+    $body.animName.Data.unk1[0].'$value' = 'stand__rh_on_hip__01'
+    $body.startTime = 0
+    $body.duration = 250
+    $body.animData.basic.blendIn = 0.1
+    $body.animData.basic.blendOut = 0.1
+    # A full idle replaces the acquired pose; the template's gesture was an
+    # additive overlay and must not turn this base pose into another overlay.
+    $body.convertToAdditive = 0
+    $body.rootMotionData.enabled = 0
+    $body.id.id = '9000000000400101'
+    $signal = $acquire.Data.events[1].Data
+    $signal.startTime = 249
+    $signal.osockStamp.name = 0
+    $signal.osockStamp.ordinal = 0
+    $signal.id.id = '9000000000400102'
+    Set-SocketDestination $acquire.Data.outputSockets[0] 4000 1
+
+    $hubTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 2422 } | Select-Object -First 1
+    $hub = Copy-TowerStagingNode $hubTemplate 4002 910200
+    $hub.Data.outputSockets = @($hub.Data.outputSockets[0])
+    $fork = @()
+    foreach ($id in @(4003, 4004, 4005)) {
+        $socket = $hub.Data.outputSockets[0] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+        Set-SocketDestination $socket $id 1
+        $fork += $socket.destinations[0]
+    }
+    $hub.Data.outputSockets[0].destinations = $fork
+
+    # This native MoveTo node uses universal references for both destination and
+    # facing. V is a native moving target, not a fabricated world marker. Normal
+    # navigation and a separate verified-arrival fact remain mandatory.
+    $movementSource = Join-Path $workspaceRoot 'research\scene_candidates\sq027_08_camp_saved.scene.json'
+    $movementScene = Get-Content -LiteralPath $movementSource -Raw | ConvertFrom-Json -Depth 100
+    $movementTemplate = $movementScene.Data.RootChunk.sceneGraph.Data.graph |
+        Where-Object { $_.Data.nodeId.id -eq 2511 } | Select-Object -First 1
+    if ($movementTemplate.Data.questNode.Data.nodeParams.Data.'$type' -ne 'questMoveToParams') {
+        throw 'The native camp MoveTo template changed.'
+    }
+    $move = Copy-TowerStagingNode $movementTemplate 4003 910300
+    $command = $move.Data.questNode.Data
+    $command.entityReference = (Get-SceneNode 852).questNode.Data.entityReference |
+        ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+    $parameters = $command.nodeParams.Data
+    $emptyReference = $parameters.facingTargetRef.Data.entityReference | ConvertTo-Json -Depth 100
+    foreach ($reference in @($parameters.movementTargetRef.Data, $parameters.facingTargetRef.Data)) {
+        $reference.entityReference = $emptyReference | ConvertFrom-Json -Depth 100
+        $reference.refLocalPlayer = 1
+        $reference.mainPlayerObject = 0
+    }
+    $parameters.desiredDistanceFromTarget = 1.5
+    $parameters.finishWhenDestinationReached = 1
+    $parameters.movementType = 'Walk'
+    $parameters.useStart = 1
+    $parameters.useStop = 1
+    $parameters.rotateEntityTowardsFacingTarget = 1
+    $parameters.ignoreNavigation = 0
+    $parameters.ignoreInCombat = 0
+    $parameters.executeWhileDespawned = 0
+    $parameters.repeatCommandOnInterrupt = 0
+    Set-SocketDestination $move.Data.outputSockets[0] 4006 1
+
+    $factTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 2100 } | Select-Object -First 1
+    $abort = Copy-TowerStagingNode $factTemplate 4004 910400
+    $condition = $abort.Data.questNode.Data.condition.Data.type.Data
+    $condition.factName = 'phe_tower_stage_abort'
+    $condition.comparisonType = 'Greater'
+    $condition.value = 0
+    Set-SocketDestination $abort.Data.outputSockets[0] 4010
+    $timerTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 2079 } | Select-Object -First 1
+    $timer = Copy-TowerStagingNode $timerTemplate 4005 910500
+    $timer.Data.questNode.Data.condition.Data.type.Data.seconds = 35
+    Set-SocketDestination $timer.Data.outputSockets[0] 4010
+
+    $writeTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 2517 } | Select-Object -First 1
+    $moved = Copy-TowerStagingNode $writeTemplate 4006 910600
+    $mutation = $moved.Data.questNode.Data.type.Data
+    $mutation.factName = 'phe_tower_stage_move_done'
+    $mutation.setExactValue = 1
+    $mutation.value = 1
+    Set-SocketDestination $moved.Data.outputSockets[0] 4007 1
+    $ready = Copy-TowerStagingNode $factTemplate 4007 910700
+    $condition = $ready.Data.questNode.Data.condition.Data.type.Data
+    $condition.factName = 'phe_tower_stage_ready'
+    $condition.comparisonType = 'Greater'
+    $condition.value = 0
+    Set-SocketDestination $ready.Data.outputSockets[0] 4008
+
+    # Cancel the losing branches before leaving staging. The CutDestination
+    # input is ordinal zero in these native scnQuestNode mappings; their normal
+    # In input is ordinal one. No foreign section or AI command is cancelled.
+    $cutTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 2016 } | Select-Object -First 1
+    $success = Copy-TowerStagingNode $cutTemplate 4008 910800
+    Set-SocketDestination $success.Data.outputSockets[0] 4009 1
+    $success.Data.outputSockets[1].destinations = @()
+    foreach ($id in @(4004, 4005)) {
+        $socket = $success.Data.outputSockets[1] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+        Set-SocketDestination $socket $id
+        $success.Data.outputSockets[1].destinations += $socket.destinations[0]
+    }
+    $completed = Copy-TowerStagingNode $writeTemplate 4009 910900
+    $mutation = $completed.Data.questNode.Data.type.Data
+    $mutation.factName = 'phe_tower_stage_completed_count'
+    $mutation.setExactValue = 0
+    $mutation.value = 1
+    Set-SocketDestination $completed.Data.outputSockets[0] 593
+    $retry = Copy-TowerStagingNode $cutTemplate 4010 911000
+    Set-SocketDestination $retry.Data.outputSockets[0] 4011
+    $retry.Data.outputSockets[1].destinations = @()
+    foreach ($id in @(4003, 4004, 4005, 4007)) {
+        $socket = $retry.Data.outputSockets[1] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+        Set-SocketDestination $socket $id
+        $retry.Data.outputSockets[1].destinations += $socket.destinations[0]
+    }
+    $endTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 238 } | Select-Object -First 1
+    $end = Copy-TowerStagingNode $endTemplate 4011 911100
+    return @($acquire, $hub, $move, $abort, $timer, $moved, $ready, $success, $completed, $retry, $end)
 }
 
 function Set-TowerSectionActorBehaviors([int] $entry) {
@@ -199,6 +356,10 @@ $root.exitPoints = @([pscustomobject]@{
         '$type' = 'scnNodeId'
         id = 238
     }
+}, [pscustomobject]@{
+    '$type' = 'scnExitPoint'
+    name = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'phe_tower_reunion_retry' }
+    nodeId = [pscustomobject]@{ '$type' = 'scnNodeId'; id = 4011 }
 })
 
 $start = Get-SceneNode 702
@@ -216,13 +377,14 @@ Set-TowerKissPlayerOrigin $kiss
 # This section owns Panam's facial, look-at, idle, and body animation events;
 # keeping it intact is what turns the encounter into a performed scene instead
 # of a static interaction prompt.
-if ($nodes | Where-Object { $_.Data.nodeId.id -eq 4000 }) {
-    throw 'The Tower diagnostic node id overlaps the native scene.'
+if ($nodes | Where-Object { $_.Data.nodeId.id -in 4000..4011 }) {
+    throw 'The Tower staging node ids overlap the native scene.'
 }
 $entryReceipt = New-TowerEntryReceipt
-$nodes += $entryReceipt
+$stagingNodes = New-TowerStagingNodes
+$nodes += @($entryReceipt) + $stagingNodes
 $root.sceneGraph.Data.graph = $nodes
-Set-SocketDestination $start.outputSockets[0] 4000 1
+Set-SocketDestination $start.outputSockets[0] 4001
 
 # Node 593 already flows into choice 596. Keep the two native, fully localized
 # choices and remove the original conditional third option.

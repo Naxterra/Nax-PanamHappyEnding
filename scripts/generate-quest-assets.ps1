@@ -199,6 +199,10 @@ $sceneSockets += [pscustomobject]@{
     HandleId = '68'
     Data = [pscustomobject]@{ '$type' = 'questSocketDefinition'; connections = @(); name = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'Prefetch' }; type = 'Input' }
 }
+$sceneSockets += [pscustomobject]@{
+    HandleId = '69'
+    Data = [pscustomobject]@{ '$type' = 'questSocketDefinition'; connections = @(); name = [pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = 'phe_tower_reunion_retry' }; type = 'Output' }
+}
 $sceneNode.PSObject.Properties.Remove('condition')
 $sceneNode.PSObject.Properties.Remove('type')
 $sceneNode.'$type' = 'questSceneNodeDefinition'
@@ -295,15 +299,108 @@ $returnLock = New-TowerInterruptionLock 11 4410 1 $sceneSockets[4]
 $interruptReceipt = New-TowerInterruptionLock 12 4420 1 $interruptLock.Data.sockets[1] 'phe_tower_scene_int_count' 0
 $returnReceipt = New-TowerInterruptionLock 13 4430 1 $returnLock.Data.sockets[1] 'phe_tower_scene_ret_count' 0
 $sceneNodes += @($interruptLock, $returnLock, $interruptReceipt, $returnReceipt)
+
+# A failed physical approach releases the acquired scene without completing the
+# reunion. Only that separate scene exit can rearm the guarded arrival watcher;
+# native INT/RET keep their existing suspension contract and never use this loop.
+function New-TowerRetryLoop($retrySocket, $arrivalInput) {
+    $specifications = @(
+        @{ Fact = 'phe_epilogue_active'; Value = 0; Exact = 1 },
+        @{ Fact = 'phe_tower_reunion_arrived'; Value = 0; Exact = 1 },
+        @{ Fact = 'phe_tower_native_actor_handoff'; Value = 0; Exact = 1 },
+        @{ Fact = 'phe_tower_kiss_space_clear'; Value = 0; Exact = 1 },
+        @{ Fact = 'phe_tower_stage_failed_count'; Value = 1; Exact = 0 },
+        @{ Fact = 'phe_tower_reunion_arrival_watch'; Value = 1; Exact = 1 }
+    )
+    if (-not $arrivalInput.HandleId -or $arrivalInput.Data.name.'$value' -ne 'Active') {
+        throw 'The Tower retry requires the original guarded arrival input.'
+    }
+    $result = @()
+    $previous = $retrySocket
+    for ($i = 0; $i -lt $specifications.Count; $i++) {
+        $specification = $specifications[$i]
+        $node = New-TowerInterruptionLock (14 + $i) (4440 + 10 * $i) $specification.Value $previous $specification.Fact $specification.Exact
+        $result += $node
+        $previous = $node.Data.sockets[1]
+    }
+    $connectionHandle = '4500'
+    $previous.Data.connections = @([pscustomobject]@{
+        HandleId = $connectionHandle
+        Data = [pscustomobject]@{
+            '$type' = 'graphGraphConnectionDefinition'
+            destination = [pscustomobject]@{ HandleRefId = $arrivalInput.HandleId }
+            source = [pscustomobject]@{ HandleRefId = $previous.HandleId }
+        }
+    })
+    $arrivalInput.Data.connections += [pscustomobject]@{ HandleRefId = $connectionHandle }
+    return $result
+}
+
+# WolvenKit resolves handles as it reads the document. A valid graph can still
+# be invalid JSON input when a back-edge is first written as a forward ref.
+# Materialize each handle at its first encounter, including cyclic connections.
+function Resolve-TowerHandleOrder($document) {
+    $definitions = @{}
+    function Register-HandleDefinitions($value) {
+        if ($value -is [System.Array]) {
+            foreach ($item in $value) { Register-HandleDefinitions $item }
+        } elseif ($value -is [pscustomobject]) {
+            if ($value.PSObject.Properties['HandleId']) {
+                $id = [string]$value.HandleId
+                if ($definitions.ContainsKey($id)) { throw "Duplicate Tower handle definition: $id" }
+                $definitions[$id] = $value
+            }
+            foreach ($property in $value.PSObject.Properties) { Register-HandleDefinitions $property.Value }
+        }
+    }
+    Register-HandleDefinitions $document
+    $seen = [System.Collections.Generic.HashSet[string]]::new()
+    function Convert-HandleValue($value) {
+        if ($value -is [System.Array]) {
+            $items = @()
+            foreach ($item in $value) { $items += ,(Convert-HandleValue $item) }
+            return ,$items
+        }
+        if ($value -isnot [pscustomobject]) { return $value }
+        $hasDefinition = $value.PSObject.Properties['HandleId']
+        $hasReference = $value.PSObject.Properties['HandleRefId']
+        if ($hasDefinition -or $hasReference) {
+            $id = if ($hasDefinition) { [string]$value.HandleId } else { [string]$value.HandleRefId }
+            if (-not $definitions.ContainsKey($id)) { throw "Undefined Tower handle reference: $id" }
+            if ($seen.Contains($id)) { return [pscustomobject]@{ HandleRefId = $id } }
+            # Register before descending, so a cycle returns a backward ref.
+            [void]$seen.Add($id)
+            $value = $definitions[$id]
+        }
+        $copy = [ordered]@{}
+        foreach ($property in $value.PSObject.Properties) { $copy[$property.Name] = Convert-HandleValue $property.Value }
+        return [pscustomobject]$copy
+    }
+    return Convert-HandleValue $document
+}
+
+function Convert-TowerPhase($inputJson, $stagingDirectory, $destinationFile, $converter) {
+    New-Item -ItemType Directory -Force -Path $stagingDirectory | Out-Null
+    $stagedFile = Join-Path $stagingDirectory ([IO.Path]::GetFileName($destinationFile))
+    if (Test-Path -LiteralPath $stagedFile) { Remove-Item -LiteralPath $stagedFile -Force }
+    $global:LASTEXITCODE = 0
+    & $converter cr2w $inputJson --deserialize --outpath $stagingDirectory --verbosity Minimal
+    if ($global:LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stagedFile) -or (Get-Item -LiteralPath $stagedFile).Length -eq 0) {
+        throw 'WolvenKit did not produce a fresh Tower scene phase.'
+    }
+    Copy-Item -LiteralPath $stagedFile -Destination $destinationFile -Force
+}
+
+$phaseInput = ($sceneNodes | Where-Object { $_.Data.id -eq 0 }).Data
+$arrivalInput = ($phaseInput.sockets | Where-Object { $_.Data.name.'$value' -eq 'Out' }).Data.connections[0].Data.destination
+$sceneNodes += @(New-TowerRetryLoop $sceneSockets[6] $arrivalInput)
 $towerScene.Data.RootChunk.graph.Data.nodes = $sceneNodes
 
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $towerSceneTemplate) | Out-Null
+$towerScene = Resolve-TowerHandleOrder $towerScene
 $towerScene | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $towerSceneTemplate -Encoding utf8
-& $wkit cr2w $towerSceneTemplate --deserialize --outpath $destinationDirectory --verbosity Minimal
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $towerSceneDestination)) {
-    throw "WolvenKit could not build the Tower reunion scene phase."
-}
+Convert-TowerPhase $towerSceneTemplate (Join-Path $projectDirectory '_build\tower-scene-phase-binary') $towerSceneDestination $wkit
 
 # The epilogue journal entries and texts are generated from source\epilogue\epilogue.json and
 # merged into the journal and localization templates. Old merged files are removed first, so a

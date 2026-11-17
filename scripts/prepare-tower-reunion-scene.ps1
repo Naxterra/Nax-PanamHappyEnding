@@ -152,10 +152,19 @@ function New-TowerStagingNodes() {
         $_.Data.'$type' -eq 'scnPlaySkAnimEvent' -and $_.Data.actorComponent.'$value' -eq 'body'
     } | Select-Object -First 1
     $signal = $section.Data.events | Where-Object { $_.Data.'$type' -eq 'scneventsSocket' } | Select-Object -First 1
-    if (-not $body -or -not $signal -or $body.Data.poseBlendOutWorkspot) {
+    $transition = (Get-SceneNode 1229).events | Where-Object {
+        $_.Data.'$type' -eq 'scnGameplayTransitionEvent' -and $_.Data.performer.id -eq 1
+    } | Select-Object -First 1
+    if (-not $body -or -not $signal -or $body.Data.poseBlendOutWorkspot -or
+        -not $transition -or $transition.Data.vehState -ne 'IdleStand') {
         throw 'The native nonmoving acquisition-event templates changed.'
     }
-    $section.Data.events = @($body, $signal)
+    # Native Panam section 1229 returns this acquired performer to gameplay
+    # before its movement socket. Keep that handoff without its unrelated
+    # unmount, vehicle feature, root motion or workspot actions.
+    $transition = $transition | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+    $transition.Data.scalingData = $null
+    $section.Data.events = @($body, $transition, $signal)
     $acquire = Copy-TowerStagingNode $section 4001 910100
     $acquire.Data.sectionDuration.stu = 250
     $acquire.Data.actorBehaviors = @($acquire.Data.actorBehaviors | Where-Object { $_.actorId.id -in @(0, 8) })
@@ -170,7 +179,11 @@ function New-TowerStagingNodes() {
     $body.convertToAdditive = 0
     $body.rootMotionData.enabled = 0
     $body.id.id = '9000000000400101'
-    $signal = $acquire.Data.events[1].Data
+    $transition = $acquire.Data.events[1].Data
+    $transition.startTime = 249
+    $transition.duration = 0
+    $transition.id.id = '9000000000400103'
+    $signal = $acquire.Data.events[2].Data
     $signal.startTime = 249
     $signal.osockStamp.name = 0
     $signal.osockStamp.ordinal = 0

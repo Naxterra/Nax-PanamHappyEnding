@@ -186,16 +186,22 @@ $phase = [pscustomobject]@{ Data=[pscustomobject]@{ RootChunk=[pscustomobject]@{
         self.assertEqual(section['sectionDuration']['stu'], 250)
         self.assertEqual({x['actorId']['id'] for x in section['actorBehaviors']}, {0, 8})
         self.assertEqual([x['Data']['$type'] for x in section['events']],
-                         ['scnPlaySkAnimEvent', 'scneventsSocket'])
-        body, signal = [x['Data'] for x in section['events']]
+                         ['scnPlaySkAnimEvent', 'scnGameplayTransitionEvent', 'scneventsSocket'])
+        body, transition, signal = [x['Data'] for x in section['events']]
         self.assertEqual((body['actorComponent']['$value'], body['performer']['id']), ('body', 1))
         self.assertEqual(body['animName']['Data']['unk1'][0]['$value'], 'stand__rh_on_hip__01')
         self.assertEqual((body['startTime'], body['duration'], body['rootMotionData']['enabled']), (0, 250, 0))
         self.assertEqual((body['convertToAdditive'], body['animData']['weight']), (0, 1))
         self.assertIsNone(body['poseBlendOutWorkspot'])
+        self.assertEqual((transition['performer']['id'], transition['vehState'], transition['startTime'],
+                          transition['duration']), (1, 'IdleStand', 249, 0))
+        self.assertIsNone(transition['scalingData'])
         self.assertEqual((signal['startTime'], signal['osockStamp']['name'], signal['osockStamp']['ordinal']),
                          (249, 0, 0))
         self.assertEqual(self.targets(section), {(4000, 0, 1)})
+        for event in section['events']:
+            self.assertNotIn(event['Data']['$type'], ('scnUnmountEvent', 'scnDialogLineEvent',
+                                                      'scnWorkspotEvent', 'scnCameraEvent'))
 
     def test_movement_is_exact_actor_native_navigation_to_local_player(self):
         stage = self.stage_index()

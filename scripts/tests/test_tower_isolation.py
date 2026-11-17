@@ -261,11 +261,14 @@ class TowerIsolationTests(unittest.TestCase):
                 self.assertEqual(acquisition['sectionDuration']['stu'], 250)
                 self.assertEqual({x['actorId']['id'] for x in acquisition['actorBehaviors']}, {0, 8})
                 self.assertEqual([e['Data']['$type'] for e in acquisition['events']],
-                                 ['scnPlaySkAnimEvent', 'scneventsSocket'])
-                body, signal = [e['Data'] for e in acquisition['events']]
+                                 ['scnPlaySkAnimEvent', 'scnGameplayTransitionEvent', 'scneventsSocket'])
+                body, transition, signal = [e['Data'] for e in acquisition['events']]
                 self.assertEqual((body['performer']['id'], body['rootMotionData']['enabled']), (1, 0))
                 self.assertEqual((body['convertToAdditive'], body['animData']['weight']), (0, 1))
                 self.assertIsNone(body['poseBlendOutWorkspot'])
+                self.assertEqual((transition['performer']['id'], transition['vehState'], transition['startTime'],
+                                  transition['duration']), (1, 'IdleStand', 249, 0))
+                self.assertIsNone(transition['scalingData'])
                 self.assertEqual((signal['startTime'], signal['osockStamp']['name']), (249, 0))
                 command = index[4003]['questNode']['Data']
                 self.assertEqual(command['$type'], 'questMovePuppetNodeDefinition')

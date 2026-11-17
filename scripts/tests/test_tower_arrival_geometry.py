@@ -110,7 +110,7 @@ class TowerArrivalGeometryTests(unittest.TestCase):
             flags=dict(started=1,watch=1,arrived=0,done=0,holo=0,enabled=True,id=91,resident=True,ready=True,
                        area=True,distance=3.0,height=0.0,tier=1,combat=2,mounted=False,reservation=False,
                        ending='',external='',phone=True,call=False,menu=False,bd=False,dialogue=False,workspot=False,count=2,approach=True,admission=True,
-                       idle=False,playerScene=True,camera=False)
+                       idle=False,playerScene=True)
             flags.update(change);player=actor(1,Vec());player.IsInCombat=lambda:False
             resident=actor(91,Vec(0,0,flags['height'])) if flags['resident'] else None
             facts=dict(phe_tower_reunion_started=flags['started'],phe_tower_reunion_arrival_watch=flags['watch'],
@@ -131,7 +131,7 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                           Vector4=NS(Distance=lambda *a:flags['distance']),AbsF=abs,StrLen=len,
                           tier=flags['tier'],board=NS(GetInt=lambda n:flags[n]),ui=NS(GetBool=lambda key:flags['menu']),
                           bd=NS(GetBool=lambda key:flags['bd']),phone=NS(IsPhoneCallActive=lambda:flags['call']) if flags['phone'] else None,
-                          scenes=NS(IsEntityInDialogue=lambda id:flags['dialogue'],IsEntityInScene=lambda id:flags['playerScene'],GetSceneSystemCameraControlEnabled=lambda:flags['camera']),GetAllBlackboardDefs=lambda:defs,
+                          scenes=NS(IsEntityInDialogue=lambda id:flags['dialogue'],IsEntityInScene=lambda id:flags['playerScene']),GetAllBlackboardDefs=lambda:defs,
                           EnumInt=lambda x:x,gamePSMCombat=NS(OutOfCombat=2),ArraySize=len,nearby=[object()]*flags['count'],
                           GameInstance=NS(GetWorkspotSystem=lambda g:NS(IsActorInWorkspot=lambda p:flags['workspot'])))
             with self.subTest(change=change):

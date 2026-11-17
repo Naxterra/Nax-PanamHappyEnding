@@ -247,6 +247,51 @@ class HomeCompatibilityTests(unittest.TestCase):
             self.assertEqual(evaluate(expression(function_body(self.voice,'WantsAmbientPresentation')),receiver,bindings),expected)
             self.assertEqual(evaluate(expression(function_body(self.partner,'OutOfCombat')),receiver,bindings),expected)
 
+    def home_life_free(self, **changes):
+        flags = dict(player=True, dead=False, combat=False, partner=True,
+                     board=True, tier=1, home=False, quiet='')
+        flags.update(changes)
+        player = NS(IsDead=lambda:flags['dead'], IsInCombat=lambda:flags['combat']) if flags['player'] else None
+        board = NS(GetInt=lambda field:flags['tier']) if flags['board'] else None
+        if player:
+            player.GetPlayerStateMachineBlackboard = lambda:board
+        companion = NS(HomeAmbientGameplay=lambda p:flags['home'], QuietReason=lambda p:flags['quiet'])
+        receiver = NS(GetGameInstance=lambda:'game')
+        bindings = dict(player=player, board=board, companion=companion,
+                        PHEPartner=NS(IsPartner=lambda game:flags['partner']), StrLen=len,
+                        GetAllBlackboardDefs=lambda:NS(PlayerStateMachine=NS(SceneTier='tier')))
+        body = function_body(source('PHEHomeLife.reds'), 'Free')
+        for path in guards_for(body, 'return false;'):
+            if all(evaluate(guard, receiver, bindings) for guard in path):
+                return False
+        return evaluate(expression(body), receiver, bindings)
+
+    def test_home_supplies_accept_only_proven_idle_home_or_normal_gameplay(self):
+        # Ordinary H10 is tier2; a generic tier2/native scene is not enough.
+        for changes, expected in [({}, True), ({'tier':2}, False),
+                ({'tier':2, 'home':True}, True), ({'tier':3}, False),
+                ({'tier':0}, False), ({'board':False}, False),
+                ({'player':False}, False), ({'dead':True}, False),
+                ({'combat':True}, False), ({'partner':False}, False),
+                ({'tier':2, 'home':True, 'quiet':'native Panam visit'}, False),
+                ({'quiet':'phone call'}, False)]:
+            with self.subTest(changes=changes):
+                self.assertEqual(self.home_life_free(**changes), expected)
+
+    def test_home_supply_exception_preserves_provider_and_delivery_receipt_guards(self):
+        life = source('PHEHomeLife.reds')
+        ready = function_body(life, 'DeliveryReady')
+        for guard in ('ProvidersFresh()', '!this.m_giftProvider', 'config.apartmentGifts',
+                      'config.gifts', 'config.partnerTexts', 'this.Free(player)',
+                      '!PHERelationship.Get', 'stash.IsPlayerStash()'):
+            self.assertIn(guard, ready)
+        grant = function_body(life, 'OnStashOpened')
+        self.assertLess(grant.index('data.storageObject.GetEntityID()'), grant.index('.GiveItem('))
+        self.assertLess(grant.index('.GiveItem('), grant.index('this.m_gifts += 1'))
+        free = function_body(life, 'Free')
+        for mutation in ('SetFact(', 'SetCurrentRole(', 'StopScene(', 'GiveItem('):
+            self.assertNotIn(mutation, free)
+
     def test_home_checks_do_not_release_or_change_foreign_state(self):
         for method in ('NativeHomeJohnny','IdleHomeSleigh','HomeAmbientGameplay'):
             body=function_body(self.companion,method)

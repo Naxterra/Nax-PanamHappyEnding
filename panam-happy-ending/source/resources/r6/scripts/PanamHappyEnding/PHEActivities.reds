@@ -217,7 +217,9 @@ public class PHEActivities extends ScriptableSystem {
     return true;
   }
   public func CanConfirmPrivate() -> Bool {
-    return Equals(this.m_kind, n"private") && this.m_phase == 51 && !this.m_talkActive;
+    return Equals(this.m_kind, n"private") && this.m_phase == 51 && !this.m_talkActive
+      && this.Minute() <= this.m_untilMinute && PHEConfig.Get(this.GetGameInstance()).privateMoments
+      && PHEConfig.Get(this.GetGameInstance()).sceneAffection;
   }
   public func ConfirmPrivate() -> Bool {
     let player = GetPlayer(this.GetGameInstance());
@@ -233,7 +235,8 @@ public class PHEActivities extends ScriptableSystem {
   }
   public func PrivateAuthorized(actor: EntityID) -> Bool {
     return Equals(this.m_kind, n"private") && this.m_phase == 52 && this.m_privateConsent
-      && Equals(actor, this.m_actor) && PHEConfig.Get(this.GetGameInstance()).privateMoments;
+      && Equals(actor, this.m_actor) && this.Minute() <= this.m_untilMinute
+      && PHEConfig.Get(this.GetGameInstance()).privateMoments && PHEConfig.Get(this.GetGameInstance()).sceneAffection;
   }
   public func OnPrivateReturn(actor: EntityID, completed: Bool) -> Void {
     if !Equals(this.m_kind, n"private") || this.m_phase != 52 || NotEquals(actor, this.m_actor) { return; }
@@ -470,6 +473,13 @@ public class PHEActivities extends ScriptableSystem {
     this.Entry(n"home", "morning", gameJournalEntryState.Succeeded);
     this.EndJournal(true);
     this.Clear();
+  }
+  public func OnMorningAbandoned(day: Int32) -> Void {
+    // Only an unheard PHE morning can abandon this matching home receipt.
+    // A native hangout retains its independent observed wake acknowledgement.
+    if !Equals(this.m_kind, n"home") || this.m_phase != 4 || day <= 0 || day != this.m_wakeDay
+      || this.m_nativeMorningArmed { return; }
+    this.Cancel();
   }
   // Read-only support diagnostics; no activity state or receipts are changed.
   public func DebugState() -> String {

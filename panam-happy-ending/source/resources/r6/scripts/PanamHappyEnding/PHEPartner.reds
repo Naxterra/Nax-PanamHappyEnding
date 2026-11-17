@@ -870,6 +870,11 @@ public class PHEPartner extends ScriptableSystem {
     this.m_wakeUntil = 0.0;
   }
 
+  private func AbandonWake(day: Int32) -> Void {
+    this.ClearWake();
+    PHEActivities.Get(this.GetGameInstance()).OnMorningAbandoned(day);
+  }
+
   // After a night together, she starts a morning conversation once the skip is over, the menu
   // and the bed scene have closed and V is free, if it is morning (05:00 to noon). She waits up to
   // two minutes of free gameplay; a native activity cannot consume the grace.
@@ -886,14 +891,14 @@ public class PHEPartner extends ScriptableSystem {
     let wakeHour: Int32 = (this.m_wakeAtMinute % 1440) / 60;
     if this.Today() != this.m_wakeAtMinute / 1440 || hour < 5 || hour >= 12
       || wakeHour < 5 || wakeHour >= 12 || this.Cold() || this.MorningCompleted(this.Today()) {
-      this.ClearWake();
+      this.AbandonWake(this.m_wakeAtMinute / 1440 + 1);
       this.Log("The shared morning has passed or Panam wants space; no morning talk starts.");
       return;
     }
     if busy { this.m_wakeUntil = 0.0; return; }
     if this.m_wakeUntil <= 0.0 { this.m_wakeUntil = this.Now() + 120.0; }
     if this.Now() > this.m_wakeUntil {
-      this.ClearWake();
+      this.AbandonWake(this.m_wakeAtMinute / 1440 + 1);
       return;
     }
     let panam: ref<ScriptedPuppet> = this.m_wakeSpeaker;
@@ -1093,6 +1098,7 @@ public class PHEPartner extends ScriptableSystem {
     let campMorning: Bool = this.m_talkFulfillsCampMorning;
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
+    let talkDay = this.m_talkDay;
     PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(kind) + " conversation stopped early: " + reason + ".");
     if this.m_lineStarted {
       PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_lineRequest);
@@ -1124,7 +1130,7 @@ public class PHEPartner extends ScriptableSystem {
     } else if Equals(kind, n"morning") {
       // An explicitly failed/cancelled home conversation must not resurrect
       // solely because the player later reloads. Camp retries use their quest.
-      this.ClearWake();
+      this.AbandonWake(talkDay);
     }
   }
 

@@ -61,8 +61,11 @@ public class PHEHomeLife extends ScriptableSystem {
   private func Free(player: ref<PlayerPuppet>) -> Bool {
     if !IsDefined(player) || player.IsDead() || player.IsInCombat() || !PHEPartner.IsPartner(this.GetGameInstance()) { return false; }
     let board = player.GetPlayerStateMachineBlackboard();
-    return IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
-      && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0;
+    let companion = PHECompanion.Get(this.GetGameInstance());
+    // The idle H10 default scene keeps ordinary apartment gameplay at tier2.
+    // Reuse its positive native-identity proof; other scenes still defer.
+    return IsDefined(board) && (board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
+      || companion.HomeAmbientGameplay(player)) && StrLen(companion.QuietReason(player)) == 0;
   }
   private func Apart(player: ref<PlayerPuppet>, withV: Bool) -> Bool {
     if withV { return false; }

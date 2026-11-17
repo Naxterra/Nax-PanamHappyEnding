@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from redscript_guards import evaluate, function_body
+from redscript_guards import _mask, evaluate, function_body
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPOT = ROOT / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
@@ -20,6 +20,7 @@ COMPANION = (DEPOT / 'PHECompanion.reds').read_text(encoding='utf-8-sig')
 
 def statements(source, offset=0):
     source = re.sub(r'//[^\n]*', '', source)
+    masked = _mask(source)
     result = []
     while offset < len(source):
         while offset < len(source) and source[offset].isspace():
@@ -29,12 +30,12 @@ def statements(source, offset=0):
         if source[offset] == '}':
             return result, offset + 1
         if source.startswith('if ', offset):
-            opening = source.index('{', offset)
+            opening = masked.index('{', offset)
             children, offset_after = statements(source, opening + 1)
             result.append(('if', source[offset + 3:opening].strip(), children))
             offset = offset_after
         else:
-            end = source.index(';', offset)
+            end = masked.index(';', offset)
             result.append(('statement', source[offset:end].strip()))
             offset = end + 1
     return result, offset
@@ -64,6 +65,7 @@ def run(source, method, receiver, bindings):
                 return True, expr(line[7:])
             line = re.sub(r'^let\s+(\w+)\s*:\s*[^=]+=', r'\1 =', line)
             line = re.sub(r'^let\s+', '', line)
+            line = re.sub(r'^(\w+(?:\.\w+)*)\s*\+=\s*(.+)$', r'\1 = \1 + (\2)', line)
             # A declaration such as let state: String has no initializer.
             if re.fullmatch(r'\w+\s*:\s*\w+', line):
                 scope[line.split(':')[0].strip()] = ''

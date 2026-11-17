@@ -12,6 +12,7 @@ public class PHEFollowerRole extends AIFollowerRole {
 
 // Owns only the tagged actor it created. Quest/camp Panams are never adopted.
 public class PHEStandaloneCompanion extends ScriptableSystem {
+  private persistent let m_retiringID: EntityID;
   private let m_id: EntityID;
   private let m_actor: wref<ScriptedPuppet>;
   private let m_readyAt: Float;
@@ -907,6 +908,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if !IsDefined(player) { return; }
     let entities = GameInstance.GetDynamicEntitySystem();
     if !IsDefined(entities) || !entities.IsReady() { return; }
+    this.ConfirmRetiredActor();
     this.EnsureListener();
     this.RefreshStoryEligibility();
     this.TryRestoreWaiting(player);
@@ -957,7 +959,15 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.ApplyRole();
     this.TickVehicle(player, actor);
   }
+  private func ConfirmRetiredActor() -> Void {
+    if !EntityID.IsDefined(this.m_retiringID) { return; }
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(entities) || !entities.IsReady() || entities.IsManaged(this.m_retiringID) { return; }
+    PHEPartner.Get(this.GetGameInstance()).MarkOwnedCampMorningRetired(this.m_retiringID);
+    this.m_retiringID = new EntityID();
+  }
   private func DeleteOwnedWhenFree() -> Void {
+    this.ConfirmRetiredActor();
     let entities = GameInstance.GetDynamicEntitySystem();
     let ids = entities.GetTaggedIDs(n"phe_owned_companion");
     if ArraySize(ids) == 0 {
@@ -986,9 +996,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       if GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) { return; }
       this.StopCommands(actor);
     }
+    // Deletion can unregister on a later tick, including after the tag list
+    // becomes empty. Retain only this exact owned ID until DES confirms it.
+    this.m_retiringID = ids[0];
     entities.DeleteEntity(ids[0]);
+    this.ConfirmRetiredActor();
     if !entities.IsManaged(ids[0]) {
-      PHEPartner.Get(this.GetGameInstance()).MarkOwnedCampMorningRetired(ids[0]);
       this.m_suspended = false;
       this.m_resumeRequested = false;
       this.m_spec = null;

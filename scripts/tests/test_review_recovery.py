@@ -111,6 +111,39 @@ class ReviewRecoveryTests(unittest.TestCase):
             run(source,'RecordRejectedFieldLine',receiver,bindings)
             self.assertEqual(len(reports),expected)
 
+    def test_delayed_owned_deletion_confirms_legacy_receipt_after_tags_disappear(self):
+        flags = NS(ready=False, managed=True)
+        marks = []
+        partner = NS(m_campMorningDay=70, m_campMorningActor=101, m_campMorningProvider=False)
+        def mark(ident):
+            marks.append(ident)
+            run(PARTNER,'MarkOwnedCampMorningRetired',partner,dict(actor=ident))
+        receiver = NS(m_retiringID=101,m_suspended=False,GetGameInstance=lambda:'game',
+                      CancelWaitRestore=lambda:None)
+        registry = NS(IsReady=lambda:flags.ready,IsManaged=lambda ident:flags.managed,GetTaggedIDs=lambda tag:[])
+        # EntityID is both a native value constructor and a static API.
+        class ID:
+            def __new__(cls): return 0
+            IsDefined = staticmethod(bool)
+        bindings = dict(EntityID=ID,ArraySize=len,
+            GameInstance=NS(GetDynamicEntitySystem=lambda:registry),
+            PHEPartner=NS(Get=lambda game:NS(MarkOwnedCampMorningRetired=mark)))
+        receiver.ConfirmRetiredActor=lambda:run(wait_tests.SOURCE,'ConfirmRetiredActor',receiver,bindings)
+        receiver.ConfirmRetiredActor()
+        self.assertEqual(marks,[]);self.assertEqual(receiver.m_retiringID,101)
+        flags.ready=True
+        # The old tagged actor already disappeared, but its registration has
+        # not yet completed deletion. No retirement is invented at this point.
+        run(wait_tests.SOURCE,'DeleteOwnedWhenFree',receiver,bindings)
+        self.assertEqual(marks,[]);self.assertFalse(partner.m_campMorningProvider)
+        flags.managed=False
+        run(wait_tests.SOURCE,'DeleteOwnedWhenFree',receiver,bindings)
+        self.assertEqual(marks,[101]);self.assertTrue(partner.m_campMorningProvider)
+        self.assertEqual(receiver.m_retiringID,0)
+        run(wait_tests.SOURCE,'DeleteOwnedWhenFree',receiver,bindings)
+        self.assertEqual(marks,[101])
+        self.assertIn('private persistent let m_retiringID: EntityID;',wait_tests.SOURCE)
+
     def test_yielded_candidate_cannot_start_but_can_resume_after_controller_release(self):
         for yielded in (True, False):
             receiver = NS(GetGameInstance=lambda: 'game')

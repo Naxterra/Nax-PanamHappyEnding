@@ -1,6 +1,6 @@
 # Master plan: the whole game together with Panam
 
-Last updated: 16 November 2026.
+Last updated: 17 November 2026.
 
 ## Vision
 
@@ -31,6 +31,8 @@ One model drives everything she says and does, so her behaviour is consistent in
 Her lines are chosen by stage, mood and situation together. For example, after a joytoy she is cold: no affection lines, short answers, a sharp remark in the next quiet moment, and an angry text. A make-up evening at the camp ends it.
 
 ## Current implementation milestone
+
+The standalone road check confirmed native driver entry, automatic passenger boarding by the original Panam, a short physical drive, automatic ride-start speech, and ordinary exit by both actors without a stale vehicle camera. A genuine Rite of Passage data theft and escape earned one shared-job receipt; praise waited until combat ended, played once on the original actor, and did not replay after save/reload. Player-only travel and temporary invulnerability assisted setup; quest success was earned through the native interaction and escape objective. Sustained traffic driving and vehicle combat remain open. The queued speech repair now retains exact actor identity and waits for confirmed playback rather than treating an accepted request as success.
 
 The file build adds persistent H10 evening/bed/wake plans, accepted nighttime raids on real unfinished combat POIs with camp celebration, bounded currently tracked main/side-objective arrival exchanges, and the six previously unused Tower/raid recordings. It also adds a supported date-booking bridge and native-visit handling for an eligible waiting companion. A bundled standalone run confirmed a fresh wait point and facing through save/reload, the four saved affection bindings with same-actor return, visible standing hand contact, and the complete three-line raid preparation changing Wait to Follow. The full raid outcome, apartment evening/bed/wake sequence and new native-visit wait extension remain unverified.
 

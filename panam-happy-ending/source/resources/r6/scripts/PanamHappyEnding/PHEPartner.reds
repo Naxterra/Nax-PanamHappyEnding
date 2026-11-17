@@ -1,5 +1,16 @@
 module PanamHappyEnding
 
+// A witnessed job belongs to the exact companion who completed it. Requests
+// and weak references are transient and are discarded when a save is restored.
+public class PHESharedJobReaction extends IScriptable {
+  public let speaker: wref<ScriptedPuppet>;
+  public let actor: EntityID;
+  public let category: CName;
+  public let until: Float;
+  public let retryAt: Float;
+  public let request: Int32;
+}
+
 // Panam as V's partner from the night in the Basilisk on. The base game fact sq027_panam_lover
 // marks that night; it is only ever read here. The married state of the epilogue (phe_married)
 // deepens what she says. This system covers the time V and Panam spend apart and together at the
@@ -28,8 +39,8 @@ public class PHEPartner extends ScriptableSystem {
   private let m_lineRequest: Int32;
   private let m_activityToken: Int32;
   private let m_lastHint: Float;
-  private let m_jobPendingUntil: Float;
-  private let m_jobCategory: CName;
+  private let m_jobReaction: ref<PHESharedJobReaction>;
+  private let m_celebrateReaction: ref<PHESharedJobReaction>;
   private let m_celebrateAt: Float;
   private let m_celebrateInvited: Bool;
   private let m_wakeTogether: Bool;
@@ -252,18 +263,79 @@ public class PHEPartner extends ScriptableSystem {
     }
     let category = PHEJobs.Get(game).Complete(quest, hash, player, panam);
     if !IsNameValid(category) { return false; }
-    this.RecordSharedJob(quest.GetId(), category);
+    this.RecordSharedJob(quest.GetId(), category, panam, panam.GetEntityID());
     return true;
   }
 
-  private func RecordSharedJob(id: String, category: CName) -> Void {
+  private func NewJobReaction(category: CName, speaker: ref<ScriptedPuppet>, actor: EntityID, until: Float) -> ref<PHESharedJobReaction> {
+    if !IsDefined(speaker) || !speaker.IsAttached() || speaker.IsDead() || !PHEDeps.IsPanam(speaker)
+      || NotEquals(speaker.GetEntityID(), actor) { return null; }
+    let reaction = new PHESharedJobReaction();
+    reaction.speaker = speaker;
+    reaction.actor = actor;
+    reaction.category = category;
+    reaction.until = until;
+    return reaction;
+  }
+
+  private func CancelJobReaction(reaction: ref<PHESharedJobReaction>, opt unconfirmedOnly: Bool) -> Void {
+    if !IsDefined(reaction) || reaction.request <= 0 { return; }
+    let voice = PHEVoice.Get(this.GetGameInstance());
+    // A second earned job may supersede its queue while a confirmed line is
+    // audible. Let that line finish; identity/expiry cancellation stays strict.
+    if unconfirmedOnly && voice.OutcomeOf(reaction.request) > 0 { return; }
+    // Never cancel a newer conversation, even if its category is the same.
+    if voice.CurrentRequest() == reaction.request && voice.IsBusy() { voice.Cancel(reaction.request); }
+  }
+
+  private func JobReactionActorValid(reaction: ref<PHESharedJobReaction>) -> Bool {
+    if !IsDefined(reaction) { return false; }
+    let speaker: ref<ScriptedPuppet> = reaction.speaker;
+    if !IsDefined(speaker) || !speaker.IsAttached() || speaker.IsDead() || ScriptedPuppet.IsDefeated(speaker)
+      || NotEquals(speaker.GetEntityID(), reaction.actor) { return false; }
+    let original = GameInstance.FindEntityByID(this.GetGameInstance(), reaction.actor) as ScriptedPuppet;
+    if NotEquals(original, speaker) { return false; }
+    let state: String;
+    let current = PHEDeps.FindPanam(state);
+    // A temporarily unavailable provider may recover within the deadline. A
+    // replacement companion cannot inherit the previous actor's reaction.
+    return !IsDefined(current) || Equals(current, speaker) && Equals(current.GetEntityID(), reaction.actor);
+  }
+
+  // True retires a confirmed or no-longer-deliverable reaction, not an
+  // accepted request. Failed audio retries at most once per ten seconds.
+  private func TickJobReaction(reaction: ref<PHESharedJobReaction>, withV: Bool) -> Bool {
+    if !IsDefined(reaction) { return true; }
+    let now = this.Now();
+    if now > reaction.until || !this.JobReactionActorValid(reaction) {
+      this.CancelJobReaction(reaction);
+      return true;
+    }
+    let voice = PHEVoice.Get(this.GetGameInstance());
+    if reaction.request > 0 {
+      let outcome = voice.OutcomeOf(reaction.request);
+      if outcome > 0 { return true; }
+      if outcome == 0 { return false; }
+      reaction.request = 0;
+      reaction.retryAt = now + 10.0;
+    }
+    if !withV || now < reaction.retryAt { return false; }
+    reaction.retryAt = now + 10.0;
+    reaction.request = PHECompanion.Get(this.GetGameInstance()).RequestSharedJobLine(reaction.category, reaction.speaker, reaction.actor);
+    return false;
+  }
+
+  private func RecordSharedJob(id: String, category: CName, speaker: ref<ScriptedPuppet>, actor: EntityID) -> Void {
     let game = this.GetGameInstance();
     let jobs: Int32 = this.Fact(n"phe_jobs_together") + 1;
     this.SetFactValue(n"phe_jobs_together", jobs);
-    this.m_jobCategory = category;
-    this.m_jobPendingUntil = this.Now() + 120.0;
+    this.CancelJobReaction(this.m_jobReaction, true);
+    this.m_jobReaction = this.NewJobReaction(category, speaker, actor, this.Now() + 120.0);
     if jobs % 3 == 0 {
+      this.CancelJobReaction(this.m_celebrateReaction, true);
+      this.m_celebrateReaction = this.NewJobReaction(n"celebrate", speaker, actor, this.Now() + 150.0);
       this.m_celebrateAt = this.Now() + 25.0;
+      this.m_celebrateInvited = false;
     }
     this.Log("V and Panam finished " + id + " together (" + IntToString(jobs) + " jobs together).");
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
@@ -274,28 +346,22 @@ public class PHEPartner extends ScriptableSystem {
 
   private func TickJobs(withV: Bool) -> Void {
     let now: Float = this.Now();
-    let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
-    if !IsDefined(companion) {
-      return;
-    }
-    if this.m_jobPendingUntil > 0.0 {
-      if now > this.m_jobPendingUntil {
-        this.m_jobPendingUntil = 0.0;
-        if this.m_celebrateAt > 0.0 { this.m_celebrateAt = now + 2.0; }
-      } else if withV && companion.SpeakPartnerLine(this.m_jobCategory, true, 60.0) {
-        this.m_jobPendingUntil = 0.0;
+    if IsDefined(this.m_jobReaction) {
+      if this.TickJobReaction(this.m_jobReaction, withV) {
+        this.m_jobReaction = null;
         if this.m_celebrateAt > 0.0 { this.m_celebrateAt = now + 2.0; }
       }
       return;
     }
     if this.m_celebrateAt > 0.0 && now >= this.m_celebrateAt {
-      // The invitation does not depend on her line: it goes out when the moment comes, and the
-      // line follows if she can say it within 30 seconds.
+      // The earned invitation is independent of speech. The original actor
+      // alone can say its line, within the fixed window from job completion.
       if !this.m_celebrateInvited {
         this.m_celebrateInvited = true;
         this.InviteToCelebrate();
       }
-      if now > this.m_celebrateAt + 30.0 || (withV && companion.SpeakPartnerLine(n"celebrate", true, 60.0)) {
+      if this.TickJobReaction(this.m_celebrateReaction, withV) {
+        this.m_celebrateReaction = null;
         this.m_celebrateAt = 0.0;
         this.m_celebrateInvited = false;
       }
@@ -336,7 +402,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_pendingAffectionResponse = -1;
     this.m_affectionTalkNextAt = 0.0;
     this.m_affectionTalkUntil = 0.0;
-    this.m_jobPendingUntil = 0.0;
+    this.m_jobReaction = null;
+    this.m_celebrateReaction = null;
     this.m_celebrateAt = 0.0;
     this.m_celebrateInvited = false;
     this.m_wakeTogether = this.m_pendingWake;
@@ -398,7 +465,10 @@ public class PHEPartner extends ScriptableSystem {
       let completed = observer.TakeCompleted();
       for job in completed {
         PHEActivities.Get(game).OnSharedJob(job.hash, job.actor);
-        if config.partnerJobs { this.RecordSharedJob(job.id, job.category); }
+        if config.partnerJobs {
+          let speaker = GameInstance.FindEntityByID(game, job.actor) as ScriptedPuppet;
+          this.RecordSharedJob(job.id, job.category, speaker, job.actor);
+        }
       }
     }
     // A conversation in progress comes first and runs to its end, whatever the clock says.
@@ -1205,6 +1275,15 @@ public class PHEPartner extends ScriptableSystem {
 
   // ---------------------------------------------------------------- test entry points
 
+  private func JobReactionState(reaction: ref<PHESharedJobReaction>) -> String {
+    if !IsDefined(reaction) { return "none"; }
+    let outcome: Int32 = 0;
+    if reaction.request > 0 { outcome = PHEVoice.Get(this.GetGameInstance()).OutcomeOf(reaction.request); }
+    return EntityID.ToDebugString(reaction.actor) + ",request=" + IntToString(reaction.request)
+      + ",outcome=" + IntToString(outcome)
+      + ",remaining=" + FloatToStringPrec(MaxF(0.0, reaction.until - this.Now()), 1);
+  }
+
   // Read-only support diagnostics; observing a conversation grants no credit.
   public func DebugState() -> String {
     let speaker: EntityID;
@@ -1212,7 +1291,9 @@ public class PHEPartner extends ScriptableSystem {
     return "m_talkKind=" + NameToString(this.m_talkKind) + "|m_activityToken=" + IntToString(this.m_activityToken)
       + "|m_talkDay=" + IntToString(this.m_talkDay) + "|m_lineStarted=" + (this.m_lineStarted ? "1" : "0")
       + "|m_lineRequest=" + IntToString(this.m_lineRequest) + "|m_pendingWake=" + (this.m_pendingWake ? "1" : "0")
-      + "|m_pendingWakeMinute=" + IntToString(this.m_pendingWakeMinute) + "|m_talkSpeaker=" + EntityID.ToDebugString(speaker);
+      + "|m_pendingWakeMinute=" + IntToString(this.m_pendingWakeMinute) + "|m_talkSpeaker=" + EntityID.ToDebugString(speaker)
+      + "|jobReaction=" + this.JobReactionState(this.m_jobReaction)
+      + "|celebrateReaction=" + this.JobReactionState(this.m_celebrateReaction);
   }
   public func Status() -> String {
     let game: GameInstance = this.GetGameInstance();

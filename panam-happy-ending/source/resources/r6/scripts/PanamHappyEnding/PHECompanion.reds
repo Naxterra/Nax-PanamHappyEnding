@@ -769,6 +769,21 @@ public class PHECompanion extends ScriptableSystem {
     return this.TrySpeak(category, switchOn, cooldown, panam, player);
   }
 
+  // Shared-job reactions retain both the witnessed object and its ID. Returning
+  // a request means accepted only; the partner polls that request's outcome.
+  public func RequestSharedJobLine(category: CName, original: ref<ScriptedPuppet>, actor: EntityID) -> Int32 {
+    let player = this.Player();
+    if !IsDefined(player) || !IsDefined(original) || !original.IsAttached() || original.IsDead()
+      || ScriptedPuppet.IsDefeated(original) || NotEquals(original.GetEntityID(), actor) || !this.m_withV { return 0; }
+    let state: String;
+    let current = PHEDeps.FindPanam(state);
+    if !IsDefined(current) || NotEquals(current, original) || NotEquals(current.GetEntityID(), actor)
+      || Vector4.Distance(player.GetWorldPosition(), original.GetWorldPosition()) > 25.0
+      || this.m_combatState != EnumInt(gamePSMCombat.OutOfCombat) || IsNameValid(this.m_pendingEnd) { return 0; }
+    if !this.TrySpeak(category, PHEConfig.Get(this.GetGameInstance()).partnerJobs, 60.0, original, player) { return 0; }
+    return PHEVoice.Get(this.GetGameInstance()).CurrentRequest();
+  }
+
   // The married counterpart of a situation, every other time she speaks in it, while she is warm
   // and the pack lines are on. In the Badlands, every other married road line is the desert one.
   private func MarriedVariant(category: CName, player: ref<PlayerPuppet>) -> CName {

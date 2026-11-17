@@ -56,7 +56,7 @@ class TowerArrivalGeometryTests(unittest.TestCase):
         self.assertLess(check.index('if !IsDefined(resident)'),check.index('let residentPosition = resident.GetWorldPosition();'))
         self.assertNotRegex(self.source,r'\)\.[XYZW]\b')
         self.assertIn('!PHETowerArrival.InCampArea(player, resident)',check)
-        self.assertIn('SceneTier) != 1',check)
+        self.assertIn('!PHETowerArrival.PermitsIdleCampActor(game, player, resident.GetEntityID())',check)
         stable=function_body(self.gate,'ObserveStableResident')
         reset=next(path[0] for path in guards_for(stable,'this.m_closeTicks = 0;') if 'm_residentSceneKnown' in path[0])
         for id,distance,yaw,expected in [(91,0,0,False),(92,0,0,True),(91,.101,0,True),
@@ -97,14 +97,20 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                                 ({'area':False},False),({'distance':3.51},True),({'distance':8.0},True),
                                 ({'distance':8.01},False),({'height':2.0},True),({'approach':False},False),
                                 ({'admission':False},False),
-                                ({'tier':2},False),({'combat':1},False),({'mounted':True},False),
+                                ({'tier':2},False),({'tier':2,'idle':True},True),
+                                ({'tier':2,'idle':True,'playerScene':False},False),({'tier':3,'idle':True},False),
+                                ({'tier':2,'idle':True,'dialogue':True},False),
+                                ({'tier':2,'idle':True,'call':True},False),
+                                ({'tier':2,'idle':True,'external':'date'},False),
+                                ({'combat':1},False),({'mounted':True},False),
                                 ({'reservation':True},False),({'ending':'native ending'},False),
                                 ({'external':'call setup'},False),({'phone':False},False),({'call':True},False),
                                 ({'menu':True},False),({'bd':True},False),({'dialogue':True},False),
                                 ({'workspot':True},False),({'count':0},False),({'count':65},False)]:
             flags=dict(started=1,watch=1,arrived=0,done=0,holo=0,enabled=True,id=91,resident=True,ready=True,
                        area=True,distance=3.0,height=0.0,tier=1,combat=2,mounted=False,reservation=False,
-                       ending='',external='',phone=True,call=False,menu=False,bd=False,dialogue=False,workspot=False,count=2,approach=True,admission=True)
+                       ending='',external='',phone=True,call=False,menu=False,bd=False,dialogue=False,workspot=False,count=2,approach=True,admission=True,
+                       idle=False,playerScene=True)
             flags.update(change);player=actor(1,Vec());player.IsInCombat=lambda:False
             resident=actor(91,Vec(0,0,flags['height'])) if flags['resident'] else None
             facts=dict(phe_tower_reunion_started=flags['started'],phe_tower_reunion_arrival_watch=flags['watch'],
@@ -121,11 +127,11 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                           PHEPartner=NS(NativeCampReunionReady=lambda g:flags['ready']),
                           PHETowerArrival=NS(InCampArea=lambda *a:flags['area'],ArrivalRadius=lambda:8.0,
                                              NativeSceneAdmissionIsClear=lambda *a:flags['admission'],
-                                             ApproachIsClear=lambda *a:flags['approach']),
+                                             ApproachIsClear=lambda *a:flags['approach'],IdleDefaultWorkspot=lambda a:flags['idle']),
                           Vector4=NS(Distance=lambda *a:flags['distance']),AbsF=abs,StrLen=len,
-                          board=NS(GetInt=lambda n:flags[n]),ui=NS(GetBool=lambda key:flags['menu']),
+                          tier=flags['tier'],board=NS(GetInt=lambda n:flags[n]),ui=NS(GetBool=lambda key:flags['menu']),
                           bd=NS(GetBool=lambda key:flags['bd']),phone=NS(IsPhoneCallActive=lambda:flags['call']) if flags['phone'] else None,
-                          scenes=NS(IsEntityInDialogue=lambda id:flags['dialogue']),GetAllBlackboardDefs=lambda:defs,
+                          scenes=NS(IsEntityInDialogue=lambda id:flags['dialogue'],IsEntityInScene=lambda id:flags['playerScene']),GetAllBlackboardDefs=lambda:defs,
                           EnumInt=lambda x:x,gamePSMCombat=NS(OutOfCombat=2),ArraySize=len,nearby=[object()]*flags['count'],
                           GameInstance=NS(GetWorkspotSystem=lambda g:NS(IsActorInWorkspot=lambda p:flags['workspot'])))
             with self.subTest(change=change):
@@ -175,6 +181,49 @@ class TowerArrivalGeometryTests(unittest.TestCase):
         gate.ObserveStableResident=lambda npc:run(self.gate,'ObserveStableResident',gate,dict(bindings,actor=npc))
         gate.ObserveApproachingResident=lambda p,npc:run(self.gate,'ObserveApproachingResident',gate,dict(bindings,player=p,actor=npc))
         return flags,player,resident,facts,gate,bindings
+
+    def test_idle_default_command_unknown_ready_and_foreign_transitions(self):
+        body=function_body(self.source,'IdleDefaultWorkspot')
+        rejection=guards_for(body,'return false;')
+        expression=returned(body)
+        # Post-load unknown and queued handles cannot permit admission. A
+        # positively executing default command can, until it is replaced.
+        cases=[(False,0,None,0,False),(True,1,None,0,False),
+               (True,1,'queued',11466136968312877505,False),
+               (True,1,'executing',11466136968312877505,True),
+               (True,2,'executing',11466136968312877505,False),
+               (True,1,'executing',11466136968312877504,False),
+               (True,1,'finished',11466136968312877505,False)]
+        for known,count,state,path in [c[:4] for c in cases]:
+            controller=NS(GetActiveCommandsCount=lambda:count,GetCommandState=lambda c:state) if known else None
+            command=NS(sceneInstanceId=NS(sceneId=NS(resPathHash=path))) if state else None
+            bindings=dict(controller=controller,command=command,AICommandState=NS(Executing='executing'))
+            rejected=any(all(evaluate(c,bindings=bindings) for c in path) for path in rejection)
+            actual=not rejected and evaluate(expression,bindings=bindings)
+            expected=next(c[4] for c in cases if c[:4]==(known,count,state,path))
+            self.assertEqual(actual,expected)
+        self.assertIn('as scnUseSceneWorkspotCommand',body)
+        for forbidden in ('CancelCommand','StopExecuting','SetFact','SendCommand','Teleport'):
+            self.assertNotIn(forbidden,body)
+
+    def test_verified_idle_tier2_admission_still_requires_fresh_close_dwell(self):
+        flags,player,resident,facts,gate,bindings=self.arrival_context()
+        flags.ownedScene=True;flags.tier=2;flags.distance=1.5
+        for _ in range(2):
+            run(self.gate,'Check',gate,bindings)
+            self.assertEqual(flags.arms,0)
+        run(self.gate,'Check',gate,bindings)
+        self.assertEqual(flags.arms,1)
+
+    def test_tier2_waiver_requires_the_exact_explicit_arrival_scope(self):
+        body=function_body(self.companion,'QuietReason')
+        guard=next(path[0] for path in guards_for(body,'return "a dialogue scene owns V (scene tier " + IntToString(tier) + ")";'))
+        for identity,permitted,blocked in [(0,True,True),(91,False,True),(91,True,False),(92,False,True)]:
+            receiver=NS(GetGameInstance=lambda:'game',HomeAmbientGameplay=lambda p:False)
+            bindings=dict(tier=2,nativeCamp=identity,player=actor(1),EntityID=NS(IsDefined=lambda id:id!=0),
+                GameInstance=NS(GetSceneSystem=lambda g:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda id:True))),
+                PHETowerArrival=NS(PermitsIdleCampActor=lambda *a:permitted))
+            self.assertEqual(evaluate(guard,receiver,bindings),blocked)
 
     def test_native_scene_owned_actor_requires_actual_close_floor_before_arm(self):
         for distance,height,known,expected in [(7,0,True,False),(2.001,0,True,False),
@@ -230,7 +279,7 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                 self.assertEqual(flags.arms,1)
 
     def test_close_owned_actor_still_needs_all_existing_context_guards(self):
-        for change in ({'tier':2},{'quiet':'foreign dialogue'},{'permit':False},
+        for change in ({'tier':2,'permit':False},{'quiet':'foreign dialogue'},{'permit':False},
                        {'released':False},{'ready':False},{'area':False}):
             with self.subTest(change=change):
                 flags,player,resident,facts,gate,bindings=self.arrival_context()
@@ -254,7 +303,7 @@ class TowerArrivalGeometryTests(unittest.TestCase):
         self.assertEqual(gate.m_closeTicks,0)
 
     def test_early_arrival_still_refuses_native_and_gameplay_owners(self):
-        for changes in ({'tier':2},{'quiet':'foreign dialogue'},{'permit':False},
+        for changes in ({'tier':2,'permit':False},{'quiet':'foreign dialogue'},{'permit':False},
                         {'released':False},{'ready':False},{'area':False}):
             with self.subTest(changes=changes):
                 flags,player,resident,facts,gate,bindings=self.arrival_context()

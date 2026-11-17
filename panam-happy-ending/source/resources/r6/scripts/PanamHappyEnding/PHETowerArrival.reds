@@ -107,6 +107,18 @@ public abstract class PHETowerArrival {
 
   // This narrowly permits the existing resident's idle default workspot for
   // the pending arrival only. Ordinary speech and affection receive no waiver.
+  private static func IdleDefaultWorkspot(actor: ref<ScriptedPuppet>) -> Bool {
+    let controller = actor.GetAIControllerComponent();
+    if !IsDefined(controller) || controller.GetActiveCommandsCount() != 1 { return false; }
+    let command = controller.GetEnqueuedOrExecutingCommand(n"AIBaseUseWorkspotCommand", true) as scnUseSceneWorkspotCommand;
+    // Positive provenance of the idle default scene, not a scene flag or a
+    // generic workspot command. This only reads ownership; the native reunion
+    // graph must still acquire and release the resident itself.
+    // FNV64 of base\quest\primary_characters\default_dialogues\panam_default.scene.
+    return IsDefined(command) && Equals(controller.GetCommandState(command), AICommandState.Executing)
+      && command.sceneInstanceId.sceneId.resPathHash == 11466136968312877505ul;
+  }
+
   public static func PermitsIdleCampActor(game: GameInstance, player: ref<PlayerPuppet>, id: EntityID) -> Bool {
     let q = GameInstance.GetQuestsSystem(game);
     if !IsDefined(player) || !EntityID.IsDefined(id) || !PHEConfig.Get(game).towerArrival
@@ -130,11 +142,13 @@ public abstract class PHETowerArrival {
     let phone = GameInstance.GetPhoneManager(game);
     let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
     if !IsDefined(board) || !IsDefined(ui) || !IsDefined(bd) || !IsDefined(scenes) || !IsDefined(phone) || phone.IsPhoneCallActive()
-      || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
       || ui.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu) || bd.GetBool(GetAllBlackboardDefs().Braindance.IsActive)
       || scenes.IsEntityInDialogue(player.GetEntityID())
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) { return false; }
+    let tier = board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier);
+    if tier != 1 && (tier != 2 || !scenes.IsEntityInScene(player.GetEntityID())
+      || !PHETowerArrival.IdleDefaultWorkspot(actor)) { return false; }
     if !PHETowerArrival.NativeSceneAdmissionIsClear(game, player, actor) { return false; }
     let nearby: array<ref<NPCPuppet>> = player.GetNPCsAroundObject(12.0);
     if ArraySize(nearby) == 0 || ArraySize(nearby) > 64 { return false; }
@@ -459,7 +473,6 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     if !PHETowerArrival.InCampArea(player, resident) || player.IsDead() || !IsDefined(board)
       || !PHETowerArrival.ApproachIsClear(player, resident)
       || PHEActivities.Get(game).ReservesNativeActor()
-      || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
       || IsDefined(GetMountedVehicle(player))
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player)

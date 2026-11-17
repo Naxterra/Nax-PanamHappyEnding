@@ -392,7 +392,8 @@ public class PHECompanion extends ScriptableSystem {
     // (9 November 2026), which silenced her and refused every moment. Together with a scene tier
     // above full gameplay it still catches dialogues at tier 2 that the tier check above lets through.
     if tier == 2 && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID())
-      && !this.HomeAmbientGameplay(player) {
+      && !this.HomeAmbientGameplay(player)
+      && !(EntityID.IsDefined(nativeCamp) && PHETowerArrival.PermitsIdleCampActor(this.GetGameInstance(), player, nativeCamp)) {
       return "a dialogue scene owns V (scene tier " + IntToString(tier) + ")";
     }
     if this.InBraindance() {

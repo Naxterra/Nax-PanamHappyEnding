@@ -608,6 +608,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Partner activity deadline checks failed.' }
 & python -B -I (Join-Path $PSScriptRoot 'tests/test_progression_handoffs.py')
 if ($LASTEXITCODE -ne 0) { throw 'Story handoff and dialogue routing checks failed.' }
 
+& python -I (Join-Path $PSScriptRoot 'tests\test_review_recovery.py')
+if ($LASTEXITCODE -ne 0) { throw 'Dialogue and ownership recovery regression checks failed.' }
+
 & (Join-Path $PSScriptRoot 'compile-redscript.ps1') -GameDirectory $gameDirectory
 if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
     throw 'Build validation failed: Redscript compilation against the installed mod set failed.'

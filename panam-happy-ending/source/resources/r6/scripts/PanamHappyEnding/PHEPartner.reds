@@ -68,6 +68,7 @@ public class PHEPartner extends ScriptableSystem {
   private persistent let m_campMorningPlan: array<CName>;
   private persistent let m_campMorningCursor: Int32;
   private persistent let m_campMorningPack: Bool;
+  private persistent let m_campMorningProvider: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEPartner> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEPartner") as PHEPartner;
@@ -907,6 +908,7 @@ public class PHEPartner extends ScriptableSystem {
     if this.m_wakeUntil <= 0.0 { this.m_wakeUntil = this.Now() + 120.0; }
     if this.Now() > this.m_wakeUntil {
       this.AbandonWake(this.m_wakeAtMinute / 1440 + 1);
+      this.Log("the wake-up conversation could not start within its safe-context window; closed without a morning reward.");
       return;
     }
     let panam: ref<ScriptedPuppet> = this.m_wakeSpeaker;
@@ -1325,11 +1327,20 @@ public class PHEPartner extends ScriptableSystem {
     ArrayClear(this.m_campMorningPlan);
     this.m_campMorningCursor = 0;
     this.m_campMorningPack = false;
+    this.m_campMorningProvider = false;
     this.m_morningDrops = 0;
   }
 
+  // Called only after the standalone controller confirms its own deletion.
+  // This also gives an older saved plan a positive ownership receipt.
+  public func MarkOwnedCampMorningRetired(actor: EntityID) -> Void {
+    if this.m_campMorningDay > 0 && Equals(actor, this.m_campMorningActor) {
+      this.m_campMorningProvider = true;
+    }
+  }
+
   private func CloseRetiredCampMorning() -> Bool {
-    if this.m_campMorningDay <= 0 || this.IsTalking() { return false; }
+    if this.m_campMorningDay <= 0 || !this.m_campMorningProvider || this.IsTalking() { return false; }
     let game = this.GetGameInstance();
     let entities = GameInstance.GetDynamicEntitySystem();
     let sceneSystem = GameInstance.GetSceneSystem(game);
@@ -1342,7 +1353,8 @@ public class PHEPartner extends ScriptableSystem {
     let state: String;
     let current = PHEDeps.FindPanam(state);
     if !IsDefined(current) || Equals(current.GetEntityID(), this.m_campMorningActor)
-      || !this.ReadyToTalk(current) { return false; }
+      || !current.IsAttached() || current.IsDead() || ScriptedPuppet.IsDefeated(current)
+      || NotEquals(GameInstance.FindEntityByID(game, current.GetEntityID()), current) { return false; }
     // The original registration was retired, not temporarily yielded or hidden.
     // A different provider actor cannot inherit this partially heard exchange.
     this.CloseMorning(gameJournalEntryState.Inactive);
@@ -1389,9 +1401,18 @@ public class PHEPartner extends ScriptableSystem {
       this.m_campMorningCursor = 0;
       this.m_campMorningPack = pack;
     }
+    // A native camp resident can stream out without being retired. Record
+    // provider provenance only while this exact live provider actor is here.
+    let providerState: String;
+    let providerActor = PHEDeps.FindPanam(providerState);
+    if IsDefined(providerActor) && Equals(providerActor, panam) && providerActor.IsAttached()
+      && Equals(panam.GetEntityID(), this.m_campMorningActor) {
+      this.m_campMorningProvider = true;
+    }
     if !Equals(this.m_campMorningPack, pack) || this.m_campMorningCursor < 0
       || this.m_campMorningCursor >= ArraySize(this.m_campMorningPlan) {
       this.CloseMorning(gameJournalEntryState.Inactive);
+      this.ClearWake();
       this.Log("the saved camp morning plan is unavailable; closed without a completion reward.");
       return false;
     }
@@ -1404,6 +1425,7 @@ public class PHEPartner extends ScriptableSystem {
       let line = this.CampMorningLineId(this.m_campMorningPlan[i]);
       if StrLen(line) == 0 {
         this.CloseMorning(gameJournalEntryState.Inactive);
+        this.ClearWake();
         this.Log("a saved camp morning line is no longer in the authored bank; closed without a completion reward.");
         return false;
       }

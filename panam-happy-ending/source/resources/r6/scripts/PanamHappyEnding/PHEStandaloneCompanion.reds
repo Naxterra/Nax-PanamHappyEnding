@@ -988,6 +988,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     }
     entities.DeleteEntity(ids[0]);
     if !entities.IsManaged(ids[0]) {
+      PHEPartner.Get(this.GetGameInstance()).MarkOwnedCampMorningRetired(ids[0]);
       this.m_suspended = false;
       this.m_resumeRequested = false;
       this.m_spec = null;

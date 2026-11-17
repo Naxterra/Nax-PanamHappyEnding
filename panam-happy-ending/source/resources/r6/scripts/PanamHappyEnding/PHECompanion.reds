@@ -548,6 +548,7 @@ public class PHECompanion extends ScriptableSystem {
       this.Blocked(name + " skipped: no lines in this category.");
       return false;
     }
+    let previousRequest = voice.CurrentRequest();
     if voice.Say(panam, line, category) {
       // The cooldown is committed in OnLineOutcome once Audioware confirmed or failed the line.
       this.m_inFlight = category;
@@ -559,8 +560,16 @@ public class PHECompanion extends ScriptableSystem {
     }
     // The line could not even start (Say logged why). Count it as a failure, so the category
     // waits 10 seconds and a greeting gives up after two tries instead of retrying every tick.
-    this.OnLineOutcome(category, false);
+    this.RecordRejectedFieldLine(voice, previousRequest, category);
     return false;
+  }
+
+  private func RecordRejectedFieldLine(voice: ref<PHEVoice>, previousRequest: Int32, category: CName) -> Void {
+    let request = voice.CurrentRequest();
+    // Submission failures already publish an outcome. Preflight refusals do
+    // not create a request and still need their one local failure receipt.
+    if request != previousRequest && voice.OutcomeOf(request) != 0 { return; }
+    this.OnLineOutcome(category, false);
   }
 
   // Called by PHEVoice for every line that was started.

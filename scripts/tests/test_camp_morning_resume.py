@@ -40,7 +40,7 @@ class SavedMorningTests(unittest.TestCase):
         self.closed, self.dropped, self.finished = [], [], []
         self.actor = Actor(101)
         self.receiver = NS(m_campMorningDay=0, m_campMorningActor=0, m_campMorningPlan=[],
-                           m_campMorningCursor=0, m_campMorningPack=False, m_morningDrops=0,
+                           m_campMorningCursor=0, m_campMorningPack=False, m_campMorningProvider=False, m_morningDrops=0,
                            m_talk=[], m_talkDay=70, m_talkActor=101, m_talkSpeaker=self.actor,
                            m_talkFulfillsCampMorning=True, m_lineStarted=True, m_lineRequest=51,
                            m_pendingWake=False, m_pendingWakeMinute=0,
@@ -51,9 +51,12 @@ class SavedMorningTests(unittest.TestCase):
                              StringToName=lambda text:self.name_of(text),IsNameValid=lambda key:key is not None,StrLen=len,
                              PHEVoiceBank=NS(Ids=lambda:list(self.bank)),
                              PHEConfig=NS(Get=lambda game: NS(packLines=self.pack)),
+                             PHEDeps=NS(HasNightCityAllies=lambda:False,FindPanam=lambda state:self.actor),
+                             PHEStandaloneCompanion=NS(Get=lambda game:NS(Owns=lambda ident:ident==101)),
                              gameJournalEntryState=NS(Inactive='inactive'))
         self.receiver.ClearCampMorningPlan = lambda: run(PARTNER, 'ClearCampMorningPlan', self.receiver, self.bindings)
         self.receiver.CloseMorning = self.close
+        self.receiver.ClearWake = lambda: setattr(self.receiver,'m_pendingWake',False)
         self.receiver.CheckpointCampMorningLine = lambda: run(PARTNER, 'CheckpointCampMorningLine', self.receiver, self.bindings)
         self.receiver.CampMorningLineId = lambda key:run(PARTNER,'CampMorningLineId',self.receiver,dict(self.bindings,key=key))
         self.receiver.SaveCampMorningPlan = lambda lines:run(PARTNER,'SaveCampMorningPlan',self.receiver,dict(self.bindings,lines=lines))

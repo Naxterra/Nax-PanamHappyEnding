@@ -27,7 +27,7 @@ class ReviewRecoveryTests(unittest.TestCase):
         case.setUp(); case.prepare(); case.receiver.CheckpointCampMorningLine()
         case.receiver.m_talk = []
         flags = NS(ready=True, managed=False, spawning=False, spawned=False, live=False,
-                   scene=False, inspection=True, system=True, candidate=Actor(202), available=True, talking=False)
+                   scene=False, inspection=True, system=True, candidate=Actor(202), available=True, talking=False, resolved=True)
         calls = []
         case.receiver.IsTalking = lambda: flags.talking
         case.receiver.ReadyToTalk = lambda actor: flags.available
@@ -38,7 +38,8 @@ class ReviewRecoveryTests(unittest.TestCase):
         case.bindings.update(GameInstance=NS(GetDynamicEntitySystem=lambda: registry,
             GetSceneSystem=lambda game: NS(GetScriptInterface=lambda:
                 NS(IsEntityInScene=lambda ident: flags.scene) if flags.inspection else None) if flags.system else None,
-            FindEntityByID=lambda game,ident: case.actor if flags.live else None),
+            FindEntityByID=lambda game,ident: (case.actor if flags.live else None) if ident==101 else (flags.candidate if flags.resolved else None)),
+            ScriptedPuppet=NS(IsDefeated=lambda actor:actor.defeated),
             PHEDeps=NS(FindPanam=lambda state: flags.candidate, Notify=lambda game,text: calls.append(text)))
         return case, flags, calls
 
@@ -60,7 +61,7 @@ class ReviewRecoveryTests(unittest.TestCase):
     def test_temporary_original_or_unknown_context_retains_checkpoint(self):
         for key, value in [('managed', True), ('spawning', True), ('spawned', True), ('live', True),
                            ('scene', True), ('ready', False), ('inspection', False), ('system', False),
-                           ('candidate', None), ('candidate', Actor(101)), ('available', False), ('talking', True)]:
+                           ('candidate', None), ('candidate', Actor(101)), ('resolved', False), ('talking', True)]:
             with self.subTest(key=key):
                 case, flags, calls = self.retirement(); setattr(flags, key, value)
                 self.assertFalse(run(PARTNER, 'CloseRetiredCampMorning', case.receiver, case.bindings))
@@ -68,6 +69,47 @@ class ReviewRecoveryTests(unittest.TestCase):
                 self.assertEqual(case.receiver.m_campMorningActor, 101)
                 self.assertEqual(case.receiver.m_campMorningCursor, 1)
                 self.assertEqual(calls, [])
+
+    def test_native_or_unknown_original_never_becomes_retired_from_streaming_alone(self):
+        case, flags, calls = self.retirement()
+        case.receiver.m_campMorningProvider = False
+        self.assertFalse(run(PARTNER, 'CloseRetiredCampMorning', case.receiver, case.bindings))
+        self.assertEqual(case.closed, [])
+        run(PARTNER, 'MarkOwnedCampMorningRetired', case.receiver, dict(case.bindings,actor=202))
+        self.assertFalse(case.receiver.m_campMorningProvider)
+        run(PARTNER, 'MarkOwnedCampMorningRetired', case.receiver, dict(case.bindings,actor=101))
+        self.assertTrue(case.receiver.m_campMorningProvider)
+        # A different yielded-but-attached companion need not be ready to speak
+        # before a positively retired original's own appointment can close.
+        flags.available = False
+        self.assertTrue(run(PARTNER, 'CloseRetiredCampMorning', case.receiver, case.bindings))
+
+    def test_unusable_saved_plan_also_clears_earned_wake_without_starting_fresh_talk(self):
+        case = morning_tests.SavedMorningTests(); case.setUp(); case.prepare()
+        case.receiver.m_pendingWake = True
+        case.pack = False
+        self.assertFalse(case.prepare())
+        self.assertFalse(case.receiver.m_pendingWake)
+        self.assertEqual(case.closed, ['inactive'])
+        self.assertEqual(case.finished, [])
+
+    def test_registration_distinguishes_exact_provider_from_streamable_native_resident(self):
+        for provider_matches in (True, False):
+            case = morning_tests.SavedMorningTests(); case.setUp()
+            case.bindings['PHEDeps'] = NS(HasNightCityAllies=lambda:True,
+                FindPanam=lambda state:case.actor if provider_matches else Actor(202))
+            self.assertTrue(case.prepare())
+            self.assertEqual(case.receiver.m_campMorningProvider, provider_matches)
+
+    def test_field_line_refusal_counts_only_outcomes_not_already_reported(self):
+        source = (morning_tests.DEPOT/'PHECompanion.reds').read_text(encoding='utf-8-sig')
+        for previous, current, outcome, expected in [(42,43,-1,0),(42,42,-1,1),(42,43,0,1)]:
+            reports = []
+            receiver = NS(OnLineOutcome=lambda *args:reports.append(args))
+            bindings = dict(voice=NS(CurrentRequest=lambda:current,OutcomeOf=lambda request:outcome),
+                            previousRequest=previous,category='greet')
+            run(source,'RecordRejectedFieldLine',receiver,bindings)
+            self.assertEqual(len(reports),expected)
 
     def test_yielded_candidate_cannot_start_but_can_resume_after_controller_release(self):
         for yielded in (True, False):

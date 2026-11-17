@@ -35,6 +35,7 @@ class Stage:
         self.m_stableTicks = 0
         self.m_position = point()
         self.m_yaw = 0
+        self.m_closeInvalidSince = 0.0
         self.now=100.0
         self.m_entryWaitSince=0.0
         self.m_entryWaitNotified=False
@@ -45,6 +46,7 @@ class Stage:
         self.actor_present = self.attached = self.in_scene = self.config = self.in_camp = self.clear = True
         self.dead = self.combat = self.mounted = False
         self.external = self.ending = ''
+        self.facing = True
         self.player_position, self.actor_position, self.yaw = point(), point(0, 1.5), 0
         self.aborts, self.logs, self.hints, self.geometry_samples = [], 0, 0, 0
         self.actor = NS(GetEntityID=lambda:self.actor_id, GetWorldPosition=lambda:self.actor_position,
@@ -70,6 +72,7 @@ class Stage:
 
     def GetGameInstance(self): return None
     def Fact(self, name): return self.facts.get(name, 0)
+    def FacesPlayer(self, player, actor): return self.facing
     def SetFact(self, name, value): self.facts[name] = value
     def ArrivalGate(self):
         def geometry(player, actor):
@@ -133,6 +136,34 @@ class TowerStagingTests(unittest.TestCase):
         s.check()
         s.check()
         self.assertEqual(s.Fact('phe_tower_stage_ready'), 1)
+
+    def test_close_route_requires_facing_and_distance_margin(self):
+        for facing, distance_to_player, expected in ((False, 1.5, 3), (True, 1.66, 3), (True, 1.65, 2)):
+            with self.subTest(facing=facing, distance=distance_to_player):
+                s = Stage()
+                s.arm()
+                s.enter()
+                s.SetFact('phe_tower_stage_route', 1)
+                s.facing = facing
+                s.actor_position = point(0, distance_to_player)
+                s.check()
+                self.assertEqual(s.Fact('phe_tower_stage_route'), expected)
+
+    def test_close_route_lost_clearance_aborts_after_grace_period(self):
+        s = Stage()
+        s.arm()
+        s.enter()
+        s.SetFact('phe_tower_stage_route', 1)
+        s.check()
+        s.actor_position = point(0, 2.1)
+        s.check()
+        s.now += 1.9
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_abort'), 0)
+        s.now += 0.2
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_abort'), 1)
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
 
     def test_delayed_native_entry_notifies_once_and_retains_one_queued_scene(self):
         s=Stage();s.arm();original=dict(s.facts)

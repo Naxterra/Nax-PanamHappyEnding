@@ -12,6 +12,7 @@ public class PHETowerStaging extends ScriptableSystem {
   private persistent let m_retryBlocked: Bool;
   private persistent let m_retryOrigin: Vector4;
   private let m_stableTicks: Int32;
+  private let m_closeInvalidSince: Float;
   private let m_position: Vector4;
   private let m_yaw: Float;
   private let m_entryWaitSince: Float;
@@ -31,7 +32,7 @@ public class PHETowerStaging extends ScriptableSystem {
     return GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"PanamHappyEnding.PHETowerArrivalGate") as PHETowerArrivalGate;
   }
   private func ApproachHint() -> Void {
-    PHEDeps.Notify(this.GetGameInstance(), "Move into an open part of camp so Panam can walk over to you.");
+    PHEDeps.Notify(this.GetGameInstance(), "Find a clear spot near Panam and approach her again.");
   }
   private func ReadyLog() -> Void {
     PHELog.Info(this.GetGameInstance(), "quest", "Tower native approach reached V with the same resident and a clear, stable conversation space.");
@@ -50,6 +51,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_completedBefore = this.Fact(n"phe_tower_stage_completed_count");
     this.m_failedBefore = this.Fact(n"phe_tower_stage_failed_count");
     this.m_stableTicks = 0;
+    this.m_closeInvalidSince = 0.0;
     this.m_armed = true;
     this.m_entryWaitSince = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
     this.m_entryWaitNotified = false;
@@ -73,6 +75,13 @@ public class PHETowerStaging extends ScriptableSystem {
     return this.m_armed && this.Fact(n"phe_tower_scene_entered_count") == this.m_entryBefore + 1
       && this.Fact(n"phe_tower_stage_completed_count") == this.m_completedBefore + 1
       && this.Fact(n"phe_tower_stage_abort") == 0;
+  }
+  private func FacesPlayer(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let delta = player.GetWorldPosition() - actor.GetWorldPosition();
+    let horizontal = new Vector4(delta.X, delta.Y, 0.0, 0.0);
+    if Vector4.Length(horizontal) < 0.001 { return false; }
+    // Forty degrees gives her head room to track V without a body turn.
+    return Vector4.Dot(Vector4.Normalize(horizontal), actor.GetWorldForward()) >= 0.766;
   }
   public func Check(player: ref<PlayerPuppet>) -> Void {
     if !this.m_armed { return; }
@@ -109,6 +118,7 @@ public class PHETowerStaging extends ScriptableSystem {
     if this.Fact(n"phe_epilogue_active") == 0 {
       this.SetFact(n"phe_tower_stage_ready", 0);
       this.m_stableTicks = 0;
+      this.m_closeInvalidSince = 0.0;
       return;
     }
     // The native graph has already acknowledged this exact entry's approach.
@@ -141,7 +151,8 @@ public class PHETowerStaging extends ScriptableSystem {
     if route == 1 {
       if !IsDefined(gate) { return; }
       let selectedRoute = 3;
-      if gate.ConversationSpaceIsClear(player, actor) { selectedRoute = 2; }
+      if Vector4.Distance(actor.GetWorldPosition(), playerPosition) <= 1.65
+        && this.FacesPlayer(player, actor) && gate.ConversationSpaceIsClear(player, actor) { selectedRoute = 2; }
       this.SetFact(n"phe_tower_stage_route", selectedRoute);
       return;
     }
@@ -150,10 +161,18 @@ public class PHETowerStaging extends ScriptableSystem {
     let orientation = Quaternion.ToEulerAngles(actor.GetWorldOrientation());
     if Vector4.Distance(position, playerPosition) > 2.0
       || AbsF(position.Z - playerPosition.Z) > 0.5
-      || !IsDefined(gate) || !gate.ConversationSpaceIsClear(player, actor) {
+      || !IsDefined(gate) || !gate.ConversationSpaceIsClear(player, actor)
+      || route == 2 && !this.FacesPlayer(player, actor) {
       this.m_stableTicks = 0;
+      if route == 2 {
+        this.SetFact(n"phe_tower_stage_ready", 0);
+        let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
+        if this.m_closeInvalidSince <= 0.0 || now < this.m_closeInvalidSince { this.m_closeInvalidSince = now; }
+        if now - this.m_closeInvalidSince >= 2.0 { this.Abort("Panam and V lost the close conversation position"); }
+      }
       return;
     }
+    this.m_closeInvalidSince = 0.0;
     if this.m_stableTicks == 0 || Vector4.Distance(position, this.m_position) > 0.05
       || AbsF(AngleNormalize180(orientation.Yaw - this.m_yaw)) > 2.0 {
       this.m_stableTicks = 1;
@@ -169,6 +188,7 @@ public class PHETowerStaging extends ScriptableSystem {
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_stableTicks = 0;
+    this.m_closeInvalidSince = 0.0;
     this.m_entryWaitSince = 0.0;
     this.m_entryWaitNotified = false;
     // A saved positive readiness needs current native evidence again. The

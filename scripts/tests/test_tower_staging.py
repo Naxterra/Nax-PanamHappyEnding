@@ -11,7 +11,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from redscript_guards import function_body
-from test_date_recovery import run_scalar
+from test_shared_job_reactions import run
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/PHETowerStaging.reds').read_text(encoding='utf-8-sig')
@@ -35,6 +35,9 @@ class Stage:
         self.m_stableTicks = 0
         self.m_position = point()
         self.m_yaw = 0
+        self.now=100.0
+        self.m_entryWaitSince=0.0
+        self.m_entryWaitNotified=False
         self.facts = dict(phe_tower_reunion_started=1, phe_tower_reunion_scene_done=0,
                           phe_tower_scene_entered_count=7, phe_epilogue_active=1,
                           phe_tower_stage_completed_count=3, phe_tower_stage_failed_count=2)
@@ -59,7 +62,10 @@ class Stage:
             'NPCPuppet':NS(IsInCombat=lambda actor:self.combat),
             'GetMountedVehicle':lambda actor:object() if self.mounted else None,
             'PHETowerArrival':NS(InCampArea=lambda player,actor:self.in_camp),
-            'GameInstance':NS(GetSceneSystem=lambda game:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda ident:self.in_scene))),
+            'GameInstance':NS(GetSceneSystem=lambda game:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda ident:self.in_scene)),GetSimTime=lambda g:self.now),
+            'EngineTime':NS(ToFloat=lambda x:x),
+            'PHEDeps':NS(Notify=lambda *a:setattr(self,'hints',self.hints+1)),
+            'PHELog':NS(Info=lambda *a:setattr(self,'logs',self.logs+1)),
         }
 
     def GetGameInstance(self): return None
@@ -80,7 +86,7 @@ class Stage:
     def Completed(self, actor): return self.run('Completed', actor=actor)
     def StageReceiptComplete(self): return self.run('StageReceiptComplete')
     def run(self, name, **bindings):
-        return run_scalar(function_body(SOURCE, name), self, dict(self.bindings, **bindings))
+        return run(SOURCE, name, self, dict(self.bindings, **bindings))
     def arm(self): self.run('Arm', player=self.player, actor=self.actor)
     def check(self): self.run('Check', player=self.player)
     def enter(self): self.facts['phe_tower_scene_entered_count'] += 1
@@ -89,6 +95,16 @@ class Stage:
 
 
 class TowerStagingTests(unittest.TestCase):
+    def test_delayed_native_entry_notifies_once_and_retains_one_queued_scene(self):
+        s=Stage();s.arm();original=dict(s.facts)
+        s.now+=9.9;s.check();self.assertEqual(s.hints,0)
+        s.now+=.1;s.check();self.assertEqual(s.hints,1)
+        for _ in range(3):s.now+=10;s.check()
+        self.assertEqual(s.hints,1);self.assertEqual(s.facts,original)
+        self.assertTrue(s.m_armed)
+        s.enter();s.move_done();s.check();s.check();s.complete()
+        self.assertTrue(s.Completed(s.actor))
+
     def test_completed_conversation_approach_keeps_unsafe_optional_kiss_hidden(self):
         from test_tower_kiss_gate import Gate
         s=Stage(); s.arm(); s.enter(); s.move_done(); s.check(); s.check(); s.complete()

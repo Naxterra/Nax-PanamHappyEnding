@@ -148,6 +148,7 @@ public abstract class PHETowerArrival {
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) { return false; }
     let tier = board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier);
     if tier != 1 && (tier != 2 || !scenes.IsEntityInScene(player.GetEntityID())
+      || scenes.GetSceneSystemCameraControlEnabled()
       || !PHETowerArrival.IdleDefaultWorkspot(actor)) { return false; }
     if !PHETowerArrival.NativeSceneAdmissionIsClear(game, player, actor) { return false; }
     let nearby: array<ref<NPCPuppet>> = player.GetNPCsAroundObject(12.0);
@@ -471,12 +472,10 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     if !PHETowerStaging.Get(game).CanArm(player) { this.m_closeTicks = 0; return; }
     let board = player.GetPlayerStateMachineBlackboard();
     if !PHETowerArrival.InCampArea(player, resident) || player.IsDead() || !IsDefined(board)
-      || !PHETowerArrival.ApproachIsClear(player, resident)
       || PHEActivities.Get(game).ReservesNativeActor()
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
       || IsDefined(GetMountedVehicle(player))
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player)
-      || !PHETowerArrival.PermitsIdleCampActor(game, player, resident.GetEntityID())
       || StrLen(PHECompanion.Get(game).QuietReason(player, 0, new EntityID(), resident.GetEntityID())) > 0 {
       this.m_closeTicks = 0;
       return;

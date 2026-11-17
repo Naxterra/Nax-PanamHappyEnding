@@ -14,6 +14,8 @@ public class PHETowerStaging extends ScriptableSystem {
   private let m_stableTicks: Int32;
   private let m_position: Vector4;
   private let m_yaw: Float;
+  private let m_entryWaitSince: Float;
+  private let m_entryWaitNotified: Bool;
 
   public static func Get(game: GameInstance) -> ref<PHETowerStaging> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHETowerStaging") as PHETowerStaging;
@@ -49,6 +51,8 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_failedBefore = this.Fact(n"phe_tower_stage_failed_count");
     this.m_stableTicks = 0;
     this.m_armed = true;
+    this.m_entryWaitSince = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+    this.m_entryWaitNotified = false;
     this.SetFact(n"phe_tower_stage_abort", 0);
     this.SetFact(n"phe_tower_stage_ready", 0);
     this.SetFact(n"phe_tower_stage_move_done", 0);
@@ -88,7 +92,16 @@ public class PHETowerStaging extends ScriptableSystem {
       return;
     }
     let entered = this.Fact(n"phe_tower_scene_entered_count");
-    if entered == this.m_entryBefore { return; }
+    if entered == this.m_entryBefore {
+      let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
+      if this.m_entryWaitSince <= 0.0 || now < this.m_entryWaitSince { this.m_entryWaitSince = now; }
+      if !this.m_entryWaitNotified && now - this.m_entryWaitSince >= 10.0 {
+        this.m_entryWaitNotified = true;
+        PHEDeps.Notify(game, "The reunion is waiting for Panam's current scene to release. Finish the conversation or step away, then return.");
+        PHELog.Info(game, "quest", "Tower native entry is still pending; retained the single queued reunion without clearing its arrival or requesting another scene.");
+      }
+      return;
+    }
     if entered != this.m_entryBefore + 1 { this.Abort("the scene entry changed"); return; }
     // Native INT suspends this owned scene. Do not inspect a foreign scene's
     // actor pose, cancel its AI, or publish permission while it is suspended.
@@ -145,6 +158,8 @@ public class PHETowerStaging extends ScriptableSystem {
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_stableTicks = 0;
+    this.m_entryWaitSince = 0.0;
+    this.m_entryWaitNotified = false;
     // A saved positive readiness needs current native evidence again. The
     // completed graph receipt remains useful for an already performed scene.
     if this.m_armed && this.Fact(n"phe_tower_stage_completed_count") == this.m_completedBefore {

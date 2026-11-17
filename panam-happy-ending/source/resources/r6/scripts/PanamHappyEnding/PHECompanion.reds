@@ -240,6 +240,14 @@ public class PHECompanion extends ScriptableSystem {
   public static func NativePanamActivityRadius() -> Float { return 12.0; }
 
   public func NativePanamActivityReason(player: ref<PlayerPuppet>, opt nativeCamp: EntityID) -> String {
+    let permitted = new EntityID();
+    if EntityID.IsDefined(nativeCamp) && PHETowerArrival.PermitsIdleCampActor(this.GetGameInstance(), player, nativeCamp) {
+      permitted = nativeCamp;
+    }
+    return this.NativePanamActivityReasonFor(player, permitted);
+  }
+
+  private func NativePanamActivityReasonFor(player: ref<PlayerPuppet>, nativeCamp: EntityID) -> String {
     let game = this.GetGameInstance();
     if !IsDefined(player) || !PHEConfig.Get(game).activityCompatibility { return ""; }
     let provider = PHEStandaloneCompanion.Get(game);
@@ -252,7 +260,7 @@ public class PHECompanion extends ScriptableSystem {
       this.m_nativePanamCheckAt = now + 0.25;
       this.m_nativePanamReason = "";
     }
-    let permitted = scoped && PHETowerArrival.PermitsIdleCampActor(game, player, nativeCamp);
+    let permitted = scoped;
     let position = player.GetWorldPosition();
     let nearby = PHEDeps.NearbyPanams(game, player, PHECompanion.NativePanamActivityRadius());
     for actor in nearby {
@@ -365,9 +373,16 @@ public class PHECompanion extends ScriptableSystem {
 
   // Why she must stay quiet right now, or an empty string when she may speak.
   public func QuietReason(player: ref<PlayerPuppet>, opt presentationRequest: Int32, opt presentationReservation: EntityID, opt nativeCamp: EntityID) -> String {
+    if EntityID.IsDefined(nativeCamp) && !PHETowerArrival.PermitsIdleCampActor(this.GetGameInstance(), player, nativeCamp) {
+      return "the native camp handoff is not ready";
+    }
+    return this.QuietReasonFor(player, presentationRequest, presentationReservation, nativeCamp);
+  }
+
+  private func QuietReasonFor(player: ref<PlayerPuppet>, presentationRequest: Int32, presentationReservation: EntityID, nativeCamp: EntityID) -> String {
     let external = this.ExternalActivityReason();
     if StrLen(external) > 0 { return external; }
-    let nativeActivity = this.NativePanamActivityReason(player, nativeCamp);
+    let nativeActivity = this.NativePanamActivityReasonFor(player, nativeCamp);
     if StrLen(nativeActivity) > 0 { return nativeActivity; }
     let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
     if quests.GetFact(n"phe_affection_request") > 0 || quests.GetFact(n"phe_affection_running") > 0
@@ -393,7 +408,7 @@ public class PHECompanion extends ScriptableSystem {
     // above full gameplay it still catches dialogues at tier 2 that the tier check above lets through.
     if tier == 2 && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID())
       && !this.HomeAmbientGameplay(player)
-      && !(EntityID.IsDefined(nativeCamp) && PHETowerArrival.PermitsIdleCampActor(this.GetGameInstance(), player, nativeCamp)) {
+      && !EntityID.IsDefined(nativeCamp) {
       return "a dialogue scene owns V (scene tier " + IntToString(tier) + ")";
     }
     if this.InBraindance() {

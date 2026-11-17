@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from redscript_guards import function_body
 from test_shared_job_reactions import run
+from test_tower_arrival_geometry import Vec
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/PHETowerStaging.reds').read_text(encoding='utf-8-sig')
@@ -98,6 +99,24 @@ class Stage:
 
 
 class TowerStagingTests(unittest.TestCase):
+    def test_facing_uses_the_direction_from_panam_to_v(self):
+        class VectorMath(Vec):
+            def __init__(self, x, y, z, w):
+                super().__init__(x, y, z)
+
+            Length = staticmethod(Vec.length)
+            Normalize = staticmethod(lambda v: v * (1 / v.length()))
+            Dot = staticmethod(lambda a, b: a.X * b.X + a.Y * b.Y + a.Z * b.Z)
+
+        player = NS(GetWorldPosition=lambda: Vec(1.5, 0, 0))
+        for degrees, expected in ((0, True), (39, True), (41, False), (180, False)):
+            angle = math.radians(degrees)
+            npc = NS(GetWorldPosition=lambda: Vec(),
+                     GetWorldForward=lambda: Vec(math.cos(angle), math.sin(angle), 0))
+            with self.subTest(degrees=degrees):
+                self.assertEqual(run(SOURCE, 'FacesPlayer', None,
+                                     dict(player=player, actor=npc, Vector4=VectorMath)), expected)
+
     def test_close_route_requires_native_request_and_current_clearance_after_selection(self):
         s = Stage()
         s.arm()

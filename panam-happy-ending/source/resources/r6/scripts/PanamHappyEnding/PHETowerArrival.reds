@@ -11,9 +11,10 @@ public abstract class PHETowerArrival {
   public static func Radius() -> Float {
     return 3.5;
   }
-  // Acquire through the native scene before the default camp interaction's
-  // approach/look-at activity owns V. This does not widen the kiss geometry.
+  // A free resident may walk over. A resident already owned by a native scene
+  // needs V beside her; our scene does not take over that owner's locomotion.
   public static func ArrivalRadius() -> Float { return 8.0; }
+  public static func CloseArrivalRadius() -> Float { return 2.0; }
   public static func CampAreaRadius() -> Float { return 90.0; }
   public static func AnchorPath() -> String {
     return "quests/main_quest/prologue/phe_tower_reunion/meet_panam/meet_panam_at_camp/phe_tower_camp_marker";
@@ -22,6 +23,22 @@ public abstract class PHETowerArrival {
     return IsDefined(player) && IsDefined(actor)
       && Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= PHETowerArrival.CampAreaRadius()
       && Vector4.Distance(actor.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= PHETowerArrival.CampAreaRadius();
+  }
+
+  public static func NativeSceneAdmissionIsClear(game: GameInstance, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(player) || !IsDefined(actor) { return false; }
+    let sceneSystem = GameInstance.GetSceneSystem(game);
+    if !IsDefined(sceneSystem) { return false; }
+    let scenes = sceneSystem.GetScriptInterface();
+    if !IsDefined(scenes) { return false; }
+    let playerPosition = player.GetWorldPosition();
+    let actorPosition = actor.GetWorldPosition();
+    let distance = Vector4.Distance(playerPosition, actorPosition);
+    if scenes.IsEntityInScene(actor.GetEntityID()) {
+      return distance <= PHETowerArrival.CloseArrivalRadius()
+        && AbsF(playerPosition.Z - actorPosition.Z) <= 0.5;
+    }
+    return distance <= PHETowerArrival.ArrivalRadius();
   }
 
   private static func ApproachLegIsClear(game: GameInstance, legStart: Vector4, legEnd: Vector4) -> Bool {
@@ -118,6 +135,7 @@ public abstract class PHETowerArrival {
       || ui.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu) || bd.GetBool(GetAllBlackboardDefs().Braindance.IsActive)
       || scenes.IsEntityInDialogue(player.GetEntityID())
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) { return false; }
+    if !PHETowerArrival.NativeSceneAdmissionIsClear(game, player, actor) { return false; }
     let nearby: array<ref<NPCPuppet>> = player.GetNPCsAroundObject(12.0);
     if ArraySize(nearby) == 0 || ArraySize(nearby) > 64 { return false; }
     let observedResident = false;
@@ -142,6 +160,7 @@ public abstract class PHETowerArrival {
 // remains owned by its original native scene and cannot be launched again.
 public class PHETowerArrivalGate extends ScriptableSystem {
   private let m_closeTicks: Int32;
+  private let m_closeApproachHinted: Bool;
   private let m_lastHint: Float;
   private let m_resident: EntityID;
   private let m_residentPosition: Vector4;
@@ -376,6 +395,7 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     PHEPartner.PreservePendingTowerHandoff(game);
     if !PHEConfig.Get(game).towerArrival {
       this.m_closeTicks = 0;
+      this.m_closeApproachHinted = false;
       this.ClearPin();
       this.SetCampAnchor(this.WatchingArrival());
       return;
@@ -384,6 +404,7 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     if quests.GetFact(n"phe_tower_reunion_started") <= 0 || quests.GetFact(n"phe_tower_reunion_arrival_watch") <= 0 || quests.GetFact(n"phe_tower_reunion_arrived") > 0
       || quests.GetFact(n"phe_tower_reunion_scene_done") > 0 {
       this.m_closeTicks = 0;
+      this.m_closeApproachHinted = false;
       this.ClearPin();
       this.SetCampAnchor(false);
       return;
@@ -404,7 +425,25 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     // to start: every gameplay and native-owner guard below still runs at the
     // actual arrival, and the paired animation keeps its separate close gate.
     this.ObserveApproachingResident(player, resident);
-    if distance > PHETowerArrival.ArrivalRadius() { return; }
+    if distance > PHETowerArrival.ArrivalRadius() {
+      let distantSceneSystem = GameInstance.GetSceneSystem(game);
+      if !IsDefined(distantSceneSystem) { this.m_closeTicks = 0; return; }
+      let distantScenes = distantSceneSystem.GetScriptInterface();
+      if !IsDefined(distantScenes) || distantScenes.IsEntityInScene(resident.GetEntityID()) { this.m_closeTicks = 0; }
+      return;
+    }
+    if !PHETowerArrival.NativeSceneAdmissionIsClear(game, player, resident) {
+      this.m_closeTicks = 0;
+      let hintSceneSystem = GameInstance.GetSceneSystem(game);
+      if !IsDefined(hintSceneSystem) { return; }
+      let scenes = hintSceneSystem.GetScriptInterface();
+      if IsDefined(scenes) && scenes.IsEntityInScene(resident.GetEntityID())
+        && distance > PHETowerArrival.CloseArrivalRadius() && !this.m_closeApproachHinted {
+        this.m_closeApproachHinted = true;
+        PHEDeps.Notify(game, "Come closer to Panam to begin your reunion. Her camp activity keeps her here.");
+      }
+      return;
+    }
     if !PHETowerStaging.Get(game).CanArm(player) { this.m_closeTicks = 0; return; }
     let board = player.GetPlayerStateMachineBlackboard();
     if !PHETowerArrival.InCampArea(player, resident) || player.IsDead() || !IsDefined(board)
@@ -451,6 +490,7 @@ public class PHETowerArrivalGate extends ScriptableSystem {
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_kissRestoreCheck = this.m_kissGateState == 2 && this.m_kissClear > 0;
     this.m_closeTicks = 0;
+    this.m_closeApproachHinted = false;
     this.m_resident = new EntityID();
     this.m_pin = new NewMappinID(0ul);
     this.m_pinActor = new EntityID();

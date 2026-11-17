@@ -436,6 +436,19 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     PHELog.Warn(this.GetGameInstance(), "companion placement", reason + "; stopped without replacing the actor or changing the saved wait point.");
     PHEDeps.Notify(this.GetGameInstance(), "Panam's waiting position could not be restored. She will follow when her original actor is free; Call Panam chooses a new follow intent.");
   }
+  private func WaitRestoreContextUnavailable(reason: String) -> Void {
+    if this.m_waitRestoreIssued {
+      this.FailWaitRestore(reason);
+      return;
+    }
+    // The post-load scene/room inspection can settle after the actor's pose
+    // has resolved. Nothing has moved yet: keep the exact saved Wait receipt,
+    // but require fresh stable-AI evidence once the native context is ready.
+    this.m_waitRootMatched = false;
+    this.m_waitResumeAt = 0.0;
+    this.m_waitResumeTick = 0u;
+    this.m_waitRecoveryDeadline = 0.0;
+  }
 
   private func RecoverWaitingIntent(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
     if !this.m_waitRestorePending && !this.m_waitRestoreFailed { return; }
@@ -490,29 +503,33 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.CancelWaitRestore(); return;
     }
     if this.m_suspended || this.m_borrowed || this.ScenePending() || this.StoryPending() {
-      if !this.m_waitRestoreIssued { return; }
-      this.FailWaitRestore("another companion activity owns the waiting actor"); return;
+      this.WaitRestoreContextUnavailable("another companion activity owns the waiting actor"); return;
     }
     let actor = this.Actor();
     let original: ref<ScriptedPuppet> = this.m_waitActionActor;
     if !IsDefined(actor) || !actor.IsAttached() || !IsDefined(player) {
-      if this.m_waitRestoreIssued { this.FailWaitRestore("the original waiting actor or player detached"); }
+      this.WaitRestoreContextUnavailable("the original waiting actor or player detached");
       return;
     }
     if NotEquals(actor.GetEntityID(), this.m_waitID)
       || IsDefined(original) && (NotEquals(actor, original) || this.m_waitActionEpoch != this.m_epoch) {
       this.FailWaitRestore("saved waiting actor or session no longer matches"); return;
     }
+    if actor.IsDead() || player.IsDead() || ScriptedPuppet.IsDefeated(actor) {
+      this.FailWaitRestore("the original waiting actor or player is no longer alive and available"); return;
+    }
     let entities = GameInstance.GetDynamicEntitySystem();
     let board = player.GetPlayerStateMachineBlackboard();
-    if !IsDefined(board) { return; }
+    if !IsDefined(board) { this.WaitRestoreContextUnavailable("waiting-position movement lost its player state"); return; }
     let tier = board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier);
     let loading = tier == 0;
     let home = tier == 2 && PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player);
-    let scene = GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface();
-    if !entities.IsManaged(this.m_waitID) || !entities.IsSpawned(this.m_waitID)
+    let sceneSystem = GameInstance.GetSceneSystem(this.GetGameInstance());
+    if !IsDefined(sceneSystem) { this.WaitRestoreContextUnavailable("waiting-position movement lost its scene inspection"); return; }
+    let scene = sceneSystem.GetScriptInterface();
+    if !IsDefined(scene) || !entities.IsManaged(this.m_waitID) || !entities.IsSpawned(this.m_waitID)
       || tier != 0 && tier != 1 && !home || scene.IsEntityInDialogue(player.GetEntityID())
-      || this.InScene(actor) || actor.IsDead() || player.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
+      || this.InScene(actor) || NPCPuppet.IsInCombat(actor)
       || player.IsInCombat() || IsDefined(GetMountedVehicle(actor)) || IsDefined(GetMountedVehicle(player)) || this.MountBusy(actor)
       || entities.IsTagged(this.m_waitID, n"phe_affection_borrowed_companion")
       || entities.IsTagged(this.m_waitID, n"phe_partner_dialogue_actor")
@@ -520,7 +537,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(player)
       || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalActivityReason()) > 0
       || !loading && StrLen(PHECompanion.Get(this.GetGameInstance()).NativePanamActivityReason(player)) > 0 {
-      this.FailWaitRestore("waiting-position movement lost its safe native context"); return;
+      this.WaitRestoreContextUnavailable("waiting-position movement lost its safe native context"); return;
     }
     let ai = actor.GetAIControllerComponent();
     if !IsDefined(ai) { return; }

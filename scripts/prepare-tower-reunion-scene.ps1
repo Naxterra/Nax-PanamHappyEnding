@@ -194,7 +194,7 @@ function New-TowerStagingNodes() {
     $hub = Copy-TowerStagingNode $hubTemplate 4002 910200
     $hub.Data.outputSockets = @($hub.Data.outputSockets[0])
     $fork = @()
-    foreach ($id in @(4003, 4004, 4005)) {
+    foreach ($id in @(4012, 4004, 4005)) {
         $socket = $hub.Data.outputSockets[0] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
         Set-SocketDestination $socket $id 1
         $fork += $socket.destinations[0]
@@ -260,6 +260,29 @@ function New-TowerStagingNodes() {
     $condition.value = 0
     Set-SocketDestination $ready.Data.outputSockets[0] 4008
 
+    # The acquired scene requests a route once. Already-close positions skip
+    # the MoveTo but still require fresh stable conversation clearance at 4007.
+    $requestRoute = Copy-TowerStagingNode $writeTemplate 4012 911200
+    $mutation = $requestRoute.Data.questNode.Data.type.Data
+    $mutation.factName = 'phe_tower_stage_route'
+    $mutation.setExactValue = 1
+    $mutation.value = 1
+    Set-SocketDestination $requestRoute.Data.outputSockets[0] 4013 1
+    $waitRoute = Copy-TowerStagingNode $factTemplate 4013 911300
+    $condition = $waitRoute.Data.questNode.Data.condition.Data.type.Data
+    $condition.factName = 'phe_tower_stage_route'
+    $condition.comparisonType = 'Greater'
+    $condition.value = 1
+    Set-SocketDestination $waitRoute.Data.outputSockets[0] 4014 1
+    $routeTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 562 } | Select-Object -First 1
+    $route = Copy-TowerStagingNode $routeTemplate 4014 911400
+    $condition = $route.Data.questNode.Data.condition.Data.type.Data
+    $condition.factName = 'phe_tower_stage_route'
+    $condition.comparisonType = 'Equal'
+    $condition.value = 2
+    Set-SocketDestination $route.Data.outputSockets[0] 4007 1
+    Set-SocketDestination $route.Data.outputSockets[1] 4003 1
+
     # Cancel the losing branches before leaving staging. The CutDestination
     # input is ordinal zero in these native scnQuestNode mappings; their normal
     # In input is ordinal one. No foreign section or AI command is cancelled.
@@ -281,14 +304,14 @@ function New-TowerStagingNodes() {
     $retry = Copy-TowerStagingNode $cutTemplate 4010 911000
     Set-SocketDestination $retry.Data.outputSockets[0] 4011
     $retry.Data.outputSockets[1].destinations = @()
-    foreach ($id in @(4003, 4004, 4005, 4007)) {
+    foreach ($id in @(4003, 4004, 4005, 4007, 4013)) {
         $socket = $retry.Data.outputSockets[1] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
         Set-SocketDestination $socket $id
         $retry.Data.outputSockets[1].destinations += $socket.destinations[0]
     }
     $endTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 238 } | Select-Object -First 1
     $end = Copy-TowerStagingNode $endTemplate 4011 911100
-    return @($acquire, $hub, $move, $abort, $timer, $moved, $ready, $success, $completed, $retry, $end)
+    return @($acquire, $hub, $move, $abort, $timer, $moved, $ready, $success, $completed, $retry, $end, $requestRoute, $waitRoute, $route)
 }
 
 function Set-TowerSectionActorBehaviors([int] $entry) {
@@ -390,7 +413,7 @@ Set-TowerKissPlayerOrigin $kiss
 # This section owns Panam's facial, look-at, idle, and body animation events;
 # keeping it intact is what turns the encounter into a performed scene instead
 # of a static interaction prompt.
-if ($nodes | Where-Object { $_.Data.nodeId.id -in 4000..4011 }) {
+if ($nodes | Where-Object { $_.Data.nodeId.id -in 4000..4014 }) {
     throw 'The Tower staging node ids overlap the native scene.'
 }
 $entryReceipt = New-TowerEntryReceipt

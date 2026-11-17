@@ -56,6 +56,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.SetFact(n"phe_tower_stage_abort", 0);
     this.SetFact(n"phe_tower_stage_ready", 0);
     this.SetFact(n"phe_tower_stage_move_done", 0);
+    this.SetFact(n"phe_tower_stage_route", 0);
   }
   private func Abort(reason: String) -> Void {
     if this.Fact(n"phe_tower_stage_abort") == 0 {
@@ -133,10 +134,20 @@ public class PHETowerStaging extends ScriptableSystem {
     if Vector4.Distance(playerPosition, this.m_playerOrigin) > 8.0 {
       this.Abort("V moved away during the approach"); return;
     }
-    if this.Fact(n"phe_tower_stage_move_done") == 0 { return; }
+    let gate = this.ArrivalGate();
+    let route = this.Fact(n"phe_tower_stage_route");
+    // Only the acquired native graph requests a route. Older saves already
+    // staging a walk still wait for that graph's normal move receipt.
+    if route == 1 {
+      if !IsDefined(gate) { return; }
+      let selectedRoute = 3;
+      if gate.ConversationSpaceIsClear(player, actor) { selectedRoute = 2; }
+      this.SetFact(n"phe_tower_stage_route", selectedRoute);
+      return;
+    }
+    if route != 2 && this.Fact(n"phe_tower_stage_move_done") == 0 { return; }
     let position = actor.GetWorldPosition();
     let orientation = Quaternion.ToEulerAngles(actor.GetWorldOrientation());
-    let gate = this.ArrivalGate();
     if Vector4.Distance(position, playerPosition) > 2.0
       || AbsF(position.Z - playerPosition.Z) > 0.5
       || !IsDefined(gate) || !gate.ConversationSpaceIsClear(player, actor) {

@@ -95,6 +95,45 @@ class Stage:
 
 
 class TowerStagingTests(unittest.TestCase):
+    def test_close_route_requires_native_request_and_current_clearance_after_selection(self):
+        s = Stage()
+        s.arm()
+        s.SetFact('phe_tower_stage_route', 1)
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_route'), 1)
+        s.enter()
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_route'), 2)
+        self.assertEqual(s.Fact('phe_tower_stage_move_done'), 0)
+        s.check()
+        s.clear = False
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
+        s.clear = True
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 1)
+
+    def test_walk_route_preserves_the_native_move_receipt_requirement(self):
+        s = Stage()
+        s.arm()
+        s.enter()
+        s.SetFact('phe_tower_stage_route', 1)
+        s.actor_position = point(0, 5)
+        s.clear = False
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_route'), 3)
+        s.actor_position = point(0, 1.5)
+        s.clear = True
+        s.check()
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
+        s.move_done()
+        s.check()
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 1)
+
     def test_delayed_native_entry_notifies_once_and_retains_one_queued_scene(self):
         s=Stage();s.arm();original=dict(s.facts)
         s.now+=9.9;s.check();self.assertEqual(s.hints,0)

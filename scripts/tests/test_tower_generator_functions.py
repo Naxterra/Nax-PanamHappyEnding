@@ -181,7 +181,7 @@ $phase = [pscustomobject]@{ Data=[pscustomobject]@{ RootChunk=[pscustomobject]@{
 
     def test_acquisition_barrier_has_only_native_idle_and_timed_exit(self):
         stage = self.stage_index()
-        self.assertEqual(set(stage), set(range(4001, 4012)))
+        self.assertEqual(set(stage), set(range(4001, 4015)))
         section = stage[4001]
         self.assertEqual(section['sectionDuration']['stu'], 250)
         self.assertEqual({x['actorId']['id'] for x in section['actorBehaviors']}, {0, 8})
@@ -228,7 +228,10 @@ $phase = [pscustomobject]@{ Data=[pscustomobject]@{ RootChunk=[pscustomobject]@{
 
     def test_early_command_return_requires_independent_ready_before_reconciliation(self):
         stage = self.stage_index()
-        self.assertEqual(self.targets(stage[4002]), {(4003, 0, 1), (4004, 0, 1), (4005, 0, 1)})
+        self.assertEqual(self.targets(stage[4002]), {(4012, 0, 1), (4004, 0, 1), (4005, 0, 1)})
+        self.assertEqual(self.targets(stage[4012]), {(4013, 0, 1)})
+        self.assertEqual(self.targets(stage[4013]), {(4014, 0, 1)})
+        self.assertEqual(self.targets(stage[4014]), {(4007, 0, 1), (4003, 0, 1)})
         moved = stage[4006]['questNode']['Data']['type']['Data']
         self.assertEqual((moved['factName'], moved['setExactValue'], moved['value']),
                          ('phe_tower_stage_move_done', 1, 1))
@@ -255,7 +258,7 @@ $phase = [pscustomobject]@{ Data=[pscustomobject]@{ RootChunk=[pscustomobject]@{
         self.assertEqual(self.targets(stage[4004]), {(4010, 0, 0)})
         self.assertEqual(self.targets(stage[4005]), {(4010, 0, 0)})
         self.assertEqual(self.targets(stage[4010]), {(4011, 0, 0)})
-        self.assertEqual(self.targets(stage[4010], 1), {(4003, 0, 0), (4004, 0, 0), (4005, 0, 0), (4007, 0, 0)})
+        self.assertEqual(self.targets(stage[4010], 1), {(4003, 0, 0), (4004, 0, 0), (4005, 0, 0), (4007, 0, 0), (4013, 0, 0)})
         self.assertEqual((stage[4011]['$type'], stage[4011]['type'], stage[4011]['outputSockets']),
                          ('scnEndNode', 'Terminating', []))
         # Every cut targets a native CutDestination socket, never its In socket.

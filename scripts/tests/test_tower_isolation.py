@@ -17,9 +17,10 @@ spec = importlib.util.spec_from_file_location('tower_resource_helpers', ROOT / '
 a = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(a)
 
-REACHABLE = {702, 593, 596, 598, 600, 1256, 1493, 1495, 2416, 2422, 2599, 238}
+REACHABLE = {702, 4000, 593, 596, 598, 600, 1256, 1493, 1495, 2416, 2422, 2599, 238}
 EDGES = {
-    (702, 0, 0, 593, 0, 0),
+    (702, 0, 0, 4000, 0, 1),
+    (4000, 0, 0, 593, 0, 0),
     (593, 2, 0, 596, 0, 0),
     (596, 0, 0, 1493, 0, 1),
     (596, 0, 1, 598, 0, 0),
@@ -44,6 +45,8 @@ PHASE_EDGES = {
     (8, 'Out', 9, 'In'),
     (4, 'Default INT', 10, 'In'),
     (4, 'Default RET', 11, 'In'),
+    (10, 'Out', 12, 'In'),
+    (11, 'Out', 13, 'In'),
 }
 
 
@@ -109,7 +112,7 @@ class TowerIsolationTests(unittest.TestCase):
                 root = canonical(document)['Data']['RootChunk']
                 index = nodes(root)
                 self.assertEqual(len(index), len(root['sceneGraph']['Data']['graph']))
-                self.assertEqual(set(index), set(self.native_nodes))
+                self.assertEqual(set(index), set(self.native_nodes) | {4000})
                 self.assertEqual([x['actorId']['id'] for x in root['actors']],
                                  [x['actorId']['id'] for x in self.native_root['actors']])
                 self.assertEqual([x['propId']['id'] for x in root['props']],
@@ -184,17 +187,22 @@ class TowerIsolationTests(unittest.TestCase):
             with self.subTest(resource=str(path)):
                 choice = nodes(document['Data']['RootChunk'])[596]
                 self.assertEqual([x['screenplayOptionId']['id'] for x in choice['options']], [1794, 2050])
-                self.assertIsNone(choice['options'][0]['questCondition'])
+                condition = choice['options'][0]['questCondition']['Data']
+                self.assertEqual(condition['$type'], 'questFactsDBCondition')
+                self.assertEqual((condition['type']['Data']['factName'], condition['type']['Data']['comparisonType'],
+                                  condition['type']['Data']['value']), ('phe_tower_kiss_space_clear', 'Greater', 0))
+                self.assertIsNone(choice['options'][1]['questCondition'])
                 self.assertEqual([(x['stamp']['name'], x['stamp']['ordinal']) for x in choice['outputSockets']],
                                  [(0, 0), (0, 1)] + [(name, 0) for name in range(1, 7)])
                 lifecycle = [edge for edge in edges(choice) if edge[1:3] == (1, 0)]
                 self.assertEqual(lifecycle, [(596, 1, 0, 2599, 0, 1)])
 
-    def test_only_camera_clipping_and_tier1_quest_mutations_are_reachable(self):
+    def test_only_own_entry_receipt_camera_and_tier1_mutations_are_reachable(self):
         expected = {
             1493: ('questCameraClippingPlane_NodeType', 'VeryNear'),
             1495: ('questCameraClippingPlane_NodeType', 'Normal'),
             2599: ('questSetTier_NodeType', 'Tier1_FullGameplay'),
+            4000: ('questSetVar_NodeType', 'phe_tower_scene_entered_count'),
         }
         for path, document in self.scenes:
             with self.subTest(resource=str(path)):
@@ -205,7 +213,9 @@ class TowerIsolationTests(unittest.TestCase):
                 actual = {}
                 for ident, node in quest_nodes.items():
                     mutation = node['questNode']['Data']['type']['Data']
-                    actual[ident] = (mutation['$type'], mutation.get('preset', mutation.get('tier')))
+                    actual[ident] = (mutation['$type'], mutation.get('preset', mutation.get('tier', mutation.get('factName'))))
+                    if ident == 4000:
+                        self.assertEqual((mutation['setExactValue'], mutation['value']), (0, 1))
                 self.assertEqual(actual, expected)
                 self.assertEqual(index[2599]['outputSockets'][0]['destinations'], [])
 
@@ -215,9 +225,21 @@ class TowerIsolationTests(unittest.TestCase):
                 root = canonical(document)['Data']['RootChunk']
                 index = nodes(root)
                 for ident in (593, 598, 600, 1256, 2416):
-                    actual = {k: v for k, v in index[ident].items() if k != 'outputSockets'}
-                    native = {k: v for k, v in self.native_nodes[ident].items() if k != 'outputSockets'}
+                    actual = {k: v for k, v in index[ident].items() if k not in ('outputSockets', 'actorBehaviors')}
+                    native = json.loads(json.dumps({k: v for k, v in self.native_nodes[ident].items()
+                                                   if k not in ('outputSockets', 'actorBehaviors')}))
+                    if ident == 600:
+                        player = next(e['Data'] for e in native['events'] if e['Data']['$type'] == 'scnPlaySkAnimEvent'
+                                      and e['Data']['performer']['id'] == 2049)
+                        marker = player['rootMotionData']['originMarker']
+                        marker.update({'type': 'Entity', 'isMounted': 0})
+                        marker['nodeRef'].update({'$storage': 'uint64', '$value': '0'})
+                        marker['entityRef']['reference'].update({'$storage': 'string', '$value': '#panam'})
+                        marker['entityRef']['names'] = [{'$type': 'CName', '$storage': 'string', '$value': 'panam'}]
                     self.assertEqual(actual, native, ident)
+                    expected_behaviors = [x for x in self.native_nodes[ident]['actorBehaviors']
+                                          if x['actorId']['id'] in (0, 8)]
+                    self.assertEqual(index[ident]['actorBehaviors'], expected_behaviors, ident)
                 kiss = index[600]
                 paired = [e['Data'] for e in kiss['events'] if e['Data']['$type'] == 'scnPlaySkAnimEvent']
                 self.assertEqual({e['performer']['id'] for e in paired}, {1, 2049})
@@ -232,6 +254,8 @@ class TowerIsolationTests(unittest.TestCase):
                     self.assertLess(transitions[0]['startTime'], node['sectionDuration']['stu'])
                 for ident in REACHABLE:
                     for item in walk(index[ident]):
+                        if item.get('$type') == 'scnActorId':
+                            self.assertIn(item['id'], (0, 8, 0xFFFFFFFF))
                         if item.get('$type') == 'scnPerformerId':
                             self.assertIn(item['id'], (1, 2049, 0xFFFFFF00))
                 for ident in (593, 598, 2416):
@@ -283,6 +307,21 @@ class TowerIsolationTests(unittest.TestCase):
                     mutation = index[ident]['type']['Data']
                     self.assertEqual((mutation['factName'], mutation['value'], mutation['setExactValue']),
                                      ('phe_epilogue_active', value, 1))
+                for ident, fact in ((12, 'phe_tower_scene_int_count'), (13, 'phe_tower_scene_ret_count')):
+                    mutation = index[ident]['type']['Data']
+                    self.assertEqual((mutation['factName'], mutation['value'], mutation['setExactValue']),
+                                     (fact, 1, 0))
+                    self.assertFalse(any(edge[0] == ident for edge in actual), 'diagnostic receipt must be a leaf')
+                # Interruption signals remain separate from the success chain.
+                for entry in (10, 11):
+                    seen, pending = set(), [entry]
+                    while pending:
+                        node = pending.pop()
+                        if node in seen:
+                            continue
+                        seen.add(node)
+                        pending.extend(edge[2] for edge in actual if edge[0] == node)
+                    self.assertTrue(seen.isdisjoint({4, 5, 6, 7, 8, 9}), seen)
                 self.assertEqual((index[8]['type']['Data']['factName'], index[8]['type']['Data']['value']),
                                  ('phe_tower_reunion_scene_done', 1))
                 self.assertEqual(index[9]['type'], 'Terminating')

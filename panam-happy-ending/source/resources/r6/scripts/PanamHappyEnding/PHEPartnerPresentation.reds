@@ -13,8 +13,9 @@ public class PHEPartnerPresentationCallback extends DelayCallback {
   }
 }
 
-// A Tier1 conversation borrows one existing actor. Its scene animates only Panam;
-// V keeps the gameplay camera and movement. Audio retains its controlled handle.
+// A conversation in full gameplay or verified idle H10 borrows one existing
+// actor. Only Panam is animated; V keeps the camera and movement, and audio
+// retains its controlled handle.
 public class PHEPartnerPresentation extends ScriptableSystem {
   private let m_phase: Int32;
   private let m_request: Int32;
@@ -64,6 +65,13 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     if this.m_phase == 0 && Equals(id, this.m_id) { this.m_armed = false; }
   }
   public func OwnsBorrowedEntity(id: EntityID) -> Bool { return Equals(id, this.m_id) && this.IsBusy(); }
+  public func OwnsHomePerformance(actor: ref<ScriptedPuppet>) -> Bool {
+    let original: ref<ScriptedPuppet> = this.m_actor;
+    return this.m_phase >= 1 && this.m_phase <= 3 && !this.m_recover && IsDefined(this.m_handle)
+      && IsDefined(actor) && IsDefined(original) && Equals(actor, original) && Equals(actor.GetEntityID(), this.m_id)
+      && GameInstance.GetDynamicEntitySystem().IsTagged(this.m_id, n"phe_partner_dialogue_actor")
+      && PHEStandaloneCompanion.Get(this.GetGameInstance()).HasLease(this.m_id, n"presentation");
+  }
   public func OwnsReservation(id: EntityID) -> Bool {
     return EntityID.IsDefined(id) && this.m_armed && this.m_phase == 0 && !this.m_recover && Equals(id, this.m_id);
   }
@@ -171,8 +179,9 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     if !IsDefined(player) || !IsDefined(actor) || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
       || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 6.0 { return false; }
     let state = player.GetPlayerStateMachineBlackboard();
-    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat)
-      && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
+    let home = PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player);
+    return IsDefined(state) && (state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat) || home)
+      && (state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1 || home)
       && !GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor)
       && !VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player)
       && !VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), actor);

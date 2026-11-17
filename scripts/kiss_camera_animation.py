@@ -17,6 +17,7 @@ CLIP='phe_kiss_player'
 NATIVE_V='synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_man_player_1'
 NATIVE_P='synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_female_average'
 DURATION=13.8
+MIN_LIP_DISTANCE=.20
 CAMERA_NODES=('Torso_fppCamera_Control_GRP','Torso_fppCamera_Aim_JNT',
               'Torso_fppCamera_Target_JNT','Torso_fppCamera_Up_GRP')
 LIPS=('l_J_mug_lip_up_0_JNT','r_J_mug_lip_up_0_JNT',
@@ -45,34 +46,98 @@ def player_frame(workspace):
     p,q=b.pose_of(event)
     return (p[0],p[2],-p[1]),(q[0],q[2],-q[1],q[3])
 
-def weight(time):
-    return H.smooth(min(1,max(0,(time-2.8)/.8)))*H.smooth(min(1,max(0,(6.4-time)/.7)))
+# Panam's kiss event in the scene ends at 5.8 s (prepare-affection-scene.py cuts it at
+# 5800 ms), so her native full-body lip reference is only valid until then.
+CONTACT_IN=(2.8,3.6)
+CONTACT_OUT=(5.0,5.8)
+HORIZON_OUT=(5.8,6.4)
 
-def correct_camera(model,local,mouth,amount):
-    if amount<=0:return
+def _rise(time,start,end):
+    return H.smooth(min(1,max(0,(time-start)/(end-start))))
+
+def _fall(time,start,end):
+    return H.smooth(min(1,max(0,(end-time)/(end-start))))
+
+def contact_weight(time):
+    """Lip aim and lip clearance. Zero from 5.8 s on, so the reference lips stop mattering."""
+    return _rise(time,*CONTACT_IN)*_fall(time,*CONTACT_OUT)
+
+def horizon_weight(time):
+    """Levelling of the viewing horizon, held through the release until 6.4 s."""
+    return _rise(time,*CONTACT_IN)*_fall(time,*HORIZON_OUT)
+
+def clearance_weight(time):
+    """Lip clearance while her kiss event plays: it rises with contact and stays full
+    until 5.8 s, because the native lens is still within 20 cm of her lips then."""
+    if time>=CONTACT_OUT[1]:return 0
+    return _rise(time,*CONTACT_IN)
+
+def hold_weight(time):
+    """After the cut the last clearance offset is held in the native camera frame and
+    eased out with the horizon, so the clearance offset does not reset at the cut."""
+    if time<CONTACT_OUT[1]:return 0
+    return _fall(time,*HORIZON_OUT)
+
+def weight(time):
+    """Any camera correction at all. Outside it the native camera is kept exactly."""
+    return max(contact_weight(time),horizon_weight(time),clearance_weight(time),hold_weight(time))
+
+def correct_camera(model,local,mouth,contact,horizon,clearance=0,held=None):
+    """Write the corrected camera into local and return the applied lens offset in the
+    native camera frame. The reference mouth is read only while contact is above zero.
+    Without it, the lens offset comes only from held, which callers capture before 5.8 s."""
+    use_mouth=mouth is not None and contact>0
+    if not use_mouth and horizon<=0 and (held is None or clearance<=0):return None
     world=model.world(local);camera,q=world[model.names['Torso_fppCamera_Aim_JNT']]
-    forward=H.rotate(q,(0,0,-1));toward=H.unit(H.sub(mouth,camera))
-    corrected=H.qmul(H.between(forward,toward),q)
-    rotation=H.slerp(q,corrected,amount)
+    offset=(0,0,0)
+    if use_mouth:
+        delta=H.sub(mouth,camera);distance=H.length(delta);toward=H.unit(delta)
+        # A smooth positive-part keeps the lens clear of the reference face without
+        # introducing a velocity kink when the native camera crosses the limit.
+        needed=MIN_LIP_DISTANCE-distance;band=.02
+        retract=0 if needed<=-band else needed if needed>=band else (needed+band)**2/(4*band)
+        offset=H.scale(toward,-retract*clearance)
+    elif held is not None and clearance>0:
+        offset=H.scale(H.rotate(q,held),clearance)
+    camera=H.add(camera,offset)
+    aimed=q
+    if use_mouth:
+        # Turn the native forward toward the lips by the shortest rotation, blended by contact.
+        forward=H.rotate(q,(0,0,-1))
+        aimed=H.slerp(q,H.qmul(H.between(forward,H.unit(H.sub(mouth,camera))),q),contact)
+    # V still performs the native head tilt. Only the viewing horizon is levelled, about
+    # the current forward axis, so the levelling never changes where the camera looks.
+    # It is held until 6.4 s, so the native 30-degree tilt does not return for a moment
+    # after the lips stop guiding the aim.
+    level=H.look_rotation(H.rotate(aimed,(0,0,-1)))
+    rotation=H.slerp(aimed,level,horizon)
     target=H.add(camera,H.rotate(rotation,(0,0,-1)))
     rest=model.rest[model.names['Torso_fppCamera_Aim_JNT']][1]
     model.set_world(local,'Torso_fppCamera_Control_GRP',position=camera,rotation=H.qmul(rotation,H.qinv(rest)))
     model.set_world(local,'Torso_fppCamera_Aim_JNT',position=camera,rotation=rotation)
     model.set_world(local,'Torso_fppCamera_Target_JNT',position=target)
     model.set_world(local,'Torso_fppCamera_Up_GRP',position=H.add(target,H.scale(H.rotate(rotation,(0,1,0)),.2)))
+    return H.rotate(H.qinv(q),offset)
 
 def build(workspace):
     root=Path(workspace);inputs=root/'research/kiss-camera';out=root/'panam-happy-ending/_build/kiss-camera'
     v=H.Gltf(inputs/'player.glb');p=H.Gltf(inputs/'panam.glb')
     roots={n:json.loads((inputs/f'{n}-motion.json').read_text(encoding='utf-8-sig')) for n in ('player','panam')}
-    anchor=mouth_anchor(inputs/'head.rig.json');frame=player_frame(root);frames=[]
+    anchor=mouth_anchor(inputs/'head.rig.json');frame=player_frame(root);frames=[];held=None
     for i in range(round(DURATION*H.FPS)+1):
         time=i/H.FPS
         local=H.native_pose(v,roots['player'],NATIVE_V,time)
-        panam=p.world(H.native_pose(p,roots['panam'],NATIVE_P,time))
-        mouth=H.in_frame(panam[p.names['Head']],anchor)
-        mouth=H.rotate(H.qinv(frame[1]),H.sub(mouth,frame[0]))
-        correct_camera(v,local,mouth,weight(time));frames.append(local)
+        contact=contact_weight(time);mouth=None
+        if contact>0:
+            panam=p.world(H.native_pose(p,roots['panam'],NATIVE_P,time))
+            mouth=H.in_frame(panam[p.names['Head']],anchor)
+            mouth=H.rotate(H.qinv(frame[1]),H.sub(mouth,frame[0]))
+            applied=correct_camera(v,local,mouth,contact,horizon_weight(time),clearance_weight(time))
+            # The last sample before the cut carries full clearance (clearance_weight is 1).
+            if applied is not None:held=applied
+        else:
+            correct_camera(v,local,None,0,horizon_weight(time),hold_weight(time),held)
+        frames.append(local)
     extras=next(a['extras'] for a in v.doc['animations'] if a['name']==NATIVE_V)
     H.write_animation(v,frames,CLIP,out/f'raw/{CLIP}.anims.glb',animation_extras=extras)
     H.write_animation(v,frames,CLIP,out/f'pose/{CLIP}.anims.glb','Unknown',True,extras)

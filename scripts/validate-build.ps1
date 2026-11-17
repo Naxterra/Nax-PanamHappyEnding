@@ -66,11 +66,17 @@ Assert-True ($root.entryPoints.Count -eq 1 -and $root.entryPoints[0].name.'$valu
 Assert-True ($root.exitPoints.Count -eq 1 -and $root.exitPoints[0].name.'$value' -eq 'phe_tower_reunion_out' -and $root.exitPoints[0].nodeId.id -eq 238) 'Tower scene exit point is invalid'
 
 $start = Get-SceneNode $scene 702
-Assert-True ($start.outputSockets[0].destinations[0].nodeId.id -eq 593) 'Tower scene must enter the native voiced reassurance section'
+$entryReceipt = Get-SceneNode $scene 4000
+Assert-True ($start.outputSockets[0].destinations[0].nodeId.id -eq 4000 -and $start.outputSockets[0].destinations[0].isockStamp.ordinal -eq 1) 'Tower scene must enter its own scene receipt'
+Assert-True ($entryReceipt.questNode.Data.type.Data.factName -eq 'phe_tower_scene_entered_count' -and $entryReceipt.questNode.Data.type.Data.setExactValue -eq 0 -and $entryReceipt.questNode.Data.type.Data.value -eq 1) 'Tower scene entry must increment only its own diagnostic receipt'
+Assert-True ($entryReceipt.outputSockets[0].destinations[0].nodeId.id -eq 593) 'Tower scene must continue to the native voiced reassurance section'
 
 $choice = Get-SceneNode $scene 596
 $optionIds = @($choice.options | ForEach-Object { $_.screenplayOptionId.id })
 Assert-True ($optionIds.Count -eq 2 -and $optionIds[0] -eq 1794 -and $optionIds[1] -eq 2050) 'Tower scene must expose exactly the native kiss and thanks choices'
+$kissCondition = $choice.options[0].questCondition.Data
+Assert-True ($kissCondition.'$type' -eq 'questFactsDBCondition' -and $kissCondition.type.Data.factName -eq 'phe_tower_kiss_space_clear' -and $kissCondition.type.Data.comparisonType -eq 'Greater' -and $kissCondition.type.Data.value -eq 0) 'Tower kiss must require current paired-space clearance'
+Assert-True ($null -eq $choice.options[1].questCondition) 'Tower voiced thanks must remain available without kiss clearance'
 $kissChoice = @($choice.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 })
 $thanksChoice = @($choice.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 1 })
 Assert-True ($kissChoice.Count -eq 1 -and $kissChoice[0].destinations[0].nodeId.id -eq 1493 -and $kissChoice[0].destinations[0].isockStamp.ordinal -eq 1) 'Kiss choice is not connected to the native staging path'
@@ -94,6 +100,9 @@ $kissAnims = @($kiss.events | Where-Object { $_.Data.'$type' -eq 'scnPlaySkAnimE
 Assert-True ($kissAnims.Count -eq 2) 'kiss section must retain both synchronized actor animations'
 Assert-True (@($kissAnims | Where-Object { $_.Data.performer.id -eq 1 -and $_.Data.animName.Data.unk1[0].'$value' -like 'synced__sq027_09_new_camp_wakeup__player_kisses_panam*' }).Count -eq 1) 'Panam synchronized kiss animation is missing'
 Assert-True (@($kissAnims | Where-Object { $_.Data.performer.id -eq 2049 -and $_.Data.animName.Data.unk1[0].'$value' -like 'synced__sq027_09_new_camp_wakeup__player_kisses_panam*' }).Count -eq 1) 'player synchronized kiss animation is missing'
+$kissPlayer = @($kissAnims | Where-Object { $_.Data.performer.id -eq 2049 })[0].Data
+$kissOrigin = $kissPlayer.rootMotionData.originMarker
+Assert-True ($kissOrigin.type -eq 'Entity' -and $kissOrigin.isMounted -eq 0 -and $kissOrigin.nodeRef.'$value' -eq '0' -and $kissOrigin.entityRef.reference.'$value' -eq '#panam' -and @($kissOrigin.entityRef.names).Count -eq 1 -and $kissOrigin.entityRef.names[0].'$value' -eq 'panam') 'Tower V kiss origin must follow the exact native resident instead of the old car marker'
 $kissDialogueLines = @($kissDialogue.events | Where-Object { $_.Data.'$type' -eq 'scnDialogLineEvent' } | ForEach-Object { $_.Data.screenplayLineId.id })
 Assert-True ($kissDialogueLines.Count -eq 3 -and $kissDialogueLines[0] -eq 32001 -and $kissDialogueLines[1] -eq 32257 -and $kissDialogueLines[2] -eq 32513) 'kiss branch dialogue is incomplete'
 Assert-True (@($kissDialogue.events | Where-Object { $_.Data.'$type' -match 'CameraParamsEvent' }).Count -eq 2) 'kiss branch camera events are missing'
@@ -133,9 +142,8 @@ Assert-True ((Get-QuestNode $arrival 1).condition.Data.type.Data.factName -eq 'p
 Assert-True ((Get-QuestNode $arrival 2).condition.Data.type.Data.factName -eq 'phe_tower_reunion_started') 'arrival phase contains a redundant vanilla romance gate'
 $arrivalCondition = (Get-QuestNode $arrival 6).condition.Data
 Assert-True ($arrivalCondition.'$type' -eq 'questFactsDBCondition' -and $arrivalCondition.type.Data.factName -eq 'phe_tower_reunion_arrived' -and $arrivalCondition.type.Data.comparisonType -eq 'Greater' -and $arrivalCondition.type.Data.value -eq 0) 'native arrival gate must wait for the guarded script arrival'
-# The quest condition above never fires in game, because the marker is not an entity. The
-# arrival is detected by PHETowerArrival.reds, which must measure against the marker position
-# read in game and set the fact the scene phase waits for.
+# The fixed camp position bounds the area. Script arrival follows the exact
+# native resident on the same floor and opens the own fact gate above.
 $arrivalScript = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding\PHETowerArrival.reds') -Raw
 Assert-True ($arrivalScript.Contains('new Vector4(1792.9629, 2248.6345, 180.15375, 1.0)')) 'the Tower arrival check no longer uses the measured camp marker position'
 Assert-True ($arrivalScript.Contains('SetFact(n"phe_tower_reunion_arrived", 1)')) 'the Tower arrival check does not set phe_tower_reunion_arrived'
@@ -329,14 +337,24 @@ Assert-True (@($sceneQuestNode.sockets | Where-Object { $_.HandleRefId -eq $scen
 Assert-True (@($sceneQuestNode.sockets | Where-Object { $_.Data.name.'$value' -eq 'phe_tower_reunion_out' }).Count -eq 1) 'scene exit socket is missing'
 Assert-True ((Get-QuestNode $scenePhase 6).type.Data.factName -eq 'phe_epilogue_active' -and (Get-QuestNode $scenePhase 6).type.Data.value -eq 0) 'scene cleanup does not clear the overlap lock'
 Assert-True ((Get-QuestNode $scenePhase 8).type.Data.factName -eq 'phe_tower_reunion_scene_done') 'scene completion fact changed'
-foreach ($spec in @(@{ Name = 'Default INT'; Node = 10; Value = 0 }, @{ Name = 'Default RET'; Node = 11; Value = 1 })) {
+foreach ($spec in @(
+    @{ Name = 'Default INT'; Node = 10; Value = 0; Receipt = 12; Fact = 'phe_tower_scene_int_count' },
+    @{ Name = 'Default RET'; Node = 11; Value = 1; Receipt = 13; Fact = 'phe_tower_scene_ret_count' }
+)) {
     $socket = @($sceneQuestNode.sockets | Where-Object { $_.Data.name.'$value' -eq $spec.Name })
     $lock = Get-QuestNode $scenePhase $spec.Node
     Assert-True ($socket.Count -eq 1 -and $socket[0].Data.connections.Count -eq 1) "Tower $($spec.Name) must update its overlap lock"
     $towerLockInput = $socket[0].Data.connections[0].Data.destination
     Assert-True (@($lock.sockets | Where-Object { $_.HandleRefId -eq $towerLockInput.HandleId }).Count -eq 1) "Tower $($spec.Name) is connected to the wrong node"
-    Assert-True ($lock.type.Data.factName -eq 'phe_epilogue_active' -and $lock.type.Data.value -eq $spec.Value) "Tower $($spec.Name) changes the wrong fact"
-    Assert-True (@($lock.sockets | Where-Object { $_.Data.type -eq 'Output' -and $_.Data.connections.Count -gt 0 }).Count -eq 0) "Tower $($spec.Name) must not grant completion or relaunch the suspended scene"
+    Assert-True ($lock.'$type' -eq 'questFactsDBManagerNodeDefinition' -and $lock.type.Data.'$type' -eq 'questSetVar_NodeType' -and $lock.type.Data.factName -eq 'phe_epilogue_active' -and $lock.type.Data.setExactValue -eq 1 -and $lock.type.Data.value -eq $spec.Value) "Tower $($spec.Name) changes the wrong overlap lock"
+    $lockOutput = @($lock.sockets | Where-Object { $_.Data.type -eq 'Output' })
+    Assert-True ($lockOutput.Count -eq 1 -and $lockOutput[0].Data.name.'$value' -eq 'Out' -and $lockOutput[0].Data.connections.Count -eq 1) "Tower $($spec.Name) must flow only into its diagnostic receipt"
+    $receiptInput = $lockOutput[0].Data.connections[0].Data.destination
+    $receipt = Get-QuestNode $scenePhase $spec.Receipt
+    Assert-True (@($receipt.sockets | Where-Object { $_.HandleRefId -eq $receiptInput.HandleId }).Count -eq 1 -and $receiptInput.Data.name.'$value' -eq 'In' -and $receiptInput.Data.type -eq 'Input') "Tower $($spec.Name) flows to the wrong diagnostic receipt"
+    Assert-True ($receipt.'$type' -eq 'questFactsDBManagerNodeDefinition' -and $receipt.type.Data.'$type' -eq 'questSetVar_NodeType' -and $receipt.type.Data.factName -eq $spec.Fact -and $receipt.type.Data.setExactValue -eq 0 -and $receipt.type.Data.value -eq 1) "Tower $($spec.Name) must increment only its own diagnostic count"
+    $receiptOutputs = @($receipt.sockets | Where-Object { $_.Data.type -eq 'Output' })
+    Assert-True ($receiptOutputs.Count -eq 1 -and @($receiptOutputs | Where-Object { $_.Data.connections.Count -gt 0 }).Count -eq 0) "Tower $($spec.Name) receipt must be a leaf without completion or scene restart"
 }
 
 foreach ($resource in @(
@@ -507,7 +525,7 @@ $kissAsset = Join-Path $sourceArchive 'panam_happy_ending\animations\phe_kiss_pl
 $kissVerified = Join-Path $projectDirectory '_build\kiss-camera\compiled\phe_kiss_player.anims'
 Assert-True ((Test-Path -LiteralPath $kissAsset) -and (Test-Path -LiteralPath $kissVerified)) 'kiss camera animation is missing'
 Assert-True ((Get-FileHash -LiteralPath $kissAsset).Hash -eq (Get-FileHash -LiteralPath $kissVerified).Hash) 'kiss camera animation differs from the verified import'
-foreach ($suite in @('test_companion_recovery.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py')) {
+foreach ($suite in @('test_companion_recovery.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py','test_home_compatibility.py','test_tower_generator_functions.py','test_tower_arrival_geometry.py','test_commitment_reservation.py','test_commitment_controls.py')) {
     & python -B -I (Join-Path $PSScriptRoot ('tests\' + $suite))
     if ($LASTEXITCODE -ne 0) { throw "Recovery and feature checks failed: $suite" }
 }

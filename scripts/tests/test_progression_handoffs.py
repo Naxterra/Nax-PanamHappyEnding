@@ -77,11 +77,10 @@ class ProgressionHandoffTests(unittest.TestCase):
 
     def test_earned_continuation_cannot_start_inside_active_native_tower(self):
         body=function_body(self.ending,'CanContinue')
-        guard=guard_containing(body,'return false;','q307_point_of_no_return')
-        for ponr,done,blocked in ((0,0,False),(1,0,True),(1,1,False)):
-            facts={'q307_point_of_no_return':ponr,'q307_done':done}
-            q=NS(GetFact=lambda name:facts[name])
-            self.assertEqual(evaluate(guard,bindings={'q':q}),blocked)
+        guard=guard_containing(body,'return false;','NativeEndingReason')
+        for reason,blocked in (('',False),('native Tower ending',True),('native ending point of no return',True)):
+            provider=NS(Get=lambda game:NS(NativeEndingReason=lambda:reason))
+            self.assertEqual(evaluate(guard,bindings={'game':'game','PHEStandaloneCompanion':provider,'StrLen':len}),blocked)
 
     def test_wait_restore_block_runs_after_story_and_activity_yield(self):
         tick = function_body(self.provider, 'Tick')
@@ -168,7 +167,10 @@ class ProgressionHandoffTests(unittest.TestCase):
 
     def test_native_resume_rearms_only_original_wait_before_snapshots_or_hold(self):
         resumed = block_after(function_body(self.provider, 'ProcessSuspension'), 'if this.m_resumeRequested')
-        guard = guard_containing(resumed, 'this.RearmWaitingReceipt();', 'this.Mode()')
+        # The preceding Follow-only return receipt has its own if/else. Keep
+        # this guard evaluation scoped to the independent saved-Wait branch.
+        wait_resume = resumed[resumed.index('if this.Mode() == 2'):]
+        guard = guard_containing(wait_resume, 'this.RearmWaitingReceipt();', 'this.Mode()')
         for changes, expected in [({}, True), ({'mode':1}, False),
                                   ({'m_waitEligible':False}, False), ({'m_waitID':202}, False)]:
             state = WaitState(m_suspendedID=101, **changes)

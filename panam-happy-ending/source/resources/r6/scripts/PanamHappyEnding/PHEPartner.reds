@@ -484,7 +484,8 @@ public class PHEPartner extends ScriptableSystem {
   // going on. Shared by the evening and the morning after.
   private func OutOfCombat(player: ref<PlayerPuppet>) -> Bool {
     let board: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
-    return IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat);
+    return IsDefined(board) && (board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat)
+      || PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player));
   }
 
   private func TogetherAtCamp(player: ref<PlayerPuppet>, out panam: ref<ScriptedPuppet>) -> Bool {
@@ -898,6 +899,19 @@ public class PHEPartner extends ScriptableSystem {
   // True while one of the recorded conversations is running.
   public func IsTalking() -> Bool {
     return ArraySize(this.m_talk) > 0;
+  }
+
+  // Keep this exact speaker through the quiet gaps between confirmed lines.
+  // The controller may ignore only distant resident proximity for this intent;
+  // calls, native dialogue, combat and story ownership still take priority.
+  public func ReservesConversationActor(actor: ref<ScriptedPuppet>) -> Bool {
+    let original: ref<ScriptedPuppet> = this.m_talkSpeaker;
+    let player = GetPlayer(this.GetGameInstance());
+    return this.IsTalking() && IsNameValid(this.m_talkKind) && IsDefined(actor) && IsDefined(original)
+      && Equals(actor, original) && Equals(actor.GetEntityID(), original.GetEntityID()) && actor.IsAttached()
+      && !actor.IsDead() && !ScriptedPuppet.IsDefeated(actor) && !NPCPuppet.IsInCombat(actor)
+      && IsDefined(player) && !player.IsInCombat()
+      && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 10.0;
   }
 
   // A finished affectionate moment gets a warm reply, rather than an invitation

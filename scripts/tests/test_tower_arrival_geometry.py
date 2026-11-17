@@ -1,0 +1,282 @@
+"""Source-driven Tower arrival/geometry guards; not native navmesh or UI tests."""
+from dataclasses import dataclass
+from pathlib import Path
+import math
+import re
+import sys
+from types import SimpleNamespace as NS
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from redscript_guards import binding_expression, block_after, evaluate, function_body, guards_for
+
+ROOT=Path(__file__).resolve().parents[2]
+DEPOT=ROOT/'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
+
+
+def returned(body): return re.findall(r'\breturn\s+([^;]+);',body)[-1]
+
+
+@dataclass
+class Vec:
+    X:float=0.0
+    Y:float=0.0
+    Z:float=0.0
+    def __add__(self,b):return Vec(self.X+b.X,self.Y+b.Y,self.Z+b.Z)
+    def __sub__(self,b):return Vec(self.X-b.X,self.Y-b.Y,self.Z-b.Z)
+    def __mul__(self,k):return Vec(self.X*k,self.Y*k,self.Z*k)
+    def length(self):return math.sqrt(self.X**2+self.Y**2+self.Z**2)
+
+
+def actor(id=91,position=None,yaw=0.0):
+    point=position or Vec(10,0,1)
+    angle=math.radians(yaw)
+    return NS(GetEntityID=lambda:id,GetWorldPosition=lambda:point,
+              GetWorldRight=lambda:Vec(math.cos(angle),math.sin(angle),0),
+              GetWorldForward=lambda:Vec(-math.sin(angle),math.cos(angle),0),
+              GetWorldUp=lambda:Vec(0,0,1),GetWorldOrientation=lambda:NS(Yaw=yaw),
+              IsAttached=lambda:True,IsDead=lambda:False)
+
+
+class TowerArrivalGeometryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source=(DEPOT/'PHETowerArrival.reds').read_text(encoding='utf-8-sig')
+        cls.gate=cls.source.split('public class PHETowerArrivalGate',1)[1]
+        cls.companion=(DEPOT/'PHECompanion.reds').read_text(encoding='utf-8-sig')
+
+    def test_arrival_follows_resident_with_area_floor_and_stable_pose_guards(self):
+        check=function_body(self.gate,'Check')
+        self.assertIn('Vector4.Distance(playerPosition, residentPosition)',check)
+        self.assertIn('AbsF(playerPosition.Z - residentPosition.Z) > 0.5',check)
+        self.assertEqual(binding_expression(check,'playerPosition'),'player.GetWorldPosition()')
+        self.assertEqual(binding_expression(check,'residentPosition'),'resident.GetWorldPosition()')
+        self.assertLess(check.index('if !IsDefined(resident)'),check.index('let residentPosition = resident.GetWorldPosition();'))
+        self.assertNotRegex(self.source,r'\)\.[XYZW]\b')
+        self.assertIn('!PHETowerArrival.InCampArea(player, resident)',check)
+        self.assertIn('SceneTier) != 1',check)
+        stable=function_body(self.gate,'ObserveStableResident')
+        reset=guards_for(stable,'this.m_closeTicks = 0;')[0][0]
+        for id,distance,yaw,expected in [(91,0,0,False),(92,0,0,True),(91,.101,0,True),
+                                         (91,0,2.01,True),(91,.1,2,False)]:
+            receiver=NS(m_resident=91,m_residentPosition=Vec(),m_residentYaw=0)
+            bindings=dict(actor=actor(id),position=Vec(distance,0,0),orientation=NS(Yaw=yaw),
+                          Vector4=NS(Distance=lambda a,b:(a-b).length()),AbsF=abs,
+                          AngleNormalize180=lambda angle:(angle+180)%360-180)
+            self.assertEqual(evaluate(reset,receiver,bindings),expected)
+        self.assertLess(check.index('this.ObserveStableResident(resident);'),check.index('if this.m_closeTicks < 3'))
+        self.assertLess(check.index('if this.m_closeTicks < 3'),check.index('SetFact(n"phe_tower_reunion_arrived", 1)'))
+        area=function_body(self.source.split('public class PHETowerArrivalGate',1)[0],'InCampArea')
+        for player_distance,actor_distance,expected in [(0,38.6,True),(90,90,True),(90.1,0,False),(0,90.1,False)]:
+            bindings=dict(player=NS(GetWorldPosition=lambda:player_distance),actor=NS(GetWorldPosition=lambda:actor_distance),
+                          Vector4=NS(Distance=lambda a,b:abs(a-b)),
+                          PHETowerArrival=NS(MarkerPosition=lambda:0,CampAreaRadius=lambda:90))
+            self.assertEqual(evaluate(returned(area),bindings=bindings),expected)
+
+    def test_kiss_destination_uses_the_full_native_panam_frame(self):
+        expr=returned(function_body(self.gate,'KissDestination'))
+        for yaw in (0,90,180,-45):
+            npc=actor(position=Vec(1700,2200,180),yaw=yaw)
+            result=evaluate(expr,bindings={'actor':npc})
+            local=result-npc.GetWorldPosition()
+            dot=lambda a,b:a.X*b.X+a.Y*b.Y+a.Z*b.Z
+            self.assertAlmostEqual(dot(local,npc.GetWorldRight()),-.00537109375)
+            self.assertAlmostEqual(dot(local,npc.GetWorldForward()),.55078125)
+            self.assertAlmostEqual(dot(local,npc.GetWorldUp()),.00836181641)
+
+    def test_idle_camp_permission_preserves_phone_menu_dialogue_and_pending_gates(self):
+        source=self.source.split('public class PHETowerArrivalGate',1)[0]
+        body=function_body(source,'PermitsIdleCampActor').split('for other in nearby {')[0]
+        paths=guards_for(body,'return false;')
+        for change,expected in [({},True),({'started':0},False),({'watch':0},False),({'arrived':1},False),
+                                ({'done':1},False),({'holo':1},False),({'enabled':False},False),
+                                ({'id':92},False),({'resident':False},False),({'ready':False},False),
+                                ({'area':False},False),({'distance':3.51},False),({'height':.51},False),
+                                ({'tier':2},False),({'combat':1},False),({'mounted':True},False),
+                                ({'reservation':True},False),({'ending':'native ending'},False),
+                                ({'external':'call setup'},False),({'phone':False},False),({'call':True},False),
+                                ({'menu':True},False),({'bd':True},False),({'dialogue':True},False),
+                                ({'workspot':True},False),({'count':0},False),({'count':65},False)]:
+            flags=dict(started=1,watch=1,arrived=0,done=0,holo=0,enabled=True,id=91,resident=True,ready=True,
+                       area=True,distance=3.0,height=0.0,tier=1,combat=2,mounted=False,reservation=False,
+                       ending='',external='',phone=True,call=False,menu=False,bd=False,dialogue=False,workspot=False,count=2)
+            flags.update(change);player=actor(1,Vec());player.IsInCombat=lambda:False
+            resident=actor(91,Vec(0,0,flags['height'])) if flags['resident'] else None
+            facts=dict(phe_tower_reunion_started=flags['started'],phe_tower_reunion_arrival_watch=flags['watch'],
+                       phe_tower_reunion_arrived=flags['arrived'],phe_tower_reunion_scene_done=flags['done'],holo_setup_started=flags['holo'])
+            defs=NS(PlayerStateMachine=NS(SceneTier='tier',Combat='combat'),UI_System=NS(IsInMenu='menu'),Braindance=NS(IsActive='bd'))
+            bindings=dict(game='game',player=player,id=flags['id'],actor=resident,
+                          playerPosition=player.GetWorldPosition(),actorPosition=resident.GetWorldPosition() if resident else None,
+                          q=NS(GetFact=lambda n:facts[n]),
+                          EntityID=NS(IsDefined=lambda id:id!=0),PHEConfig=NS(Get=lambda g:NS(towerArrival=flags['enabled'])),
+                          GetMountedVehicle=lambda p:object() if flags['mounted'] else None,
+                          PHEActivities=NS(ReservesNativeActor=lambda:flags['reservation'],Get=lambda g:NS(ReservesNativeActor=lambda:flags['reservation'])),
+                          PHEStandaloneCompanion=NS(Get=lambda g:NS(NativeEndingReason=lambda:flags['ending'])),
+                          PHECompanion=NS(Get=lambda g:NS(ExternalActivityReason=lambda:flags['external'])),
+                          PHEPartner=NS(NativeCampReunionReady=lambda g:flags['ready']),
+                          PHETowerArrival=NS(InCampArea=lambda *a:flags['area'],Radius=lambda:3.5),
+                          Vector4=NS(Distance=lambda *a:flags['distance']),AbsF=abs,StrLen=len,
+                          board=NS(GetInt=lambda n:flags[n]),ui=NS(GetBool=lambda key:flags['menu']),
+                          bd=NS(GetBool=lambda key:flags['bd']),phone=NS(IsPhoneCallActive=lambda:flags['call']) if flags['phone'] else None,
+                          scenes=NS(IsEntityInDialogue=lambda id:flags['dialogue']),GetAllBlackboardDefs=lambda:defs,
+                          EnumInt=lambda x:x,gamePSMCombat=NS(OutOfCombat=2),ArraySize=len,nearby=[object()]*flags['count'],
+                          GameInstance=NS(GetWorkspotSystem=lambda g:NS(IsActorInWorkspot=lambda p:flags['workspot'])))
+            with self.subTest(change=change):
+                rejected=any(all(evaluate(c,bindings=bindings) for c in path) for path in paths)
+                self.assertEqual(not rejected,expected)
+
+    def test_camp_scope_needs_positive_resident_and_rejects_other_dialogue(self):
+        source=self.source.split('public class PHETowerArrivalGate',1)[0]
+        body=function_body(source,'PermitsIdleCampActor')
+        loop=block_after(body,'for other in nearby')
+        observed_guard=guards_for(loop,'observedResident = true;')[0][0]
+        rejections=guards_for(loop,'return false;')
+        for ids,dialogues,expected in [([],set(),False),([92],set(),False),([91],set(),True),
+                                      ([91,92],{92},False),([91],{91},False)]:
+            observed=False;rejected=False
+            player=actor(1,Vec())
+            for id in ids:
+                other=actor(id,Vec())
+                bindings=dict(id=91,other=other,player=player,playerPosition=player.GetWorldPosition(),
+                              otherPosition=other.GetWorldPosition(),AbsF=abs,
+                              scenes=NS(IsEntityInDialogue=lambda value:value in dialogues))
+                if any(all(evaluate(c,bindings=bindings) for c in path) for path in rejections):
+                    rejected=True;break
+                if evaluate(observed_guard,bindings=bindings):observed=True
+            self.assertEqual(False if rejected else evaluate(returned(body),bindings={'observedResident':observed}),expected)
+
+    def geometry_context(self,**changes):
+        flags=dict(camp=True,present=True,attached=True,distance=2.0,height=0.0,nav=True,
+                   ground_status='OK',ground_delta=Vec(),wall=True,wall_status='OK',hit=False,
+                   corridor=True,pair=True,transition=2.0)
+        flags.update(changes)
+        player=actor(1,Vec(10,flags['transition'],1+flags['height']))
+        npc=actor(91,Vec(10,0,1)) if flags['present'] else None
+        if npc:npc.IsAttached=lambda:flags['attached']
+        target=Vec(10,0,1.00836181641)
+        ground=NS(status=flags['ground_status'],point=target+flags['ground_delta'])
+        wall=NS(status=flags['wall_status'],isHit=flags['hit']) if flags['wall'] else None
+        receiver=NS(GetGameInstance=lambda:'game',KissDestination=lambda a:target,
+                    ClearBodyBox=lambda g,a,b,width:flags['pair'] if width==.55 else flags['corridor'])
+        bindings=dict(player=player,actor=npc,playerPosition=player.GetWorldPosition(),
+                      actorPosition=npc.GetWorldPosition() if npc else None,target=target,game='game',ground=ground,wall=wall,
+                      navigation=NS(IsPointOnNavmesh=lambda *a:flags['nav']),
+                      PHETowerArrival=NS(InCampArea=lambda *a:flags['camp'],Radius=lambda:3.5),
+                      Vector4=NS(Distance=lambda a,b:flags['distance'] if b is not target and a is not target else (a-b).length()),
+                      worldNavigationRequestStatus=NS(OK='OK'),AbsF=abs)
+        return flags,receiver,bindings
+
+    def test_clearance_rejects_unknown_lower_floor_wall_and_body_obstructions(self):
+        body=function_body(self.gate,'KissSpaceIsClear')
+        paths=guards_for(body,'return false;')
+        for changes,expected in [({},True),({'camp':False},False),({'present':False},False),
+                                 ({'attached':False},False),({'distance':3.51},False),({'height':.51},False),({'nav':False},False),
+                                 ({'ground_status':'Pending'},False),({'ground_status':'FAILED'},False),
+                                 ({'ground_delta':Vec(0,0,-.11)},False),
+                                 ({'ground_delta':Vec(.16,0,0)},False),({'wall':False},False),
+                                 ({'wall_status':'FAILED'},False),({'hit':True},False),
+                                 ({'corridor':False},False),({'pair':False},False)]:
+            with self.subTest(changes=changes):
+                flags,receiver,bindings=self.geometry_context(**changes)
+                rejected=any(all(evaluate(condition,receiver,bindings) for condition in path) for path in paths)
+                result=False if rejected else evaluate(returned(body),receiver,bindings)
+                self.assertEqual(result,expected)
+        for forbidden in ('QuietReason','IsEntityInDialogue','NativeCampReunionReady','IsActorInWorkspot'):
+            self.assertNotIn(forbidden,body,'our existing queued scene must not invalidate purely geometric evidence')
+        self.assertNotIn('IsDefined(ground)',body,'native point results are values, with strict status evidence')
+
+    def test_both_static_and_vehicle_groups_must_clear(self):
+        expr=returned(function_body(self.gate,'ClearBodyBox'))
+        for static,vehicle,expected in [(False,False,True),(True,False,False),(False,True,False),(True,True,False)]:
+            bindings=dict(spatial=NS(Overlap=lambda d,c,a,group,t:static if group=='Static' else vehicle),
+                          dimensions=None,center=None,angle=None,trace=None)
+            self.assertEqual(evaluate(expr,bindings=bindings),expected)
+
+    def test_geometry_updates_after_arrival_but_never_mutates_completed_reunion(self):
+        check=function_body(self.gate,'Check')
+        self.assertLess(check.index('this.UpdateKissSpace(player);'),check.index('quests.GetFact(n"phe_tower_reunion_arrived") > 0'))
+        body=function_body(self.gate,'UpdateKissSpace')
+        pending_expr=binding_expression(body,'pending')
+        for started,done,watch,arrived,pending in [(0,0,1,0,False),(1,0,1,0,True),
+                                                 (1,0,0,1,True),(1,1,1,1,False),(1,0,0,0,False)]:
+            facts=dict(phe_tower_reunion_started=started,phe_tower_reunion_scene_done=done,
+                       phe_tower_reunion_arrival_watch=watch,phe_tower_reunion_arrived=arrived)
+            self.assertEqual(evaluate(pending_expr,bindings={'q':NS(GetFact=lambda n:facts[n])}),pending)
+        value=binding_expression(body,'value')
+        condition,left,right=re.split(r'\s*\?\s*|\s*:\s*',value)
+        for pending,enabled,clear,expected in [(True,True,True,1),(True,True,False,0),
+                                             (True,False,True,0),(False,True,True,0)]:
+            receiver=NS(KissSpaceIsClear=lambda *a:clear)
+            bindings=dict(pending=pending,game='game',player=None,actor=None,PHEConfig=NS(Get=lambda g:NS(towerArrival=enabled)))
+            self.assertEqual(int(left if evaluate(condition,receiver,bindings) else right),expected)
+        self.assertEqual(re.findall(r'SetFact\(n"([^"]+)"',body),['phe_tower_kiss_space_clear'])
+        for method in ('OnPlayerDetach','OnDetach','OnRestored'):
+            self.assertIn('this.UpdateKissSpace(null);',function_body(self.gate,method))
+
+    def test_dynamic_pin_owns_only_its_id_and_obsolete_anchor_is_hidden(self):
+        pin=function_body(self.gate,'PinResident')
+        self.assertIn('RegisterMappin(data, position)',pin)
+        self.assertIn('data.debugCaption = "Panam: Tower reunion";',pin)
+        self.assertNotIn('this.SetCampAnchor(true)',pin,'known resident uses directional fallback if registration fails')
+        clear=function_body(self.gate,'ClearPin')
+        self.assertIn('UnregisterMappin(this.m_pin)',clear)
+        for method in ('OnPlayerDetach','OnDetach'):
+            self.assertIn('this.ClearPin();',function_body(self.gate,method))
+        check=function_body(self.gate,'Check')
+        anchor_paths=guards_for(check,'this.SetCampAnchor(true);')
+        self.assertEqual(len(anchor_paths),1)
+        self.assertIn('!IsDefined(resident)',anchor_paths[0][0])
+        self.assertIn('PHETowerArrival.AnchorPath()',function_body(self.gate,'SetCampAnchor'))
+
+    def test_anchor_reads_actual_quest_state_and_feature_off_retains_pending_guidance(self):
+        anchor=function_body(self.gate,'SetCampAnchor')
+        self.assertIn('journal.GetEntryState(entry)',anchor)
+        self.assertNotIn('m_anchorKnown',anchor)
+        guard=guards_for(anchor,'return;')[-1][0]
+        for current,expected in [('Inactive',True),('Active',False),('Inactive',True),('Active',False)]:
+            self.assertEqual(evaluate(guard,bindings={'journal':NS(GetEntryState=lambda e:current),
+                                                     'entry':object(),'state':'Inactive'}),expected)
+        watching=returned(function_body(self.gate,'WatchingArrival'))
+        for changes,expected in [({},True),({'phe_tower_reunion_started':0},False),
+                                 ({'phe_tower_reunion_arrival_watch':0},False),
+                                 ({'phe_tower_reunion_arrived':1},False),({'phe_tower_reunion_scene_done':1},False)]:
+            facts=dict(phe_tower_reunion_started=1,phe_tower_reunion_arrival_watch=1,
+                       phe_tower_reunion_arrived=0,phe_tower_reunion_scene_done=0)
+            facts.update(changes)
+            self.assertEqual(evaluate(watching,bindings={'q':NS(GetFact=lambda n:facts[n])}),expected)
+        check=function_body(self.gate,'Check')
+        off=check[check.index('if !PHEConfig.Get(game).towerArrival'):check.index('let quests:')]
+        self.assertIn('this.SetCampAnchor(this.WatchingArrival());',off)
+
+    def test_ordinary_exempt_ordinary_activity_cache_never_leaks_waiver(self):
+        body=function_body(self.companion,'NativePanamActivityReason')
+        read_guard=guards_for(body,'return this.m_nativePanamReason;')[0][0]
+        reset_guard=guards_for(body,'this.m_nativePanamReason = "";')[0][0]
+        busy_guards=guards_for(body,'return "Panam is in a nearby native activity";')[0]
+        write_guards=guards_for(body,'this.m_nativePanamReason = "Panam is in a nearby native activity";')[0]
+        state=NS(m_nativePanamCheckAt=0.0,m_nativePanamReason='')
+        npc=actor(91);now=1.0
+        def poll(id,permitted):
+            scoped=evaluate(binding_expression(body,'scoped'),bindings={'nativeCamp':id,'EntityID':NS(IsDefined=lambda id:id!=0)})
+            bindings=dict(scoped=scoped,now=now,permitted=permitted,nativeCamp=id,actor=npc,
+                          actorPosition=npc.GetWorldPosition(),position=npc.GetWorldPosition(),
+                          provider=NS(Owns=lambda id:False),game='game',AbsF=abs,
+                          GameInstance=NS(GetSceneSystem=lambda g:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda id:True)),
+                                          GetWorkspotSystem=lambda g:NS(IsActorInWorkspot=lambda a:True)))
+            if evaluate(read_guard,state,bindings):return state.m_nativePanamReason
+            if evaluate(reset_guard,state,bindings):state.m_nativePanamReason='';state.m_nativePanamCheckAt=now+.25
+            if all(evaluate(c,state,bindings) for c in busy_guards):
+                if all(evaluate(c,state,bindings) for c in write_guards):state.m_nativePanamReason='busy'
+                return 'busy'
+            return ''
+        self.assertEqual(poll(0,False),'busy')
+        self.assertEqual(poll(91,True),'')
+        self.assertEqual(state.m_nativePanamReason,'busy')
+        self.assertEqual(poll(0,False),'busy')
+        self.assertEqual(poll(123,False),'busy')
+        self.assertEqual(state.m_nativePanamCheckAt,1.25)
+        self.assertIn('PHETowerArrival.PermitsIdleCampActor(game, player, nativeCamp)',body)
+        self.assertIn('this.NativePanamActivityReason(player, nativeCamp)',function_body(self.companion,'QuietReason'))
+
+
+if __name__=='__main__':unittest.main()

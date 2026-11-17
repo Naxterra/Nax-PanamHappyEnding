@@ -161,7 +161,8 @@ public class PHEVoice extends ScriptableSystem {
       || !IsDefined(player) || !IsDefined(actor) || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
       || PHEMotionSpeech.Moving(player, actor) { return false; }
     let state = player.GetPlayerStateMachineBlackboard();
-    return IsDefined(state) && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1;
+    return IsDefined(state) && (state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
+      || PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player));
   }
 
   public static func AmbientStill(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {

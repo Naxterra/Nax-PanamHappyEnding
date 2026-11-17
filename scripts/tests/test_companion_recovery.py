@@ -42,21 +42,38 @@ class CompanionRecoveryTests(unittest.TestCase):
         expression = returned(self.body('NativePanamQuest'))
         for name, expected in [('q114_01_nomad_initiation', True),
                                ('q114_03_attack_on_arasaka_tower', True),
-                               ('q203_legend', True), ('sq027', True),
+                               ('q203_legend', True), ('sq027', False),
+                               ('sq027_msg_panam_romance_extension', False),
                                ('q1140', False), ('phe_q203', False),
                                ('sq025c06_mean', False), ('q307', False)]:
             with self.subTest(name=name):
                 self.assertEqual(evaluate(expression, bindings={
-                    'id': name, 'StrBeginsWith': str.startswith}), expected)
+                    'id': name, 'StrBeginsWith': str.startswith,'q114Done':False,'q203Done':False}), expected)
+        for name,done114,done203,expected in [('q114_new_camp',True,False,False),('q203_legend',False,True,False),
+                                             ('q203_legend',True,False,True)]:
+            self.assertEqual(evaluate(expression,bindings={'id':name,'StrBeginsWith':str.startswith,
+                'q114Done':done114,'q203Done':done203}),expected)
 
     def test_native_story_state_is_read_only_and_completed_tower_releases(self):
-        body = self.body('NativeStoryReason')
+        body = self.body('NativeEndingReason')
         conditions = re.findall(r'\bif\s+([^{}]+)\{\s*return', body)
-        self.assertEqual(len(conditions), 3)
-        for facts, known, expected in [({'q116_active': 1}, True, True),
+        self.assertEqual(len(conditions), 9)
+        for facts, known, expected in [({'q113_active': 1}, True, True),
+                                       ({'q115_active': 1}, True, False),
+                                       ({'q115_point_of_no_return': 1}, True, True),
+                                       ({'q115_point_of_no_return':1,'q115_done':1},True,False),
+                                       ({'q115_point_of_no_return':1,'q307_done':1},True,False),
+                                       ({'q115_point_of_no_return':1,'q307_done':1,'q113_active':1},True,True),
+                                       ({'q114_active':1},True,True),({'q114_active':1,'q114_done':1},True,False),
+                                       ({'q116_active': 1}, True, True),
+                                       ({'q201_active': 1}, True, True),
+                                       ({'q202_active': 1}, True, True),
+                                       ({'q203_active':1},True,True),({'q203_active':1,'q203_done':1},True,False),
+                                       ({'q204_active': 1}, True, True),
+                                       ({'q113_active':0,'q113_done':1,'q115_done':1,'q201_done':1,'q202_done':1,'q204_done':1},True,False),
                                        ({'q307_point_of_no_return': 1}, True, True),
                                        ({'q307_point_of_no_return': 1, 'q307_done': 1}, True, False),
-                                       ({}, False, True), ({}, True, False)]:
+                                       ({}, True, False)]:
             receiver = NS(m_storyJournalKnown=known)
             bindings = {'q': NS(GetFact=lambda name: facts.get(name, 0))}
             self.assertEqual(any(evaluate(c, receiver, bindings) for c in conditions), expected)
@@ -67,6 +84,38 @@ class CompanionRecoveryTests(unittest.TestCase):
         self.assertIn('journal.GetEntryState(quest), gameJournalEntryState.Active', journal)
         self.assertNotIn('GetDistanceToNearestMappin', journal)
         self.assertNotIn('GetQuestMappinPositions', journal)
+
+    def test_completed_romance_and_message_extensions_never_gate_the_companion(self):
+        expression=returned(self.body('NativeRomanceQuest'))
+        for identity,expected in [('sq027_01_basilisk_convoy',True),('sq027_02_raffen_shiv_attack',True),
+                                  ('sq027',False),('sq027_msg_panam_romance_extension',False),
+                                  ('sq027_01_basilisk_convoy_extra',False)]:
+            self.assertEqual(evaluate(expression,bindings={'id':identity}),expected)
+        body=self.body('RefreshStoryEligibility')
+        condition=next(c for path in guards_for(body,'this.m_storyJournalReason = "native Panam/ending quest " + quest.GetId();')
+                       for c in path if 'NativeRomanceQuest' in c)
+        api=NS(NativePanamQuest=lambda id,*completed:False,NativeRomanceQuest=lambda id:id=='sq027_02_raffen_shiv_attack')
+        for done,identity,blocked in [(0,'sq027_02_raffen_shiv_attack',True),
+                                      (1,'sq027_02_raffen_shiv_attack',False),
+                                      (0,'sq027_msg_panam_romance_extension',False)]:
+            q=NS(GetFact=lambda name:done)
+            quest=NS(GetId=lambda:identity)
+            journal=NS(GetEntryState=lambda entry:'active')
+            self.assertEqual(evaluate(condition,bindings={'q':q,'quest':quest,'journal':journal,
+                'PHEStandaloneCompanion':api,'gameJournalEntryState':NS(Active='active')}),blocked)
+
+    def test_story_reason_prioritizes_native_endings_and_fails_closed_before_journal_ready(self):
+        body=self.body('NativeStoryReason')
+        conditions=re.findall(r'\bif\s+([^{}]+)\{\s*return',body)
+        self.assertEqual(len(conditions),2)
+        self.assertLess(body.index('this.NativeEndingReason()'),body.index('!this.m_storyJournalKnown'))
+        for reason,known,ending,unready in [('native ending',False,True,True),('native ending',True,True,False),
+                                          ('',False,False,True),('',True,False,False)]:
+            receiver=NS(m_storyJournalKnown=known)
+            bindings={'ending':reason,'StrLen':len}
+            self.assertEqual(evaluate(conditions[0],receiver,bindings),ending)
+            self.assertEqual(evaluate(conditions[1],receiver,bindings),unready)
+        self.assertTrue(body.rstrip().endswith('return this.m_storyJournalReason;'))
 
     def test_wait_recovery_does_not_preempt_native_activity_yield(self):
         body = self.body('Tick')
@@ -145,7 +194,7 @@ class CompanionRecoveryTests(unittest.TestCase):
         self.assertLess(body.index(rejection), body.index('this.m_borrowed = false;'))
 
     def test_readiness_diagnostics_do_not_modify_any_state(self):
-        for name in ('RecoveryStatus', 'UninstallReady', 'NativeStoryReason'):
+        for name in ('RecoveryStatus', 'UninstallReady', 'NativeStoryReason', 'NativeEndingReason', 'NativeEligibilityStatus'):
             body = self.body(name)
             self.assertNotRegex(body, r'\bthis\.\w+\s*=(?!=)')
             for mutation in ('SetFact(', 'DeleteEntity(', 'DisableEntity(',

@@ -110,9 +110,8 @@ public class PHEActivities extends ScriptableSystem {
   }
   public static func AtHome(player: ref<PlayerPuppet>) -> Bool {
     if !IsDefined(player) { return false; }
-    let prevention = player.GetPreventionSystem();
-    let district: ref<District> = IsDefined(prevention) ? prevention.GetCurrentDistrict() : null;
-    return IsDefined(district) && Equals(district.GetDistrictRecord().Type(), gamedataDistrict.LittleChina_VApartment);
+    let room = PHEHomeArea.Get(player.GetGame());
+    return IsDefined(room) && room.Contains(player);
   }
   private func Ready(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     return PHEPartner.IsPartner(this.GetGameInstance()) && IsDefined(player) && IsDefined(actor)

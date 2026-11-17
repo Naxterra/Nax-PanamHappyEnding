@@ -50,6 +50,82 @@ check("all supported Panam date categories pause own content",function()
     mod[field].active=false;assert(not s:tick()[1])
   end
 end)
+local pendingPhases={beach="wait_near_beach_icon",shooting="go_start_marker",autofix="go_main_marker"}
+local function dates()
+  return {beach={active=false,phase="idle"},shooting={active=false,phase="idle"},autofix={active=false,phase="idle"}}
+end
+check("a remote appointment allows conversation without consuming its reservation",function()
+  for field,phase in pairs(pendingPhases) do
+    local mod=dates();local appointment={active=true,phase=phase,uiShown=false,saveLocked=false,audioBusy=false}
+    mod[field]=appointment
+    local s=fresh({Dedrapanamgoondate=mod})
+    assert(not s:tick()[1] and not s:tick(3)[1])
+    assert(mod[field]==appointment and appointment.active and appointment.phase==phase)
+    assert(not appointment.uiShown and not appointment.saveLocked and not appointment.audioBusy)
+  end
+end)
+check("every entered physical date phase pauses conversation even between lines",function()
+  local physical={
+    beach={"truck_supplies_ui","anchor_prepare_ui","wait6_then_back_marker","back_cook_ui","wait5_then_blinkteleport","wait1_then_reward","go_pos4","pre_final_hold_and_wait_move","final_marker"},
+    shooting={"go_step_marker","practice_running","after_practice","camp_branches_ui","camp_build_ui","camp_wait_still","camp_face_panamd2","return_marker"},
+    autofix={"go_step2_marker","buy_ui","place_drink_ui","watch_ui","performance_ui"}
+  }
+  for field,phases in pairs(physical) do
+    for _,phase in ipairs(phases) do
+      local mod=dates();mod[field]={active=true,phase=phase,uiShown=false,saveLocked=false,audioBusy=false}
+      local s=fresh({Dedrapanamgoondate=mod});assert(s:tick()[1],field.." "..phase)
+    end
+  end
+end)
+check("physical signals override a pending appointment or a lingering idle flag",function()
+  for field,phase in pairs(pendingPhases) do
+    for _,flag in ipairs({"uiShown","saveLocked","audioBusy","hudReduced","practiceRunning","watchStarted","sfxMuted"}) do
+      for _,active in ipairs({true,false}) do
+        local mod=dates();mod[field]={active=active,phase=phase};mod[field][flag]=true
+        local s=fresh({Dedrapanamgoondate=mod});assert(s:tick()[1],field.." "..flag)
+        mod[field][flag]=false;assert(not s:tick()[1])
+      end
+    end
+  end
+end)
+check("started performance flags cannot masquerade as a remote appointment",function()
+  local started={beach={"manualStartFired","voIntroPlayed","voD2BeforePlayed","voD2AfterPlayed","voPreFinalPlayed","voPreFinalScheduled"},shooting={"sentArrivalMsg","voNearPlayed","rangeChosen","panamd2Played"},autofix={"voIntroPlayed","buyDone","placedDrink"}}
+  for field,flags in pairs(started) do
+    for _,flag in ipairs(flags) do
+      local mod=dates();mod[field]={active=true,phase=pendingPhases[field]};mod[field][flag]=true
+      local s=fresh({Dedrapanamgoondate=mod});assert(s:tick()[1],field.." "..flag)
+    end
+  end
+end)
+check("unknown active phases fail closed on first sample and after a reservation",function()
+  for field,phase in pairs(pendingPhases) do
+    for _,unknown in ipairs({"idle","new_provider_phase",false,17}) do
+      local mod=dates();mod[field]={active=true,phase=unknown}
+      local s=fresh({Dedrapanamgoondate=mod});assert(s:tick()[1])
+      mod[field].phase=phase;assert(not s:tick()[1])
+      mod[field].phase=unknown;assert(s:tick()[1])
+    end
+    local mod=dates();mod[field]={active=true}
+    assert(fresh({Dedrapanamgoondate=mod}):tick()[1])
+  end
+end)
+check("one pending appointment cannot mask another date's physical activity",function()
+  local mod=dates();mod.shooting={active=true,phase="go_start_marker"}
+  mod.beach={active=true,phase="anchor_prepare_ui",audioBusy=false}
+  local s=fresh({Dedrapanamgoondate=mod});assert(s:tick()[1])
+  mod.beach={active=false,phase="idle"};assert(not s:tick()[1] and mod.shooting.active)
+end)
+check("malformed performance flags cannot authorize companion conversation",function()
+  local mod=dates();mod.shooting={active=true,phase="go_start_marker",audioBusy="unknown"}
+  local s=fresh({Dedrapanamgoondate=mod});assert(s:tick()[1])
+end)
+check("a read failure retains a physical performance until a known pending phase",function()
+  local mod=dates();mod.shooting={active=true,phase="practice_running"}
+  local s=fresh({Dedrapanamgoondate=mod});assert(s:tick()[1])
+  s.readError=true;assert(s:tick(3)[1])
+  s.readError=false;mod.shooting.phase="go_start_marker";assert(not s:tick()[1])
+  assert(mod.shooting.active)
+end)
 check("voicemail prompt is independent of a date",function()
   local s=fresh({dedra_wanted_mod={hubVisible=true,characters={}}});local v=s:tick()
   assert(not v[1] and v[2]);s.mods.dedra_wanted_mod.hubVisible=false;assert(not s:tick()[2])

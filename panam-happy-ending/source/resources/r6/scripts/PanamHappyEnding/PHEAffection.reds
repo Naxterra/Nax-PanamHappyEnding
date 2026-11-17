@@ -400,6 +400,9 @@ public class PHEAffection extends ScriptableSystem {
     if !PHEPartner.IsPartner(game) {
       return "V and Panam are not together yet";
     }
+    if PHEEpilogue.Get(game).ReservesCommitmentControls(GetPlayer(game)) {
+      return "Panam is sharing her commitment with V";
+    }
     let speaking: ref<PHEPartner> = PHEPartner.Get(game);
     if IsDefined(speaking) && speaking.IsTalking() {
       return "Panam is speaking";

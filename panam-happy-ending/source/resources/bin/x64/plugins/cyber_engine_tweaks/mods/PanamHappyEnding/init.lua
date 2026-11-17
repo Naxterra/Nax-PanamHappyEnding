@@ -733,8 +733,8 @@ end
 -- Read-only diagnostics continue past an unavailable system during transitions.
 function PHE.Status()
   local checks = {
-    {"PHEStandaloneCompanion", "RecoveryStatus"}, {"PHEAffection", "Status"},
-    {"PHEActivities", "RecoveryStatus"}, {"PHECompanion", "Status"},
+    {"PHEStandaloneCompanion", "RecoveryStatus"}, {"PHEStandaloneCompanion", "NativeEligibilityStatus"}, {"PHEAffection", "Status"},
+    {"PHEActivities", "RecoveryStatus"}, {"PHECompanion", "Status"}, {"PHEHomeArea", "Status"},
     {"PHEPartner", "Status"}, {"PHERelationship", "Status"}, {"PHEEpilogue", "Status"}
   }
   for _, entry in ipairs(checks) do
@@ -749,6 +749,17 @@ function PHE.Status()
     .. ", running=" .. tostring(getFact("phe_affection_running")) .. ", go=" .. tostring(getFact("phe_affection_go"))
     .. ", return=" .. tostring(getFact("phe_affection_return")) end)
   say("[PHE][status] " .. tostring(ok and facts or "facts unavailable during this transition"))
+  local names = {
+    "sq027_panam_lover", "phe_tower_followup_ready", "phe_panam_reconciled",
+    "phe_tower_reunion_started", "phe_tower_reunion_objective_active",
+    "phe_tower_reunion_arrival_watch", "phe_tower_reunion_arrived",
+    "phe_epilogue_active", "phe_tower_reunion_scene_done",
+    "phe_tower_scene_entered_count", "phe_tower_scene_int_count", "phe_tower_scene_ret_count"
+  }
+  for _, name in ipairs(names) do
+    local available, value = pcall(getFact, name)
+    say("[PHE][status] " .. name .. "=" .. tostring(available and value or "unavailable during this transition"))
+  end
 end
 
 function PHE.PrepareUninstall()
@@ -882,25 +893,6 @@ function PHE.StartTowerScene()
   setFact("phe_tower_reunion_arrived", 1)
 
   say("[PHE][quest] Tower camp scene recovery requested.")
-end
-
-function PHE.Status()
-  local names = {
-    "sq027_panam_lover",
-    "phe_tower_followup_ready",
-    "phe_panam_reconciled",
-    "phe_tower_reunion_started",
-    "phe_tower_reunion_objective_active",
-    "phe_tower_reunion_arrival_watch",
-    "phe_tower_reunion_arrived",
-    "phe_epilogue_active",
-    "phe_tower_reunion_scene_done"
-  }
-
-  say("[PHE][quest] Tower status")
-  for _, name in ipairs(names) do
-    say("[PHE][quest]   " .. name .. "=" .. tostring(getFact(name)))
-  end
 end
 
 registerHotkey("phe_start_tower_scene", "Panam Happy Ending: recover Tower camp scene", function()

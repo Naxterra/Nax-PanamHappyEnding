@@ -9,7 +9,7 @@ import re
 
 
 def _mask(source):
-    pattern = r'//[^\n]*|/\*.*?\*/|(?:n)?"(?:\\.|[^"\\])*"'
+    pattern = r'//[^\n]*|/\*.*?\*/|[nt]?"(?:\\.|[^"\\])*"'
     return re.sub(pattern, lambda m: ''.join('\n' if c == '\n' else ' ' for c in m[0]),
                   source, flags=re.DOTALL)
 
@@ -77,11 +77,11 @@ def binding_expression(source, name):
 
 def evaluate(expression, receiver=None, bindings=None):
     """Evaluate a source guard, using only the state and APIs supplied by tests."""
-    tokens = re.findall(r'n?"(?:\\.|[^"\\])*"|&&|\|\||!=|==|<=|>=|!|'
+    tokens = re.findall(r'[nt]?"(?:\\.|[^"\\])*"|&&|\|\||!=|==|<=|>=|!|'
                         r'\b\d+(?:\.\d+)?(?:ul|u|l|f)?\b|\b\w+\b|[^\w\s]', expression)
     converted = []
     for token in tokens:
-        if token.startswith('n"'):
+        if token.startswith(('n"', 't"')):
             token = token[1:]
         elif token in ('&&', '||', '!', 'true', 'false', 'null'):
             token = {'&&':'and', '||':'or', '!':'not', 'true':'True',

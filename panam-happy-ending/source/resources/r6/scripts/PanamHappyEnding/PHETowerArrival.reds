@@ -1,13 +1,7 @@
 module PanamHappyEnding
 
-// Detects V's arrival at the Tower reunion spot in the new Aldecaldo camp.
-//
-// The arrival phase's quest distance condition measured V against the camp marker node. The
-// game only measures distances between entities, and the marker is not one, so the condition
-// never became true in game (31 October 2026: V stood on the marker, phe_tower_reunion_arrived
-// stayed 0). This check measures against the marker's world position instead, which was read
-// in game while standing on the marker, and sets the same fact the quest phase would have set.
-// The scene phase waits for that fact and then starts the reunion scene.
+// The static camp marker identifies the area, not the native resident's pose.
+// Arrival and the temporary guidance pin follow the exact #panam/panam entry.
 public abstract class PHETowerArrival {
   public static func MarkerPosition() -> Vector4 {
     return new Vector4(1792.9629, 2248.6345, 180.15375, 1.0);
@@ -16,6 +10,58 @@ public abstract class PHETowerArrival {
   // Close enough that the opening lines and gestures happen in front of V.
   public static func Radius() -> Float {
     return 3.5;
+  }
+  public static func CampAreaRadius() -> Float { return 90.0; }
+  public static func AnchorPath() -> String {
+    return "quests/main_quest/prologue/phe_tower_reunion/meet_panam/meet_panam_at_camp/phe_tower_camp_marker";
+  }
+  public static func InCampArea(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(player) && IsDefined(actor)
+      && Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= PHETowerArrival.CampAreaRadius()
+      && Vector4.Distance(actor.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= PHETowerArrival.CampAreaRadius();
+  }
+
+  // This narrowly permits the existing resident's idle default workspot for
+  // the pending arrival only. Ordinary speech and affection receive no waiver.
+  public static func PermitsIdleCampActor(game: GameInstance, player: ref<PlayerPuppet>, id: EntityID) -> Bool {
+    let q = GameInstance.GetQuestsSystem(game);
+    if !IsDefined(player) || !EntityID.IsDefined(id) || !PHEConfig.Get(game).towerArrival
+      || q.GetFact(n"phe_tower_reunion_started") <= 0 || q.GetFact(n"phe_tower_reunion_arrival_watch") <= 0
+      || q.GetFact(n"phe_tower_reunion_arrived") > 0 || q.GetFact(n"phe_tower_reunion_scene_done") > 0
+      || q.GetFact(n"holo_setup_started") > 0 || player.IsDead() || player.IsInCombat()
+      || IsDefined(GetMountedVehicle(player)) || PHEActivities.Get(game).ReservesNativeActor()
+      || StrLen(PHEStandaloneCompanion.Get(game).NativeEndingReason()) > 0
+      || StrLen(PHECompanion.Get(game).ExternalActivityReason()) > 0 { return false; }
+    let actor = PHEPartner.NativeCampPanam(game);
+    if !IsDefined(actor) || NotEquals(id, actor.GetEntityID()) || !PHETowerArrival.InCampArea(player, actor)
+      || !PHEPartner.NativeCampReunionReady(game) { return false; }
+    let playerPosition = player.GetWorldPosition();
+    let actorPosition = actor.GetWorldPosition();
+    if Vector4.Distance(playerPosition, actorPosition) > PHETowerArrival.Radius()
+      || AbsF(playerPosition.Z - actorPosition.Z) > 0.5 { return false; }
+    let board = player.GetPlayerStateMachineBlackboard();
+    let blackboards = GameInstance.GetBlackboardSystem(game);
+    let ui = blackboards.Get(GetAllBlackboardDefs().UI_System);
+    let bd = blackboards.Get(GetAllBlackboardDefs().Braindance);
+    let phone = GameInstance.GetPhoneManager(game);
+    let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
+    if !IsDefined(board) || !IsDefined(ui) || !IsDefined(bd) || !IsDefined(scenes) || !IsDefined(phone) || phone.IsPhoneCallActive()
+      || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1
+      || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
+      || ui.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu) || bd.GetBool(GetAllBlackboardDefs().Braindance.IsActive)
+      || scenes.IsEntityInDialogue(player.GetEntityID())
+      || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) { return false; }
+    let nearby: array<ref<NPCPuppet>> = player.GetNPCsAroundObject(12.0);
+    if ArraySize(nearby) == 0 || ArraySize(nearby) > 64 { return false; }
+    let observedResident = false;
+    for other in nearby {
+      if !IsDefined(other) || !other.IsAttached() { return false; }
+      if Equals(other.GetEntityID(), id) { observedResident = true; }
+      let otherPosition = other.GetWorldPosition();
+      if AbsF(playerPosition.Z - otherPosition.Z) <= 0.5
+        && scenes.IsEntityInDialogue(other.GetEntityID()) { return false; }
+    }
+    return observedResident;
   }
 
   // Called once per companion tick.
@@ -30,32 +76,180 @@ public abstract class PHETowerArrival {
 public class PHETowerArrivalGate extends ScriptableSystem {
   private let m_closeTicks: Int32;
   private let m_lastHint: Float;
+  private let m_resident: EntityID;
+  private let m_residentPosition: Vector4;
+  private let m_residentYaw: Float;
+  private let m_pin: NewMappinID;
+  private let m_pinActor: EntityID;
+  private let m_pinPosition: Vector4;
+
+  private func ClearPin() -> Void {
+    if this.m_pin.value != 0ul { GameInstance.GetMappinSystem(this.GetGameInstance()).UnregisterMappin(this.m_pin); }
+    this.m_pin = new NewMappinID(0ul);
+    this.m_pinActor = new EntityID();
+  }
+  private func SetCampAnchor(visible: Bool) -> Void {
+    let journal = GameInstance.GetJournalManager(this.GetGameInstance());
+    if !IsDefined(journal) { return; }
+    let entry = journal.GetEntryByString(PHETowerArrival.AnchorPath(), "gameJournalQuestMapPin");
+    if !IsDefined(entry) { return; }
+    let state = visible ? gameJournalEntryState.Active : gameJournalEntryState.Inactive;
+    // The quest phase can activate this entry after our previous check. Read
+    // its real state, rather than caching a stale "already hidden" result.
+    if Equals(journal.GetEntryState(entry), state) { return; }
+    journal.ChangeEntryState(PHETowerArrival.AnchorPath(), "gameJournalQuestMapPin", state, JournalNotifyOption.DoNotNotify);
+  }
+  private func WatchingArrival() -> Bool {
+    let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    return q.GetFact(n"phe_tower_reunion_started") > 0 && q.GetFact(n"phe_tower_reunion_arrival_watch") > 0
+      && q.GetFact(n"phe_tower_reunion_arrived") == 0 && q.GetFact(n"phe_tower_reunion_scene_done") == 0;
+  }
+  private func PinResident(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    let position = actor.GetWorldPosition();
+    if this.m_pin.value != 0ul && Equals(this.m_pinActor, actor.GetEntityID())
+      && Vector4.Distance(position, this.m_pinPosition) <= 0.25 { this.SetCampAnchor(false); return; }
+    this.ClearPin();
+    let data: MappinData;
+    data.mappinType = t"Mappins.DefaultStaticMappin";
+    data.variant = gamedataMappinVariant.CustomPositionVariant;
+    data.active = true;
+    data.visibleThroughWalls = true;
+    data.debugCaption = "Panam: Tower reunion";
+    let mappins = GameInstance.GetMappinSystem(this.GetGameInstance());
+    if IsDefined(mappins) { this.m_pin = mappins.RegisterMappin(data, position); }
+    if this.m_pin.value != 0ul {
+      this.m_pinActor = actor.GetEntityID();
+      this.m_pinPosition = position;
+      this.SetCampAnchor(false);
+      return;
+    }
+    // A known resident with a failed dynamic pin still gets exact directional
+    // guidance, not the obsolete static marker inside the camper.
+    this.SetCampAnchor(false);
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+    if this.m_lastHint <= 0.0 || now - this.m_lastHint > 30.0 {
+      this.m_lastHint = now;
+      let delta = position - player.GetWorldPosition();
+      let forward = Vector4.Dot(delta, player.GetWorldForward());
+      let right = Vector4.Dot(delta, player.GetWorldRight());
+      let direction = forward > AbsF(right) ? "ahead" : forward < -AbsF(right) ? "behind you" : right >= 0.0 ? "on your right" : "on your left";
+      PHEDeps.Notify(this.GetGameInstance(), "Panam is " + FloatToStringPrec(Vector4.Length(delta), 0) + " m " + direction + ". The camp marker identifies the area.");
+    }
+  }
+  private func ObserveStableResident(actor: ref<ScriptedPuppet>) -> Void {
+    let position = actor.GetWorldPosition();
+    let orientation = Quaternion.ToEulerAngles(actor.GetWorldOrientation());
+    if NotEquals(this.m_resident, actor.GetEntityID()) || Vector4.Distance(position, this.m_residentPosition) > 0.1
+      || AbsF(AngleNormalize180(orientation.Yaw - this.m_residentYaw)) > 2.0 {
+      this.m_closeTicks = 0;
+      this.m_resident = actor.GetEntityID();
+      this.m_residentPosition = position;
+      this.m_residentYaw = orientation.Yaw;
+    }
+    this.m_closeTicks += 1;
+  }
+
+  public func KissDestination(actor: ref<ScriptedPuppet>) -> Vector4 {
+    return actor.GetWorldPosition() + actor.GetWorldRight() * -0.00537109375
+      + actor.GetWorldForward() * 0.55078125 + actor.GetWorldUp() * 0.00836181641;
+  }
+  private func ClearBodyBox(game: GameInstance, from: Vector4, to: Vector4, halfWidth: Float) -> Bool {
+    let direction = to - from;
+    direction.Z = 0.0;
+    if Vector4.Length(direction) < 0.001 { return false; }
+    let angle = Quaternion.ToEulerAngles(Quaternion.BuildFromDirectionVector(Vector4.Normalize(direction)));
+    let dimensions = new Vector4(halfWidth, Vector4.Length(direction) * 0.5 + halfWidth, 0.9, 0.0);
+    let center = (from + to) * 0.5;
+    center.Z = MinF(from.Z, to.Z) + 1.1;
+    let spatial = GameInstance.GetSpatialQueriesSystem(game);
+    let trace: TraceResult;
+    return IsDefined(spatial) && !spatial.Overlap(dimensions, center, angle, n"Static", trace)
+      && !spatial.Overlap(dimensions, center, angle, n"Vehicle", trace);
+  }
+  private func KissSpaceIsClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    // Geometric evidence remains independent of dialogue state: the exact
+    // resident is already in our queued reunion when the kiss option is shown.
+    if !IsDefined(player) || !IsDefined(actor) || !PHETowerArrival.InCampArea(player, actor)
+      || !actor.IsAttached() || player.IsDead() || actor.IsDead() { return false; }
+    let playerPosition = player.GetWorldPosition();
+    let actorPosition = actor.GetWorldPosition();
+    if Vector4.Distance(playerPosition, actorPosition) > PHETowerArrival.Radius()
+      || AbsF(playerPosition.Z - actorPosition.Z) > 0.5 { return false; }
+    let target = this.KissDestination(actor);
+    let game = this.GetGameInstance();
+    let navigation = GameInstance.GetAINavigationSystem(game);
+    if !IsDefined(navigation) || !navigation.IsPointOnNavmesh(player, target, 0.1) { return false; }
+    let ground = navigation.FindPointInSphereForCharacter(target, 0.2, player);
+    if !Equals(ground.status, worldNavigationRequestStatus.OK) || Vector4.Distance(ground.point, target) > 0.15
+      || AbsF(ground.point.Z - target.Z) > 0.1 || AbsF(ground.point.Z - actorPosition.Z) > 0.1 { return false; }
+    // The zero-length transition is already covered by the paired body box.
+    if Vector4.Distance(playerPosition, target) > 0.05 {
+      let wall = navigation.FindWallInLineForCharacter(playerPosition, target, 0.3, player);
+      if !IsDefined(wall) || NotEquals(wall.status, worldNavigationRequestStatus.OK) || wall.isHit { return false; }
+      if !this.ClearBodyBox(game, playerPosition, target, 0.45) { return false; }
+    }
+    return this.ClearBodyBox(game, actorPosition, target, 0.55);
+  }
+  private func UpdateKissSpace(player: ref<PlayerPuppet>) -> Void {
+    let game = this.GetGameInstance();
+    let q = GameInstance.GetQuestsSystem(game);
+    let pending = q.GetFact(n"phe_tower_reunion_started") > 0 && q.GetFact(n"phe_tower_reunion_scene_done") == 0
+      && (q.GetFact(n"phe_tower_reunion_arrival_watch") > 0 || q.GetFact(n"phe_tower_reunion_arrived") > 0);
+    let actor: ref<ScriptedPuppet>;
+    if pending && PHEConfig.Get(game).towerArrival { actor = PHEPartner.NativeCampPanam(game); }
+    let value = pending && PHEConfig.Get(game).towerArrival && this.KissSpaceIsClear(player, actor) ? 1 : 0;
+    // Clearance is transient eligibility, including after completion/cancel.
+    // Only this private guard is cleared; no completed story fact is changed.
+    if q.GetFact(n"phe_tower_kiss_space_clear") != value { q.SetFact(n"phe_tower_kiss_space_clear", value); }
+  }
 
   public func Check(player: ref<PlayerPuppet>) -> Void {
     let game = this.GetGameInstance();
+    // This must run after arrival as well, until the existing scene completes.
+    this.UpdateKissSpace(player);
     if !IsDefined(player) {
       this.m_closeTicks = 0;
+      this.ClearPin();
+      this.SetCampAnchor(this.WatchingArrival());
       return;
     }
     PHEPartner.PreservePendingTowerHandoff(game);
     if !PHEConfig.Get(game).towerArrival {
       this.m_closeTicks = 0;
+      this.ClearPin();
+      this.SetCampAnchor(this.WatchingArrival());
       return;
     }
     let quests: ref<QuestsSystem> = GameInstance.GetQuestsSystem(game);
-    if quests.GetFact(n"phe_tower_reunion_arrival_watch") <= 0 || quests.GetFact(n"phe_tower_reunion_arrived") > 0 {
+    if quests.GetFact(n"phe_tower_reunion_started") <= 0 || quests.GetFact(n"phe_tower_reunion_arrival_watch") <= 0 || quests.GetFact(n"phe_tower_reunion_arrived") > 0
+      || quests.GetFact(n"phe_tower_reunion_scene_done") > 0 {
       this.m_closeTicks = 0;
+      this.ClearPin();
+      this.SetCampAnchor(false);
       return;
     }
-    let distance: Float = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition());
+    let resident = PHEPartner.NativeCampPanam(game);
+    if !IsDefined(resident)
+      || Vector4.Distance(resident.GetWorldPosition(), PHETowerArrival.MarkerPosition()) > PHETowerArrival.CampAreaRadius() {
+      this.m_closeTicks = 0;
+      this.ClearPin();
+      this.SetCampAnchor(true);
+      return;
+    }
+    this.PinResident(player, resident);
+    let playerPosition = player.GetWorldPosition();
+    let residentPosition = resident.GetWorldPosition();
+    let distance: Float = Vector4.Distance(playerPosition, residentPosition);
     let board = player.GetPlayerStateMachineBlackboard();
-    if distance > PHETowerArrival.Radius() || player.IsDead() || !IsDefined(board)
+    if !PHETowerArrival.InCampArea(player, resident) || distance > PHETowerArrival.Radius() || player.IsDead() || !IsDefined(board)
+      || AbsF(playerPosition.Z - residentPosition.Z) > 0.5
       || PHEActivities.Get(game).ReservesNativeActor()
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
       || IsDefined(GetMountedVehicle(player))
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player)
-      || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 {
+      || !PHETowerArrival.PermitsIdleCampActor(game, player, resident.GetEntityID())
+      || StrLen(PHECompanion.Get(game).QuietReason(player, 0, new EntityID(), resident.GetEntityID())) > 0 {
       this.m_closeTicks = 0;
       return;
     }
@@ -78,11 +272,28 @@ public class PHETowerArrivalGate extends ScriptableSystem {
       }
       return;
     }
-    this.m_closeTicks += 1;
+    this.ObserveStableResident(resident);
     if this.m_closeTicks < 3 { return; }
     this.m_closeTicks = 0;
+    this.ClearPin();
+    this.SetCampAnchor(false);
     quests.SetFact(n"phe_tower_native_actor_handoff", 1);
     quests.SetFact(n"phe_tower_reunion_arrived", 1);
-    PHELog.Info(game, "quest", "Tower camp arrival: V is " + FloatToStringPrec(distance, 1) + " m from the reunion spot and free on foot for three checks; phe_tower_reunion_arrived=1.");
+    PHELog.Info(game, "quest", "Tower camp arrival: V is " + FloatToStringPrec(distance, 1) + " m from the exact native resident on the same floor; its ID, pose and heading stayed stable for three checks; phe_tower_reunion_arrived=1.");
+  }
+  private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_closeTicks = 0;
+    this.m_resident = new EntityID();
+    this.m_pin = new NewMappinID(0ul);
+    this.m_pinActor = new EntityID();
+    this.UpdateKissSpace(null);
+  }
+  private func OnDetach() -> Void { this.ClearPin(); this.SetCampAnchor(this.WatchingArrival()); this.UpdateKissSpace(null); }
+  private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
+    if !IsDefined(request.owner as PlayerPuppet) { return; }
+    this.m_closeTicks = 0;
+    this.ClearPin();
+    this.SetCampAnchor(this.WatchingArrival());
+    this.UpdateKissSpace(null);
   }
 }

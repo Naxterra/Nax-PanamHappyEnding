@@ -8,7 +8,7 @@ For romanced V, Mitch's credits call now supports their reunion: Panam has been 
 
 For a new playthrough, the mod saves its own timeline identity before the ending. After it observes a genuinely completed Tower ending and its credits with the earned Panam romance, it keeps a local completion receipt in its own folder. After returning to a playable saved checkpoint with that same identity, Panam's controls offer **Continue Panam's story after the Tower**. This explicit choice starts the separate reconciliation thread; merely loading a save never imports progress. Original ending and romance facts remain unchanged. Older checkpoints without the saved identity cannot use this bridge.
 
-Her follow-up messages acknowledge Mitch's corrected explanation of the coma and surgery. V chooses to reconnect before the reunion at the Aldecaldo camp becomes available. The full native credits, checkpoint return and continuation still require live acceptance.
+Her follow-up messages acknowledge Mitch's corrected explanation of the coma and surgery. V chooses to reconnect before the reunion at the Aldecaldo camp becomes available. Native checks covered the credits, matching checkpoint continuation, positive phone reply and spoken reunion. A full uninterrupted Tower ending playthrough remains unverified.
 
 The reunion leads into the mod's own playable epilogue. The existing Sun and Star endings remain vanilla; there is no added Sun response or Crystal Palace diversion.
 

@@ -93,4 +93,14 @@ do
   bridge:tick(0.25)
   assert(#events == 0 and activity.samples[#activity.samples].busy, "an existing date was booked over")
 end
+do
+  for field,phase in pairs({beach="wait_near_beach_icon",shooting="go_start_marker",autofix="go_main_marker"}) do
+    local bridge, activity, provider, events = fixture()
+    activity.released = true
+    provider[field]={active=true,phase=phase,uiShown=false,saveLocked=false,audioBusy=false}
+    bridge:tick(0.25)
+    assert(#events==0 and activity.samples[#activity.samples].busy, "a pending appointment was booked over: "..field)
+    assert(provider[field].active and provider[field].phase==phase, "a pending appointment was changed")
+  end
+end
 print("Date bridge contract checks passed: release-before-booking, exact public API, single dispatch, menu guard, unknown-state retention and partial-failure ownership.")

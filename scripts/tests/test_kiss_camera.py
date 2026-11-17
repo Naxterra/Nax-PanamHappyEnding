@@ -1,4 +1,5 @@
 """Check imported kiss framing and retained native performance, without engine playback."""
+import copy
 import importlib.util
 import json
 import math
@@ -42,8 +43,72 @@ class KissCameraTests(unittest.TestCase):
         for key in ('constTrackKeys','trackKeys'):
             self.assertEqual(actual[key],original[key],key)
 
+    def test_contact_and_horizon_envelopes_end_where_panams_kiss_ends(self):
+        # Panam's scene event stops at 5.8 s, so her reference lips may not guide the
+        # camera from then on. The horizon is held level until 6.4 s and then released.
+        for i in range(round(K.DURATION*H.FPS)+1):
+            t=i/H.FPS
+            if t<=2.8:
+                self.assertEqual(K.weight(t),0,f'before contact at {t:g}s')
+            if t>=5.8:
+                self.assertEqual(K.contact_weight(t),0,f'lip reference after the cut at {t:g}s')
+            if t>=6.4:
+                self.assertEqual(K.weight(t),0,f'after release at {t:g}s')
+            if 3.6<=t<=5.0:
+                self.assertAlmostEqual(K.contact_weight(t),1,places=12,msg=f'full contact at {t:g}s')
+            if 3.6<=t<=5.8:
+                self.assertAlmostEqual(K.horizon_weight(t),1,places=12,msg=f'level horizon at {t:g}s')
+            if 3.6<=t<5.8:
+                # The native lens is still within 20 cm of her lips until the cut.
+                self.assertAlmostEqual(K.clearance_weight(t),1,places=12,msg=f'full clearance at {t:g}s')
+            if t>=5.8:
+                self.assertEqual(K.clearance_weight(t),0,f'no lip clearance after the cut at {t:g}s')
+
+    def test_reference_lips_cannot_change_the_camera_after_the_cut(self):
+        # A direct check of the authoring function: from 5.8 s on, two very different
+        # hypothetical mouth positions, or none at all, give the identical camera. The
+        # held lens offset is the same input in every case, captured before the cut.
+        names=K.CAMERA_NODES;held=(.01,.02,.05)
+        for i in range(round(5.8*H.FPS),round(K.DURATION*H.FPS)+1,3):
+            t=i/H.FPS;results=[]
+            for mouth in (None,(0,1.6,-.3),(.4,1.2,-.1)):
+                local=copy.deepcopy(H.native_pose(self.v,self.roots['player'],K.NATIVE_V,t))
+                K.correct_camera(self.v,local,mouth,K.contact_weight(t),K.horizon_weight(t),K.hold_weight(t),held)
+                w=self.v.world(local);results.append([w[self.v.names[n]] for n in names])
+            for other in results[1:]:
+                for (a,qa),(b,qb) in zip(results[0],other):
+                    self.assertLess(H.length(H.sub(a,b)),1e-9,f'camera position at {t:g}s')
+                    self.assertGreater(abs(H.dot(qa,qb)),1-1e-12,f'camera rotation at {t:g}s')
+
+    def test_release_keeps_native_aim_and_eases_the_held_lens_back(self):
+        # Between the cut and 6.4 s the camera looks along the native forward axis, and the
+        # lens offset held from the last clearance sample only shrinks, ending at native.
+        previous=None
+        for i in range(round(5.8*H.FPS),round(6.4*H.FPS)+1):
+            t=i/H.FPS
+            native=self.v.world(H.native_pose(self.v,self.roots['player'],K.NATIVE_V,t))
+            w=self.imported.world(self.pose(t))
+            a=native[self.v.names['Torso_fppCamera_Aim_JNT']];b=w[self.imported.names['Torso_fppCamera_Aim_JNT']]
+            self.assertGreater(H.dot(H.rotate(a[1],(0,0,-1)),H.rotate(b[1],(0,0,-1))),.9999,f'aim at {t:g}s')
+            offset=H.length(H.sub(a[0],b[0]))
+            if previous is not None:
+                self.assertLessEqual(offset,previous+.002,f'held lens grows at {t:g}s')
+            previous=offset
+        self.assertLess(previous,.002,'lens back on the native path at 6.4 s')
+
+    def test_lens_keeps_reference_lip_clearance_until_her_kiss_ends(self):
+        # Every frame while her kiss event plays. Bone-based reference lips are not mesh
+        # or near-plane proof; actual face clipping still needs the game.
+        for i in range(round(3.6*H.FPS),round(5.8*H.FPS)):
+            t=i/H.FPS;v=self.imported.world(self.pose(t))
+            p=self.p.world(H.native_pose(self.p,self.roots['panam'],K.NATIVE_P,t))
+            mouth=H.in_frame(p[self.p.names['Head']],self.anchor)
+            cam=H.in_frame(self.frame,v[self.imported.names['Torso_fppCamera_Aim_JNT']][0])
+            self.assertGreaterEqual(H.length(H.sub(mouth,cam)),.199,f'lip clearance at {t:g}s')
+
     def test_contact_aims_at_native_reference_lips_in_animated_head_frame(self):
-        for i in range(round(3.6*H.FPS),round(5.7*H.FPS)+1):
+        # Full contact only (contact envelope 1). Bone-based reference lips are not mesh proof.
+        for i in range(round(3.6*H.FPS),round(5.0*H.FPS)+1):
             t=i/H.FPS;v=self.imported.world(self.pose(t))
             p=self.p.world(H.native_pose(self.p,self.roots['panam'],K.NATIVE_P,t))
             mouth=H.in_frame(p[self.p.names['Head']],self.anchor)
@@ -51,23 +116,47 @@ class KissCameraTests(unittest.TestCase):
             cam=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1))
             angle=math.degrees(math.acos(max(-1,min(1,H.dot(forward,H.unit(H.sub(mouth,cam)))))))
             self.assertLess(angle,.1,f'lip aim at {t:g}s')
+            self.assertGreaterEqual(H.length(H.sub(mouth,cam)),.199,f'face clearance at {t:g}s')
+            up=H.rotate(H.qmul(self.frame[1],q),(0,1,0))
+            upright=H.unit(H.sub((0,1,0),H.scale(forward,forward[1])))
+            roll=math.degrees(math.atan2(H.dot(forward,H.cross(upright,up)),H.dot(upright,up)))
+            self.assertLess(abs(roll),.1,f'viewing horizon at {t:g}s')
 
     def test_approach_release_and_tripod_remain_coherent_without_camera_jumps(self):
-        previous=None
+        previous=None;previous_camera=None
         for i in range(round(K.DURATION*H.FPS)+1):
             t=i/H.FPS;w=self.imported.world(self.pose(t));cam,q=w[self.imported.names['Torso_fppCamera_Aim_JNT']]
             if previous:
                 angle=2*math.degrees(math.acos(min(1,abs(H.dot(previous,q)))))
                 self.assertLess(angle,8,f'camera turn at {t:g}s')
             previous=q
+            if previous_camera is not None:
+                self.assertLess(H.length(H.sub(cam,previous_camera)),.025,f'lens jump at {t:g}s')
+            previous_camera=cam
             if K.weight(t)>0:
                 target=w[self.imported.names['Torso_fppCamera_Target_JNT']][0]
                 up=w[self.imported.names['Torso_fppCamera_Up_GRP']][0]
                 self.assertGreater(H.dot(H.unit(H.sub(target,cam)),H.rotate(q,(0,0,-1))),.9999)
                 self.assertGreater(H.dot(H.unit(H.sub(up,target)),H.rotate(q,(0,1,0))),.9999)
             else:
+                # Outside both envelopes every camera control keeps its native transform.
                 native=self.v.world(H.native_pose(self.v,self.roots['player'],K.NATIVE_V,t))
-                self.assertGreater(abs(H.dot(q,native[self.v.names['Torso_fppCamera_Aim_JNT']][1])),.99999)
+                for name in K.CAMERA_NODES:
+                    a,b=native[self.v.names[name]],w[self.imported.names[name]]
+                    self.assertLess(H.length(H.sub(a[0],b[0])),.002,f'{name} position at {t:g}s')
+                    self.assertGreater(abs(H.dot(a[1],b[1])),.99999,f'{name} rotation at {t:g}s')
+
+    def test_camera_retraction_stays_outside_own_head_and_collar_proxies(self):
+        # Bone-centered distances/ray clearances are proxies, not skinned mesh
+        # or near-plane proofs. Actual outfit/face clipping still needs rendering.
+        for i in range(round(3.6*H.FPS),round(6.4*H.FPS)+1):
+            w=self.imported.world(self.pose(i/H.FPS));cam,q=w[self.imported.names['Torso_fppCamera_Aim_JNT']]
+            head=self.imported.point(w,'Head');chest=self.imported.point(w,'Spine3')
+            forward=H.rotate(q,(0,0,-1));delta=H.sub(head,cam)
+            along=max(0,H.dot(delta,forward));ray_distance=H.length(H.sub(delta,H.scale(forward,along)))
+            self.assertGreater(ray_distance,.10)
+            self.assertGreater(H.length(H.sub(cam,head)),.13)
+            self.assertGreater(H.length(H.sub(cam,chest)),.35)
 
     def test_resource_uses_only_the_male_target_rig_and_neutral_root(self):
         r=json.loads((self.build/'roundtrip/phe_kiss_player.anims.json').read_text(encoding='utf-8-sig'))['Data']['RootChunk']

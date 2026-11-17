@@ -47,9 +47,6 @@ public class PHEEndingBridge extends ScriptableSystem {
     let game = this.GetGameInstance();
     let q = GameInstance.GetQuestsSystem(game);
     let player = GetPlayer(game) as PlayerPuppet;
-    // A verified credits receipt identifies the playthrough, not a release
-    // from a native Tower segment which this checkpoint is still running.
-    if q.GetFact(n"q307_point_of_no_return") > 0 && q.GetFact(n"q307_done") == 0 { return false; }
     if !this.m_verified || !IsDefined(player) || player.IsDead()
       || !PHEConfig.Get(game).towerContinuation
       || q.GetFact(n"phe_timeline_hi") != this.m_hi || q.GetFact(n"phe_timeline_lo") != this.m_lo
@@ -61,6 +58,9 @@ public class PHEEndingBridge extends ScriptableSystem {
       || IsDefined(GetMountedVehicle(player)) || player.IsInCombat()
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player)
       || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 { return false; }
+    // A verified credits receipt identifies the playthrough, not a release
+    // from a native ending segment which this checkpoint is still running.
+    if StrLen(PHEStandaloneCompanion.Get(game).NativeEndingReason()) > 0 { return false; }
     let board = player.GetPlayerStateMachineBlackboard();
     return IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1;
   }

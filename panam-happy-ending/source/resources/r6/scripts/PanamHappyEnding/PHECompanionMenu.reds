@@ -50,6 +50,7 @@ public class PHECompanionMenu extends ScriptableSystem {
   }
   public func Focused() -> Bool {
     let player = GetPlayer(this.GetGameInstance());
+    if PHEEpilogue.Get(this.GetGameInstance()).ReservesCommitmentControls(player) { return false; }
     let provider = PHEStandaloneCompanion.Get(this.GetGameInstance());
     let actor = provider.Actor();
     if !provider.Enabled() || !IsDefined(player) || !IsDefined(actor) || provider.Mode() == 3

@@ -91,6 +91,90 @@ function Set-SocketDestination($socket, [int] $targetNodeId, [int] $targetOrdina
     $socket.destinations = @($destination)
 }
 
+function New-TowerEntryReceipt() {
+    # Clone a native facts node, retaining its socket and scene-node schema.
+    # Every handle in the clone receives a fresh identity, including references.
+    $template = $nodes | Where-Object { $_.Data.nodeId.id -eq 2517 } | Select-Object -First 1
+    if (-not $template) { throw 'The native scene facts-node template is missing.' }
+    $handleBase = 900000
+    $allHandles = [regex]::Matches(($scene | ConvertTo-Json -Depth 100), '"Handle(?:Ref)?Id"\s*:\s*"([0-9]+)"')
+    if (@($allHandles | Where-Object { [int]$_.Groups[1].Value -ge $handleBase }).Count -gt 0) {
+        throw 'The Tower diagnostic handle range overlaps the native scene.'
+    }
+    $freshHandles = @{}
+    $json = [regex]::Replace(($template | ConvertTo-Json -Depth 100), '"Handle(Id|RefId)"\s*:\s*"([0-9]+)"', {
+        param($match)
+        $old = $match.Groups[2].Value
+        if (-not $freshHandles.ContainsKey($old)) {
+            $freshHandles[$old] = [string]($handleBase + $freshHandles.Count)
+        }
+        return '"Handle' + $match.Groups[1].Value + '": "' + $freshHandles[$old] + '"'
+    })
+    $receipt = $json | ConvertFrom-Json -Depth 100
+    $receipt.Data.nodeId.id = 4000
+    $receipt.Data.questNode.Data.id = 4000
+    $mutation = $receipt.Data.questNode.Data.type.Data
+    $mutation.factName = 'phe_tower_scene_entered_count'
+    $mutation.setExactValue = 0
+    $mutation.value = 1
+    Set-SocketDestination $receipt.Data.outputSockets[0] 593
+    return $receipt
+}
+
+function Set-TowerSectionActorBehaviors([int] $entry) {
+    $reachable = [System.Collections.Generic.HashSet[int]]::new()
+    $pending = [System.Collections.Generic.Stack[int]]::new()
+    $pending.Push($entry)
+    while ($pending.Count -gt 0) {
+        $id = $pending.Pop()
+        if (-not $reachable.Add($id)) { continue }
+        $node = Get-SceneNode $id
+        if ($node.'$type' -eq 'scnSectionNode') {
+            $node.actorBehaviors = @($node.actorBehaviors | Where-Object { $_.actorId.id -in @(0, 8) })
+        }
+        foreach ($socket in $node.outputSockets) {
+            foreach ($target in $socket.destinations) { $pending.Push($target.nodeId.id) }
+        }
+    }
+}
+
+function Set-TowerKissPlayerOrigin($kissSection) {
+    $playerEvents = @($kissSection.events | Where-Object {
+        $_.Data.'$type' -eq 'scnPlaySkAnimEvent' -and $_.Data.performer.id -eq 2049
+    })
+    if ($playerEvents.Count -ne 1) { throw 'The Tower kiss must have one synchronized V body event.' }
+    $motion = $playerEvents[0].Data.rootMotionData
+    $marker = $motion.originMarker
+    if ($marker.type -ne 'Global' -or $marker.nodeRef.'$value' -ne '#sq027_ws_panam_newcamp_at_car') {
+        throw 'The native Tower kiss player-origin contract changed.'
+    }
+    # Keep V's native paired offset and Panam's PlayAtActorPosition performance.
+    # The exact resident supplies the frame, so V cannot jump to the old car spot.
+    # Use the unmounted entity-marker form for this synchronized clip pair.
+    $marker.type = 'Entity'
+    $marker.isMounted = 0
+    $marker.nodeRef.'$storage' = 'uint64'
+    $marker.nodeRef.'$value' = '0'
+    $marker.entityRef.reference.'$storage' = 'string'
+    $marker.entityRef.reference.'$value' = '#panam'
+    $marker.entityRef.names = @([pscustomobject]@{
+        '$type' = 'CName'; '$storage' = 'string'; '$value' = 'panam'
+    })
+}
+
+function Set-TowerKissChoiceCondition($choiceNode) {
+    $nativeCondition = $choiceNode.options[0].questCondition.Data.conditions[0]
+    if ($nativeCondition.Data.'$type' -ne 'questFactsDBCondition' -or
+        $nativeCondition.Data.type.Data.factName -ne 'sq027_panam_lover') {
+        throw 'The native kiss choice facts-condition template changed.'
+    }
+    # Romance is already earned upstream. Only the current safe paired space
+    # gates this physical choice; the fully voiced thanks always remains usable.
+    $nativeCondition.Data.type.Data.factName = 'phe_tower_kiss_space_clear'
+    $choiceNode.options[0].questCondition = $nativeCondition
+    $choiceNode.options[1].questCondition = $null
+}
+
 # Use one isolated entry and the original terminating node.
 $root.entryPoints = @([pscustomobject]@{
     '$type' = 'scnEntryPoint'
@@ -124,6 +208,7 @@ $kiss = Get-SceneNode 600
 $noKiss = Get-SceneNode 598
 $noKissExit = Get-SceneNode 1256
 $cameraReset = Get-SceneNode 1495
+Set-TowerKissPlayerOrigin $kiss
 
 # The Tower phone thread already explains the surgery and coma. Enter the
 # native voiced reassurance section directly: Panam promises that she and the
@@ -131,12 +216,18 @@ $cameraReset = Get-SceneNode 1495
 # This section owns Panam's facial, look-at, idle, and body animation events;
 # keeping it intact is what turns the encounter into a performed scene instead
 # of a static interaction prompt.
-Set-SocketDestination $start.outputSockets[0] 593
+if ($nodes | Where-Object { $_.Data.nodeId.id -eq 4000 }) {
+    throw 'The Tower diagnostic node id overlaps the native scene.'
+}
+$entryReceipt = New-TowerEntryReceipt
+$nodes += $entryReceipt
+$root.sceneGraph.Data.graph = $nodes
+Set-SocketDestination $start.outputSockets[0] 4000 1
 
 # Node 593 already flows into choice 596. Keep the two native, fully localized
 # choices and remove the original conditional third option.
 $choice.options = @($choice.options[0], $choice.options[1])
-$choice.options[0].questCondition = $null
+Set-TowerKissChoiceCondition $choice
 # Retain the choice node's non-option lifecycle sockets (names 1-6). Removing
 # them leaves the prompts visible but prevents the interaction from accepting
 # either selection. Only discard the third option's name-0 socket.
@@ -185,6 +276,10 @@ foreach ($socket in $noKissExit.outputSockets) {
     $socket.destinations = @()
 }
 Set-SocketDestination $noKissExit.outputSockets[0] 238
+
+# Indexed actor records remain intact. Only the two performed actors participate
+# in reachable sections; disabled residents must not become section requests.
+Set-TowerSectionActorBehaviors 702
 
 # Do not rewrite the native screenplay RUIDs, speakers, lipsync names, or
 # embedded localization. Keeping the proven source data avoids silent/blank

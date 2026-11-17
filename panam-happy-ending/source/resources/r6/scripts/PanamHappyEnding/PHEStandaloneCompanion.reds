@@ -61,6 +61,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private let m_storyJournalKnown: Bool;
   private let m_storyJournalReason: String;
   private let m_storyJournalCheckAt: Float;
+  private let m_commitmentResumeID: EntityID;
+  private let m_commitmentResumeActor: wref<ScriptedPuppet>;
+  private let m_commitmentResumeDeadline: Float;
 
   public static func Get(game: GameInstance) -> ref<PHEStandaloneCompanion> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEStandaloneCompanion") as PHEStandaloneCompanion;
@@ -165,6 +168,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
     if !IsDefined(request.owner as PlayerPuppet) { return; }
+    this.ClearCommitmentReturn();
     if this.m_waitRestorePending {
       this.FailWaitRestore("player detached while a waiting-position restore was pending");
     } else {
@@ -583,6 +587,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_borrowActor = actor;
     return true;
   }
+  public func HasLease(id: EntityID, owner: CName) -> Bool {
+    let actor = this.Actor();
+    let original: ref<ScriptedPuppet> = this.m_borrowActor;
+    return this.m_borrowed && Equals(owner, this.m_borrowOwner) && IsDefined(actor) && IsDefined(original)
+      && Equals(actor, original) && Equals(actor.GetEntityID(), id) && Equals(id, this.m_id);
+  }
   public func Release(id: EntityID, owner: CName) -> Bool {
     let actor = this.Actor();
     let original: ref<ScriptedPuppet> = this.m_borrowActor;
@@ -710,8 +720,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private func Free(player: ref<PlayerPuppet>, opt reservation: EntityID) -> Bool {
     if !IsDefined(player) || player.IsDead() || IsDefined(GetMountedVehicle(player)) { return false; }
     let board = player.GetPlayerStateMachineBlackboard();
-    return IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
-      && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat)
+    let home = PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player);
+    return IsDefined(board) && (board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1 || home)
+      && (board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat) || home)
       && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player, 0, reservation)) == 0
       && !GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(player);
   }
@@ -799,6 +810,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let actor = this.Actor();
     if this.m_borrowed { this.Recover(); }
     if this.Mode() == 3 {
+      this.ClearCommitmentReturn();
       if this.m_borrowed || this.ScenePending() || this.InScene(actor) { return; }
       this.DeleteOwnedWhenFree();
       this.m_actor = null;
@@ -900,33 +912,83 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let context: JournalRequestContext;
     context.stateFilter.active = true;
     let entries: array<wref<JournalEntry>>;
+    let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
     journal.GetQuests(context, entries);
     this.m_storyJournalReason = "";
     this.m_storyJournalKnown = true;
     for entry in entries {
       let quest = entry as JournalQuest;
       if IsDefined(quest) && Equals(journal.GetEntryState(quest), gameJournalEntryState.Active)
-        && PHEStandaloneCompanion.NativePanamQuest(quest.GetId()) {
+        && (PHEStandaloneCompanion.NativePanamQuest(quest.GetId(), q.GetFact(n"q114_done") > 0, q.GetFact(n"q203_done") > 0)
+          || q.GetFact(n"sq027_done") == 0 && PHEStandaloneCompanion.NativeRomanceQuest(quest.GetId())) {
         this.m_storyJournalReason = "native Panam/ending quest " + quest.GetId();
         return;
       }
     }
   }
-  private static func NativePanamQuest(id: String) -> Bool {
-    return Equals(id, "q114") || StrBeginsWith(id, "q114_")
-      || Equals(id, "q203") || StrBeginsWith(id, "q203_")
-      || Equals(id, "sq027") || StrBeginsWith(id, "sq027_");
+  private static func NativePanamQuest(id: String, opt q114Done: Bool, opt q203Done: Bool) -> Bool {
+    return !q114Done && (Equals(id, "q114") || StrBeginsWith(id, "q114_"))
+      || !q203Done && (Equals(id, "q203") || StrBeginsWith(id, "q203_"));
   }
-  private func NativeStoryReason() -> String {
+  private static func NativeRomanceQuest(id: String) -> Bool {
+    // These are the two actual native quest identities. Romance extension and
+    // message threads share the sq027 prefix but do not own the story actor.
+    return Equals(id, "sq027_01_basilisk_convoy") || Equals(id, "sq027_02_raffen_shiv_attack");
+  }
+  public func NativeEndingReason() -> String {
     let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    // These native lifetimes are verified from the owning quest phases.
+    // Persistent entry flags also require unfinished native completion.
+    // Do not gate the whole Nocturne journal while V is still in free roam.
+    if q.GetFact(n"q113_active") > 0 { return "native Arasaka ending assault is in progress"; }
+    // The Tower is a separate native ending. Its completion can retain the
+    // base game's unfinished Nocturne latch; other active endings still win.
+    if q.GetFact(n"q115_point_of_no_return") > 0 && q.GetFact(n"q115_done") == 0
+      && q.GetFact(n"q307_done") == 0 { return "native ending point of no return is in progress"; }
+    if q.GetFact(n"q114_active") > 0 && q.GetFact(n"q114_done") == 0 { return "native Aldecaldo ending assault is in progress"; }
     // q116_mikoshi.questphase sets this exact native fact to one on entry
     // and zero on each native exit; completed q116_done is never changed.
     if q.GetFact(n"q116_active") > 0 { return "native Mikoshi ending is in progress"; }
+    if q.GetFact(n"q201_active") > 0 { return "native Devil epilogue is in progress"; }
+    if q.GetFact(n"q202_active") > 0 { return "native Star epilogue is in progress"; }
+    if q.GetFact(n"q203_active") > 0 && q.GetFact(n"q203_done") == 0 { return "native Sun epilogue is in progress"; }
+    if q.GetFact(n"q204_active") > 0 { return "native Temperance epilogue is in progress"; }
     if q.GetFact(n"q307_point_of_no_return") > 0 && q.GetFact(n"q307_done") == 0 {
       return "native Tower ending is in progress";
     }
+    return "";
+  }
+  private func NativeStoryReason() -> String {
+    let ending = this.NativeEndingReason();
+    if StrLen(ending) > 0 { return ending; }
     if !this.m_storyJournalKnown { return "native quest journal is not ready"; }
     return this.m_storyJournalReason;
+  }
+
+  public func NativeEligibilityStatus() -> String {
+    let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    let names: array<CName> = [n"sq027_done", n"q113_active", n"q114_active", n"q114_done",
+      n"q115_active", n"q115_point_of_no_return", n"q115_done", n"q116_active", n"q201_active",
+      n"q202_active", n"q203_active", n"q203_done", n"q204_active", n"q307_point_of_no_return", n"q307_done"];
+    let text: String = "native facts";
+    for name in names { text += "; " + NameToString(name) + "=" + IntToString(q.GetFact(name)); }
+    let journal = GameInstance.GetJournalManager(this.GetGameInstance());
+    if !IsDefined(journal) { return text + "; journal unavailable"; }
+    let context: JournalRequestContext;
+    context.stateFilter.active = true;
+    let entries: array<wref<JournalEntry>>;
+    journal.GetQuests(context, entries);
+    let count: Int32 = 0;
+    text += "; active quest IDs:";
+    for entry in entries {
+      let quest = entry as JournalQuest;
+      if IsDefined(quest) && Equals(journal.GetEntryState(quest), gameJournalEntryState.Active) {
+        text += " " + quest.GetId();
+        count += 1;
+        if count >= 64 { text += " [limited to64]"; break; }
+      }
+    }
+    return text;
   }
 
   // Resident coordination deliberately has a wider range than the twelve
@@ -1044,16 +1106,31 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let ids = entities.GetTaggedIDs(n"phe_owned_companion");
     if this.Mode() == 3 && (ArraySize(ids) == 0 && !entities.IsManaged(this.m_suspendedID)
       || ArraySize(ids) == 1 && Equals(ids[0], this.m_suspendedID)) {
+      this.ClearCommitmentReturn();
       this.DeleteOwnedWhenFree();
       return true;
     }
     if ArraySize(ids) != 1 || NotEquals(ids[0], this.m_suspendedID) || !entities.IsManaged(this.m_suspendedID) {
+      this.ClearCommitmentReturn();
       this.State("Waiting for the exact suspended companion registration; no replacement requested.");
       return true;
     }
     let actor = entities.GetEntity(this.m_suspendedID) as ScriptedPuppet;
+    // A delayed/refused native enable never extends the gathering receipt.
+    // Keep the original registration's normal asynchronous recovery pending.
+    if EntityID.IsDefined(this.m_commitmentResumeID) && (NotEquals(this.m_commitmentResumeID, this.m_suspendedID)
+      || this.Now() > this.m_commitmentResumeDeadline || this.Mode() != 1 || this.m_borrowed
+      || this.m_waitRestorePending || this.m_waitRestoreIssued || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
+      || this.ScenePending() || this.StoryPending() || PHEVoice.Get(this.GetGameInstance()).IsBusy()
+      || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
+      || !PHEEpilogue.Get(this.GetGameInstance()).CommitmentJourneyReady(player)
+      || !this.OnlyIdleCampResidentNear(player, this.ResidentRadius())) { this.ClearCommitmentReturn(); }
     if this.m_resumeRequested {
       if !IsDefined(actor) || entities.IsSpawning(this.m_suspendedID) { return true; }
+      if Equals(this.m_commitmentResumeID, this.m_suspendedID) && this.Now() <= this.m_commitmentResumeDeadline
+        && Equals(actor.GetEntityID(), this.m_suspendedID) && actor.GetRecordID() == t"Character.Panam" {
+        this.m_commitmentResumeActor = actor;
+      } else { this.ClearCommitmentReturn(); }
       this.m_suspended = false;
       this.m_resumeRequested = false;
       this.m_yielded = false;
@@ -1069,12 +1146,18 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if IsDefined(actor) || entities.IsSpawned(this.m_suspendedID) || entities.IsSpawning(this.m_suspendedID)
       || IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), this.m_suspendedID))
       || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(this.m_suspendedID) { return true; }
+    let commitment = this.ResumesCommitmentActor(player);
     if this.StoryPending() || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
-      || this.ForeignPanamNear(player, this.ResidentRadius()) || !this.Free(player)
-      || !this.m_nativeAnchorKnown || NotEquals(this.m_nativeAnchorID, this.m_suspendedID) { return true; }
+      || (this.ForeignPanamNear(player, this.ResidentRadius()) && !commitment) || !this.Free(player)
+      || !this.m_nativeAnchorKnown || NotEquals(this.m_nativeAnchorID, this.m_suspendedID) { this.ClearCommitmentReturn(); return true; }
     // Enable uses the stored spec. Wait until that known position is behind the
     // actual camera; never infer it from V's position or a different actor.
-    if !this.BehindCamera(this.m_nativeAnchor) { return true; }
+    if !this.BehindCamera(this.m_nativeAnchor) { this.ClearCommitmentReturn(); return true; }
+    this.ClearCommitmentReturn();
+    if commitment {
+      this.m_commitmentResumeID = this.m_suspendedID;
+      this.m_commitmentResumeDeadline = this.Now() + 45.0;
+    }
     this.m_resumeRequested = true;
     this.m_correctedID = new EntityID();
     entities.EnableEntity(this.m_suspendedID);
@@ -1087,9 +1170,14 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let busy = this.StoryPending() || reserved || !IsDefined(board)
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) > 2
       || (board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 2
-        && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID()))
+        && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID())
+        && !PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player))
       || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalActivityReason()) > 0;
-    let foreign = this.ForeignPanamNear(player, this.ResidentRadius());
+    let conversation = PHEPartner.Get(this.GetGameInstance()).ReservesConversationActor(actor);
+    let commitment = this.KeepsCommitmentActor(player, actor);
+    let foreign = this.ForeignPanamNear(player, this.ResidentRadius())
+      && ((!conversation && !commitment) || this.ForeignPanamNear(player, 12.0)
+        || this.ForeignPanamDialogueNear(player, this.ResidentRadius()));
     if foreign { busy = true; }
     if busy {
       // A new phone/date/scene cannot strip her follower combat role. Let the
@@ -1121,6 +1209,75 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.m_yielded = false;
       this.m_yieldHinted = false;
       this.m_roleMode = 0;
+    }
+    return false;
+  }
+  private func KeepsCommitmentActor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(actor) || !this.Enabled() || this.Mode() != 1 || !this.Owns(actor.GetEntityID())
+      || this.m_borrowed || this.m_suspended || this.m_resumeRequested
+      || this.m_waitRestorePending || this.m_waitRestoreIssued || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
+      || this.ScenePending() || this.StoryPending() || this.InScene(actor) || this.MountBusy(actor)
+      || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
+      || !actor.IsAttached() || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
+      || IsDefined(GetMountedVehicle(actor)) || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) {
+      this.ClearCommitmentReturn(); return false;
+    }
+    let epilogue = PHEEpilogue.Get(this.GetGameInstance());
+    let near = epilogue.ReservesCommitmentJourney(player, actor);
+    let returning = this.IsCommitmentReturnActor(actor) && epilogue.CommitmentJourneyReady(player);
+    if (!near && !returning) || !this.OnlyIdleCampResidentNear(player, this.ResidentRadius()) {
+      this.ClearCommitmentReturn(); return false;
+    }
+    if near { this.ClearCommitmentReturn(); }
+    return true;
+  }
+  private func ClearCommitmentReturn() -> Void {
+    this.m_commitmentResumeID = new EntityID();
+    this.m_commitmentResumeActor = null;
+    this.m_commitmentResumeDeadline = 0.0;
+  }
+  private func IsCommitmentReturnActor(actor: ref<ScriptedPuppet>) -> Bool {
+    let original: ref<ScriptedPuppet> = this.m_commitmentResumeActor;
+    return IsDefined(actor) && IsDefined(original) && Equals(actor, original)
+      && EntityID.IsDefined(this.m_commitmentResumeID) && Equals(actor.GetEntityID(), this.m_commitmentResumeID)
+      && Equals(this.m_commitmentResumeID, this.m_id) && this.Now() <= this.m_commitmentResumeDeadline;
+  }
+  private func ResumesCommitmentActor(player: ref<PlayerPuppet>) -> Bool {
+    return this.Enabled() && this.Mode() == 1 && this.m_suspended && !this.m_resumeRequested && !this.m_borrowed
+      && !this.m_waitRestorePending && !this.m_waitRestoreIssued && !this.m_waitRestoreFailed && !IsDefined(this.m_waitAction)
+      && !this.ScenePending() && !this.StoryPending() && !PHEVoice.Get(this.GetGameInstance()).IsBusy()
+      && !PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
+      && PHEEpilogue.Get(this.GetGameInstance()).CommitmentJourneyReady(player)
+      && this.OnlyIdleCampResidentNear(player, this.ResidentRadius());
+  }
+  private func OnlyIdleCampResidentNear(player: ref<PlayerPuppet>, radius: Float) -> Bool {
+    let game = this.GetGameInstance();
+    let resident = PHEPartner.NativeCampPanam(game);
+    if !IsDefined(player) || !IsDefined(resident) || !PHEPartner.NativeCampReunionReady(game) { return false; }
+    let position = player.GetWorldPosition();
+    let residentPosition = resident.GetWorldPosition();
+    if Vector4.Distance(residentPosition, PHETowerArrival.MarkerPosition()) > PHETowerArrival.CampAreaRadius()
+      || Vector4.Distance(position, residentPosition) <= 12.0 { return false; }
+    let nearby = PHEDeps.NearbyPanams(game, player, radius);
+    let foundResident = false;
+    for other in nearby {
+      if !IsDefined(other) || !other.IsAttached() { return false; }
+      let otherPosition = other.GetWorldPosition();
+      if NotEquals(other.GetEntityID(), this.m_id) && AbsF(position.Z - otherPosition.Z) <= 3.0 {
+        if NotEquals(other, resident) || NotEquals(other.GetEntityID(), resident.GetEntityID()) { return false; }
+        foundResident = true;
+      }
+    }
+    return foundResident;
+  }
+  private func ForeignPanamDialogueNear(player: ref<PlayerPuppet>, radius: Float) -> Bool {
+    let position = player.GetWorldPosition();
+    let nearby = PHEDeps.NearbyPanams(this.GetGameInstance(), player, radius);
+    let scenes = GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface();
+    for other in nearby {
+      let otherPosition = other.GetWorldPosition();
+      if NotEquals(other.GetEntityID(), this.m_id) && AbsF(position.Z - otherPosition.Z) <= 3.0
+        && scenes.IsEntityInDialogue(other.GetEntityID()) { return true; }
     }
     return false;
   }

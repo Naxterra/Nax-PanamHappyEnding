@@ -439,6 +439,23 @@ do
   s.focus.player=nil
   assert(pcall(s.mod.Status),"read-only diagnostics failed during a native transition")
 end
+
+do
+  local s=fresh(false,true)
+  local calls={}
+  s.provider.RecoveryStatus=function() calls.recovery=true;error('native system restoring') end
+  s.provider.NativeEligibilityStatus=function() calls.native=true;return 'native eligibility sentinel' end
+  s.systems['PanamHappyEnding.PHEPartner']={Status=function() calls.partner=true;return 'partner sentinel' end}
+  s.facts.phe_tower_reunion_arrived=1
+  local before={};for key,value in pairs(s.facts)do before[key]=value end
+  assert(pcall(s.mod.Status),'status must survive a partially restored system')
+  assert(calls.recovery and calls.native and calls.partner,'Tower-only status replaced complete diagnostics')
+  local output=table.concat(s.messages,'\n')
+  assert(output:find('native eligibility sentinel',1,true) and output:find('partner sentinel',1,true))
+  assert(output:find('phe_tower_reunion_arrived=1',1,true),'Tower facts lost from combined diagnostics')
+  for key,value in pairs(before)do assert(s.facts[key]==value,'read-only status changed progress') end
+  for key,value in pairs(s.facts)do assert(before[key]==value,'status added a progress fact') end
+end
 do
   local s=fresh(false,true)
   local prepared=0

@@ -246,7 +246,8 @@ $cleanupNode.sockets | Where-Object { $_.Data.name.'$value' -eq 'Out' } | ForEac
 
 # INT suspends the native scene; RET resumes the SAME scene. They must never
 # launch a replacement or grant completion. Mirror only this mod's overlap lock.
-function New-TowerInterruptionLock([int] $id, [int] $baseHandle, [int] $value, $socket) {
+function New-TowerInterruptionLock([int] $id, [int] $baseHandle, [int] $value, $socket,
+                                   [string] $factName = 'phe_epilogue_active', [int] $setExactValue = 1) {
     $inputHandle = [string]($baseHandle + 1)
     $connectionHandle = [string]($baseHandle + 2)
     $socket.Data.connections = @([pscustomobject]@{
@@ -272,7 +273,7 @@ function New-TowerInterruptionLock([int] $id, [int] $baseHandle, [int] $value, $
             id = $id
             type = [pscustomobject]@{
                 HandleId = [string]($baseHandle + 3)
-                Data = [pscustomobject]@{ '$type' = 'questSetVar_NodeType'; factName = 'phe_epilogue_active'; setExactValue = 1; value = $value }
+                Data = [pscustomobject]@{ '$type' = 'questSetVar_NodeType'; factName = $factName; setExactValue = $setExactValue; value = $value }
             }
             sockets = @(
                 [pscustomobject]@{ HandleRefId = $inputHandle },
@@ -287,8 +288,13 @@ function New-TowerInterruptionLock([int] $id, [int] $baseHandle, [int] $value, $
         }
     }
 }
-$sceneNodes += New-TowerInterruptionLock 10 4400 0 $sceneSockets[3]
-$sceneNodes += New-TowerInterruptionLock 11 4410 1 $sceneSockets[4]
+$interruptLock = New-TowerInterruptionLock 10 4400 0 $sceneSockets[3]
+$returnLock = New-TowerInterruptionLock 11 4410 1 $sceneSockets[4]
+# Cumulative receipts distinguish never-entered, interrupted and returned scenes.
+# Their leaf paths neither finish nor restart the pending native scene.
+$interruptReceipt = New-TowerInterruptionLock 12 4420 1 $interruptLock.Data.sockets[1] 'phe_tower_scene_int_count' 0
+$returnReceipt = New-TowerInterruptionLock 13 4430 1 $returnLock.Data.sockets[1] 'phe_tower_scene_ret_count' 0
+$sceneNodes += @($interruptLock, $returnLock, $interruptReceipt, $returnReceipt)
 $towerScene.Data.RootChunk.graph.Data.nodes = $sceneNodes
 
 

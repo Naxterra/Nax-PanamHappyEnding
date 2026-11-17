@@ -239,34 +239,135 @@ public class PHECompanion extends ScriptableSystem {
   // controller fact alone does not prove that a visit is currently happening.
   public static func NativePanamActivityRadius() -> Float { return 12.0; }
 
-  public func NativePanamActivityReason(player: ref<PlayerPuppet>) -> String {
+  public func NativePanamActivityReason(player: ref<PlayerPuppet>, opt nativeCamp: EntityID) -> String {
     let game = this.GetGameInstance();
     if !IsDefined(player) || !PHEConfig.Get(game).activityCompatibility { return ""; }
     let provider = PHEStandaloneCompanion.Get(game);
     if !provider.UsesStandalone() { return ""; }
     let now = this.Now();
-    if now < this.m_nativePanamCheckAt && now >= this.m_nativePanamCheckAt - 0.25 { return this.m_nativePanamReason; }
-    this.m_nativePanamCheckAt = now + 0.25;
-    this.m_nativePanamReason = "";
+    let scoped = EntityID.IsDefined(nativeCamp);
+    // A permissive arrival result is never stored in the ordinary speech cache.
+    if !scoped && now < this.m_nativePanamCheckAt && now >= this.m_nativePanamCheckAt - 0.25 { return this.m_nativePanamReason; }
+    if !scoped {
+      this.m_nativePanamCheckAt = now + 0.25;
+      this.m_nativePanamReason = "";
+    }
+    let permitted = scoped && PHETowerArrival.PermitsIdleCampActor(game, player, nativeCamp);
     let position = player.GetWorldPosition();
     let nearby = PHEDeps.NearbyPanams(game, player, PHECompanion.NativePanamActivityRadius());
     for actor in nearby {
       let actorPosition = actor.GetWorldPosition();
       if !provider.Owns(actor.GetEntityID()) && AbsF(position.Z - actorPosition.Z) <= 3.0
+        && !(permitted && Equals(nativeCamp, actor.GetEntityID()))
         && (GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInScene(actor.GetEntityID())
           || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(actor)) {
-        this.m_nativePanamReason = "Panam is in a nearby native activity";
-        return this.m_nativePanamReason;
+        if !scoped { this.m_nativePanamReason = "Panam is in a nearby native activity"; }
+        return "Panam is in a nearby native activity";
       }
     }
     return "";
   }
 
+  // The native default scene binds V while Johnny idles at home. Resolve its
+  // exact dynamic scene actor, not any Silverhand placed by a story or mod.
+  // An unresolved or ambiguous reference cannot authorize a scene exception.
+  public func NativeHomeJohnny() -> ref<ScriptedPuppet> {
+    let names: array<CName>;
+    let reference = CreateEntityReference("", names);
+    reference.dynamicEntityUniqueName = n"a_johnny_default_Johnny";
+    let ids: array<EntityID>;
+    GetFixedEntityIdsFromEntityReference(reference, this.GetGameInstance(), ids);
+    if ArraySize(ids) != 1 { return null; }
+    let actor = GameInstance.FindEntityByID(this.GetGameInstance(), ids[0]) as ScriptedPuppet;
+    if !IsDefined(actor) || !actor.IsAttached() || actor.GetRecordID() != t"Character.Silverhand" { return null; }
+    return actor;
+  }
+
+  // Apartment Toys keeps its invisible H10 sleigh controller in a scene while
+  // idle. Recognize only that exact dynamic actor, never the generic record.
+  // Its public loading/flight facts and live actor state must remain idle.
+  public func IdleHomeSleigh(actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    if !IsDefined(actor) || !actor.IsAttached() || actor.GetRecordID() != t"Character.invisible_npc"
+      || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
+      || IsDefined(GetMountedVehicle(actor)) { return false; }
+    let q = GameInstance.GetQuestsSystem(game);
+    let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
+    let workspots = GameInstance.GetWorkspotSystem(game);
+    if !IsDefined(q) || !IsDefined(scenes) || !IsDefined(workspots)
+      || q.GetFact(n"av_toy_flying") != 0 || q.GetFact(n"av_toy_loading") != 0
+      || !scenes.IsEntityInScene(actor.GetEntityID()) || scenes.IsEntityInDialogue(actor.GetEntityID())
+      || workspots.IsActorInWorkspot(actor) { return false; }
+    let names: array<CName>;
+    let reference = CreateEntityReference("", names);
+    reference.dynamicEntityUniqueName = n"invis_sleigh_h10";
+    let ids: array<EntityID>;
+    GetFixedEntityIdsFromEntityReference(reference, game, ids);
+    if ArraySize(ids) != 1 { return false; }
+    if NotEquals(ids[0], actor.GetEntityID()) { return false; }
+    let original = GameInstance.FindEntityByID(game, ids[0]) as ScriptedPuppet;
+    return IsDefined(original) && Equals(original, actor);
+  }
+
+  // Only ordinary H10 free movement under the positively identified idle
+  // default scene is compatible. No foreign actor, workspot, tier or fact is
+  // stopped or changed. All callers recheck this during their own performance.
+  public func HomeAmbientGameplay(player: ref<PlayerPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    let owner = PHEStandaloneCompanion.Get(game);
+    if !IsDefined(player) || !PHEActivities.AtHome(player) || !owner.UsesStandalone()
+      || !PHEConfig.Get(game).activityCompatibility
+      || player.IsDead() || player.IsInCombat() || IsDefined(GetMountedVehicle(player))
+      || this.InMenu() || this.InBraindance() || StrLen(this.ExternalActivityReason()) > 0
+      || StrLen(owner.NativeEndingReason()) > 0 { return false; }
+    let board = this.PlayerState(player);
+    if !IsDefined(board) || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 2 { return false; }
+    let blackboards = GameInstance.GetBlackboardSystem(game);
+    let phone = GameInstance.GetPhoneManager(game);
+    if !IsDefined(phone) || phone.IsPhoneCallActive()
+      || !IsDefined(blackboards.Get(GetAllBlackboardDefs().UI_System))
+      || !IsDefined(blackboards.Get(GetAllBlackboardDefs().Braindance)) { return false; }
+    let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
+    let workspots = GameInstance.GetWorkspotSystem(game);
+    if !IsDefined(scenes) || !IsDefined(workspots) || !scenes.IsEntityInScene(player.GetEntityID())
+      || scenes.IsEntityInDialogue(player.GetEntityID()) || workspots.IsActorInWorkspot(player) { return false; }
+    let q = GameInstance.GetQuestsSystem(game);
+    if q.GetFact(n"johnny_default_first_time_intro_active") > 0 || q.GetFact(n"johnny_default_sit_active") > 0
+      || q.GetFact(n"holo_setup_started") > 0 || q.GetFact(n"av_toy_flying") != 0
+      || q.GetFact(n"av_toy_loading") != 0 { return false; }
+    let johnny = this.NativeHomeJohnny();
+    let position = player.GetWorldPosition();
+    if !IsDefined(johnny) { return false; }
+    let johnnyPosition = johnny.GetWorldPosition();
+    if johnny.IsDead() || ScriptedPuppet.IsDefeated(johnny) || NPCPuppet.IsInCombat(johnny)
+      || Vector4.Distance(position, johnnyPosition) > 20.0
+      || AbsF(position.Z - johnnyPosition.Z) > 2.0
+      || !scenes.IsEntityInScene(johnny.GetEntityID()) || scenes.IsEntityInDialogue(johnny.GetEntityID())
+      || !workspots.IsActorInWorkspot(johnny) || IsDefined(GetMountedVehicle(johnny)) { return false; }
+    let nearby: array<ref<NPCPuppet>> = player.GetNPCsAroundObject(20.0);
+    // Do not infer an empty/partial actor observation to mean native freedom.
+    if ArraySize(nearby) == 0 || ArraySize(nearby) > 64 { return false; }
+    let observedJohnny = false;
+    for actor in nearby {
+      if !IsDefined(actor) || !actor.IsAttached() { return false; }
+      let actorPosition = actor.GetWorldPosition();
+      if AbsF(position.Z - actorPosition.Z) <= 2.0 {
+        let id = actor.GetEntityID();
+        if Equals(id, johnny.GetEntityID()) {
+          observedJohnny = true;
+        } else if !PHEPartnerPresentation.Get(game).OwnsHomePerformance(actor) && !this.IdleHomeSleigh(actor) {
+          if scenes.IsEntityInDialogue(id) || scenes.IsEntityInScene(id) || NPCPuppet.IsInCombat(actor) { return false; }
+        }
+      }
+    }
+    return observedJohnny;
+  }
+
   // Why she must stay quiet right now, or an empty string when she may speak.
-  public func QuietReason(player: ref<PlayerPuppet>, opt presentationRequest: Int32, opt presentationReservation: EntityID) -> String {
+  public func QuietReason(player: ref<PlayerPuppet>, opt presentationRequest: Int32, opt presentationReservation: EntityID, opt nativeCamp: EntityID) -> String {
     let external = this.ExternalActivityReason();
     if StrLen(external) > 0 { return external; }
-    let nativeActivity = this.NativePanamActivityReason(player);
+    let nativeActivity = this.NativePanamActivityReason(player, nativeCamp);
     if StrLen(nativeActivity) > 0 { return nativeActivity; }
     let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
     if quests.GetFact(n"phe_affection_request") > 0 || quests.GetFact(n"phe_affection_running") > 0
@@ -290,7 +391,8 @@ public class PHECompanion extends ScriptableSystem {
     // IsEntityInScene(player) alone reported V as owned by a scene while he stood around freely
     // (9 November 2026), which silenced her and refused every moment. Together with a scene tier
     // above full gameplay it still catches dialogues at tier 2 that the tier check above lets through.
-    if tier == 2 && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID()) {
+    if tier == 2 && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID())
+      && !this.HomeAmbientGameplay(player) {
       return "a dialogue scene owns V (scene tier " + IntToString(tier) + ")";
     }
     if this.InBraindance() {

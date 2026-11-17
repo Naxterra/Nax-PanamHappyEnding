@@ -2,6 +2,38 @@
 -- third-party activity, actor, timer or settings table.
 local M = {}
 
+-- These initial phases wait for V to approach a meeting place. The provider
+-- starts its physical date there. A reservation still belongs to
+-- date_bridge; it does not by itself silence ordinary companion conversation.
+local pendingDatePhases = {
+  beach = "wait_near_beach_icon",
+  shooting = "go_start_marker",
+  autofix = "go_main_marker"
+}
+local performanceFlags = {
+  "uiShown", "saveLocked", "audioBusy", "hudReduced",
+  "practiceRunning", "watchStarted", "sfxMuted"
+}
+local startedFlags = {
+  beach = {"manualStartFired", "voIntroPlayed", "voD2BeforePlayed", "voD2AfterPlayed", "voPreFinalPlayed", "voPreFinalScheduled"},
+  shooting = {"sentArrivalMsg", "voNearPlayed", "rangeChosen", "panamd2Played"},
+  autofix = {"voIntroPlayed", "buyDone", "placedDrink"}
+}
+local function anyFlag(state, fields)
+  for _, field in ipairs(fields) do
+    -- Missing optional fields are normal in the supported provider. A present
+    -- non-boolean value cannot establish an inactive performance.
+    if state[field] ~= nil and state[field] ~= false then return true end
+  end
+  return false
+end
+local function datePerformanceBusy(name, state)
+  if anyFlag(state, performanceFlags) then return true end
+  if not state.active then return false end
+  -- Every later, missing or unrecognized phase remains reserved for the date.
+  return state.phase ~= pendingDatePhases[name] or anyFlag(state, startedFlags[name])
+end
+
 function M.new(api)
   local self = { age=0, clock=0, sounds={}, channels={} }
   local function readDate()
@@ -10,8 +42,8 @@ function M.new(api)
     local known, busy = true, false
     for _, name in ipairs({"beach", "shooting", "autofix"}) do
       local state = mod[name]
-      if state ~= nil and type(state.active) == "boolean" then
-        busy = busy or state.active
+      if type(state) == "table" and type(state.active) == "boolean" then
+        busy = busy or datePerformanceBusy(name, state)
       else
         known = false
       end

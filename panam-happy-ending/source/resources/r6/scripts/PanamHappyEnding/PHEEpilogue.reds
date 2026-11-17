@@ -143,6 +143,56 @@ public class PHEEpilogue extends ScriptableSystem {
     return IsDefined(companion) && StrLen(companion.QuietReason(player, presentationRequest)) > 0;
   }
 
+  // Saved progress reserves the whole moment, including V's replies and the
+  // gaps between native actor leases. Keep this independent of voice/quiet
+  // checks: those paths also consult the menu and affection availability.
+  public func ReservesCommitmentControls(player: ref<PlayerPuppet>) -> Bool {
+    return PHEConfig.Get(this.GetGameInstance()).epilogue && this.Fact(n"phe_epilogue_stage") == 4
+      && this.Fact(n"phe_commitment_fire") > 0 && this.Fact(n"phe_married") == 0
+      && this.Fact(n"phe_shared_epilogue_done") == 0 && IsDefined(player) && !player.IsDead()
+      && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 8.0;
+  }
+
+  // Gathering and the gaps between lines belong to the earned commitment too.
+  // The campfire journey is earned only at night; stage 4 keeps its ordinary
+  // clock rules. Actor identity and suspension receipts stay with the provider.
+  public func CommitmentJourneyReady(player: ref<PlayerPuppet>, opt request: Int32) -> Bool {
+    let game = this.GetGameInstance();
+    let stage = this.Fact(n"phe_epilogue_stage");
+    let hour = this.Hour();
+    if !PHEConfig.Get(game).epilogue || (stage != 4 && (stage != 3 || !(hour >= 20 || hour < 4)))
+      || this.Fact(n"phe_tower_reunion_scene_done") <= 0 || this.Fact(n"phe_tower_native_actor_handoff") != 0
+      || this.Fact(n"phe_epilogue_active") > 0 || this.Fact(n"phe_married") > 0
+      || this.Fact(n"phe_shared_epilogue_done") > 0 || !PHEPartner.IsPartner(game)
+      || !IsDefined(player) || player.IsDead() || player.IsInCombat()
+      || Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 25.0 { return false; }
+    let state = player.GetPlayerStateMachineBlackboard();
+    let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
+    let workspots = GameInstance.GetWorkspotSystem(game);
+    return IsDefined(state) && IsDefined(scenes) && IsDefined(workspots)
+      && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
+      && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat)
+      && !IsDefined(GetMountedVehicle(player)) && !workspots.IsActorInWorkspot(player)
+      && !scenes.IsEntityInDialogue(player.GetEntityID())
+      && !this.MustStayQuiet(player, request);
+  }
+
+  public func ReservesCommitmentJourney(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    if !IsDefined(player) || !IsDefined(actor) || !actor.IsAttached() || actor.IsDead()
+      || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
+      || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 25.0 { return false; }
+    let owner = PHEStandaloneCompanion.Get(game);
+    let original = owner.Actor();
+    if !owner.Enabled() || owner.Mode() != 1 || !IsDefined(original) || NotEquals(actor, original)
+      || !owner.Owns(actor.GetEntityID()) { return false; }
+    let voice = PHEVoice.Get(game);
+    let request = this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest ? this.m_lineRequest : 0;
+    return this.CommitmentJourneyReady(player, request) && !IsDefined(GetMountedVehicle(actor))
+      && !GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(actor)
+      && !GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInDialogue(actor.GetEntityID());
+  }
+
   private func SpeakQueued(player: ref<PlayerPuppet>) -> Void {
     if ArraySize(this.m_queue) == 0 {
       return;

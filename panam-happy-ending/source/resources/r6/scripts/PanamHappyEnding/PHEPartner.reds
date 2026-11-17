@@ -752,6 +752,7 @@ public class PHEPartner extends ScriptableSystem {
       this.Log("the morning after passed without a completed conversation.");
       return;
     }
+    if this.CloseRetiredCampMorning() { return; }
     this.TrackMorning();
     if today == day && hour >= 6 {
       this.PrepareCampArrival(player, day + 1, true, true);
@@ -923,7 +924,6 @@ public class PHEPartner extends ScriptableSystem {
       || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 6.0 {
       return;
     }
-    this.m_wakeTogether = false;
     let mornings: Int32 = this.Fact(n"phe_mornings_together");
     let pending: Int32 = this.Fact(n"phe_morning_after_day");
     let campMorning: Bool = pending > 0 && this.Today() == pending - 1 && this.Hour() >= 6 && this.Hour() < 12
@@ -1298,12 +1298,16 @@ public class PHEPartner extends ScriptableSystem {
       this.m_lineStarted = true;
       this.m_lineRequest = voice.CurrentRequest();
     } else {
+      // A native activity can become visible between admission and submission.
+      // Keep the unheard line; a quiet refusal is not an audio-failure attempt.
+      if StrLen(preemption.QuietReason(player)) > 0 { return; }
       this.DropTalk("a line could not be started");
     }
   }
 
   private func ReadyToTalk(panam: ref<ScriptedPuppet>) -> Bool {
     return PHEVoice.AvailablePanam(this.GetGameInstance(), panam)
+      && !PHEStandaloneCompanion.Get(this.GetGameInstance()).DefersPartnerTalk(panam.GetEntityID())
       && (!PHEConfig.Get(this.GetGameInstance()).partnerPresentation
         || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(panam));
   }
@@ -1322,6 +1326,30 @@ public class PHEPartner extends ScriptableSystem {
     this.m_campMorningCursor = 0;
     this.m_campMorningPack = false;
     this.m_morningDrops = 0;
+  }
+
+  private func CloseRetiredCampMorning() -> Bool {
+    if this.m_campMorningDay <= 0 || this.IsTalking() { return false; }
+    let game = this.GetGameInstance();
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let sceneSystem = GameInstance.GetSceneSystem(game);
+    if !IsDefined(entities) || !entities.IsReady() || !IsDefined(sceneSystem) { return false; }
+    let scenes = sceneSystem.GetScriptInterface();
+    if !IsDefined(scenes) || entities.IsManaged(this.m_campMorningActor)
+      || entities.IsSpawning(this.m_campMorningActor) || entities.IsSpawned(this.m_campMorningActor)
+      || IsDefined(GameInstance.FindEntityByID(game, this.m_campMorningActor))
+      || scenes.IsEntityInScene(this.m_campMorningActor) { return false; }
+    let state: String;
+    let current = PHEDeps.FindPanam(state);
+    if !IsDefined(current) || Equals(current.GetEntityID(), this.m_campMorningActor)
+      || !this.ReadyToTalk(current) { return false; }
+    // The original registration was retired, not temporarily yielded or hidden.
+    // A different provider actor cannot inherit this partially heard exchange.
+    this.CloseMorning(gameJournalEntryState.Inactive);
+    this.ClearWake();
+    this.Log("the saved camp morning's original actor was retired; closed without a completion reward.");
+    PHEDeps.Notify(game, "Panam's earlier morning conversation has ended. Another evening together can lead to a new morning.");
+    return true;
   }
 
   // The exact saved appointment bounds normal provider gathering/resume.

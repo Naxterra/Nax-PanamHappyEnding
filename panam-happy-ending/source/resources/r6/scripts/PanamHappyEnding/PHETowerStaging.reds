@@ -62,8 +62,10 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_stableTicks = 0;
   }
   public func Completed(actor: ref<ScriptedPuppet>) -> Bool {
-    return this.m_armed && IsDefined(actor) && Equals(actor.GetEntityID(), this.m_actor)
-      && this.Fact(n"phe_tower_scene_entered_count") == this.m_entryBefore + 1
+    return IsDefined(actor) && Equals(actor.GetEntityID(), this.m_actor) && this.StageReceiptComplete();
+  }
+  private func StageReceiptComplete() -> Bool {
+    return this.m_armed && this.Fact(n"phe_tower_scene_entered_count") == this.m_entryBefore + 1
       && this.Fact(n"phe_tower_stage_completed_count") == this.m_completedBefore + 1
       && this.Fact(n"phe_tower_stage_abort") == 0;
   }
@@ -95,6 +97,9 @@ public class PHETowerStaging extends ScriptableSystem {
       this.m_stableTicks = 0;
       return;
     }
+    // The native graph has already acknowledged this exact entry's approach.
+    // Its later performance and release cannot retroactively fail the approach.
+    if this.StageReceiptComplete() { return; }
     let actor = PHEPartner.NativeCampPanam(game);
     if !IsDefined(player) || !IsDefined(actor) || NotEquals(actor.GetEntityID(), this.m_actor)
       || !actor.IsAttached() || !player.IsAttached() || !PHEConfig.Get(game).towerArrival
@@ -108,9 +113,6 @@ public class PHETowerStaging extends ScriptableSystem {
     }
     let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
     if !IsDefined(scenes) || !scenes.IsEntityInScene(actor.GetEntityID()) { this.Abort("native acquisition was lost"); return; }
-    // Once the graph acknowledges physical staging, ordinary performance and
-    // kiss animation may move the camera/body. Do not re-run approach checks.
-    if this.Completed(actor) { return; }
     if this.Fact(n"phe_tower_stage_abort") > 0 { return; }
     let playerPosition = player.GetWorldPosition();
     // V can meet her halfway. Only leaving the original approach area cancels

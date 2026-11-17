@@ -1,0 +1,192 @@
+"""Exercise review-reported retirement, submission and ownership transitions.
+
+These run production control flow with native interfaces stubbed. They do not
+certify game animation, save storage or real asynchronous scene arbitration.
+"""
+from pathlib import Path
+from types import SimpleNamespace as NS
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_camp_morning_resume as morning_tests
+import test_dialogue_source_lifecycle as voice_tests
+import test_tower_arrival_geometry as arrival_tests
+import test_tower_staging as staging_tests
+import test_companion_wait_home as wait_tests
+from redscript_guards import block_after, function_body
+from test_shared_job_reactions import Actor, run
+
+PARTNER = morning_tests.PARTNER
+VOICE = voice_tests.VOICE
+
+
+class ReviewRecoveryTests(unittest.TestCase):
+    def retirement(self):
+        case = morning_tests.SavedMorningTests()
+        case.setUp(); case.prepare(); case.receiver.CheckpointCampMorningLine()
+        case.receiver.m_talk = []
+        flags = NS(ready=True, managed=False, spawning=False, spawned=False, live=False,
+                   scene=False, inspection=True, system=True, candidate=Actor(202), available=True, talking=False)
+        calls = []
+        case.receiver.IsTalking = lambda: flags.talking
+        case.receiver.ReadyToTalk = lambda actor: flags.available
+        case.receiver.ClearWake = lambda: calls.append('wake cleared')
+        case.receiver.Log = lambda text: calls.append(text)
+        registry = NS(IsReady=lambda: flags.ready, IsManaged=lambda ident: flags.managed,
+                      IsSpawning=lambda ident: flags.spawning, IsSpawned=lambda ident: flags.spawned)
+        case.bindings.update(GameInstance=NS(GetDynamicEntitySystem=lambda: registry,
+            GetSceneSystem=lambda game: NS(GetScriptInterface=lambda:
+                NS(IsEntityInScene=lambda ident: flags.scene) if flags.inspection else None) if flags.system else None,
+            FindEntityByID=lambda game,ident: case.actor if flags.live else None),
+            PHEDeps=NS(FindPanam=lambda state: flags.candidate, Notify=lambda game,text: calls.append(text)))
+        return case, flags, calls
+
+    def test_retired_original_with_ready_replacement_closes_once_without_inheriting_credit(self):
+        case, flags, calls = self.retirement()
+        self.assertTrue(run(PARTNER, 'CloseRetiredCampMorning', case.receiver, case.bindings))
+        self.assertEqual(case.closed, ['inactive'])
+        self.assertEqual(case.receiver.m_campMorningDay, 0)
+        self.assertEqual(case.receiver.m_campMorningPlan, [])
+        self.assertEqual(case.finished, [])
+        self.assertIn('wake cleared', calls)
+        self.assertTrue(any('original actor was retired' in text for text in calls))
+        self.assertTrue(any('Another evening together' in text for text in calls))
+        self.assertFalse(run(PARTNER, 'CloseRetiredCampMorning', case.receiver, case.bindings))
+        # Reconciliation happens before gathering can reject the old actor ID.
+        tick = function_body(PARTNER, 'TickMorning')
+        self.assertLess(tick.index('this.CloseRetiredCampMorning()'), tick.index('this.PrepareCampArrival('))
+
+    def test_temporary_original_or_unknown_context_retains_checkpoint(self):
+        for key, value in [('managed', True), ('spawning', True), ('spawned', True), ('live', True),
+                           ('scene', True), ('ready', False), ('inspection', False), ('system', False),
+                           ('candidate', None), ('candidate', Actor(101)), ('available', False), ('talking', True)]:
+            with self.subTest(key=key):
+                case, flags, calls = self.retirement(); setattr(flags, key, value)
+                self.assertFalse(run(PARTNER, 'CloseRetiredCampMorning', case.receiver, case.bindings))
+                self.assertEqual(case.closed, [])
+                self.assertEqual(case.receiver.m_campMorningActor, 101)
+                self.assertEqual(case.receiver.m_campMorningCursor, 1)
+                self.assertEqual(calls, [])
+
+    def test_yielded_candidate_cannot_start_but_can_resume_after_controller_release(self):
+        for yielded in (True, False):
+            receiver = NS(GetGameInstance=lambda: 'game')
+            bindings = dict(panam=Actor(101), PHEVoice=NS(AvailablePanam=lambda game,actor: True),
+                PHEStandaloneCompanion=NS(Get=lambda game: NS(DefersPartnerTalk=lambda ident: yielded)),
+                PHEConfig=NS(Get=lambda game: NS(partnerPresentation=False)))
+            self.assertEqual(run(PARTNER, 'ReadyToTalk', receiver, bindings), not yielded)
+
+    def test_refused_wake_start_does_not_consume_pending_wake(self):
+        actor = Actor(101); actor.GetWorldPosition = lambda: 0
+        player = NS(GetWorldPosition=lambda: 0)
+        starts = []
+        receiver = NS(m_wakeTogether=True, m_talk=[], m_wakeAtMinute=69*1440+480,
+            m_wakeUntil=200, m_wakeSpeaker=actor, OutOfCombat=lambda player: True,
+            GetGameInstance=lambda: 'game', GameMinute=lambda: 69*1440+480, Hour=lambda: 8,
+            Today=lambda: 69, Cold=lambda: False, MorningCompleted=lambda day: False,
+            Now=lambda: 100, ReadyToTalk=lambda actor: True, Fact=lambda key: 70,
+            MorningPlan=lambda count: ['p1'], StartTalk=lambda *args: starts.append(args))
+        bindings = dict(player=player, ArraySize=len, StrLen=len,
+            PHECompanion=NS(Get=lambda game: NS(QuietReason=lambda player: '')),
+            PHEPartner=NS(MeetingPosition=lambda: 0), Vector4=NS(Distance=lambda a,b: abs(a-b)))
+        # This fixture fixes the already-earned wake day/hour. The scalar
+        # harness does not implement REDscript integer division/modulo.
+        wake_source = PARTNER.replace('(this.m_wakeAtMinute % 1440) / 60', '8')
+        wake_source = wake_source.replace('this.m_wakeAtMinute / 1440', '69')
+        run(wake_source, 'TickWake', receiver, bindings)
+        self.assertEqual(len(starts), 1)
+        self.assertTrue(receiver.m_wakeTogether)
+
+    def voice(self):
+        case = voice_tests.VoiceLifecycleTests(); case.setUp()
+        case.receiver.m_handle = None
+        case.receiver.IsBusy = lambda: False
+        case.receiver.WantsAmbientPresentation = lambda *args: False
+        case.bindings['PHEConfig'] = NS(Get=lambda game: NS(packLines=True, subtitles=False, partnerPresentation=False))
+        case.bindings['PHECompanion'] = NS(Get=lambda game: NS(QuietReason=lambda *args: ''))
+        case.bindings['PHEDeps'].HasAudioware = lambda: True
+        case.bindings['PHEDeps'].IsPanam = lambda actor: False
+        case.bindings['PHEDeps'].Duration = lambda *args: 5.0
+        case.bindings['PHEVoice'].IsMaleV = lambda game: True
+        case.bindings['PHEVoice'].IsConversation = lambda category: True
+        case.bindings['PHEVoiceBank'] = NS(Ids=lambda: ['v1'], HasMaleVRecording=lambda: [False],
+            TextsMaleV=lambda: ['V reply'], TextsFemaleV=lambda: ['V reply'], EntryPrefix=lambda: 'phe_vo_')
+        case.bindings['PHEPartnerPresentationBank'] = NS(Index=lambda stringId: 0)
+        case.bindings['ArrayFindFirst'] = lambda values,item: values.index(item) if item in values else -1
+        return case
+
+    def test_say_returns_actual_audio_submission_not_a_cancelled_or_missing_handle(self):
+        for outcome, expected in [('accepted', True), ('not_ready', False), ('no_handle', False)]:
+            with self.subTest(outcome=outcome):
+                case = self.voice()
+                if outcome == 'not_ready': case.receiver.PlaybackReady = lambda: False
+                if outcome == 'no_handle': case.handle = None
+                # The fixed V-only fixture has no male recording suffix. The
+                # harness cannot parse a ternary nested inside concatenation.
+                voice_source = VOICE.replace('(useMaleRecording ? "_m" : "")', '""')
+                voice_source = voice_source.replace('maleV ? textsMaleV[index] : textsFemaleV[index]', 'textsMaleV[index]')
+                result = run(voice_source, 'Say', case.receiver,
+                    dict(case.bindings, speaker=case.player, stringId='v1', category='partner_morning'))
+                self.assertEqual(result, expected)
+                self.assertEqual(len(case.scheduled), int(expected))
+                self.assertEqual(case.outcomes, {} if expected else {43: -1})
+                self.assertFalse(case.receiver.m_confirmed)
+
+    def test_completed_tower_receipt_cannot_be_retroactively_aborted_by_later_release(self):
+        for context in ('scene', 'combat', 'mounted', 'external', 'missing', 'replacement'):
+            with self.subTest(context=context):
+                stage = staging_tests.Stage(); stage.arm(); stage.enter(); stage.move_done()
+                stage.check(); stage.check(); stage.complete()
+                if context == 'scene': stage.in_scene = False
+                elif context == 'external': stage.external = 'a later phone call'
+                elif context == 'missing': stage.actor_present = False
+                elif context == 'replacement': stage.actor_id = 202
+                else: setattr(stage, context, True)
+                stage.check()
+                self.assertEqual(stage.aborts, [])
+                self.assertEqual(stage.Fact('phe_tower_stage_abort'), 0)
+                self.assertEqual(stage.Fact('phe_tower_stage_completed_count'), 4)
+
+    def test_partner_quiet_refusal_retains_line_but_genuine_submission_failure_drops(self):
+        body = function_body(PARTNER, 'SpeakTalk')
+        # Execute the real refused-submission branch; this scalar harness does
+        # not implement else. The accepted Say path is covered separately.
+        failure = block_after(body[body.rfind('if voice.Say('):], 'else')
+        branch = 'func Submission() -> Void {' + failure + '}'
+        for quiet, expected in [('', 1), ('native call', 0)]:
+            drops = []
+            receiver = NS(m_talkKind='morning', m_lineStarted=False, DropTalk=drops.append)
+            bindings = dict(speaker=Actor(101), line='p1', StringToName=str, NameToString=str, StrLen=len,
+                player=Actor(1),
+                preemption=NS(QuietReason=lambda player: quiet))
+            run(branch, 'Submission', receiver, bindings)
+            self.assertEqual(len(drops), expected)
+            self.assertFalse(receiver.m_lineStarted)
+
+    def test_wait_cancellation_stops_only_active_action_on_attached_original_epoch(self):
+        for status, attached, epoch, expected in [('active', True, 7, 1), ('active', True, 8, 0),
+                                                  ('active', False, 7, 0), ('complete', True, 7, 0)]:
+            stops = []
+            receiver = NS(m_waitAction=NS(GetStatus=lambda: status, Stop=lambda: stops.append(True)),
+                m_waitActionActor=NS(IsAttached=lambda: attached), m_waitActionEpoch=epoch, m_epoch=7)
+            bindings = dict(cancel=True, gameEActionStatus=NS(STATUS_BOUND='bound', STATUS_READY='ready', STATUS_PROGRESS='active'))
+            receiver.WaitActionActive = lambda: run(wait_tests.SOURCE, 'WaitActionActive', receiver, bindings)
+            run(wait_tests.SOURCE, 'ReleaseWaitAction', receiver, bindings)
+            self.assertEqual(len(stops), expected)
+            self.assertIsNone(receiver.m_waitAction)
+
+    def test_free_prewarm_cannot_satisfy_new_native_scene_dwell(self):
+        case = arrival_tests.TowerArrivalGeometryTests()
+        case.setUpClass()
+        flags, player, resident, facts, gate, bindings = case.arrival_context()
+        flags.distance = 8.5
+        for _ in range(3): run(case.gate, 'Check', gate, bindings)
+        self.assertEqual(gate.m_closeTicks, 3)
+        flags.ownedScene = True; flags.distance = 1.5
+        for tick in range(3):
+            run(case.gate, 'Check', gate, bindings)
+            self.assertEqual(flags.arms, int(tick == 2))
+
+
+if __name__ == '__main__': unittest.main(verbosity=2)

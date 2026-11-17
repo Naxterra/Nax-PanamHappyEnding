@@ -241,7 +241,8 @@ public class PHEVoice extends ScriptableSystem {
     return kept;
   }
 
-  // Returns false without side effects when the line cannot be started.
+  // True means an audio submission or owned presentation was accepted.
+  // Audioware confirms actual playback separately.
   public func Say(speaker: ref<GameObject>, stringId: String, category: CName) -> Bool {
     let reason: String = NameToString(category);
     let game: GameInstance = this.GetGameInstance();
@@ -363,8 +364,7 @@ public class PHEVoice extends ScriptableSystem {
       this.ReportOutcome(false);
       return false;
     }
-    this.StartAudio(source);
-    return true;
+    return this.StartAudio(source);
   }
 
   public func StartPresentedLine(request: Int32, actor: ref<ScriptedPuppet>) -> Void {
@@ -376,10 +376,10 @@ public class PHEVoice extends ScriptableSystem {
     this.StartAudio(actor);
   }
 
-  private func StartAudio(source: ref<GameObject>) -> Void {
+  private func StartAudio(source: ref<GameObject>) -> Bool {
     let game = this.GetGameInstance();
     let expected: ref<GameObject> = this.m_source;
-    if NotEquals(source, expected) || !this.PlaybackReady() { this.Cancel(this.m_request, true); return; }
+    if NotEquals(source, expected) || !this.PlaybackReady() { this.Cancel(this.m_request, true); return false; }
     this.m_startedAt = this.Now();
     this.m_busyUntil = this.m_startedAt + MaxF(this.m_duration + 0.6, 1.7);
     this.m_handle = PHEDeps.StartLine(source, StringToName(this.m_entry));
@@ -391,7 +391,7 @@ public class PHEVoice extends ScriptableSystem {
       PHEMotionSpeech.Get(game).Cancel(this.m_request);
       PHELog.Warn(game, "voice", this.m_lastResult);
       this.ReportOutcome(false);
-      return;
+      return false;
     }
     if !PHEMotionSpeech.Get(game).AllowsVoice(this.m_request) { this.FaceV(source, this.m_duration); }
     PHELog.Info(game, "voice", "requested " + this.m_entry + " for " + this.m_reason + ": \"" + this.m_text + "\" ("
@@ -402,6 +402,7 @@ public class PHEVoice extends ScriptableSystem {
       this.ShowSubtitle(source, this.m_stringId, this.m_text, this.m_duration);
     }
     this.ScheduleCheck(0.3, 1);
+    return true;
   }
 
   private func ScheduleCheck(delay: Float, attempt: Int32) -> Void {

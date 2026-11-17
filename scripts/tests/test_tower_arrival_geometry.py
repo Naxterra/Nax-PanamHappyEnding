@@ -58,11 +58,11 @@ class TowerArrivalGeometryTests(unittest.TestCase):
         self.assertIn('!PHETowerArrival.InCampArea(player, resident)',check)
         self.assertIn('SceneTier) != 1',check)
         stable=function_body(self.gate,'ObserveStableResident')
-        reset=guards_for(stable,'this.m_closeTicks = 0;')[0][0]
+        reset=next(path[0] for path in guards_for(stable,'this.m_closeTicks = 0;') if 'm_residentSceneKnown' in path[0])
         for id,distance,yaw,expected in [(91,0,0,False),(92,0,0,True),(91,.101,0,True),
                                          (91,0,2.01,True),(91,.1,2,False)]:
-            receiver=NS(m_resident=91,m_residentPosition=Vec(),m_residentYaw=0)
-            bindings=dict(actor=actor(id),position=Vec(distance,0,0),orientation=NS(Yaw=yaw),
+            receiver=NS(m_resident=91,m_residentPosition=Vec(),m_residentYaw=0,m_residentSceneKnown=True,m_residentInScene=False)
+            bindings=dict(actor=actor(id),position=Vec(distance,0,0),orientation=NS(Yaw=yaw),inScene=False,
                           Vector4=NS(Distance=lambda a,b:(a-b).length()),AbsF=abs,
                           AngleNormalize180=lambda angle:(angle+180)%360-180)
             self.assertEqual(evaluate(reset,receiver,bindings),expected)
@@ -144,6 +144,7 @@ class TowerArrivalGeometryTests(unittest.TestCase):
         board=NS(GetInt=lambda key:flags.tier if key=='tier' else 0)
         player.GetPlayerStateMachineBlackboard=lambda:board
         gate=NS(m_closeTicks=0,m_closeApproachHinted=False,m_resident=0,m_residentPosition=Vec(),m_residentYaw=0,m_lastHint=0.0,
+                m_residentSceneKnown=False,m_residentInScene=False,
                 GetGameInstance=lambda:'game',ClearPin=lambda:None,SetCampAnchor=lambda v:None,
                 PinResident=lambda *a:None,UpdateKissSpace=lambda p:None,ArmKissGate=lambda a:None)
         bindings=dict(player=player,resident=resident,game='game',EntityID=lambda:0,

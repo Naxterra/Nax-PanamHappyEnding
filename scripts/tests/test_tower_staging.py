@@ -78,6 +78,7 @@ class Stage:
         self.SetFact('phe_tower_stage_ready', 0)
         self.m_stableTicks = 0
     def Completed(self, actor): return self.run('Completed', actor=actor)
+    def StageReceiptComplete(self): return self.run('StageReceiptComplete')
     def run(self, name, **bindings):
         return run_scalar(function_body(SOURCE, name), self, dict(self.bindings, **bindings))
     def arm(self): self.run('Arm', player=self.player, actor=self.actor)

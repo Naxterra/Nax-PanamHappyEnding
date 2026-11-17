@@ -165,6 +165,8 @@ public class PHETowerArrivalGate extends ScriptableSystem {
   private let m_resident: EntityID;
   private let m_residentPosition: Vector4;
   private let m_residentYaw: Float;
+  private let m_residentSceneKnown: Bool;
+  private let m_residentInScene: Bool;
   private let m_pin: NewMappinID;
   private let m_pinActor: EntityID;
   private let m_pinPosition: Vector4;
@@ -228,15 +230,23 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     }
   }
   private func ObserveStableResident(actor: ref<ScriptedPuppet>) -> Void {
+    let sceneSystem = GameInstance.GetSceneSystem(this.GetGameInstance());
+    if !IsDefined(sceneSystem) { this.m_closeTicks = 0; this.m_residentSceneKnown = false; return; }
+    let scenes = sceneSystem.GetScriptInterface();
+    if !IsDefined(scenes) { this.m_closeTicks = 0; this.m_residentSceneKnown = false; return; }
+    let inScene = scenes.IsEntityInScene(actor.GetEntityID());
     let position = actor.GetWorldPosition();
     let orientation = Quaternion.ToEulerAngles(actor.GetWorldOrientation());
-    if NotEquals(this.m_resident, actor.GetEntityID()) || Vector4.Distance(position, this.m_residentPosition) > 0.1
+    if !this.m_residentSceneKnown || NotEquals(inScene, this.m_residentInScene)
+      || NotEquals(this.m_resident, actor.GetEntityID()) || Vector4.Distance(position, this.m_residentPosition) > 0.1
       || AbsF(AngleNormalize180(orientation.Yaw - this.m_residentYaw)) > 2.0 {
       this.m_closeTicks = 0;
       this.m_resident = actor.GetEntityID();
       this.m_residentPosition = position;
       this.m_residentYaw = orientation.Yaw;
     }
+    this.m_residentSceneKnown = true;
+    this.m_residentInScene = inScene;
     if this.m_closeTicks < 3 { this.m_closeTicks += 1; }
   }
   private func ObserveApproachingResident(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
@@ -492,6 +502,7 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     this.m_closeTicks = 0;
     this.m_closeApproachHinted = false;
     this.m_resident = new EntityID();
+    this.m_residentSceneKnown = false;
     this.m_pin = new NewMappinID(0ul);
     this.m_pinActor = new EntityID();
     this.UpdateKissSpace(null);

@@ -30,8 +30,11 @@ public abstract class PHETowerArrival {
     let delta = legEnd - legStart;
     let step = delta;
     let subdivisions = 1.0;
-    // Short upright boxes follow ramps without sweeping a tall diagonal box
-    // through the floor. Every piece still covers a complete standing body.
+    // Static walkability comes from this exact NPC's native path and the
+    // collision-aware native MoveTo. A generic player-sized Static box can
+    // intersect the resident's authored idle workspot before she even moves.
+    // Keep a separate vehicle corridor; the final paired space still requires
+    // both Static and Vehicle clearance after the actual walk has completed.
     while Vector4.Length(step) > 0.5 || AbsF(step.Z) > 0.2 {
       subdivisions = subdivisions * 2.0;
       if subdivisions > 128.0 { return false; }
@@ -50,8 +53,7 @@ public abstract class PHETowerArrival {
       let end = origin + step;
       let center = (origin + end) * 0.5;
       center.Z += 1.1;
-      if spatial.Overlap(dimensions, center, angle, n"Static", trace)
-        || spatial.Overlap(dimensions, center, angle, n"Vehicle", trace) { return false; }
+      if spatial.Overlap(dimensions, center, angle, n"Vehicle", trace) { return false; }
       origin = end;
       index += 1.0;
     }

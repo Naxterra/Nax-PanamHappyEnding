@@ -9,7 +9,10 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_shared_job_reactions import run
-from test_tower_arrival_geometry import Vec, actor
+import test_tower_arrival_geometry as geometry
+from redscript_guards import evaluate, function_body
+
+Vec, actor, returned = geometry.Vec, geometry.actor, geometry.returned
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,15 +60,15 @@ class TowerApproachTests(unittest.TestCase):
 
     def execute(self, bindings): return run(SOURCE, 'ApproachIsClear', None, bindings)
 
-    def test_real_path_can_connect_two_floors_without_waiving_body_collision(self):
+    def test_owner_native_path_can_connect_floors_with_a_separate_vehicle_corridor(self):
         player,resident,flags,calls,bindings = self.context()
         self.assertTrue(self.execute(bindings))
-        self.assertGreater(len(calls), 20)
-        self.assertEqual([c[3] for c in calls], ['Static','Vehicle'] * (len(calls)//2))
+        self.assertGreater(len(calls), 10)
+        self.assertEqual([c[3] for c in calls], ['Vehicle'] * len(calls))
         for dimensions,center,angle,group in calls:
             self.assertEqual((dimensions.X, dimensions.Z), (.45,.9))
             self.assertLessEqual(dimensions.Y, .7)
-        centers=[c[1] for c in calls[::2]]
+        centers=[c[1] for c in calls]
         for a,b in zip(centers,centers[1:]):
             self.assertLessEqual((a-b).length(), .51)
             self.assertLessEqual(abs(a.Z-b.Z), .21)
@@ -83,12 +86,29 @@ class TowerApproachTests(unittest.TestCase):
                 for key,value in change.items():setattr(flags,key,value)
                 self.assertFalse(self.execute(bindings))
 
-    def test_static_and_vehicle_obstructions_each_stop_admission(self):
-        for group in ('Static','Vehicle'):
+    def test_valid_native_path_is_not_vetoed_by_a_player_box_in_the_idle_workspot(self):
+        for group,expected in [('Static',True),('Vehicle',False)]:
             player,resident,flags,calls,bindings = self.context()
             flags.blocked=group
-            self.assertFalse(self.execute(bindings))
-            self.assertEqual(calls[-1][3],group)
+            self.assertEqual(self.execute(bindings),expected)
+            self.assertTrue(all(call[3]=='Vehicle' for call in calls))
+
+    def test_native_walk_permission_cannot_bypass_final_paired_static_clearance(self):
+        queried=[]
+        def overlap(dimensions,center,angle,group,trace):
+            queried.append(group)
+            return group=='Static'
+        body=function_body(SOURCE.split('public class PHETowerArrivalGate',1)[1],'ClearBodyBox')
+        self.assertFalse(evaluate(returned(body),bindings=dict(
+            spatial=NS(Overlap=overlap),dimensions=Vec(),center=Vec(),angle=0,trace=None)))
+        self.assertEqual(queried,['Static'])
+        # Execute the final kiss rejection branch with the resulting failed
+        # paired-box proof, even though the native walking route was valid.
+        geometry.TowerArrivalGeometryTests.setUpClass()
+        fixture=geometry.TowerArrivalGeometryTests()
+        flags,receiver,bindings=fixture.geometry_context(pair=False)
+        final=function_body(fixture.gate,'KissSpaceIsClear')
+        self.assertFalse(evaluate(returned(final),receiver,bindings))
 
     def test_exact_actor_and_attached_reference_are_required(self):
         for invalid in ('missing_actor','missing_player','detached'):
@@ -103,7 +123,7 @@ class TowerApproachTests(unittest.TestCase):
         player,resident,flags,calls,bindings = self.context()
         leg=bindings['PHETowerArrival'].ApproachLegIsClear
         self.assertTrue(leg('game',Vec(),Vec(0,0,.4)))
-        self.assertEqual(len(calls),4)
+        self.assertEqual(len(calls),2)
         self.assertEqual(calls[0][0].X,.45)
         calls.clear()
         self.assertFalse(leg('game',Vec(),Vec(65,0,0)))

@@ -146,7 +146,7 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Experimental kiss, hug and embrace")
-  @runtimeProperty("ModSettings.description", "Uses the experimental Panam routines in the Night City Allies menu. The kiss and embrace were made for different poses and can clip. Leave this off for the standard routines.")
+  @runtimeProperty("ModSettings.description", "Legacy routines for the optional Night City Allies menu. This does not control the standalone paired scenes. Leave it off unless you use that older companion framework.")
   public let experimentalRomanceAnimations: Bool = false;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
@@ -212,7 +212,7 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Dates together")
-  @runtimeProperty("ModSettings.description", "Independent coast, bar and target-practice outings with your travelling Panam. Choose a date from her menu; no date mod is required.")
+  @runtimeProperty("ModSettings.description", "Independent coast and bar outings with your travelling Panam. Choose a date from her menu; no date mod is required.")
   public let independentDates: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")

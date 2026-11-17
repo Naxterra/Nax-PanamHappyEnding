@@ -46,6 +46,7 @@ public class PHEVoice extends ScriptableSystem {
   private let m_request: Int32;
   private let m_pendingPresentation: Bool;
   private let m_source: wref<GameObject>;
+  private let m_sourceID: EntityID;
   private let m_outcomeRequests: array<Int32>;
   private let m_outcomeValues: array<Int32>;
   private let m_handle: ref<Event>;
@@ -94,6 +95,7 @@ public class PHEVoice extends ScriptableSystem {
     this.m_pendingPresentation = false;
     this.m_handle = null;
     this.m_source = null;
+    this.m_sourceID = new EntityID();
     this.m_confirmed = false;
     this.m_busyUntil = 0.0;
     this.m_ambientObserved = false;
@@ -202,8 +204,25 @@ public class PHEVoice extends ScriptableSystem {
   }
 
   public static func AvailablePanam(game: GameInstance, actor: ref<ScriptedPuppet>) -> Bool {
-    return IsDefined(actor) && PHEDeps.IsPanam(actor) && !actor.IsDead() && !ScriptedPuppet.IsDefeated(actor)
+    return IsDefined(actor) && actor.IsAttached() && PHEDeps.IsPanam(actor) && !actor.IsDead() && !ScriptedPuppet.IsDefeated(actor)
       && !GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInScene(actor.GetEntityID());
+  }
+
+  public static func SpeakerAvailable(game: GameInstance, source: ref<GameObject>) -> Bool {
+    if !IsDefined(source) || !source.IsAttached() { return false; }
+    let puppet = source as ScriptedPuppet;
+    return IsDefined(puppet) && !puppet.IsDead() && !ScriptedPuppet.IsDefeated(puppet)
+      && Equals(GameInstance.FindEntityByID(game, source.GetEntityID()), source);
+  }
+
+  private func PlaybackReady() -> Bool {
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game) as PlayerPuppet;
+    let source: ref<GameObject> = this.m_source;
+    if !IsDefined(player) || !player.IsAttached() || player.IsDead()
+      || !PHEVoice.SpeakerAvailable(game, source) || NotEquals(source.GetEntityID(), this.m_sourceID)
+      || PHEVoice.IsPackLine(this.m_stringId) && !PHEConfig.Get(game).packLines { return false; }
+    return StrLen(PHECompanion.Get(game).QuietReason(player, this.m_request)) == 0;
   }
 
   // The lines without the voice-pack lines while the switch "packLines" is off.
@@ -236,10 +255,11 @@ public class PHEVoice extends ScriptableSystem {
       PHELog.Warn(game, "voice", "Audioware is not installed, so " + reason + " cannot be spoken.");
       return false;
     }
-    if !IsDefined(speaker) {
+    if !PHEVoice.SpeakerAvailable(game, speaker) {
       PHELog.Trace(game, "voice", reason + " not spoken: no speaker entity.");
       return false;
     }
+    if PHEVoice.IsPackLine(stringId) && !PHEConfig.Get(game).packLines { return false; }
     // Array results are stored in locals before ArrayFindFirst, ArraySize or indexing touch them.
     // In game, ArrayFindFirst and ArraySize applied straight to the PHEVoiceBank.Ids call saw an
     // empty array, while Category, which callers stored in a local first, worked.
@@ -313,6 +333,7 @@ public class PHEVoice extends ScriptableSystem {
     // (1.5 s) has produced a result, so no new line can cut off an unconfirmed one.
     this.m_busyUntil = this.m_startedAt + MaxF(duration + 0.6, 1.7);
     this.m_source = source;
+    this.m_sourceID = source.GetEntityID();
     if PHEConfig.Get(game).partnerPresentation && !PHEVoice.IsConversation(category)
       && PHEStandaloneCompanion.Get(game).UsesStandalone()
       && indexPresentation > 0 && (PHEMotionSpeech.Moving(player, panam) || !PHEVoice.IsAmbientPresentation(category)) {
@@ -348,13 +369,17 @@ public class PHEVoice extends ScriptableSystem {
 
   public func StartPresentedLine(request: Int32, actor: ref<ScriptedPuppet>) -> Void {
     let source: ref<ScriptedPuppet> = this.m_source as ScriptedPuppet;
-    if request != this.m_request || !this.m_pendingPresentation || NotEquals(source, actor) { return; }
+    if request != this.m_request || !this.m_pendingPresentation { return; }
+    if !this.PlaybackReady() { this.Cancel(request, true); return; }
+    if NotEquals(source, actor) { return; }
     this.m_pendingPresentation = false;
     this.StartAudio(actor);
   }
 
   private func StartAudio(source: ref<GameObject>) -> Void {
     let game = this.GetGameInstance();
+    let expected: ref<GameObject> = this.m_source;
+    if NotEquals(source, expected) || !this.PlaybackReady() { this.Cancel(this.m_request, true); return; }
     this.m_startedAt = this.Now();
     this.m_busyUntil = this.m_startedAt + MaxF(this.m_duration + 0.6, 1.7);
     this.m_handle = PHEDeps.StartLine(source, StringToName(this.m_entry));
@@ -397,12 +422,10 @@ public class PHEVoice extends ScriptableSystem {
       this.m_handle = null;
       return;
     }
-    let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
-    let companion: ref<PHECompanion> = PHECompanion.Get(game);
-    if !IsDefined(player) || IsDefined(companion) && StrLen(companion.QuietReason(player, request)) > 0 {
-      this.Cancel(request);
-      return;
-    }
+    // A positive playhead belongs to this exact live source. Losing it during
+    // an active line invalidates that request. Once the line's existing end
+    // boundary has passed, later actor changes cannot revoke its old receipt.
+    if !this.PlaybackReady() { this.Cancel(request, true); return; }
     if this.m_confirmed {
       this.ScheduleCheck(0.1, attempt);
       return;

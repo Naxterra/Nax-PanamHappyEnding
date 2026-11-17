@@ -193,6 +193,14 @@ public class PHEEpilogue extends ScriptableSystem {
       && !GameInstance.GetSceneSystem(game).GetScriptInterface().IsEntityInDialogue(actor.GetEntityID());
   }
 
+  private func CampfireReady(player: ref<PlayerPuppet>, distance: Float) -> Bool {
+    let game = this.GetGameInstance();
+    if distance > 5.0 || !this.CommitmentJourneyReady(player) { return false; }
+    let actor = this.PanamWithin(player, 6.0);
+    return IsDefined(actor) && PHEVoice.AvailablePanam(game, actor)
+      && (!PHEConfig.Get(game).partnerPresentation || PHEPartnerPresentation.Get(game).Supports(actor));
+  }
+
   private func SpeakQueued(player: ref<PlayerPuppet>) -> Void {
     if ArraySize(this.m_queue) == 0 {
       return;
@@ -396,7 +404,7 @@ public class PHEEpilogue extends ScriptableSystem {
       }
     } else if stage == 3 {
       let night: Bool = hour >= 20 || hour < 4;
-      if night && distance <= 5.0 {
+      if night && this.CampfireReady(player, distance) {
         this.m_closeTicks += 1;
       } else {
         this.m_closeTicks = 0;

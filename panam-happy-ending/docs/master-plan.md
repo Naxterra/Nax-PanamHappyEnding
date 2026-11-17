@@ -15,7 +15,7 @@ Everything the mod does serves that vision. Each part is planned, built in a bat
 - **The companion framework:** the updated collection removed Night City Allies. The standalone provider now owns spawning, native following, waiting, combat roles, passenger boarding and scene handoff. It has its own validation requirements; the complete-playthrough acceptance criteria still apply.
 - **The endings:** the Tower route of Phantom Liberty is the mod's happy ending: the surgery cures V, Panam waits through the coma, they meet again, and the epilogue leads to the wedding and married life. The Star ending stays vanilla (it already shows them together), and the Sun ending stays vanilla.
 - **Safety:** every feature has its own switch, writes to the one log, compiles and validates before it reaches the owner, and follows CHECKLIST.md.
-- **Proven techniques first:** voice lines through Audioware, texts and journal entries, Night City Allies hooks, quest facts, and scene copies whose world marker is always loaded. Anything new is researched before it is promised.
+- **Proven techniques first:** voice lines through Audioware, texts and journal entries, native companion and scene APIs, quest facts, and scene copies whose world marker is always loaded. Anything new is researched before it is promised.
 
 ## The relationship model
 
@@ -31,6 +31,10 @@ One model drives everything she says and does, so her behaviour is consistent in
 Her lines are chosen by stage, mood and situation together. For example, after a joytoy she is cold: no affection lines, short answers, a sharp remark in the next quiet moment, and an angry text. A make-up evening at the camp ends it.
 
 ## Current implementation milestone
+
+The current repair batch binds dialogue submission, facial onset and active playback to the original live speaker. Losing that speaker interrupts the unfinished line; a stale callback cannot complete a replacement request. Conversation replies also retain their original Panam, including while V speaks. Vehicle-command recovery retains the original actor and command, has a bounded deadline, and preserves native moving occupancy and other scene owners. Positively identified idle H10 gameplay now preserves saved waiting intent and exposes gaze controls through the same home eligibility rules as the public commands.
+
+Home supplies require a supported home or camp and a fresh native stash opening; a previous opening or a failed item grant cannot consume the delivery receipt. Campfire progression requires Panam to be present in a free shared context. Restoring an unstarted private moment clears its previous choice while retaining completed returns and saved home continuation. Tower reassurance requires a real, stable close approach and a clear line of sight; only the optional kiss requires the larger paired-animation clearance. These repairs have source regression checks. Their complete native acceptance, including the revised Tower walk and kiss, remains open.
 
 The standalone road check confirmed native driver entry, automatic passenger boarding by the original Panam, a short physical drive, automatic ride-start speech, and ordinary exit by both actors without a stale vehicle camera. A genuine Rite of Passage data theft and escape earned one shared-job receipt; praise waited until combat ended, played once on the original actor, and did not replay after save/reload. Player-only travel and temporary invulnerability assisted setup; quest success was earned through the native interaction and escape objective. Sustained traffic driving and vehicle combat remain open. The queued speech repair now retains exact actor identity and waits for confirmed playback rather than treating an accepted request as success.
 

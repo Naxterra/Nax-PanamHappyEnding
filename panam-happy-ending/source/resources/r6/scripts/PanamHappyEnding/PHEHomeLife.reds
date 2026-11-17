@@ -75,23 +75,30 @@ public class PHEHomeLife extends ScriptableSystem {
     let nearby = PHEDeps.NearbyPanams(this.GetGameInstance(), player, 30.0);
     return ArraySize(nearby) == 0;
   }
+  private func DeliveryPlace(player: ref<PlayerPuppet>) -> Bool {
+    return IsDefined(player) && (PHEActivities.AtHome(player)
+      || PHEDirector.Place(player) == PHEDirector.PlaceCamp());
+  }
   public func DeliveryReady(player: ref<PlayerPuppet>, stash: ref<Stash>) -> Bool {
     let config = PHEConfig.Get(this.GetGameInstance());
     return this.ProvidersFresh() && !this.m_giftProvider && config.apartmentGifts && config.gifts && config.partnerTexts
-      && this.m_giftDue > 0 && this.Minute() >= this.m_giftDue && this.Free(player)
+      && this.m_giftDue > 0 && this.Minute() >= this.m_giftDue && this.Free(player) && this.DeliveryPlace(player)
       && !PHERelationship.Get(this.GetGameInstance()).IsCold()
       && IsDefined(stash) && stash.IsPlayerStash()
       && Vector4.Distance(player.GetWorldPosition(), stash.GetWorldPosition()) <= 5.0;
   }
-  public func OnStashOpened(stash: ref<Stash>, wasReady: Bool) -> Void {
+  public func OnStashOpened(stash: ref<Stash>, wasReady: Bool, previous: ref<StorageUserData>) -> Void {
     if !wasReady || !this.ProvidersFresh() || this.m_giftProvider || this.Minute() < this.m_giftDue { return; }
     let game = this.GetGameInstance();
     let player = GetPlayer(game);
-    if !IsDefined(player) || !IsDefined(stash) { return; }
+    if !IsDefined(player) || !IsDefined(stash) || !this.DeliveryPlace(player)
+      || !stash.IsPlayerStash() || Vector4.Distance(player.GetWorldPosition(), stash.GetWorldPosition()) > 5.0 { return; }
     let storage = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().StorageBlackboard);
     if !IsDefined(storage) { return; }
     let data: ref<StorageUserData> = FromVariant<ref<StorageUserData>>(storage.GetVariant(GetAllBlackboardDefs().StorageBlackboard.StorageData));
-    if !IsDefined(data) || !IsDefined(data.storageObject)
+    // Opening creates a new native data object. A leftover entry for the same
+    // stash is not proof that this open action actually reached native storage.
+    if !IsDefined(data) || Equals(data, previous) || !IsDefined(data.storageObject)
       || NotEquals(data.storageObject.GetEntityID(), stash.GetEntityID()) { return; }
     let item = ItemID.FromTDBID(PHEDirector.GiftItem(this.m_gifts));
     if !GameInstance.GetTransactionSystem(game).GiveItem(stash, item, 1) {
@@ -181,7 +188,14 @@ public class PHEHomeLife extends ScriptableSystem {
 protected cb func OnOpenStash(evt: ref<OpenStash>) -> Bool {
   let life = PHEHomeLife.Get(this.GetGame());
   let ready = life.DeliveryReady(GetPlayer(this.GetGame()), this);
+  let previous: ref<StorageUserData>;
+  if ready {
+    let storage = GameInstance.GetBlackboardSystem(this.GetGame()).Get(GetAllBlackboardDefs().StorageBlackboard);
+    if IsDefined(storage) {
+      previous = FromVariant<ref<StorageUserData>>(storage.GetVariant(GetAllBlackboardDefs().StorageBlackboard.StorageData));
+    } else { ready = false; }
+  }
   let result = wrappedMethod(evt);
-  life.OnStashOpened(this, ready);
+  life.OnStashOpened(this, ready, previous);
   return result;
 }

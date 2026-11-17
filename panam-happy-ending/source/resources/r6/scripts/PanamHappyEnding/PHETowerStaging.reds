@@ -32,7 +32,7 @@ public class PHETowerStaging extends ScriptableSystem {
     PHEDeps.Notify(this.GetGameInstance(), "Move into an open part of camp so Panam can walk over to you.");
   }
   private func ReadyLog() -> Void {
-    PHELog.Info(this.GetGameInstance(), "quest", "Tower native approach reached V with the same resident and a clear, stable paired space.");
+    PHELog.Info(this.GetGameInstance(), "quest", "Tower native approach reached V with the same resident and a clear, stable conversation space.");
   }
   public func CanArm(player: ref<PlayerPuppet>) -> Bool {
     if !IsDefined(player) { return false; }
@@ -124,7 +124,7 @@ public class PHETowerStaging extends ScriptableSystem {
     let gate = this.ArrivalGate();
     if Vector4.Distance(position, playerPosition) > 2.0
       || AbsF(position.Z - playerPosition.Z) > 0.5
-      || !IsDefined(gate) || !gate.KissSpaceIsClear(player, actor) {
+      || !IsDefined(gate) || !gate.ConversationSpaceIsClear(player, actor) {
       this.m_stableTicks = 0;
       return;
     }

@@ -1234,6 +1234,14 @@ public class PHEPartner extends ScriptableSystem {
       else if this.Now() - this.m_talkAwaySince > 60.0 { this.DropTalk("the shared plan's location or original actor is unavailable"); }
       return;
     }
+    // V's replies have V as their audio source, so voice validation alone
+    // cannot notice that the conversation's Panam was replaced or detached.
+    // Keep the protected camp-yield checkpoint above this check, but require
+    // the original live conversation actor before consuming any other line.
+    if !this.TalkActorAvailable() {
+      this.DropTalk("the conversation's original Panam left the world");
+      return;
+    }
     if !this.OutOfCombat(player) {
       if this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest && voice.IsBusy() {
         voice.Cancel(this.m_lineRequest);
@@ -1298,6 +1306,13 @@ public class PHEPartner extends ScriptableSystem {
     return PHEVoice.AvailablePanam(this.GetGameInstance(), panam)
       && (!PHEConfig.Get(this.GetGameInstance()).partnerPresentation
         || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(panam));
+  }
+
+  private func TalkActorAvailable() -> Bool {
+    let actor: ref<ScriptedPuppet> = this.m_talkSpeaker;
+    return IsDefined(actor) && actor.IsAttached() && !actor.IsDead() && !ScriptedPuppet.IsDefeated(actor)
+      && Equals(actor.GetEntityID(), this.m_talkActor)
+      && Equals(GameInstance.FindEntityByID(this.GetGameInstance(), this.m_talkActor), actor);
   }
 
   private func ClearCampMorningPlan() -> Void {

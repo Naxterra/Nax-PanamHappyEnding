@@ -1,0 +1,90 @@
+"""Execute gaze-menu context guards without altering native interaction hubs."""
+from pathlib import Path
+import re
+import sys
+from types import SimpleNamespace as NS
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from redscript_guards import evaluate, function_body, guards_for, binding_expression
+from test_shared_job_reactions import run
+
+ROOT=Path(__file__).resolve().parents[2]
+SOURCE=(ROOT/'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/PHECompanionMenu.reds').read_text(encoding='utf-8-sig')
+
+
+class HomeMenuTests(unittest.TestCase):
+    def setUp(self):
+        self.flags=NS(tier=2,combat=3,home=True,quiet='',gaze=101,scene=False,commitment=False)
+        self.actor=NS(GetEntityID=lambda:101,IsDead=lambda:False,GetWorldPosition=lambda:2)
+        self.board=NS(GetInt=lambda key:self.flags.tier if key=='tier' else self.flags.combat)
+        self.player=NS(GetEntityID=lambda:1,GetWorldPosition=lambda:0,GetPlayerStateMachineBlackboard=lambda:self.board)
+        self.receiver=NS(GetGameInstance=lambda:'game')
+        self.bindings=dict(player=self.player,
+            GetPlayer=lambda game:self.player,
+            PHEEpilogue=NS(Get=lambda game:NS(ReservesCommitmentControls=lambda player:self.flags.commitment)),
+            PHEStandaloneCompanion=NS(Get=lambda game:NS(Actor=lambda:self.actor,Enabled=lambda:True,Mode=lambda:1)),
+            PHEActivities=NS(Get=lambda game:NS(ReservesNativeActor=lambda:False)),
+            PHECompanion=NS(Get=lambda game:NS(QuietReason=lambda player:self.flags.quiet,
+                                              HomeAmbientGameplay=lambda player:self.flags.home)),
+            Vector4=NS(Distance=lambda a,b:abs(a-b)),ScriptedPuppet=NS(IsDefeated=lambda actor:False),
+            NPCPuppet=NS(IsInCombat=lambda actor:False),GetMountedVehicle=lambda actor:None,
+            GetAllBlackboardDefs=lambda:NS(PlayerStateMachine=NS(SceneTier='tier',Combat='combat')),
+            EnumInt=lambda v:v,gamePSMCombat=NS(OutOfCombat=2),StrLen=len,
+            GameInstance=NS(GetSceneSystem=lambda game:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda id:self.flags.scene)),
+                GetTargetingSystem=lambda game:NS(GetLookAtObject=lambda *a:NS(GetEntityID=lambda:self.flags.gaze))))
+
+    def focused(self):return run(SOURCE,'Focused',self.receiver,self.bindings)
+    def scene_ready(self):return run(SOURCE,'SceneControlsReady',self.receiver,self.bindings)
+
+    def test_verified_home_opens_gaze_controls_and_matches_public_scene_context(self):
+        self.assertTrue(self.focused());self.assertTrue(self.scene_ready())
+        self.flags.tier=1;self.flags.combat=2;self.flags.home=False
+        self.assertTrue(self.focused());self.assertTrue(self.scene_ready())
+
+    def test_home_does_not_override_gaze_native_owners_calls_or_commitment(self):
+        for key,value in [('home',False),('tier',3),('gaze',102),('scene',True),
+                          ('quiet','native phone or dialogue'),('commitment',True)]:
+            with self.subTest(key=key,value=value):
+                self.setUp();setattr(self.flags,key,value);self.assertFalse(self.focused())
+
+    def test_scene_context_requires_exact_home_proof_or_normal_free_gameplay(self):
+        for tier,combat,home,expected in [(2,3,True,True),(2,2,False,False),(3,2,True,False),
+                                          (0,2,True,False),(1,2,False,True),(1,3,True,False)]:
+            self.flags.tier=tier;self.flags.combat=combat;self.flags.home=home
+            self.assertEqual(self.scene_ready(),expected)
+
+    def test_verified_home_keeps_supported_affection_private_and_home_controls(self):
+        body=function_body(SOURCE,'Actions')
+        bindings=dict(self.bindings,
+            config=NS(sceneAffection=True,handHolding=True),
+            PHERelationship=NS(Get=lambda game:NS(RefusesAffection=lambda:False)),
+            activities=NS(Active=lambda:False,CanHome=lambda player:True,CanPrivate=lambda player:True,
+                          CanConfirmPrivate=lambda:True))
+        for home,expected in [(True,True),(False,False)]:
+            self.flags.home=home;bindings['sceneGameplay']=self.scene_ready()
+            for action in (3,4,5,6,14,15):
+                paths=guards_for(body,'ArrayPush(actions, '+str(action)+');')
+                self.assertEqual(any(all(evaluate(c,self.receiver,bindings) for c in path) for path in paths),expected)
+        paths=guards_for(body,'ArrayPush(actions, 7);')
+        self.assertTrue(any(all(evaluate(c,self.receiver,bindings) for c in path) for path in paths))
+        self.assertEqual(binding_expression(body,'actions'),'[0, 1, 2]')
+        # Every input dispatch rechecks current actions, not the prior visible row.
+        handle=function_body(SOURCE,'Handle')
+        self.assertLess(handle.index('let allowed = this.Actions();'),handle.index('provider.QueueAffection'))
+        self.assertIn('if !ArrayContains(allowed, index) { return false; }',handle)
+
+    def test_foreign_native_hub_interaction_and_loot_keep_priority(self):
+        body=function_body(SOURCE,'NativeFree')
+        returned=re.findall(r'\breturn\s+([^;]+);',body)[-1]
+        for active,hubs,button,loot,expected in [(-1,0,False,False,True),(99,0,False,False,True),
+                                                (7,0,False,False,False),(-1,1,False,False,False),
+                                                (-1,0,True,False,False),(-1,0,False,True,False)]:
+            bindings=dict(active=active,bb=NS(GetInt=lambda key:active),data=NS(choiceHubs=[0]*hubs),
+                          button=NS(active=button,choices=[0]),loot=NS(isActive=loot),
+                          PHECompanionMenu=NS(HubID=lambda:99),ArraySize=len,
+                          GetAllBlackboardDefs=lambda:NS(UIInteractions=NS(ActiveChoiceHubID='hub')))
+            self.assertEqual(evaluate(returned,self.receiver,bindings),expected)
+
+
+if __name__=='__main__':unittest.main()

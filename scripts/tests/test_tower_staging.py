@@ -69,7 +69,7 @@ class Stage:
         def geometry(player, actor):
             self.geometry_samples += 1
             return self.clear
-        return NS(KissSpaceIsClear=geometry)
+        return NS(ConversationSpaceIsClear=geometry)
     def ApproachHint(self): self.hints += 1
     def ReadyLog(self): self.logs += 1
     def Abort(self, reason):
@@ -88,6 +88,15 @@ class Stage:
 
 
 class TowerStagingTests(unittest.TestCase):
+    def test_completed_conversation_approach_keeps_unsafe_optional_kiss_hidden(self):
+        from test_tower_kiss_gate import Gate
+        s=Stage(); s.arm(); s.enter(); s.move_done(); s.check(); s.check(); s.complete()
+        self.assertTrue(s.Completed(s.actor))
+        gate=Gate(); gate.arm(); gate.staged=s.Completed(s.actor); gate.clear=False; gate.enter()
+        self.assertEqual(gate.facts['phe_tower_kiss_space_clear'],0)
+        self.assertEqual(s.Fact('phe_tower_stage_ready'),1)
+        self.assertEqual(s.Fact('phe_tower_stage_abort'),0)
+
     def test_queued_scene_and_command_out_do_not_authorize_before_acquisition(self):
         s=Stage(); s.arm(); s.move_done(); s.check()
         self.assertEqual(s.geometry_samples, 0)

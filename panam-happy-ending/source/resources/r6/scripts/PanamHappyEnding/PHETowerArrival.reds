@@ -245,6 +245,27 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     return IsDefined(spatial) && !spatial.Overlap(dimensions, center, angle, n"Static", trace)
       && !spatial.Overlap(dimensions, center, angle, n"Vehicle", trace);
   }
+  public func ConversationSpaceIsClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(player) || !IsDefined(actor) || !player.IsAttached() || !actor.IsAttached()
+      || player.IsDead() || actor.IsDead() || !PHETowerArrival.InCampArea(player, actor) { return false; }
+    let playerPosition = player.GetWorldPosition();
+    let actorPosition = actor.GetWorldPosition();
+    if Vector4.Distance(playerPosition, actorPosition) > 2.0
+      || AbsF(playerPosition.Z - actorPosition.Z) > 0.5 { return false; }
+    let game = this.GetGameInstance();
+    let navigation = GameInstance.GetAINavigationSystem(game);
+    let spatial = GameInstance.GetSpatialQueriesSystem(game);
+    if !IsDefined(navigation) || !IsDefined(spatial) { return false; }
+    let wall = navigation.FindWallInLineForCharacter(actorPosition, playerPosition, 0.3, player);
+    if !IsDefined(wall) || NotEquals(wall.status, worldNavigationRequestStatus.OK) || wall.isHit { return false; }
+    // Reassurance has no forced paired placement. Its actual conversational
+    // line of sight is independent of the optional kiss's larger body volume.
+    actorPosition.Z += 1.5;
+    playerPosition.Z += 1.5;
+    let trace: TraceResult;
+    return !spatial.SyncRaycastByCollisionGroup(actorPosition, playerPosition, n"Static", trace)
+      && !spatial.SyncRaycastByCollisionGroup(actorPosition, playerPosition, n"Vehicle", trace);
+  }
   public func KissSpaceIsClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     // Geometric evidence remains independent of dialogue state: the exact
     // resident is already in our queued reunion when the kiss option is shown.

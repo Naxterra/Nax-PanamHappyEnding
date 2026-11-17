@@ -397,4 +397,44 @@ class TowerArrivalGeometryTests(unittest.TestCase):
         self.assertIn('this.NativePanamActivityReason(player, nativeCamp)',function_body(self.companion,'QuietReason'))
 
 
+class TowerConversationGeometryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source=(DEPOT/'PHETowerArrival.reds').read_text(encoding='utf-8-sig')
+
+    def check(self, **changes):
+        flags=NS(distance=1.5,height=0.0,attached=True,dead=False,camp=True,
+                 navigation=True,spatial=True,wall=False,status='ok',blocked='')
+        for name,value in changes.items(): setattr(flags,name,value)
+        player=NS(GetWorldPosition=lambda:Vec(0,flags.distance,flags.height),IsAttached=lambda:flags.attached,
+                  IsDead=lambda:flags.dead)
+        resident=NS(GetWorldPosition=lambda:Vec(),IsAttached=lambda:True,IsDead=lambda:False)
+        rays=[]
+        def ray(start,end,group,trace):
+            rays.append((start,end,group))
+            return group==flags.blocked
+        navigation=NS(FindWallInLineForCharacter=lambda *args:NS(status=flags.status,isHit=flags.wall))
+        spatial=NS(SyncRaycastByCollisionGroup=ray)
+        result=run(self.source,'ConversationSpaceIsClear',NS(GetGameInstance=lambda:'game'),dict(
+            player=player,actor=resident,AbsF=abs,Vector4=NS(Distance=lambda a,b:(a-b).length()),
+            PHETowerArrival=NS(InCampArea=lambda p,a:flags.camp),worldNavigationRequestStatus=NS(OK='ok'),
+            GameInstance=NS(GetAINavigationSystem=lambda game:navigation if flags.navigation else None,
+                            GetSpatialQueriesSystem=lambda game:spatial if flags.spatial else None)))
+        return result,rays
+
+    def test_reassurance_has_close_unblocked_conversation_space_without_pair_placement(self):
+        result,rays=self.check()
+        self.assertTrue(result)
+        self.assertEqual([row[2] for row in rays],['Static','Vehicle'])
+        self.assertTrue(all(row[0].Z==1.5 and row[1].Z==1.5 for row in rays))
+        body=function_body(self.source,'ConversationSpaceIsClear')
+        self.assertNotRegex(body,r'KissDestination|KissSpaceIsClear|ClearBodyBox|Teleport|SetFact')
+
+    def test_actual_walls_vehicles_unsafe_distance_and_unknown_context_still_refuse(self):
+        for changes in ({'distance':2.001},{'height':.501},{'attached':False},
+                        {'dead':True},{'camp':False},{'navigation':False},{'spatial':False},
+                        {'wall':True},{'status':'unknown'},{'blocked':'Static'},{'blocked':'Vehicle'}):
+            with self.subTest(changes=changes):self.assertFalse(self.check(**changes)[0])
+
+
 if __name__=='__main__':unittest.main()

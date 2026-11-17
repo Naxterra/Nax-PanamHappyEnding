@@ -47,7 +47,9 @@ def run(source, method, receiver, bindings):
     scope = dict(bindings)
 
     def expr(value):
-        value = re.sub(r'\s+as\s+ScriptedPuppet\b', '', value)
+        # Engine object casts are supplied by typed fixtures. Keep every
+        # production condition/call intact while removing only the cast syntax.
+        value = re.sub(r'\s+as\s+(?:ScriptedPuppet|PlayerPuppet|GameObject|VehicleObject)\b', '', value)
         value = re.sub(r'\bnew\s+(\w+)\(', r'\1(', value)
         return evaluate(value, receiver, scope)
 
@@ -79,7 +81,7 @@ def run(source, method, receiver, bindings):
             if re.fullmatch(r'\w+\s*:\s*(?:\w+|array<\w+>)', line):
                 scope[line.split(':')[0].strip()] = [] if 'array<' in line else ''
                 continue
-            assignment = re.match(r'^(\w+(?:\.\w+)*)\s*=(?!=)\s*(.*)$', line)
+            assignment = re.match(r'^(\w+(?:\.\w+)*)\s*=(?!=)\s*(.*)$', line, re.S)
             if assignment:
                 target, value = assignment.groups()
                 value = expr(value)

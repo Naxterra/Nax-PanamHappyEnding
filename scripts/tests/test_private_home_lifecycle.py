@@ -126,13 +126,17 @@ class PrivateLifecycleTests(unittest.TestCase):
         for phase, expected in [(50, 50), (51, 51), (52, 51), (53, 53)]:
             receiver = NS(m_kind='private', m_phase=phase, m_privateConsent=True, m_privateReturned=phase == 53,
                           m_cursor=3, m_resumeHome=True, m_savedHomeDay=70, m_savedHomeActor=101, Now=lambda: 10.0)
-            run(ACTIVITIES, 'OnRestored', receiver, dict(NewMappinID=lambda value: value))
+            opt_in=[]
+            receiver.GetGameInstance=lambda: 'game'
+            run(ACTIVITIES, 'OnRestored', receiver, dict(NewMappinID=lambda value: value,
+                PHEFacts=NS(SetIntimacyOptIn=lambda game,value:opt_in.append(value))))
             with self.subTest(phase=phase):
                 self.assertEqual(receiver.m_phase, expected)
                 self.assertFalse(receiver.m_privateConsent)
                 self.assertEqual(receiver.m_privateReturned, phase == 53)
                 self.assertEqual(receiver.m_cursor, 3)
                 self.assertEqual((receiver.m_savedHomeDay, receiver.m_savedHomeActor), (70, 101))
+                self.assertEqual(opt_in, [False] if phase == 52 else [])
         restored = function_body(ACTIVITIES, 'OnRestored')
         self.assertNotRegex(restored, r'AbortPrivate|SetFact|SetIntimacySceneActive|Borrow|Release|Teleport')
 

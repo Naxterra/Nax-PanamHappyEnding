@@ -14,12 +14,12 @@ MENU = (SCRIPTS / 'PHECompanionMenu.reds').read_text(encoding='utf-8-sig')
 CONFIG = (SCRIPTS / 'PHEConfig.reds').read_text(encoding='utf-8-sig')
 
 
-def offered(action, *, scenes=True, hands=False, cold=False, home=True):
+def offered(action, *, scenes=True, hands=False, cold=False, home=True, scene_gameplay=True):
     receiver = SimpleNamespace(GetGameInstance=lambda:None)
     relationship = SimpleNamespace(Get=lambda game:SimpleNamespace(RefusesAffection=lambda:cold))
     activity = SimpleNamespace(Active=lambda:False, CanHome=lambda player:home)
     bindings = {'PHERelationship':relationship, 'config':SimpleNamespace(sceneAffection=scenes, handHolding=hands),
-                'activities':activity, 'GetPlayer':lambda game:None}
+                'activities':activity, 'GetPlayer':lambda game:None, 'sceneGameplay':scene_gameplay}
     paths = guards_for(function_body(MENU, 'Actions'), 'ArrayPush(actions, ' + str(action) + ');')
     return any(all(evaluate(condition, receiver, bindings) for condition in path) for path in paths)
 

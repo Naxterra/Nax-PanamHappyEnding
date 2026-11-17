@@ -819,7 +819,10 @@ public class PHEActivities extends ScriptableSystem {
     this.m_dateTickAt = 0.0;
     // Restored consent cannot start another private scene. A genuinely completed
     // return may resume its closing exchange; an interrupted moment asks again.
-    if Equals(this.m_kind, n"private") && this.m_phase == 52 { this.m_phase = 51; }
+    if Equals(this.m_kind, n"private") && this.m_phase == 52 {
+      this.m_phase = 51;
+      PHEFacts.SetIntimacyOptIn(this.GetGameInstance(), false);
+    }
     this.m_retryAt = 0.0;
     this.m_failures = 0;
     this.m_startedAt = this.Now();

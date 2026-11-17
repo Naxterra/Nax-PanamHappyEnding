@@ -60,8 +60,11 @@ public class PHECompanionMenu extends ScriptableSystem {
       || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 3.5
       || StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) > 0 { return false; }
     let state = player.GetPlayerStateMachineBlackboard();
-    if !IsDefined(state) || state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1
-      || state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
+    if !IsDefined(state) { return false; }
+    let home = state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 2
+      && PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player);
+    if state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1 && !home
+      || state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat) && !home
       || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(actor.GetEntityID()) { return false; }
     let target = GameInstance.GetTargetingSystem(this.GetGameInstance()).GetLookAtObject(player, true, true);
     return IsDefined(target) && Equals(target.GetEntityID(), actor.GetEntityID());
@@ -115,12 +118,26 @@ public class PHECompanionMenu extends ScriptableSystem {
     ChoiceTypeWrapper.SetType(row.type, gameinteractionsChoiceType.Blueline);
     return row;
   }
+  // Match the provider's supported gameplay contexts. The exact idle-home
+  // exception already applies to public scene commands through CanBorrow;
+  // final action-specific preflight and native interaction priority still run.
+  private func SceneControlsReady(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) { return false; }
+    let state = player.GetPlayerStateMachineBlackboard();
+    if !IsDefined(state) { return false; }
+    if state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 2
+      && PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player) { return true; }
+    return state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 1
+      && state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.OutOfCombat);
+  }
   private func Actions() -> array<Int32> {
     let actions: array<Int32> = [0, 1, 2];
+    let player = GetPlayer(this.GetGameInstance());
+    let sceneGameplay = this.SceneControlsReady(player);
     let activities = PHEActivities.Get(this.GetGameInstance());
     let config = PHEConfig.Get(this.GetGameInstance());
     if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
-      if config.sceneAffection {
+      if config.sceneAffection && sceneGameplay {
         ArrayPush(actions, 3); ArrayPush(actions, 4);
         if config.handHolding { ArrayPush(actions, 5); }
         ArrayPush(actions, 6);
@@ -133,10 +150,10 @@ public class PHECompanionMenu extends ScriptableSystem {
         if activities.CanOuting(n"out_bar") { ArrayPush(actions, 13); }
       }
     }
-    if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection()
+    if sceneGameplay && !PHERelationship.Get(this.GetGameInstance()).RefusesAffection()
       && activities.CanPrivate(GetPlayer(this.GetGameInstance())) { ArrayPush(actions, 14); }
     if activities.Active() { ArrayPush(actions, 10); }
-    if activities.CanConfirmPrivate() { ArrayPush(actions, 15); }
+    if sceneGameplay && activities.CanConfirmPrivate() { ArrayPush(actions, 15); }
     if PHEEndingBridge.Get(this.GetGameInstance()).CanContinue() { ArrayPush(actions, 16); }
     return actions;
   }

@@ -20,6 +20,11 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private let m_follow: ref<AIFollowTargetCommand>;
   private let m_hold: ref<AIHoldPositionCommand>;
   private let m_mount: ref<AICommand>;
+  private let m_mountActor: wref<ScriptedPuppet>;
+  private let m_mountID: EntityID;
+  private let m_mountVehicle: EntityID;
+  private let m_mountBoarding: Bool;
+  private let m_mountDeadline: Float;
   private let m_depart: ref<AIMoveToCommand>;
   private let m_departDeadline: Float;
   private let m_departRetryAt: Float;
@@ -112,7 +117,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_actor = null;
     this.m_follow = null;
     this.m_hold = null;
-    this.m_mount = null;
+    this.ClearMountReceipt();
     this.m_depart = null;
     this.m_departDeadline = 0.0;
     this.ResetWalkOut();
@@ -503,9 +508,10 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if !IsDefined(board) { return; }
     let tier = board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier);
     let loading = tier == 0;
+    let home = tier == 2 && PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player);
     let scene = GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface();
     if !entities.IsManaged(this.m_waitID) || !entities.IsSpawned(this.m_waitID)
-      || tier != 0 && tier != 1 || scene.IsEntityInDialogue(player.GetEntityID())
+      || tier != 0 && tier != 1 && !home || scene.IsEntityInDialogue(player.GetEntityID())
       || this.InScene(actor) || actor.IsDead() || player.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
       || player.IsInCombat() || IsDefined(GetMountedVehicle(actor)) || IsDefined(GetMountedVehicle(player)) || this.MountBusy(actor)
       || entities.IsTagged(this.m_waitID, n"phe_affection_borrowed_companion")
@@ -661,6 +667,76 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let state = actor.GetAIControllerComponent().GetCommandState(this.m_mount);
     return Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing);
   }
+  private func ClearMountReceipt() -> Void {
+    this.m_mount = null;
+    this.m_mountActor = null;
+    this.m_mountID = new EntityID();
+    this.m_mountVehicle = new EntityID();
+    this.m_mountDeadline = 0.0;
+    this.m_mountBoarding = false;
+  }
+  private func TrackMount(actor: ref<ScriptedPuppet>, vehicle: ref<VehicleObject>, command: ref<AICommand>, boarding: Bool) -> Void {
+    this.m_mount = command;
+    this.m_mountActor = actor;
+    this.m_mountID = actor.GetEntityID();
+    this.m_mountVehicle = vehicle.GetEntityID();
+    this.m_mountBoarding = boarding;
+    this.m_mountDeadline = this.Now() + 20.0;
+  }
+  private func ServiceMountCommand(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    if !IsDefined(this.m_mount) { return; }
+    let original: ref<ScriptedPuppet> = this.m_mountActor;
+    if !IsDefined(actor) || !IsDefined(original) || !IsDefined(player) { return; }
+    if NotEquals(actor, original) || NotEquals(actor.GetEntityID(), this.m_mountID) {
+      // A replacement does not inherit the previous actor's command authority.
+      this.ClearMountReceipt();
+      this.State("Discarded a vehicle command receipt whose original actor no longer matches; no actor was commanded.");
+      return;
+    }
+    let game = this.GetGameInstance();
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let board = player.GetPlayerStateMachineBlackboard();
+    if !IsDefined(entities) || !entities.IsReady() || !entities.IsManaged(this.m_mountID) || !this.Owns(this.m_mountID)
+      || !actor.IsAttached() || this.m_borrowed || this.InScene(actor) || this.ScenePending()
+      || actor.IsDead() || player.IsDead() || ScriptedPuppet.IsDefeated(actor)
+      || NPCPuppet.IsInCombat(actor) || player.IsInCombat() || !IsDefined(board)
+      || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1
+      || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) > 2 { return; }
+    let ai = actor.GetAIControllerComponent();
+    let target = GameInstance.FindEntityByID(game, this.m_mountVehicle) as VehicleObject;
+    if !IsDefined(ai) { return; }
+    let mounted = GetMountedVehicle(actor);
+    if IsDefined(mounted) && AbsF(mounted.GetCurrentSpeed()) > 0.5 { return; }
+    if !IsDefined(mounted) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(actor) { return; }
+    let state = ai.GetCommandState(this.m_mount);
+    let active = Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing);
+    let current = GetMountedVehicle(player);
+    // Occupancy is authoritative while V shares the ride. Do not cancel an
+    // active mount animation merely because a stopped shared ride lasted long.
+    if active && this.Enabled() && this.Mode() == 1 && this.m_mountBoarding
+      && IsDefined(mounted) && Equals(mounted.GetEntityID(), this.m_mountVehicle)
+      && IsDefined(current) && Equals(current.GetEntityID(), this.m_mountVehicle) { return; }
+    let changed = false;
+    if this.m_mountBoarding && (!this.Enabled() || this.Mode() != 1
+      || !PHEConfig.Get(game).vehicleBoarding || !IsDefined(current)
+      || NotEquals(current.GetEntityID(), this.m_mountVehicle)) { changed = true; }
+    if active && !changed && this.Now() < this.m_mountDeadline { return; }
+    if active { ai.CancelCommand(this.m_mount); }
+    // Release only this receipt's target vehicle, not a later reservation made
+    // by another owner through AIHumanComponent.ReleaseReservedSeat().
+    if this.m_mountBoarding && IsDefined(target) {
+      let vehicleAI = target.GetAIComponent();
+      if IsDefined(vehicleAI) { vehicleAI.ReleaseSeatReservedBy(this.m_mountID); }
+    }
+    this.ClearMountReceipt();
+    this.m_roleMode = 0;
+    this.m_nextVehicle = this.Now() + 5.0;
+    if active {
+      this.State("Requested cancellation of an obsolete or timed-out owned vehicle command; the original actor is retained.");
+      return;
+    }
+    this.State("The owned vehicle command ended; normal companion control can resume.");
+  }
   private func StopCommands(actor: ref<ScriptedPuppet>) -> Void {
     let ai = actor.GetAIControllerComponent();
     if IsDefined(this.m_follow) { ai.CancelCommand(this.m_follow); }
@@ -669,7 +745,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if IsDefined(this.m_depart) { ai.CancelCommand(this.m_depart); }
     this.m_follow = null;
     this.m_hold = null;
-    this.m_mount = null;
+    this.ClearMountReceipt();
     this.m_depart = null;
     this.m_departDeadline = 0.0;
     this.ResetWalkOut();
@@ -819,6 +895,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.TryRestoreWaiting(player);
     let playerState = player.GetPlayerStateMachineBlackboard();
     if !IsDefined(playerState) || playerState.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 { return; }
+    this.ServiceMountCommand(player, this.Actor());
     if this.m_readyAt <= 0.0 { this.m_readyAt = this.Now() + 8.0; }
     if this.Now() < this.m_readyAt { return; }
     if !this.Enabled() {
@@ -913,7 +990,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     data.ignoreHLS = false;
     let leave = new AIUnmountCommand();
     leave.mountData = data;
-    if actor.GetAIControllerComponent().SendCommand(leave) { this.m_mount = leave; }
+    if actor.GetAIControllerComponent().SendCommand(leave) { this.TrackMount(actor, mounted, leave, false); }
   }
   private func StoryPending() -> Bool {
     let q = GameInstance.GetQuestsSystem(this.GetGameInstance());
@@ -1491,7 +1568,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if IsDefined(this.m_mount) {
       let state = ai.GetCommandState(this.m_mount);
       if Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing) { return; }
-      this.m_mount = null;
+      this.ClearMountReceipt();
     }
     // V may already be in another car when this periodic check runs. The old
     // stopped vehicle must be left before boarding the new one is considered.
@@ -1522,7 +1599,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
         data.ignoreHLS = false;
         let mount = new AIMountCommand();
         mount.mountData = data;
-        if ai.SendCommand(mount) { this.m_mount = mount; }
+        if ai.SendCommand(mount) { this.TrackMount(actor, vehicle, mount, true); }
         else { ai.ReleaseReservedSeat(); }
         return;
         }

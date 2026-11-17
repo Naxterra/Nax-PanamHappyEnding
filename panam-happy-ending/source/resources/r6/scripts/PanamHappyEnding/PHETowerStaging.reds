@@ -97,7 +97,7 @@ public class PHETowerStaging extends ScriptableSystem {
       if this.m_entryWaitSince <= 0.0 || now < this.m_entryWaitSince { this.m_entryWaitSince = now; }
       if !this.m_entryWaitNotified && now - this.m_entryWaitSince >= 10.0 {
         this.m_entryWaitNotified = true;
-        PHEDeps.Notify(game, "The reunion is waiting for Panam's current scene to release. Finish the conversation or step away, then return.");
+        PHEDeps.Notify(game, "Waiting for Panam to become free. Stay close while the reunion starts.");
         PHELog.Info(game, "quest", "Tower native entry is still pending; retained the single queued reunion without clearing its arrival or requesting another scene.");
       }
       return;

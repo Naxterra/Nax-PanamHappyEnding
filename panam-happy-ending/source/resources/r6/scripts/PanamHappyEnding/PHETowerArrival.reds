@@ -148,7 +148,6 @@ public abstract class PHETowerArrival {
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) { return false; }
     let tier = board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier);
     if tier != 1 && (tier != 2 || !scenes.IsEntityInScene(player.GetEntityID())
-      || scenes.GetSceneSystemCameraControlEnabled()
       || !PHETowerArrival.IdleDefaultWorkspot(actor)) { return false; }
     if !PHETowerArrival.NativeSceneAdmissionIsClear(game, player, actor) { return false; }
     let nearby: array<ref<NPCPuppet>> = player.GetNPCsAroundObject(12.0);

@@ -99,7 +99,6 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                                 ({'admission':False},False),
                                 ({'tier':2},False),({'tier':2,'idle':True},True),
                                 ({'tier':2,'idle':True,'playerScene':False},False),({'tier':3,'idle':True},False),
-                                ({'tier':2,'idle':True,'camera':True},False),
                                 ({'tier':2,'idle':True,'dialogue':True},False),
                                 ({'tier':2,'idle':True,'call':True},False),
                                 ({'tier':2,'idle':True,'external':'date'},False),

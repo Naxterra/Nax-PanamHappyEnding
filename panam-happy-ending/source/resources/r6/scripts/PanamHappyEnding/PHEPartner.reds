@@ -1313,13 +1313,25 @@ public class PHEPartner extends ScriptableSystem {
   // Native ownership and offscreen placement remain the provider's checks.
   public func CampMorningReturnReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
     let config = PHEConfig.Get(this.GetGameInstance());
-    return IsDefined(player) && !player.IsDead() && !player.IsInCombat() && PHEPartner.IsPartner(this.GetGameInstance())
-      && config.partnerEvenings && Equals(config.packLines, this.m_campMorningPack) && !this.Cold()
-      && this.m_campMorningDay == this.Today() + 1 && this.Fact(n"phe_morning_after_day") == this.m_campMorningDay
-      && Equals(actor, this.m_campMorningActor) && this.Hour() >= 6 && this.Hour() < 12
-      && !this.MorningCompleted(this.Today()) && this.m_campMorningCursor >= 0
-      && this.m_campMorningCursor < ArraySize(this.m_campMorningPlan)
-      && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0;
+    let day = this.Today() + 1;
+    if !IsDefined(player) || !EntityID.IsDefined(actor) || player.IsDead() || player.IsInCombat() || !PHEPartner.IsPartner(this.GetGameInstance())
+      || !config.partnerEvenings || this.Cold() || this.Fact(n"phe_evenings_together") <= 0
+      || this.Fact(n"phe_morning_after_day") != day || this.Hour() < 6 || this.Hour() >= 12
+      || this.MorningCompleted(this.Today())
+      || Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 5.0 { return false; }
+    if this.m_campMorningDay > 0 {
+      return this.m_campMorningDay == day && Equals(actor, this.m_campMorningActor)
+        && Equals(config.packLines, this.m_campMorningPack) && this.m_campMorningCursor >= 0
+        && this.m_campMorningCursor < ArraySize(this.m_campMorningPlan);
+    }
+    // An earned appointment gathers its existing companion before the five
+    // quiet seconds that select a conversation. No plan, actor or completion
+    // is created here, and a saved plan can never fall back to this admission.
+    if this.m_campMorningDay != 0 || this.m_campMorningCursor != 0 || ArraySize(this.m_campMorningPlan) != 0 { return false; }
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(entities) || !entities.IsReady() { return false; }
+    let ids = entities.GetTaggedIDs(n"phe_owned_companion");
+    return ArraySize(ids) == 1 && Equals(ids[0], actor) && entities.IsManaged(actor);
   }
 
   private func PrepareCampMorning(panam: ref<ScriptedPuppet>, lines: array<String>) -> Bool {

@@ -29,6 +29,7 @@ class SceneExecution:
         self.sections, self.pauses, self.queue = set(), set(), []
         self.visited, self.cuts, self.events = [], [], []
         self.tier = 'Tier1_FullGameplay'
+        self.clipping = 'Normal'
         self.black = False
         self.exit = None
         self.queue.append((B.N_START, 0, 0))
@@ -79,7 +80,12 @@ class SceneExecution:
                     self.output(node_id, ordinal=0 if self.matches(quest) else 1)
                 else:
                     if quest['$type'] == 'questSceneManagerNodeDefinition':
-                        self.tier = quest['type']['Data']['tier']
+                        operation = quest['type']['Data']
+                        if operation['$type'] == 'questCameraClippingPlane_NodeType':
+                            self.clipping = operation['preset']
+                        else:
+                            assert operation['$type'] == 'questSetTier_NodeType'
+                            self.tier = operation['tier']
                     elif quest['$type'] == 'questFactsDBManagerNodeDefinition':
                         setter = quest['type']['Data']
                         self.facts[setter['factName']] = setter['value']
@@ -221,6 +227,88 @@ class NativeAbortTests(unittest.TestCase):
                 self.assertEqual(scene.tier, 'Tier1_FullGameplay')
                 self.assertFalse(set(B.ABORT_ROUTES) & set(scene.visited))
                 self.assertFalse(scene.events)
+
+    def test_native_kiss_reference_brackets_its_close_hands_with_very_near_and_normal(self):
+        native = B.load(str(ROOT / 'research/scenes/sq027_09_new_camp_wakeup.scene.json'))['Data']['RootChunk']
+        nodes = B.scene_nodes(native)
+        operation = lambda n: nodes[n]['Data']['questNode']['Data']['type']['Data']
+        self.assertEqual(operation(1493), {'$type': 'questCameraClippingPlane_NodeType', 'preset': 'VeryNear'})
+        self.assertEqual(operation(1495), {'$type': 'questCameraClippingPlane_NodeType', 'preset': 'Normal'})
+        outgoing = lambda n: {d['nodeId']['id'] for s in nodes[n]['Data']['outputSockets'] for d in s['destinations']}
+        self.assertIn(1493, outgoing(596))
+        self.assertEqual(outgoing(1493), {2422})
+        self.assertIn(600, outgoing(2422))
+        self.assertIn(1495, outgoing(600))
+
+    def test_kiss_normal_return_restores_clipping_after_native_handback(self):
+        for label, document in self.docs:
+            with self.subTest(resource=label):
+                scene = SceneExecution(document, 1)
+                self.assertEqual(scene.clipping, 'VeryNear')
+                self.assertLess(scene.visited.index(B.N_KISS_CLIP_NEAR), scene.visited.index(B.N_KISS_TIER3))
+                scene.finish(B.N_KISS)
+                self.assertEqual(scene.clipping, 'Normal')
+                self.assertEqual(scene.exit, B.EXIT_NAME)
+                self.assertEqual(scene.tier, 'Tier1_FullGameplay')
+                self.assertLess(scene.visited.index(B.N_KISS_TIER1), scene.visited.index(B.N_KISS_CLIP_NORMAL))
+
+    def test_private_kiss_releases_close_clipping_before_dark_interval(self):
+        for label, document in self.docs:
+            with self.subTest(resource=label):
+                scene = SceneExecution(document, 6)
+                self.assertEqual(scene.clipping, 'VeryNear')
+                scene.finish(B.N_PRIVATE_KISS)
+                self.assertEqual(scene.clipping, 'Normal')
+                self.assertIn(B.N_PRIVATE_HOLD, scene.sections)
+                scene.finish(B.N_PRIVATE_HOLD)
+                scene.finish(B.N_PRIVATE_RETURN)
+                self.assertEqual(scene.clipping, 'Normal')
+                self.assertEqual(scene.exit, B.EXIT_NAME)
+
+    def test_own_abort_and_restored_owned_abort_reset_kiss_clipping_without_success(self):
+        for label, document in self.docs:
+            for kind in (1, 6):
+                for restored in (False, True):
+                    with self.subTest(resource=label, kind=kind, restored=restored):
+                        scene = SceneExecution(document, kind)
+                        if restored: scene = copy.deepcopy(scene)
+                        scene.abort()
+                        # Its still-owned handback can retain VeryNear until
+                        # Tier1, then reset before acknowledging its abort exit.
+                        self.assertIn(B.N_ABORT_SECTION, scene.sections)
+                        scene.finish(B.N_ABORT_SECTION)
+                        self.assertEqual(scene.clipping, 'Normal')
+                        self.assertEqual(scene.exit, B.ABORT_EXIT_NAME)
+                        self.assertLess(scene.visited.index(B.N_ABORT_TIER1), scene.visited.index(B.N_ABORT_CLIP_NORMAL))
+
+    def test_non_kiss_paths_and_foreign_native_interrupt_cleanup_do_not_write_clipping(self):
+        for label, document in self.docs:
+            for kind, section in ((2, B.N_HUG), (3, B.N_GREET), (4, B.N_HOLD)):
+                for abort in (False, True):
+                    with self.subTest(resource=label, kind=kind, abort=abort):
+                        scene = SceneExecution(document, kind)
+                        scene.clipping = 'unrelated_preset'
+                        if abort:
+                            scene.abort(); scene.finish(B.N_ABORT_SECTION)
+                        else:
+                            scene.finish(section)
+                        self.assertEqual(scene.clipping, 'unrelated_preset')
+        # Native Default INT/RET can already belong to an incoming scene. Its
+        # phase cleanup must not globally impose our camera setting there.
+        # Actual engine cut/detach unwinding remains a native acceptance check.
+        phase = B.build_phase(str(ROOT / 'research/scenes'))
+        self.assertNotIn('questCameraClippingPlane_NodeType', json.dumps(phase))
+
+    def test_missing_kiss_reset_reproduces_preset_leak_and_fails_validation(self):
+        broken = copy.deepcopy(self.docs[0][1])
+        node = B.scene_nodes(broken['Data']['RootChunk'])[B.N_KISS_CLIP_NORMAL]['Data']
+        node['questNode']['Data']['type']['Data']['preset'] = 'VeryNear'
+        scene = SceneExecution(broken, 1)
+        scene.finish(B.N_KISS)
+        self.assertEqual(scene.exit, B.EXIT_NAME)
+        self.assertEqual(scene.clipping, 'VeryNear')
+        with self.assertRaises(B.BuildError):
+            B.validate_scene(broken, B.animation_catalog(str(ROOT / 'research/scenes')))
 
 
 if __name__ == '__main__':

@@ -185,8 +185,12 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     let navigation = GameInstance.GetAINavigationSystem(game);
     if !IsDefined(navigation) || !navigation.IsPointOnNavmesh(player, target, 0.1) { return false; }
     let ground = navigation.FindPointInSphereForCharacter(target, 0.2, player);
+    // V's authored paired origin is 8.362 mm above Panam's feet. Keep the
+    // target's strict ground bound without rejecting that native offset, and
+    // never let a tilted actor increase the allowance beyond the authored rise.
+    let actorFloorOffset = MinF(AbsF(target.Z - actorPosition.Z), 0.00836181641);
     if !Equals(ground.status, worldNavigationRequestStatus.OK) || Vector4.Distance(ground.point, target) > 0.15
-      || AbsF(ground.point.Z - target.Z) > 0.1 || AbsF(ground.point.Z - actorPosition.Z) > 0.1 { return false; }
+      || AbsF(ground.point.Z - target.Z) > 0.1 || AbsF(ground.point.Z - actorPosition.Z) > 0.1 + actorFloorOffset { return false; }
     // The zero-length transition is already covered by the paired body box.
     if Vector4.Distance(playerPosition, target) > 0.05 {
       let wall = navigation.FindWallInLineForCharacter(playerPosition, target, 0.3, player);

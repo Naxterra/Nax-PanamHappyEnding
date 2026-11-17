@@ -75,12 +75,16 @@ N_IS_PRIVATE, N_PRIVATE_TIER3, N_PRIVATE_KISS = 1060, 1061, 1062
 N_PRIVATE_MARK, N_PRIVATE_DARKEN, N_PRIVATE_HOLD_ENTRY, N_PRIVATE_HOLD = 1066, 1067, 1068, 1069
 N_PRIVATE_REVEAL, N_PRIVATE_CLEAR, N_PRIVATE_RETURN_ENTRY, N_PRIVATE_RETURN = 1073, 1074, 1075, 1076
 N_PRIVATE_TIER1, N_PRIVATE_ABORT_REVEAL, N_PRIVATE_ABORT_CLEAR = 1080, 1081, 1082
+N_KISS_CLIP_NEAR, N_KISS_CLIP_NORMAL = 1090, 1091
+N_PRIVATE_CLIP_NEAR, N_PRIVATE_CLIP_NORMAL = 1092, 1093
+N_ABORT_CLIP_KISS, N_ABORT_CLIP_PRIVATE, N_ABORT_CLIP_NORMAL = 1094, 1095, 1096
 PRIVATE_ROUTES = {
-    N_PRIVATE_KISS: (N_PRIVATE_TIER3, N_PRIVATE_MARK, 1063, 1064, 1065),
+    N_PRIVATE_KISS: (N_PRIVATE_TIER3, N_PRIVATE_CLIP_NORMAL, 1063, 1064, 1065),
     N_PRIVATE_HOLD: (N_PRIVATE_HOLD_ENTRY, N_PRIVATE_REVEAL, 1070, 1071, 1072),
     N_PRIVATE_RETURN: (N_PRIVATE_RETURN_ENTRY, N_PRIVATE_TIER1, 1077, 1078, 1079),
 }
 NEW_NODE_IDS += list(range(1060, 1083))
+NEW_NODE_IDS += list(range(1090, 1097))
 
 
 SQ027_FEMALE = r'base\animations\quest\side_quests\sq027\sq027_09_new_camp_wakeup\synced\synced__sq027_09_new_camp_wakeup__female_average.anims'
@@ -622,6 +626,8 @@ def build_scene(research):
         kinds[node_id] = 'scnSectionNode'
     for node_id in range(1060, 1083):
         kinds[node_id] = 'scnQuestNode'
+    for node_id in range(1090, 1097):
+        kinds[node_id] = 'scnQuestNode'
     for node_id in PRIVATE_ROUTES:
         kinds[node_id] = 'scnSectionNode'
     for _, _, watcher, normal_cut, abort_cut in PRIVATE_ROUTES.values():
@@ -645,6 +651,13 @@ def build_scene(research):
     check(condition_template['Data']['questNode']['Data']['$type'] == 'questConditionNodeDefinition'
           and condition_template['Data']['questNode']['Data']['condition']['Data']['$type'] == 'questFactsDBCondition', 'vanilla node 119 is no longer a fact condition')
     sq027_nodes = scene_nodes(sq027)
+    clipping_near = sq027_nodes[1493]
+    clipping_normal = sq027_nodes[1495]
+    for template, preset in ((clipping_near, 'VeryNear'), (clipping_normal, 'Normal')):
+        manager = template['Data']['questNode']['Data']
+        check(manager['$type'] == 'questSceneManagerNodeDefinition'
+              and manager['type']['Data'] == {'$type': 'questCameraClippingPlane_NodeType', 'preset': preset},
+              'native SQ027 kiss lost its exact clipping-plane preset')
     fade_out_template = sq027_nodes[1309]
     fade_in_template = sq027_nodes[668]
     check(fade_out_template['Data']['questNode']['Data']['type']['Data']['$type'] == 'questSetFadeInOut_NodeType'
@@ -675,6 +688,9 @@ def build_scene(research):
     def tier(node_id, template, next_node):
         return make_quest_node(template, base_handles, node_id, [output_socket(0, 0, [input_of(next_node, kinds)])])
 
+    def clipping(node_id, template, next_node):
+        return make_quest_node(template, sq027_handles, node_id, [output_socket(0, 0, [input_of(next_node, kinds)])])
+
     def cut(node_id, target, next_node):
         # Native panam_default:816 cuts section161 at (name1,ordinal0),
         # and embedded quest nodes209/213 at their CutDestination (name0,ordinal0).
@@ -696,20 +712,29 @@ def build_scene(research):
         fade(N_FADE_OUT, fade_out_template, sq027_handles, 0, 0.3, N_WAIT_GO),
         fact_pause(N_WAIT_GO, FACT_GO, 1, N_FADE_IN),
         fade(N_FADE_IN, fade_in_template, sq027_handles, 1, 0.5, N_IS_KISS),
-        fact_branch(N_IS_KISS, FACT_REQUEST, 1, N_KISS_TIER3, N_IS_HUG),
+        fact_branch(N_IS_KISS, FACT_REQUEST, 1, N_KISS_CLIP_NEAR, N_IS_HUG),
         fact_branch(N_IS_HUG, FACT_REQUEST, 2, N_HUG_TIER3, N_IS_GREET),
         fact_branch(N_IS_GREET, FACT_REQUEST, 3, N_GREET_TIER3, N_IS_HOLD),
         fact_branch(N_IS_HOLD, FACT_REQUEST, 4, N_HOLD_TIER3, N_IS_PRIVATE),
-        fact_branch(N_IS_PRIVATE, FACT_REQUEST, 6, N_PRIVATE_TIER3, N_END),
+        fact_branch(N_IS_PRIVATE, FACT_REQUEST, 6, N_PRIVATE_CLIP_NEAR, N_END),
         tier(N_KISS_TIER3, tier3_template, N_KISS),
-        tier(N_KISS_TIER1, tier1_template, N_END),
+        tier(N_KISS_TIER1, tier1_template, N_KISS_CLIP_NORMAL),
         tier(N_HUG_TIER3, tier3_template, N_HUG),
         tier(N_HUG_TIER1, tier1_template, N_END),
         tier(N_GREET_TIER3, tier3_template, N_GREET),
         tier(N_GREET_TIER1, tier1_template, N_END),
         tier(N_HOLD_TIER3, tier3_template, N_HOLD),
         tier(N_HOLD_TIER1, tier1_template, N_END),
-        tier(N_ABORT_TIER1, tier1_template, N_ABORT_END),
+        tier(N_ABORT_TIER1, tier1_template, N_ABORT_CLIP_KISS),
+        # SQ027 brackets the same close male kiss with VeryNear/Normal. Keep
+        # this camera state inside our acquired scene, including its own abort.
+        clipping(N_KISS_CLIP_NEAR, clipping_near, N_KISS_TIER3),
+        clipping(N_KISS_CLIP_NORMAL, clipping_normal, N_END),
+        clipping(N_PRIVATE_CLIP_NEAR, clipping_near, N_PRIVATE_TIER3),
+        clipping(N_PRIVATE_CLIP_NORMAL, clipping_normal, N_PRIVATE_MARK),
+        fact_branch(N_ABORT_CLIP_KISS, FACT_REQUEST, 1, N_ABORT_CLIP_NORMAL, N_ABORT_CLIP_PRIVATE),
+        fact_branch(N_ABORT_CLIP_PRIVATE, FACT_REQUEST, 6, N_ABORT_CLIP_NORMAL, N_ABORT_END),
+        clipping(N_ABORT_CLIP_NORMAL, clipping_normal, N_ABORT_END),
     ]
     def set_fact(node_id, fact, value, next_node):
         node = fresh_copy(fade_out_template, sq027_handles)
@@ -1109,7 +1134,28 @@ def validate_scene(document, catalog):
         check(destinations(abort_cut, 1) == {(section, 1, 0)}
               and destinations(abort_cut) == {(N_ABORT_SECTION, 0, 0)}, 'own abort must cut only its active paired section before handback')
     check(destinations(N_ABORT_SECTION) == {(N_ABORT_TIER1, 0, 1)}
-          and destinations(N_ABORT_TIER1) == {(N_ABORT_END, 0, 0)}, 'own abort lost its native Tier1-before-end route')
+          and destinations(N_ABORT_TIER1) == {(N_ABORT_CLIP_KISS, 0, 1)}, 'own abort lost its native Tier1-before-end route')
+    for node_id, preset, destination in ((N_KISS_CLIP_NEAR, 'VeryNear', N_KISS_TIER3),
+                                       (N_KISS_CLIP_NORMAL, 'Normal', N_END),
+                                       (N_PRIVATE_CLIP_NEAR, 'VeryNear', N_PRIVATE_TIER3),
+                                       (N_PRIVATE_CLIP_NORMAL, 'Normal', N_PRIVATE_MARK),
+                                       (N_ABORT_CLIP_NORMAL, 'Normal', N_ABORT_END)):
+        manager = nodes[node_id]['Data']['questNode']['Data']
+        check(manager['$type'] == 'questSceneManagerNodeDefinition'
+              and manager['type']['Data'] == {'$type': 'questCameraClippingPlane_NodeType', 'preset': preset}
+              and destinations(node_id) == {(destination, 0, 0 if destination in (N_END, N_ABORT_END) else 1)},
+              'the owned kiss lost its native close-hand clipping preset or reset')
+    check(destinations(N_IS_KISS, 0, 0) == {(N_KISS_CLIP_NEAR, 0, 1)}
+          and destinations(N_IS_PRIVATE, 0, 0) == {(N_PRIVATE_CLIP_NEAR, 0, 1)}
+          and destinations(N_KISS_TIER1) == {(N_KISS_CLIP_NORMAL, 0, 1)},
+          'native kiss clipping must be enabled before the owned Tier3 section and reset before exit')
+    for node_id, value, when_true, when_false in ((N_ABORT_CLIP_KISS, 1, N_ABORT_CLIP_NORMAL, N_ABORT_CLIP_PRIVATE),
+                                                (N_ABORT_CLIP_PRIVATE, 6, N_ABORT_CLIP_NORMAL, N_ABORT_END)):
+        condition = nodes[node_id]['Data']['questNode']['Data']['condition']['Data']['type']['Data']
+        check(condition['factName'] == FACT_REQUEST and condition['comparisonType'] == 'Equal' and condition['value'] == value
+              and destinations(node_id, 0, 0) == {(when_true, 0, 1)}
+              and destinations(node_id, 0, 1) == {(when_false, 0, 0 if when_false == N_ABORT_END else 1)},
+              'abort clipping reset must apply only to an owned kiss or private kiss')
     abort_tier = nodes[N_ABORT_TIER1]['Data']['questNode']['Data']
     check(abort_tier['$type'] == 'questSceneManagerNodeDefinition'
           and abort_tier['type']['Data']['$type'] == 'questSetTier_NodeType'

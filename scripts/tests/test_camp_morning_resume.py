@@ -226,11 +226,52 @@ class SavedMorningTests(unittest.TestCase):
                           Today=lambda: f['today'], Hour=lambda: f['hour'], Fact=lambda name: f['pending'],
                           Cold=lambda: f['cold'], MorningCompleted=lambda day: f['completed'])
             bindings = dict(player=NS(IsDead=lambda: f['dead'], IsInCombat=lambda: f['combat'], GetWorldPosition=lambda: 1),
-                            actor=f['actor'], ArraySize=len, Vector4=NS(Distance=lambda a,b:f['distance']),
+                            actor=f['actor'], ArraySize=len, EntityID=NS(IsDefined=bool), Vector4=NS(Distance=lambda a,b:f['distance']),
                             PHEConfig=NS(Get=lambda game:NS(partnerEvenings=f['enabled'],packLines=f['pack'])),
                             PHEPartner=NS(IsPartner=lambda game:f['partner'],MeetingPosition=lambda:2))
             with self.subTest(changes=changes):
                 self.assertEqual(run(PARTNER, 'CampMorningReturnReady', receiver, bindings), expected)
+
+    def test_earned_first_morning_can_gather_only_existing_exact_managed_registration_without_seeding_plan(self):
+        for changes, expected in [({},True),({'actor':0},False),({'actor':202},False),
+                ({'ready':False},False),({'ids':[]},False),({'ids':[101,202]},False),
+                ({'managed':False},False),({'earned':0},False),({'pending':0},False),
+                ({'hour':5},False),({'hour':12},False),({'enabled':False},False),
+                ({'distance':5.01},False),({'plan':['incomplete_stale_plan']},False),
+                ({'cursor':1},False),({'day':-1},False)]:
+            f=dict(actor=101,ready=True,ids=[101],managed=True,earned=1,pending=70,hour=8,
+                   enabled=True,distance=5.0,plan=[],cursor=0,day=0)
+            f.update(changes)
+            receiver=NS(GetGameInstance=lambda:'game',Today=lambda:69,Hour=lambda:f['hour'],
+                Fact=lambda name:f['earned'] if name=='phe_evenings_together' else f['pending'],
+                Cold=lambda:False,MorningCompleted=lambda day:False,m_campMorningDay=f['day'],
+                m_campMorningActor=0,m_campMorningCursor=f['cursor'],m_campMorningPlan=f['plan'],m_campMorningPack=False)
+            registry=NS(IsReady=lambda:f['ready'],GetTaggedIDs=lambda tag:f['ids'],IsManaged=lambda id:f['managed'])
+            bindings=dict(player=NS(IsDead=lambda:False,IsInCombat=lambda:False,GetWorldPosition=lambda:1),
+                actor=f['actor'],ArraySize=len,EntityID=NS(IsDefined=bool),Vector4=NS(Distance=lambda a,b:f['distance']),
+                PHEConfig=NS(Get=lambda game:NS(partnerEvenings=f['enabled'],packLines=True)),
+                PHEPartner=NS(IsPartner=lambda game:True,MeetingPosition=lambda:2),
+                GameInstance=NS(GetDynamicEntitySystem=lambda:registry))
+            before=(receiver.m_campMorningDay,receiver.m_campMorningActor,list(receiver.m_campMorningPlan),receiver.m_campMorningCursor)
+            with self.subTest(changes=changes):
+                self.assertEqual(run(PARTNER,'CampMorningReturnReady',receiver,bindings),expected)
+                self.assertEqual((receiver.m_campMorningDay,receiver.m_campMorningActor,receiver.m_campMorningPlan,receiver.m_campMorningCursor),before)
+        body=function_body(PARTNER,'CampMorningReturnReady')
+        self.assertNotRegex(body,r'this\.\w+\s*=(?!=)|ArrayPush|SetFact|CreateEntity|Spawn\(')
+
+    def test_saved_checkpoint_never_falls_back_to_fresh_gathering_for_replacement_or_pack_change(self):
+        for actor, pack, cursor in [(202,True,1),(101,False,1),(101,True,4)]:
+            receiver=NS(GetGameInstance=lambda:'game',Today=lambda:69,Hour=lambda:8,
+                Fact=lambda name:1 if name=='phe_evenings_together' else 70,Cold=lambda:False,MorningCompleted=lambda day:False,
+                m_campMorningDay=70,m_campMorningActor=101,m_campMorningPack=True,m_campMorningCursor=cursor,
+                m_campMorningPlan=[name_of(id) for id in ['p1','v1','p2','v2']])
+            # Access to a newly matching registry must not bypass saved ownership.
+            bindings=dict(player=NS(IsDead=lambda:False,IsInCombat=lambda:False,GetWorldPosition=lambda:1),actor=actor,
+                EntityID=NS(IsDefined=bool),ArraySize=len,Vector4=NS(Distance=lambda a,b:5.0),
+                PHEConfig=NS(Get=lambda game:NS(partnerEvenings=True,packLines=pack)),
+                PHEPartner=NS(IsPartner=lambda game:True,MeetingPosition=lambda:2),
+                GameInstance=NS(GetDynamicEntitySystem=lambda:self.fail('saved checkpoint fell through to fresh registry')))
+            self.assertFalse(run(PARTNER,'CampMorningReturnReady',receiver,bindings))
 
     def test_active_saved_plan_cannot_continue_when_its_voice_pack_or_feature_is_disabled(self):
         speak = function_body(PARTNER, 'SpeakTalk')

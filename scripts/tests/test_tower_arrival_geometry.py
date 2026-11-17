@@ -148,12 +148,12 @@ class TowerArrivalGeometryTests(unittest.TestCase):
     def geometry_context(self,**changes):
         flags=dict(camp=True,present=True,attached=True,distance=2.0,height=0.0,nav=True,
                    ground_status='OK',ground_delta=Vec(),wall=True,wall_status='OK',hit=False,
-                   corridor=True,pair=True,transition=2.0)
+                   corridor=True,pair=True,transition=2.0,actor_z=1.0,target_height=.00836181641)
         flags.update(changes)
-        player=actor(1,Vec(10,flags['transition'],1+flags['height']))
-        npc=actor(91,Vec(10,0,1)) if flags['present'] else None
+        player=actor(1,Vec(10,flags['transition'],flags['actor_z']+flags['height']))
+        npc=actor(91,Vec(10,0,flags['actor_z'])) if flags['present'] else None
         if npc:npc.IsAttached=lambda:flags['attached']
-        target=Vec(10,0,1.00836181641)
+        target=Vec(10,0,flags['actor_z']+flags['target_height'])
         ground=NS(status=flags['ground_status'],point=target+flags['ground_delta'])
         wall=NS(status=flags['wall_status'],isHit=flags['hit']) if flags['wall'] else None
         receiver=NS(GetGameInstance=lambda:'game',KissDestination=lambda a:target,
@@ -163,8 +163,32 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                       navigation=NS(IsPointOnNavmesh=lambda *a:flags['nav']),
                       PHETowerArrival=NS(InCampArea=lambda *a:flags['camp'],Radius=lambda:3.5),
                       Vector4=NS(Distance=lambda a,b:flags['distance'] if b is not target and a is not target else (a-b).length()),
-                      worldNavigationRequestStatus=NS(OK='OK'),AbsF=abs)
+                      worldNavigationRequestStatus=NS(OK='OK'),AbsF=abs,MinF=min)
+        bindings['actorFloorOffset']=evaluate(binding_expression(function_body(self.gate,'KissSpaceIsClear'),
+                                                                'actorFloorOffset'),receiver,bindings) if npc else 0.0
         return flags,receiver,bindings
+
+    def test_authored_origin_rise_does_not_tighten_the_target_ground_bound(self):
+        body=function_body(self.gate,'KissSpaceIsClear')
+        paths=guards_for(body,'return false;')
+        # Captured native standing pose: both feet match physical terrain, but
+        # the navmesh is .10672 m above Panam and .09836 m above V's paired origin.
+        actual=dict(actor_z=180.09329223633,target_height=180.10165405273-180.09329223633,
+                    ground_delta=Vec(0,0,180.20001220703-180.10165405273))
+        for changes,expected in [(actual,True),
+                                 ({**actual,'ground_delta':Vec(0,0,.10001)},False),
+                                 ({'target_height':.03,'ground_delta':Vec(0,0,.09)},False),
+                                 ({'ground_delta':Vec(0,0,-.11)},False),
+                                 ({**actual,'nav':False},False),
+                                 ({**actual,'ground_status':'Pending'},False),
+                                 ({**actual,'hit':True},False),
+                                 ({**actual,'corridor':False},False),
+                                 ({**actual,'pair':False},False)]:
+            with self.subTest(changes=changes):
+                _,receiver,bindings=self.geometry_context(**changes)
+                self.assertLessEqual(bindings['actorFloorOffset'],.00836181641)
+                rejected=any(all(evaluate(c,receiver,bindings) for c in path) for path in paths)
+                self.assertEqual(False if rejected else evaluate(returned(body),receiver,bindings),expected)
 
     def test_clearance_rejects_unknown_lower_floor_wall_and_body_obstructions(self):
         body=function_body(self.gate,'KissSpaceIsClear')

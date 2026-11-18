@@ -249,9 +249,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     if !ArrayContains(allowed, index) {
       if index < 21 || index > 23 { return false; }
       PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
-      ListenerActionConsumer.Consume(consumer);
-      this.Hide();
-      return true;
+      return this.FinishChoice(consumer);
     }
     // Record only a validated choice in this hub. Native keys and the two
     // cursors distinguish input bindings from a rendered/dispatch mismatch.
@@ -302,6 +300,9 @@ public class PHECompanionMenu extends ScriptableSystem {
         break;
       default: return false;
     }
+    return this.FinishChoice(consumer);
+  }
+  private func FinishChoice(consumer: ListenerActionConsumer) -> Bool {
     ListenerActionConsumer.Consume(consumer);
     this.m_reopenAt = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance())) + 1.0;
     this.Hide();

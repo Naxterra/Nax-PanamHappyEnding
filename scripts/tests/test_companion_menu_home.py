@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from redscript_guards import evaluate, function_body, guards_for, binding_expression
+from redscript_guards import block_after, evaluate, function_body, guards_for, binding_expression
 from test_shared_job_reactions import run
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -72,7 +72,22 @@ class HomeMenuTests(unittest.TestCase):
         # Every input dispatch rechecks current actions, not the prior visible row.
         handle=function_body(SOURCE,'Handle')
         self.assertLess(handle.index('let allowed = this.Actions();'),handle.index('provider.QueueAffection'))
-        self.assertIn('if !ArrayContains(allowed, index) { return false; }',handle)
+
+    def test_expired_roadside_choice_is_reported_without_dispatching_another_action(self):
+        changed=block_after(function_body(SOURCE,'Handle'),'if !ArrayContains(allowed, index)')
+        source='func RejectStaleChoice() -> Bool {'+changed+'}'
+        events=[]
+        self.receiver.Hide=lambda:events.append('hide')
+        bindings=dict(consumer=object(),
+            PHEDeps=NS(Notify=lambda game,text:events.append(text)),
+            ListenerActionConsumer=NS(Consume=lambda consumer:events.append('consume')),
+            EngineTime=NS(ToFloat=float), GameInstance=NS(GetSimTime=lambda game: 100))
+        self.receiver.FinishChoice=lambda consumer:run(SOURCE,'FinishChoice',self.receiver,dict(bindings,consumer=consumer))
+        self.assertFalse(run(source,'RejectStaleChoice',self.receiver,dict(bindings,index=7)))
+        self.assertEqual(events,[])
+        self.assertTrue(run(source,'RejectStaleChoice',self.receiver,dict(bindings,index=22)))
+        self.assertEqual(events,['That conversation is unavailable.','consume','hide'])
+        self.assertEqual(self.receiver.m_reopenAt,101.0)
 
     def test_foreign_native_hub_interaction_and_loot_keep_priority(self):
         body=function_body(SOURCE,'NativeFree')

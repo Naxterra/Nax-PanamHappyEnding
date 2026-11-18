@@ -91,23 +91,30 @@ class CampConversationTests(unittest.TestCase):
         self.hour = 23
         self.invitation = 0
         self.paused = False
-        self.actor = object()
+        self.place = "camp"
+        self.distance = 2.0
+        self.player = NS(GetWorldPosition=lambda: 0.0)
+        self.actor = NS(GetWorldPosition=lambda: self.distance)
         self.config = NS(companionVoice=True, partnerEvenings=True, partnerTalk=True, everydayTalk=True)
         self.flags = NS(lover=True, tower=False, talking=False, cold=False, busy=False, combat=False, plan=False)
         self.state = NS(
             GetGameInstance=lambda: "game", Hour=lambda: self.hour, Today=lambda: self.day,
-            m_lastCampChatNight=0, Fact=lambda key: self.invitation, Cold=lambda: self.flags.cold,
+            m_lastCasualChatNight=0, Fact=lambda key: self.invitation, Cold=lambda: self.flags.cold,
             IsTalking=lambda: self.flags.talking, OutOfCombat=lambda player: not self.flags.combat,
-            AtCampWith=lambda player, actor: player == "v" and actor is self.actor,
-            ReadyToTalk=lambda actor: True, CampTopicAvailable=lambda topic: topic == "camp_stars",
+            CasualTalkPair=lambda player, actor: player is self.player and actor is self.actor,
+            ReadyToTalk=lambda actor: True, CanDiscussTopic=lambda player, topic: topic == "camp_stars",
             StartTalk=self.start_talk,
         )
         self.lines = ["panam-opening", "v-reply"]
         self.started = []
         self.bindings = {
-            "player": "v", "panam": self.actor,
+            "player": self.player, "panam": self.actor,
+            "Vector4": NS(Distance=lambda a, b: abs(a - b)),
             "NPCPuppet": NS(IsInCombat=lambda actor: self.flags.combat),
             "PHEActivities": NS(Get=lambda game: NS(Active=lambda: self.flags.plan)),
+            "PHEDirector": NS(Place=lambda player: self.place, PlaceCamp=lambda: "camp",
+                              PlaceBadlands=lambda: "badlands", PlaceHome=lambda: "home",
+                              Raining=lambda game: self.paused),
             "PHEConfig": NS(Get=lambda game: self.config),
             "PHEPartner": NS(IsPartner=lambda game: self.flags.lover, AwaitingTowerReunion=lambda game: self.flags.tower),
             "PHECompanion": NS(Get=lambda game: NS(QuietReason=lambda player: "native call" if self.paused else "")),
@@ -116,14 +123,14 @@ class CampConversationTests(unittest.TestCase):
             "StrLen": len, "ArraySize": len,
         }
         self.state.CampNight = lambda: run(PARTNER, "CampNight", self.state, {})
-        self.state.CanCampTalk = lambda player, panam: self.available(player=player, panam=panam)
+        self.state.CanStartCasualTalk = lambda player, panam: self.available(player=player, panam=panam)
 
     def start_talk(self, kind, actor, lines):
         self.started.append((kind, actor, lines))
         self.flags.talking = True
 
     def available(self, **overrides):
-        return run(PARTNER, "CanCampTalk", self.state, self.bindings | overrides)
+        return run(PARTNER, "CanStartCasualTalk", self.state, self.bindings | overrides)
 
     def test_same_night_spans_midnight_and_scheduled_conversation_has_priority(self):
         self.assertTrue(self.available())
@@ -133,7 +140,7 @@ class CampConversationTests(unittest.TestCase):
         self.assertFalse(self.available())
         self.config.partnerEvenings = False
         self.assertTrue(self.available())
-        self.state.m_lastCampChatNight = 5
+        self.state.m_lastCasualChatNight = 5
         self.assertFalse(self.available())
         self.hour = 4
         self.assertEqual(self.state.CampNight(), 0)
@@ -142,7 +149,7 @@ class CampConversationTests(unittest.TestCase):
 
     def test_mood_current_speaker_combat_and_other_plans_gate_choices(self):
         self.assertFalse(self.available(panam=object()))
-        for flag in ("cold", "busy", "combat", "plan", "talking", "tower"):
+        for flag in ("cold", "combat", "plan", "talking", "tower"):
             with self.subTest(flag=flag):
                 setattr(self.flags, flag, True)
                 self.assertFalse(self.available())
@@ -150,45 +157,71 @@ class CampConversationTests(unittest.TestCase):
 
     def test_selection_rechecks_native_activity_and_refuses_a_partial_voice_plan(self):
         args = self.bindings | {"topic": "camp_stars"}
+        self.flags.busy = True
+        self.assertTrue(self.available(), "playing a field line should not reorder the menu")
+        self.assertFalse(run(PARTNER, "StartCasualTalk", self.state, args))
+        self.flags.busy = False
+        self.distance = 4.0
+        self.assertFalse(self.available())
+        self.distance = 2.0
         self.paused = True
-        self.assertFalse(run(PARTNER, "StartCampTalk", self.state, args))
+        self.assertFalse(run(PARTNER, "StartCasualTalk", self.state, args))
         self.paused = False
         self.lines = ["panam-opening"]
-        self.assertFalse(run(PARTNER, "StartCampTalk", self.state, args))
+        self.assertFalse(run(PARTNER, "StartCasualTalk", self.state, args))
         self.assertEqual(self.started, [])
-        self.assertEqual(self.state.m_lastCampChatNight, 0)
+        self.assertEqual(self.state.m_lastCasualChatNight, 0)
         self.lines = ["panam-opening", "v-reply"]
-        self.assertTrue(run(PARTNER, "StartCampTalk", self.state, args))
-        self.assertEqual(self.started, [("camp_chat", self.actor, self.lines)])
+        self.assertTrue(run(PARTNER, "StartCasualTalk", self.state, args))
+        self.assertEqual(self.started, [("casual_chat", self.actor, self.lines)])
         self.assertEqual(self.state.m_talkCampNight, 5)
-        self.assertEqual(self.state.m_lastCampChatNight, 0)
+        self.assertEqual(self.state.m_lastCasualChatNight, 0)
+
+    def test_running_exchange_keeps_its_actor_when_v_steps_out_of_menu_range(self):
+        self.actor.IsAttached = lambda: True
+        self.actor.IsDead = lambda: False
+        self.distance = 4.0
+        env = self.bindings | {
+            "GetMountedVehicle": lambda actor: None,
+            "ScriptedPuppet": NS(IsDefeated=lambda actor: False),
+            "PHEStandaloneCompanion": NS(Get=lambda game: NS(Actor=lambda: self.actor)),
+        }
+        self.assertTrue(run(PARTNER, "CasualTalkPair", self.state, env))
+        self.assertFalse(self.available(), "the four-metre position is only valid after starting")
+        voice = function_body(PARTNER, "SpeakTalk")
+        self.assertIn(") > 10.0", voice)
+        self.assertIn("this.m_talkAwaySince > 60.0", voice)
 
     def test_optional_stars_are_unavailable_in_rain_but_trains_remain(self):
         self.state.CampTopicFresh = lambda topic, night: True
-        raining = False
-
         def offered(topic):
-            env = {"topic": topic, "PHEDirector": NS(Raining=lambda game: raining)}
-            return run(PARTNER, "CampTopicAvailable", self.state, env)
+            return run(PARTNER, "CanDiscussTopic", self.state, self.bindings | {"topic": topic})
 
+        self.place = "badlands"
         self.assertTrue(offered("camp_stars"))
-        raining = True
+        self.paused = True
         self.assertFalse(offered("camp_stars"))
         self.assertTrue(offered("camp_trains"))
+        self.paused = False
+        self.place = "home"
+        self.assertFalse(offered("camp_stars"))
+        self.assertTrue(offered("camp_trains"))
+        self.place = "city"
+        self.assertFalse(offered("camp_trains"))
         self.assertFalse(offered("unsupported"))
 
     def test_scheduled_and_optional_talk_share_topics_but_only_optional_consumes_choice(self):
         completion = function_body(PARTNER, "FinishTalk")
         history = "if Equals(this.m_talkCampTopic" + completion.split("if Equals(this.m_talkCampTopic", 1)[1]
         history = history.split("this.m_talkRaidToken = 0;", 1)[0]
-        for speaker_kind in ("evening", "camp_chat"):
+        for speaker_kind in ("evening", "casual_chat"):
             with self.subTest(kind=speaker_kind):
-                self.state.m_lastCampChatNight = 0
+                self.state.m_lastCasualChatNight = 0
                 self.state.m_talkCampTopic = "camp_stars"
                 self.state.m_talkCampNight = 5
                 run("func History() {" + history + "}", "History", self.state, {"kind": speaker_kind})
                 self.assertEqual(self.state.m_starsHeardNight, 5)
-                self.assertEqual(self.state.m_lastCampChatNight, 5 if speaker_kind == "camp_chat" else 0)
+                self.assertEqual(self.state.m_lastCasualChatNight, 5 if speaker_kind == "casual_chat" else 0)
                 self.assertEqual(self.state.m_talkCampNight, 0)
 
     def test_recordings_use_both_speakers_and_exist_in_the_shipped_bank(self):

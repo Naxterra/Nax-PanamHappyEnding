@@ -159,9 +159,9 @@ public class PHECompanionMenu extends ScriptableSystem {
     if sceneGameplay {
       let companion = PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor();
       let partner = PHEPartner.Get(this.GetGameInstance());
-      if partner.CanCampTalk(player, companion) {
-        if partner.CampTopicAvailable(n"camp_stars") { ArrayPush(actions, 17); }
-        if partner.CampTopicAvailable(n"camp_trains") { ArrayPush(actions, 18); }
+      if partner.CanStartCasualTalk(player, companion) {
+        if partner.CanDiscussTopic(player, n"camp_stars") { ArrayPush(actions, 17); }
+        if partner.CanDiscussTopic(player, n"camp_trains") { ArrayPush(actions, 18); }
       }
     }
     return actions;
@@ -256,7 +256,7 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 17:
       case 18:
         let topic = index == 17 ? n"camp_stars" : n"camp_trains";
-        if !PHEPartner.Get(this.GetGameInstance()).StartCampTalk(GetPlayer(this.GetGameInstance()), provider.Actor(), topic) {
+        if !PHEPartner.Get(this.GetGameInstance()).StartCasualTalk(GetPlayer(this.GetGameInstance()), provider.Actor(), topic) {
           return false;
         }
         break;

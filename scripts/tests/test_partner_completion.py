@@ -278,9 +278,10 @@ class EpilogueVoiceTests(unittest.TestCase):
 class RaidCelebrationTests(unittest.TestCase):
     def test_reload_can_replace_the_job_actor_but_only_the_live_companion_earns_the_celebration(self):
         calls = []
+        logs = []
         companion = NS(IsAttached=lambda: True, GetEntityID=lambda: 202)
         activity = NS(m_sequence=9, m_phase=12, m_kind='raid', m_actor=101, m_raidCelebrationSpeaker=0,
-                      Entry=lambda *args: calls.append(args), Fact=lambda name: 5,
+                      Entry=lambda *args: calls.append(args), Fact=lambda name: 5, Log=logs.append,
                       EndJournal=lambda success: calls.append(success),
                       Set=lambda fact, value: calls.append((fact, value)))
         activity.Clear = lambda: setattr(activity, 'm_phase', 0)
@@ -289,7 +290,7 @@ class RaidCelebrationTests(unittest.TestCase):
         activity.RaidCelebrationActor = lambda token: run(
             ACTIVITIES, 'RaidCelebrationActor', activity, dict(
                 token=token, EntityID=lambda: 0, PHEDeps=NS(FindPanam=lambda state: companion)))
-        bindings = dict(gameJournalEntryState=NS(Succeeded='succeeded'),
+        bindings = dict(gameJournalEntryState=NS(Succeeded='succeeded'), IntToString=str,
                         EntityID=NS(IsDefined=lambda actor: actor != 0))
         admit = lambda token, actor: run(ACTIVITIES, 'AdmitRaidCelebrationSpeaker', activity,
                                          dict(bindings, token=token, actor=actor))
@@ -303,6 +304,9 @@ class RaidCelebrationTests(unittest.TestCase):
         for _ in range(2):
             run(ACTIVITIES, 'OnCampEveningCompleted', activity, dict(bindings, raidToken=9, actor=202))
         self.assertEqual(calls, [('raid', 'celebrate', 'succeeded'), ('phe_raids_together', 6), True])
+        self.assertEqual(len(logs), 5)
+        self.assertIn("plan 8 was no longer pending", logs[1])
+        self.assertIn("did not match the admitted speaker", logs[2])
 
     def test_invitation_retries_after_a_refusal_and_is_bounded_by_the_night(self):
         clock = NS(day=42, hour=22)

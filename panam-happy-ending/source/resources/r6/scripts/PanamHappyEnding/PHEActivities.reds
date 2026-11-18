@@ -472,8 +472,14 @@ public class PHEActivities extends ScriptableSystem {
   public func OnCampEveningCompleted(raidToken: Int32, actor: EntityID) -> Void {
     // The conversation checked this exact live speaker through its final
     // line. A squad toggle in the meantime cannot erase the exchange.
-    if !this.RaidCelebrationPending(raidToken) || !EntityID.IsDefined(actor)
-      || NotEquals(actor, this.m_raidCelebrationSpeaker) { return; }
+    if !this.RaidCelebrationPending(raidToken) {
+      this.Log("raid conversation completed without credit because plan " + IntToString(raidToken) + " was no longer pending.");
+      return;
+    }
+    if !EntityID.IsDefined(actor) || NotEquals(actor, this.m_raidCelebrationSpeaker) {
+      this.Log("raid conversation completed without credit because its actor did not match the admitted speaker.");
+      return;
+    }
     this.Entry(n"raid", "celebrate", gameJournalEntryState.Succeeded);
     this.Set(n"phe_raids_together", this.Fact(n"phe_raids_together") + 1);
     this.EndJournal(true);

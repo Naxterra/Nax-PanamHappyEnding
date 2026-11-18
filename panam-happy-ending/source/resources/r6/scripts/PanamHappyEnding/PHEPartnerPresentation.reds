@@ -209,11 +209,13 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     this.m_normalRelease = false;
     this.Set(n"phe_presentation_abort", 1);
   }
-  public func DebugAbort() -> Void {
+  private func Abort(retryAfterUI: Bool) -> Void {
     if this.m_phase == 0 || this.m_phase == 4 { return; }
     this.Cancel(this.m_request);
-    PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_request, true);
+    PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_request, true, retryAfterUI);
   }
+
+  public func DebugAbort() -> Void { this.Abort(false); }
 
   public func Step(generation: Int32) -> Void {
     if generation != this.m_generation { return; }
@@ -222,8 +224,12 @@ public class PHEPartnerPresentation extends ScriptableSystem {
     if this.m_recover { this.Recover(); this.Schedule(); return; }
     if this.m_phase == 0 { return; }
     let now = this.Now();
-    if this.m_phase < 4 && (!this.Safe(player, this.m_actor)
-      || StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player, this.m_request)) > 0) { this.DebugAbort(); }
+    if this.m_phase < 4 {
+      let reason = PHECompanion.Get(this.GetGameInstance()).QuietReason(player, this.m_request);
+      if StrLen(reason) > 0 || !this.Safe(player, this.m_actor) {
+        this.Abort(PHECompanion.IsMenuOrPhoneReason(reason));
+      }
+    }
     if this.m_phase < 4 && this.m_ambient && !this.AmbientUnchanged(player) { this.DebugAbort(); }
     if this.m_phase == 1 {
       if this.Fact(n"phe_presentation_running") > 0 && this.InScene(this.m_actor) {

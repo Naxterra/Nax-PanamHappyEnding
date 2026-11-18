@@ -18,6 +18,7 @@ DEPOT = ROOT / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
 VOICE = (DEPOT / 'PHEVoice.reds').read_text(encoding='utf-8-sig')
 PARTNER = (DEPOT / 'PHEPartner.reds').read_text(encoding='utf-8-sig')
 PRESENTATION = (DEPOT / 'PHEPartnerPresentation.reds').read_text(encoding='utf-8-sig')
+COMPANION = (DEPOT / 'PHECompanion.reds').read_text(encoding='utf-8-sig')
 
 
 class VoiceLifecycleTests(unittest.TestCase):
@@ -37,6 +38,7 @@ class VoiceLifecycleTests(unittest.TestCase):
         self.handle = object()
         self.receiver = NS(
             m_request=42, m_pendingPresentation=True, m_source=self.actor, m_sourceID=101,
+            m_uiInterruptedRequest=0,
             m_handle=self.handle, m_confirmed=False, m_entry='phe_vo_test', m_stringId='p1',
             m_reason='partner_morning', m_category='partner_morning', m_duration=5.0, m_text='An authored line.',
             m_startedAt=100.0, m_busyUntil=105.6, m_confirmedCount=0, m_failedCount=0,
@@ -52,7 +54,8 @@ class VoiceLifecycleTests(unittest.TestCase):
             GameInstance=NS(FindEntityByID=lambda game, ident:self.resolve(ident)),
             ScriptedPuppet=NS(IsDefeated=lambda actor:actor.defeated),
             PHEConfig=NS(Get=lambda game:NS(packLines=self.pack, subtitles=False)),
-            PHECompanion=NS(Get=lambda game:NS(QuietReason=lambda player, request:self.quiet)),
+            PHECompanion=NS(Get=lambda game:NS(QuietReason=lambda player, request:self.quiet),
+                            IsMenuOrPhoneReason=lambda reason:run(COMPANION,'IsMenuOrPhoneReason',None,{'reason':reason})),
             PHEPartnerPresentation=NS(Get=lambda game:self.presenter),
             PHEMotionSpeech=NS(Get=lambda game:self.motion),
             PHEDeps=NS(StopLine=lambda handle:self.stopped.append(handle), Position=lambda handle:self.position,
@@ -65,9 +68,12 @@ class VoiceLifecycleTests(unittest.TestCase):
             SpeakerAvailable=lambda game, source:run(VOICE,'SpeakerAvailable',None,dict(self.bindings,game=game,source=source)),
             IsPackLine=lambda value:value.startswith('phe_new_'))
         self.bindings['PHEPartner'] = NS(AwaitingTowerReunion=lambda game:False)
-        self.receiver.PlaybackReady = lambda:run(VOICE,'PlaybackReady',self.receiver,self.bindings)
-        self.receiver.Cancel = lambda request, invalidateConfirmed=False:run(
-            VOICE,'Cancel',self.receiver,dict(self.bindings,request=request,invalidateConfirmed=invalidateConfirmed))
+        self.receiver.PlaybackBlockReason = lambda:run(VOICE,'PlaybackBlockReason',self.receiver,self.bindings)
+        self.receiver.CancelIfPlaybackBlocked = lambda request:run(
+            VOICE,'CancelIfPlaybackBlocked',self.receiver,dict(self.bindings,request=request))
+        self.receiver.Cancel = lambda request, invalidateConfirmed=False, retryAfterUI=False:run(
+            VOICE,'Cancel',self.receiver,
+            dict(self.bindings,request=request,invalidateConfirmed=invalidateConfirmed,retryAfterUI=retryAfterUI))
         self.receiver.StartAudio = lambda source:run(VOICE,'StartAudio',self.receiver,dict(self.bindings,source=source))
         self.receiver.ScheduleCheck = lambda *args:self.scheduled.append(args)
         self.receiver.StoreOutcome = lambda request,value:self.outcomes.__setitem__(request,value)
@@ -119,6 +125,41 @@ class VoiceLifecycleTests(unittest.TestCase):
                 self.assertEqual(self.started,[])
                 self.assertEqual(self.outcomes,{42:-1})
                 self.assertFalse(self.receiver.m_pendingPresentation)
+
+    def test_native_ui_retries_only_an_interrupted_casual_request(self):
+        for reason in ("a menu is open", "a phone call is active"):
+            with self.subTest(reason=reason):
+                self.setUp()
+                self.receiver.m_category = "partner_casual_chat"
+                self.receiver.m_pendingPresentation = False
+                self.check()
+                self.assertEqual(self.outcomes, {42: 1})
+                self.quiet = reason
+                self.check()
+                self.quiet = ""
+                self.assertEqual(self.outcomes, {42: -1})
+                self.assertTrue(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 42}))
+                self.assertFalse(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 43}))
+                self.check()
+                self.assertEqual(self.stopped, [self.handle])
+                self.assertEqual(self.reported, [True])
+
+        self.setUp()
+        self.receiver.m_category = "partner_casual_chat"
+        self.quiet = "another Panam date is active"
+        self.onset()
+        self.assertEqual(self.outcomes, {42: -1})
+        self.assertFalse(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 42}))
+
+    def test_native_presentation_can_release_a_finished_line_without_restarting_it(self):
+        self.receiver.m_category = "partner_casual_chat"
+        self.receiver.m_pendingPresentation = False
+        self.check()
+        self.now = self.receiver.m_busyUntil
+        self.receiver.Cancel(42, True, True)
+        self.assertEqual(self.outcomes, {42: 1})
+        self.assertFalse(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 42}))
+        self.assertEqual(self.stopped, [self.handle])
 
     def test_stale_or_wrong_actor_onset_cannot_start_or_cancel_current_line(self):
         for request,actor in ((41,self.actor),(42,Actor(101))):

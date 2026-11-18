@@ -45,6 +45,7 @@ public class PHELookAtCallback extends DelayCallback {
 public class PHEVoice extends ScriptableSystem {
   private let m_request: Int32;
   private let m_pendingPresentation: Bool;
+  private let m_uiInterruptedRequest: Int32;
   private let m_source: wref<GameObject>;
   private let m_sourceID: EntityID;
   private let m_outcomeRequests: array<Int32>;
@@ -92,6 +93,7 @@ public class PHEVoice extends ScriptableSystem {
     // Delayed audio and look-at callbacks from the previous player must not
     // complete a new request after loading or a player lifecycle transition.
     this.m_request += 1;
+    this.m_uiInterruptedRequest = 0;
     this.m_pendingPresentation = false;
     this.m_handle = null;
     this.m_source = null;
@@ -215,14 +217,25 @@ public class PHEVoice extends ScriptableSystem {
       && Equals(GameInstance.FindEntityByID(game, source.GetEntityID()), source);
   }
 
-  private func PlaybackReady() -> Bool {
+  private func PlaybackBlockReason() -> String {
     let game = this.GetGameInstance();
     let player = GetPlayer(game) as PlayerPuppet;
     let source: ref<GameObject> = this.m_source;
     if !IsDefined(player) || !player.IsAttached() || player.IsDead()
       || !PHEVoice.SpeakerAvailable(game, source) || NotEquals(source.GetEntityID(), this.m_sourceID)
-      || PHEVoice.IsPackLine(this.m_stringId) && !PHEConfig.Get(game).packLines { return false; }
-    return StrLen(PHECompanion.Get(game).QuietReason(player, this.m_request)) == 0;
+      || PHEVoice.IsPackLine(this.m_stringId) && !PHEConfig.Get(game).packLines { return "the playback source or line is unavailable"; }
+    return PHECompanion.Get(game).QuietReason(player, this.m_request);
+  }
+
+  private func CancelIfPlaybackBlocked(request: Int32) -> Bool {
+    let reason = this.PlaybackBlockReason();
+    if StrLen(reason) == 0 { return false; }
+    this.Cancel(request, true, PHECompanion.IsMenuOrPhoneReason(reason));
+    return true;
+  }
+
+  public func RetryAfterNativeUI(request: Int32) -> Bool {
+    return request > 0 && request == this.m_uiInterruptedRequest;
   }
 
   // The lines without the voice-pack lines while the switch "packLines" is off.
@@ -370,7 +383,7 @@ public class PHEVoice extends ScriptableSystem {
   public func StartPresentedLine(request: Int32, actor: ref<ScriptedPuppet>) -> Void {
     let source: ref<ScriptedPuppet> = this.m_source as ScriptedPuppet;
     if request != this.m_request || !this.m_pendingPresentation { return; }
-    if !this.PlaybackReady() { this.Cancel(request, true); return; }
+    if this.CancelIfPlaybackBlocked(request) { return; }
     if NotEquals(source, actor) { return; }
     this.m_pendingPresentation = false;
     this.StartAudio(actor);
@@ -379,7 +392,8 @@ public class PHEVoice extends ScriptableSystem {
   private func StartAudio(source: ref<GameObject>) -> Bool {
     let game = this.GetGameInstance();
     let expected: ref<GameObject> = this.m_source;
-    if NotEquals(source, expected) || !this.PlaybackReady() { this.Cancel(this.m_request, true); return false; }
+    if NotEquals(source, expected) { this.Cancel(this.m_request, true); return false; }
+    if this.CancelIfPlaybackBlocked(this.m_request) { return false; }
     this.m_startedAt = this.Now();
     this.m_busyUntil = this.m_startedAt + MaxF(this.m_duration + 0.6, 1.7);
     this.m_handle = PHEDeps.StartLine(source, StringToName(this.m_entry));
@@ -426,7 +440,7 @@ public class PHEVoice extends ScriptableSystem {
     // A positive playhead belongs to this exact live source. Losing it during
     // an active line invalidates that request. Once the line's existing end
     // boundary has passed, later actor changes cannot revoke its old receipt.
-    if !this.PlaybackReady() { this.Cancel(request, true); return; }
+    if this.CancelIfPlaybackBlocked(request) { return; }
     if this.m_confirmed {
       this.ScheduleCheck(0.1, attempt);
       return;
@@ -464,9 +478,12 @@ public class PHEVoice extends ScriptableSystem {
   }
 
   // Retain the handle after confirmation so a new scene can silence an already playing line.
-  public func Cancel(request: Int32, opt invalidateConfirmed: Bool) -> Void {
+  public func Cancel(request: Int32, opt invalidateConfirmed: Bool, opt retryAfterUI: Bool) -> Void {
     if request != this.m_request { return; }
     let pending: Bool = this.m_pendingPresentation;
+    let active = pending || IsDefined(this.m_handle);
+    let casualUI = retryAfterUI && Equals(this.m_category, n"partner_casual_chat");
+    let finished = casualUI && this.m_confirmed && this.Now() >= this.m_busyUntil;
     this.m_pendingPresentation = false;
     let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
     if IsDefined(presentation) { presentation.Cancel(request); }
@@ -477,6 +494,10 @@ public class PHEVoice extends ScriptableSystem {
     this.m_busyUntil = this.Now();
     this.HideSubtitle();
     this.ReleaseLookAt();
+    if finished { return; }
+    // The exact request keeps this reason even if the call closes before the
+    // partner tick. Only an interrupted line is eligible to start again.
+    if casualUI && active { this.m_uiInterruptedRequest = request; }
     this.m_lastResult = "INTERRUPTED " + this.m_entry;
     PHELog.Info(this.GetGameInstance(), "voice", this.m_lastResult + " (" + this.m_reason + ").");
     // A line Audioware already confirmed has reported its outcome once. Its interruption is only

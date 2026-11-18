@@ -1420,9 +1420,11 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func YieldTalkBetweenLines(player: ref<PlayerPuppet>, companion: ref<PHECompanion>) -> Bool {
-    if !IsDefined(companion) || StrLen(companion.QuietReason(player)) == 0 { return false; }
+    if !IsDefined(companion) { return false; }
+    let reason = companion.QuietReason(player);
+    if StrLen(reason) == 0 { return false; }
     if NotEquals(this.m_talkKind, n"casual_chat") { return true; }
-    if companion.InMenuOrPhoneCall() {
+    if PHECompanion.IsMenuOrPhoneReason(reason) {
       this.WaitForTalkContext("the menu or call remained open for a minute");
       return true;
     }
@@ -1486,6 +1488,9 @@ public class PHEPartner extends ScriptableSystem {
     }
     if voice.IsBusy() {
       return;
+    }
+    if this.m_lineStarted && voice.RetryAfterNativeUI(this.m_lineRequest) {
+      this.m_lineStarted = false;
     }
     if this.m_lineStarted {
       this.m_lineStarted = false;

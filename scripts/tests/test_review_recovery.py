@@ -179,7 +179,7 @@ class ReviewRecoveryTests(unittest.TestCase):
         case.receiver.IsBusy = lambda: False
         case.receiver.WantsAmbientPresentation = lambda *args: False
         case.bindings['PHEConfig'] = NS(Get=lambda game: NS(packLines=True, subtitles=False, partnerPresentation=False))
-        case.bindings['PHECompanion'] = NS(Get=lambda game: NS(QuietReason=lambda *args: ''))
+        case.bindings['PHECompanion'].Get = lambda game: NS(QuietReason=lambda *args: '')
         case.bindings['PHEDeps'].HasAudioware = lambda: True
         case.bindings['PHEDeps'].IsPanam = lambda actor: False
         case.bindings['PHEDeps'].Duration = lambda *args: 5.0
@@ -195,7 +195,7 @@ class ReviewRecoveryTests(unittest.TestCase):
         for outcome, expected in [('accepted', True), ('not_ready', False), ('no_handle', False)]:
             with self.subTest(outcome=outcome):
                 case = self.voice()
-                if outcome == 'not_ready': case.receiver.PlaybackReady = lambda: False
+                if outcome == 'not_ready': case.receiver.PlaybackBlockReason = lambda: 'source unavailable'
                 if outcome == 'no_handle': case.handle = None
                 # The fixed V-only fixture has no male recording suffix. The
                 # harness cannot parse a ternary nested inside concatenation.

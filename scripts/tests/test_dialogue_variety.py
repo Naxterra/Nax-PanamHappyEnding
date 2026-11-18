@@ -210,9 +210,8 @@ class CampConversationTests(unittest.TestCase):
 
     def test_between_lines_native_menu_and_phone_resume_without_dropping_the_talk(self):
         time = NS(now=100.0)
-        preemption = NS(quiet="", ui=False)
+        preemption = NS(quiet="")
         preemption.QuietReason = lambda player: preemption.quiet
-        preemption.InMenuOrPhoneCall = lambda: preemption.ui
         dropped = []
         self.state.m_talkKind = "casual_chat"
         self.state.m_talkAwaySince = 0.0
@@ -220,27 +219,28 @@ class CampConversationTests(unittest.TestCase):
         self.state.DropTalk = dropped.append
         self.state.WaitForTalkContext = lambda timeout: run(
             PARTNER, "WaitForTalkContext", self.state, {"timeoutReason": timeout})
-        args = self.bindings | {"companion": preemption}
+        args = self.bindings | {"companion": preemption, "PHECompanion": NS(
+            IsMenuOrPhoneReason=lambda reason: run(COMPANION, "IsMenuOrPhoneReason", None, {"reason": reason}))}
 
         for native_ui in ("a menu is open", "a phone call is active"):
             with self.subTest(native_ui=native_ui):
                 self.state.m_talkAwaySince = 0.0
-                preemption.quiet, preemption.ui = native_ui, True
+                preemption.quiet = native_ui
                 time.now = 100.0
                 self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
                 self.assertEqual(self.state.m_talkAwaySince, 100.0)
                 time.now = 159.0
                 self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
-                preemption.quiet, preemption.ui = "", False
+                preemption.quiet = ""
                 self.assertFalse(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
                 self.assertEqual(dropped, [])
 
-        preemption.quiet, preemption.ui = "a menu is open", True
+        preemption.quiet = "a menu is open"
         time.now = 161.0
         self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
         self.assertEqual(len(dropped), 1)
 
-        preemption.quiet, preemption.ui = "another scene is using Panam", False
+        preemption.quiet = "another scene is using Panam"
         self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
         self.assertEqual(dropped[-1], "native activity took priority")
         self.state.m_talkKind = "evening"
@@ -346,10 +346,13 @@ class CampConversationTests(unittest.TestCase):
         face = (SCRIPTS / "PHEPartnerPresentationBank.reds").read_text(encoding="utf-8")
         bank = SOURCE / "resources/r6/audioware/PanamHappyEnding"
         after_fight = {entry["string_id"] for entry in categories["after_fight"]}
-        self.assertIn("1791369425094201348", after_fight)
+        self.assertEqual(len(after_fight), 6)
+        self.assertIn("1752977084250714112", after_fight)
         voice_bank = (SCRIPTS / "PHEVoiceBank.reds").read_text(encoding="utf-8")
-        after_fight_bank = voice_bank.split('if Equals(name, n"after_fight")', 1)[1].split("return", 1)[0]
-        self.assertIn('"1791369425094201348"', after_fight_bank)
+        after_fight_bank = voice_bank.split('if Equals(name, n"after_fight")', 1)[1].split("\n    }", 1)[0]
+        self.assertIn('"1752977084250714112"', after_fight_bank)
+        self.assertNotIn('"1791369425094201348"', after_fight_bank)
+        self.assertFalse(after_fight & {entry["string_id"] for entry in categories["job_chat_tease"]})
         for topic, speaker_id, reply_id in (
             ("job_chat_thanks", "1882434479258726400", "1775177777418670080"),
             ("job_chat_tease", "1782254292790202368", "1791369425094201348"),

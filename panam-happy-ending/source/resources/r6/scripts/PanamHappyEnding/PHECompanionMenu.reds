@@ -272,7 +272,8 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 20:
         if !PHEPartner.Get(this.GetGameInstance()).StartCasualTalk(
           GetPlayer(this.GetGameInstance()), provider.Actor(), this.ConversationTopic(index)) {
-          PHEDeps.Notify(this.GetGameInstance(), "Panam can't talk right now. Try again in a moment.");
+          PHEDeps.Notify(this.GetGameInstance(), PHEVoice.Get(this.GetGameInstance()).IsBusy()
+            ? "Let the current line finish first." : "That conversation is unavailable.");
         }
         break;
       default: return false;

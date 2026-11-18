@@ -223,9 +223,8 @@ public class PHECompanion extends ScriptableSystem {
     return IsDefined(board) && board.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu);
   }
 
-  public func InMenuOrPhoneCall() -> Bool {
-    let phone = GameInstance.GetPhoneManager(this.GetGameInstance());
-    return this.InMenu() || IsDefined(phone) && phone.IsPhoneCallActive();
+  public static func IsMenuOrPhoneReason(reason: String) -> Bool {
+    return Equals(reason, "a menu is open") || Equals(reason, "a phone call is active");
   }
 
   // Separate from own scene/tier checks, so an active affection scene can yield

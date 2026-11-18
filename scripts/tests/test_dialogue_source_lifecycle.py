@@ -152,14 +152,17 @@ class VoiceLifecycleTests(unittest.TestCase):
         self.assertFalse(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 42}))
 
     def test_native_presentation_can_release_a_finished_line_without_restarting_it(self):
-        self.receiver.m_category = "partner_casual_chat"
-        self.receiver.m_pendingPresentation = False
-        self.check()
-        self.now = self.receiver.m_busyUntil
-        self.receiver.Cancel(42, True, True)
-        self.assertEqual(self.outcomes, {42: 1})
-        self.assertFalse(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 42}))
-        self.assertEqual(self.stopped, [self.handle])
+        for elapsed, should_retry in ((4.99, True), (5.0, False), (5.3, False), (5.6, False)):
+            with self.subTest(elapsed=elapsed):
+                self.setUp()
+                self.receiver.m_category = "partner_casual_chat"
+                self.receiver.m_pendingPresentation = False
+                self.check()
+                self.now = self.receiver.m_startedAt + elapsed
+                self.receiver.Cancel(42, True, True)
+                self.assertEqual(self.outcomes, {42: -1 if should_retry else 1})
+                self.assertEqual(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 42}), should_retry)
+                self.assertEqual(self.stopped, [self.handle])
 
     def test_stale_or_wrong_actor_onset_cannot_start_or_cancel_current_line(self):
         for request,actor in ((41,self.actor),(42,Actor(101))):

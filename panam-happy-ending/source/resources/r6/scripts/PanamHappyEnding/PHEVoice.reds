@@ -483,7 +483,8 @@ public class PHEVoice extends ScriptableSystem {
     let pending: Bool = this.m_pendingPresentation;
     let active = pending || IsDefined(this.m_handle);
     let casualUI = retryAfterUI && Equals(this.m_category, n"partner_casual_chat");
-    let finished = casualUI && this.m_confirmed && this.Now() >= this.m_busyUntil;
+    // The busy window includes a handoff delay after the recording ends.
+    let finished = casualUI && this.m_confirmed && this.Now() >= this.m_startedAt + this.m_duration;
     this.m_pendingPresentation = false;
     let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
     if IsDefined(presentation) { presentation.Cancel(request); }

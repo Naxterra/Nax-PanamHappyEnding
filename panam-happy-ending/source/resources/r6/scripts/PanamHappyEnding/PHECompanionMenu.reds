@@ -271,7 +271,9 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 19:
       case 20:
         if !PHEPartner.Get(this.GetGameInstance()).StartCasualTalk(
-          GetPlayer(this.GetGameInstance()), provider.Actor(), this.ConversationTopic(index)) { return false; }
+          GetPlayer(this.GetGameInstance()), provider.Actor(), this.ConversationTopic(index)) {
+          PHEDeps.Notify(this.GetGameInstance(), "Panam can't talk right now. Try again in a moment.");
+        }
         break;
       default: return false;
     }

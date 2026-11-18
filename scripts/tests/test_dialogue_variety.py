@@ -91,6 +91,7 @@ class CampConversationTests(unittest.TestCase):
         self.hour = 23
         self.invitation = 0
         self.paused = False
+        self.indoors = False
         self.place = "camp"
         self.distance = 2.0
         self.player = NS(GetWorldPosition=lambda: 0.0)
@@ -102,7 +103,7 @@ class CampConversationTests(unittest.TestCase):
             m_lastCasualChatNight=0, Fact=lambda key: self.jobs if key == "phe_jobs_together" else self.invitation,
             Cold=lambda: self.flags.cold, m_talkingAboutJob=0, m_talkJobTopic="",
             m_talkCampTopic="", m_talkCampNight=0,
-            m_jobTalkSequence=6, m_jobTalkActor=144, m_jobTalkMinute=295, m_lastDiscussedJob=0,
+            m_jobReaction=None, m_jobTalkSequence=6, m_jobTalkActor=144, m_jobTalkMinute=295, m_lastDiscussedJob=0,
             m_lastJobTopic="", m_lastJobTopicMinute=0, GameMinute=lambda: self.minute,
             IsTalking=lambda: self.flags.talking, OutOfCombat=lambda player: not self.flags.combat,
             CasualTalkPair=lambda player, actor: player is self.player and actor is self.actor,
@@ -128,6 +129,7 @@ class CampConversationTests(unittest.TestCase):
             "PHEVoice": NS(Get=lambda game: NS(IsBusy=lambda: self.flags.busy), Usable=lambda game, lines: self.lines),
             "PHEVoiceBank": NS(Category=lambda topic: ["panam-opening", "v-reply"]),
             "StrLen": len, "ArraySize": len,
+            "IsEntityInInteriorArea": lambda player: self.indoors,
         }
         self.state.CampNight = lambda: run(PARTNER, "CampNight", self.state, {})
         self.state.CanStartCasualTalk = lambda player, panam: self.available(player=player, panam=panam)
@@ -203,9 +205,49 @@ class CampConversationTests(unittest.TestCase):
         self.assertFalse(self.available(), "the four-metre position is only valid after starting")
         voice = function_body(PARTNER, "SpeakTalk")
         self.assertIn(") > 10.0", voice)
-        self.assertIn("this.m_talkAwaySince > 60.0", voice)
+        self.assertIn("this.WaitForTalkContext(", voice)
+        self.assertIn("now - this.m_talkAwaySince > 60.0", function_body(PARTNER, "WaitForTalkContext"))
 
-    def test_optional_stars_are_unavailable_in_rain_but_trains_remain(self):
+    def test_between_lines_native_menu_and_phone_resume_without_dropping_the_talk(self):
+        time = NS(now=100.0)
+        preemption = NS(quiet="", ui=False)
+        preemption.QuietReason = lambda player: preemption.quiet
+        preemption.InMenuOrPhoneCall = lambda: preemption.ui
+        dropped = []
+        self.state.m_talkKind = "casual_chat"
+        self.state.m_talkAwaySince = 0.0
+        self.state.Now = lambda: time.now
+        self.state.DropTalk = dropped.append
+        self.state.WaitForTalkContext = lambda timeout: run(
+            PARTNER, "WaitForTalkContext", self.state, {"timeoutReason": timeout})
+        args = self.bindings | {"companion": preemption}
+
+        for native_ui in ("a menu is open", "a phone call is active"):
+            with self.subTest(native_ui=native_ui):
+                self.state.m_talkAwaySince = 0.0
+                preemption.quiet, preemption.ui = native_ui, True
+                time.now = 100.0
+                self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
+                self.assertEqual(self.state.m_talkAwaySince, 100.0)
+                time.now = 159.0
+                self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
+                preemption.quiet, preemption.ui = "", False
+                self.assertFalse(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
+                self.assertEqual(dropped, [])
+
+        preemption.quiet, preemption.ui = "a menu is open", True
+        time.now = 161.0
+        self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
+        self.assertEqual(len(dropped), 1)
+
+        preemption.quiet, preemption.ui = "another scene is using Panam", False
+        self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
+        self.assertEqual(dropped[-1], "native activity took priority")
+        self.state.m_talkKind = "evening"
+        self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
+        self.assertEqual(len(dropped), 2)
+
+    def test_optional_stars_are_unavailable_indoors_or_in_rain_but_trains_remain(self):
         self.state.CampTopicFresh = lambda topic, night: True
         self.place = "badlands"
         self.assertTrue(self.offered("camp_stars"))
@@ -213,6 +255,11 @@ class CampConversationTests(unittest.TestCase):
         self.assertFalse(self.offered("camp_stars"))
         self.assertTrue(self.offered("camp_trains"))
         self.paused = False
+        self.indoors = True
+        for self.place in ("badlands", "camp"):
+            self.assertFalse(self.offered("camp_stars"))
+            self.assertTrue(self.offered("camp_trains"))
+        self.indoors = False
         self.place = "home"
         self.assertFalse(self.offered("camp_stars"))
         self.assertTrue(self.offered("camp_trains"))
@@ -266,6 +313,17 @@ class CampConversationTests(unittest.TestCase):
         self.minute = 294
         self.assertFalse(self.offered(topic))
 
+    def test_job_choices_wait_for_the_pending_job_reaction(self):
+        self.state.m_jobReaction = object()
+        for topic in ("job_chat_thanks", "job_chat_tease"):
+            with self.subTest(topic=topic):
+                self.assertFalse(self.offered(topic))
+                args = self.bindings | {"topic": topic}
+                self.assertFalse(run(PARTNER, "StartCasualTalk", self.state, args))
+        self.state.m_jobReaction = None
+        self.assertTrue(self.offered("job_chat_thanks"))
+        self.assertTrue(self.offered("job_chat_tease"))
+
     def test_completion_consumes_only_the_spoken_jobs_choice(self):
         args = self.bindings | {"topic": "job_chat_thanks"}
         self.assertTrue(run(PARTNER, "StartCasualTalk", self.state, args))
@@ -287,6 +345,11 @@ class CampConversationTests(unittest.TestCase):
         categories = json.loads((SOURCE / "voice/selection.json").read_text(encoding="utf-8"))["categories"]
         face = (SCRIPTS / "PHEPartnerPresentationBank.reds").read_text(encoding="utf-8")
         bank = SOURCE / "resources/r6/audioware/PanamHappyEnding"
+        after_fight = {entry["string_id"] for entry in categories["after_fight"]}
+        self.assertIn("1791369425094201348", after_fight)
+        voice_bank = (SCRIPTS / "PHEVoiceBank.reds").read_text(encoding="utf-8")
+        after_fight_bank = voice_bank.split('if Equals(name, n"after_fight")', 1)[1].split("return", 1)[0]
+        self.assertIn('"1791369425094201348"', after_fight_bank)
         for topic, speaker_id, reply_id in (
             ("job_chat_thanks", "1882434479258726400", "1775177777418670080"),
             ("job_chat_tease", "1782254292790202368", "1791369425094201348"),

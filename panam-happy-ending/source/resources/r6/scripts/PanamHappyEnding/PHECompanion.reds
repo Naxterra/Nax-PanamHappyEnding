@@ -223,6 +223,11 @@ public class PHECompanion extends ScriptableSystem {
     return IsDefined(board) && board.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu);
   }
 
+  public func InMenuOrPhoneCall() -> Bool {
+    let phone = GameInstance.GetPhoneManager(this.GetGameInstance());
+    return this.InMenu() || IsDefined(phone) && phone.IsPhoneCallActive();
+  }
+
   // Separate from own scene/tier checks, so an active affection scene can yield
   // to an incoming activity without treating its own ownership as an interruption.
   public func ExternalActivityReason() -> String {

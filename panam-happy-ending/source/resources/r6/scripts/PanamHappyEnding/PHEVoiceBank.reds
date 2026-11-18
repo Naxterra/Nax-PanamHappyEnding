@@ -1483,6 +1483,7 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1894189366007058432");
       ArrayPush(values, "1947331508585492480");
       ArrayPush(values, "1773693698549362688");
+      ArrayPush(values, "1791369425094201348");
     }
     if Equals(name, n"job_chat_thanks") {
       ArrayPush(values, "1882434479258726400");

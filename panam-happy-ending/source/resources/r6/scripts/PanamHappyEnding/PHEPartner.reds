@@ -763,7 +763,7 @@ public class PHEPartner extends ScriptableSystem {
 
   private func HasRecentSharedJob(panam: ref<ScriptedPuppet>, topic: CName) -> Bool {
     if !IsDefined(panam) || !PHEConfig.Get(this.GetGameInstance()).partnerJobs
-      || this.m_jobTalkSequence <= this.m_lastDiscussedJob
+      || IsDefined(this.m_jobReaction) || this.m_jobTalkSequence <= this.m_lastDiscussedJob
       || this.m_jobTalkSequence != this.Fact(n"phe_jobs_together")
       || NotEquals(panam.GetEntityID(), this.m_jobTalkActor) { return false; }
     let now = this.GameMinute();
@@ -782,11 +782,12 @@ public class PHEPartner extends ScriptableSystem {
     let place = PHEDirector.Place(player);
     if place == PHEDirector.PlaceCamp() && PHEConfig.Get(game).partnerEvenings
       && this.Fact(n"phe_evening_invite_day") == night { return false; }
-    let outdoors = place == PHEDirector.PlaceCamp() || place == PHEDirector.PlaceBadlands();
+    let campOrBadlands = place == PHEDirector.PlaceCamp() || place == PHEDirector.PlaceBadlands();
     if Equals(topic, n"camp_stars") {
-      return outdoors && !PHEDirector.Raining(game) && this.CampTopicFresh(topic, night);
+      return campOrBadlands && !IsEntityInInteriorArea(player)
+        && !PHEDirector.Raining(game) && this.CampTopicFresh(topic, night);
     }
-    return Equals(topic, n"camp_trains") && (outdoors || place == PHEDirector.PlaceHome())
+    return Equals(topic, n"camp_trains") && (campOrBadlands || place == PHEDirector.PlaceHome())
       && this.CampTopicFresh(topic, night);
   }
 
@@ -1409,6 +1410,26 @@ public class PHEPartner extends ScriptableSystem {
     if activityToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnTalkCompleted(activityToken); }
   }
 
+  private func WaitForTalkContext(timeoutReason: String) -> Void {
+    let now = this.Now();
+    if this.m_talkAwaySince <= 0.0 {
+      this.m_talkAwaySince = now;
+      return;
+    }
+    if now - this.m_talkAwaySince > 60.0 { this.DropTalk(timeoutReason); }
+  }
+
+  private func YieldTalkBetweenLines(player: ref<PlayerPuppet>, companion: ref<PHECompanion>) -> Bool {
+    if !IsDefined(companion) || StrLen(companion.QuietReason(player)) == 0 { return false; }
+    if NotEquals(this.m_talkKind, n"casual_chat") { return true; }
+    if companion.InMenuOrPhoneCall() {
+      this.WaitForTalkContext("the menu or call remained open for a minute");
+      return true;
+    }
+    this.DropTalk("native activity took priority");
+    return true;
+  }
+
   // Speaks the conversation line by line. Her lines come from the Panam V found, V's replies from
   // V. Every line must be confirmed; a failed or interrupted line cancels the conversation rather
   // than granting the rewards for an unheard exchange. She waits while V steps away or is busy.
@@ -1483,11 +1504,7 @@ public class PHEPartner extends ScriptableSystem {
         return;
       }
     }
-    let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
-    if IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
-      if Equals(this.m_talkKind, n"casual_chat") { this.DropTalk("native activity took priority"); }
-      return;
-    }
+    if this.YieldTalkBetweenLines(player, preemption) { return; }
     // She waits up to a minute for V to come back to her. If her puppet is gone (despawned, or
     // Night City Allies spawned a new one) or V stays away, the conversation is dropped, so it can
     // never keep her other lines silent.
@@ -1499,11 +1516,7 @@ public class PHEPartner extends ScriptableSystem {
     if Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 10.0
       || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(panam.GetEntityID())
       || !this.ReadyToTalk(panam) {
-      if this.m_talkAwaySince <= 0.0 {
-        this.m_talkAwaySince = this.Now();
-      } else if this.Now() - this.m_talkAwaySince > 60.0 {
-        this.DropTalk("the conversation's Panam remained unavailable for a minute");
-      }
+      this.WaitForTalkContext("the conversation's Panam remained unavailable for a minute");
       return;
     }
     this.m_talkAwaySince = 0.0;

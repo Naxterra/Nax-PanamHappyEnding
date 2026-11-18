@@ -115,8 +115,10 @@ class KissCameraTests(unittest.TestCase):
             cam=H.in_frame(self.frame,v[self.imported.names['Torso_fppCamera_Aim_JNT']][0])
             self.assertGreaterEqual(H.length(H.sub(mouth,cam)),.199,f'lip clearance at {t:g}s')
 
-    def test_tower_camera_stays_clear_while_panam_continues_her_native_performance(self):
-        # The Tower omits the ordinary kiss's 5.8 s cut of Panam's performance.
+    def test_tower_lip_distance_proxy_during_the_player_camera_release_track(self):
+        # Check the paired bone poses from the ordinary kiss's 5.8 s cut to the
+        # end of V's 13.8 s camera track. Rendered contact and gameplay handback
+        # need separate checks in the full 15.1 s scene.
         for i in range(round(K.CONTACT_END*H.FPS),round(K.DURATION*H.FPS)+1):
             t=i/H.FPS
             player=self.imported.world(self.pose(t))

@@ -34,6 +34,7 @@ class HomeWaitTests(unittest.TestCase):
                          m_waitRecoveryDeadline=0.0,m_waitActionDeadline=0.0,m_waitAction=None,m_mode=2,m_yielded=False,
                          GetGameInstance=lambda:'game',Enabled=lambda:True,Mode=lambda:self.receiver.m_mode,Now=lambda:self.flags.now,
                          ScenePending=lambda:self.flags.pending,StoryPending=lambda:False,Actor=lambda:self.actor,
+                         NativeCampReturnBlocked=lambda player:False,
                          InScene=lambda actor:self.flags.scene,MountBusy=lambda actor:False,
                          Free=lambda player:True,BehindCamera=lambda point:False,
                          ApplyRole=lambda:self.applied.append(2),ReleaseWaitAction=self.released.append,
@@ -41,7 +42,7 @@ class HomeWaitTests(unittest.TestCase):
         self.receiver.FailWaitRestore=lambda reason:self.fail(reason)
         self.receiver.WaitRestoreContextUnavailable=lambda reason:run(SOURCE,'WaitRestoreContextUnavailable',self.receiver,dict(self.bindings,reason=reason))
         self.receiver.CancelWaitRestore=lambda:run(SOURCE,'CancelWaitRestore',self.receiver,self.bindings)
-        self.bindings=dict(player=self.player,AbsF=abs,StrLen=len,EntityID=NS(ToDebugString=str),AngleNormalize180=lambda x:x,
+        self.bindings=dict(player=self.player,GetPlayer=lambda game:self.player,AbsF=abs,StrLen=len,EntityID=NS(ToDebugString=str),AngleNormalize180=lambda x:x,
             PHEConfig=NS(Get=lambda game:NS(preserveCompanionPosition=True)),
             PHECompanion=NS(Get=lambda game:NS(HomeAmbientGameplay=lambda player:self.flags.home,
                 ExternalActivityReason=lambda:'',NativePanamActivityReason=lambda player:self.flags.native)),

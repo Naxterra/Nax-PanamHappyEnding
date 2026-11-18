@@ -53,8 +53,7 @@ CONTACT_END=5.8
 HORIZON_OUT=(5.8,6.4)
 TOWER_CONTACT_IN=(2.45,3.5)
 TOWER_RELEASE=(5.8,6.75)
-# Right, up and back in Panam's paired frame. The lens skirts both heads and
-# stays within the Tower placement check's 55 cm lateral volume.
+# Right, up and back in Panam's paired frame during the contact shot.
 TOWER_LENS_FROM_LIPS=(.37,.11,-.12)
 TOWER_AIM_FROM_LIPS=(0,-.04,0)
 

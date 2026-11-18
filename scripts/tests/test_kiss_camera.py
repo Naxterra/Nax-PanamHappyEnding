@@ -121,6 +121,11 @@ class KissCameraTests(unittest.TestCase):
         # World-space proxies measured from the imported clip. The actual camera
         # and skinned mesh clearance still need the in-game contact check.
         previous=None
+        target=self.frame[0]
+        axis=H.unit((target[0],0,target[2]))
+        lateral=H.cross(axis,(0,1,0))
+        center=(target[0]*.5,1.1,target[2]*.5)
+        length=H.length((target[0],0,target[2]))
         for i in range(round(K.DURATION*H.FPS)+1):
             t=i/H.FPS
             pose=H.native_pose(self.tower,self.tower_motion,K.TOWER_CLIP,t)
@@ -132,16 +137,24 @@ class KissCameraTests(unittest.TestCase):
                 self.assertLess(H.length(H.sub(camera,previous[0])),.035,t)
                 self.assertGreater(abs(H.dot(rotation,previous[1])),.9975,t)
             previous=camera,rotation
-            if not K.TOWER_CONTACT_IN[1]<=t<=K.TOWER_RELEASE[0]:
-                continue
-
             resident=self.p.world(H.native_pose(self.p,self.roots['panam'],K.NATIVE_P,t))
             head=resident[self.p.names['Head']]
             mouth=H.in_frame(head,self.anchor)
+            self.assertGreaterEqual(H.length(H.sub(camera,mouth)),.199,t)
+            self.assertGreaterEqual(H.length(H.sub(camera,head[0])),.27,t)
+            if K.tower_weight(t)>0:
+                # Evaluate the authored lens in the same actor-to-target box
+                # dimensions used by the placement gate (before engine blending).
+                off_center=H.sub(camera,center)
+                self.assertLess(abs(H.dot(off_center,axis)),length*.5+.55,t)
+                self.assertLess(abs(H.dot(off_center,lateral)),.55,t)
+                self.assertLess(abs(off_center[1]),.9,t)
+            if not K.TOWER_CONTACT_IN[1]<=t<=K.TOWER_RELEASE[0]:
+                continue
+
             v_head=H.in_frame(self.frame,self.tower.point(player,'Head'))
             self.assertGreater(H.length(H.sub(camera,head[0])),.38,t)
             self.assertGreater(H.length(H.sub(camera,v_head)),.38,t)
-            self.assertLess(abs(camera[0]),.48,t)
             self.assertLess(abs(H.rotate(rotation,(0,0,-1))[1]),.38,t)
             contact=H.add(mouth,K.TOWER_AIM_FROM_LIPS)
             self.assertGreater(H.dot(H.unit(H.sub(contact,camera)),H.rotate(rotation,(0,0,-1))),.9999,t)
@@ -226,14 +239,19 @@ class KissCameraTests(unittest.TestCase):
             self.assertGreater(H.length(H.sub(cam,chest)),.35)
 
     def test_resource_uses_only_the_male_target_rig_and_neutral_root(self):
-        r=json.loads((self.build/'roundtrip/phe_kiss_player.anims.json').read_text(encoding='utf-8-sig'))['Data']['RootChunk']
-        self.assertEqual(r['rig']['DepotPath']['$value'],r'base\characters\entities\player\player_man_skeleton.rig')
-        self.assertEqual(len(r['animations']),1)
-        self.assertEqual(r['animations'][0]['Data']['animation']['Data']['name']['$value'],K.CLIP)
-        for t in (0,3,4.5,6.5,K.DURATION):
-            root=self.imported.sample(K.CLIP,t)[self.imported.names['Root']]
-            self.assertLess(H.length(root[0]),1e-6)
-            self.assertGreater(abs(H.dot(root[1],H.IDENTITY)),.99999)
+        for model,clip in ((self.imported,K.CLIP),(self.tower,K.TOWER_CLIP)):
+            template=json.loads((self.build/f'templates/{clip}.anims.json').read_text(encoding='utf-8-sig'))
+            self.assertEqual(template['Header']['ArchiveFileName'],rf'panam_happy_ending\animations\{clip}.anims')
+            document=json.loads((self.build/f'roundtrip/{clip}.anims.json').read_text(encoding='utf-8-sig'))
+            resource=document['Data']['RootChunk']
+            self.assertEqual(resource['rig']['DepotPath']['$value'],r'base\characters\entities\player\player_man_skeleton.rig')
+            self.assertEqual(len(resource['animations']),1)
+            self.assertEqual(resource['animations'][0]['Data']['animation']['Data']['name']['$value'],clip)
+            for t in (0,3,4.5,6.5,K.DURATION):
+                root=model.sample(clip,t)[model.names['Root']]
+                self.assertLess(H.length(root[0]),1e-6,(clip,t))
+                self.assertGreater(abs(H.dot(root[1],H.IDENTITY)),.99999,(clip,t))
+
 
     def test_player_control_graph_retains_the_authored_camera(self):
         solver=H.load_solver(ROOT)

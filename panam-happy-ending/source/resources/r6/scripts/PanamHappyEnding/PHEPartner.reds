@@ -40,6 +40,14 @@ public class PHEPartner extends ScriptableSystem {
   private persistent let m_lastCasualChatNight: Int32;
   private persistent let m_starsHeardNight: Int32;
   private persistent let m_trainsHeardNight: Int32;
+  private persistent let m_jobTalkSequence: Int32;
+  private persistent let m_jobTalkActor: EntityID;
+  private persistent let m_jobTalkMinute: Int32;
+  private persistent let m_lastDiscussedJob: Int32;
+  private persistent let m_lastJobTopic: CName;
+  private persistent let m_lastJobTopicMinute: Int32;
+  private let m_talkingAboutJob: Int32;
+  private let m_talkJobTopic: CName;
   private let m_talkRaidToken: Int32;
   private let m_talkAwaySince: Float;
   private let m_lineStarted: Bool;
@@ -344,6 +352,14 @@ public class PHEPartner extends ScriptableSystem {
     let game = this.GetGameInstance();
     let jobs: Int32 = this.Fact(n"phe_jobs_together") + 1;
     this.SetFactValue(n"phe_jobs_together", jobs);
+    if Equals(category, n"partner_job_gig") || Equals(category, n"partner_job_ncpd") {
+      let owner = PHEStandaloneCompanion.Get(game);
+      if IsDefined(speaker) && Equals(owner.Actor(), speaker) && Equals(speaker.GetEntityID(), actor) {
+        this.m_jobTalkSequence = jobs;
+        this.m_jobTalkActor = actor;
+        this.m_jobTalkMinute = this.GameMinute();
+      }
+    }
     this.CancelJobReaction(this.m_jobReaction, true);
     this.m_jobReaction = this.NewJobReaction(category, speaker, actor, this.Now() + 120.0);
     if jobs % 3 == 0 {
@@ -460,6 +476,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkRaidToken = 0;
     this.m_talkCampTopic = n"";
     this.m_talkCampNight = 0;
+    this.m_talkingAboutJob = 0;
+    this.m_talkJobTopic = n"";
     this.m_talkFulfillsCampMorning = false;
     this.m_talkDay = 0;
     this.m_talkAwaySince = 0.0;
@@ -731,24 +749,42 @@ public class PHEPartner extends ScriptableSystem {
 
   public func CanStartCasualTalk(player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>) -> Bool {
     let game = this.GetGameInstance();
-    let night = this.CampNight();
     let config = PHEConfig.Get(game);
-    return night > 0 && this.m_lastCasualChatNight != night && config.companionVoice && config.partnerTalk
-      && config.everydayTalk && PHEPartner.IsPartner(game) && !PHEPartner.AwaitingTowerReunion(game)
+    return config.companionVoice && config.partnerTalk && config.everydayTalk
+      && PHEPartner.IsPartner(game) && !PHEPartner.AwaitingTowerReunion(game)
       && !this.IsTalking() && !this.Cold() && !PHEActivities.Get(game).Active()
       && this.CasualTalkPair(player, panam) && this.OutOfCombat(player) && !NPCPuppet.IsInCombat(panam)
-      && Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 3.5
-      && (!config.partnerEvenings || this.Fact(n"phe_evening_invite_day") != night
-        || PHEDirector.Place(player) != PHEDirector.PlaceCamp());
+      && Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 3.5;
   }
 
-  public func CanDiscussTopic(player: ref<PlayerPuppet>, topic: CName) -> Bool {
+  private static func IsJobTalkTopic(topic: CName) -> Bool {
+    return Equals(topic, n"job_chat_thanks") || Equals(topic, n"job_chat_tease");
+  }
+
+  private func HasRecentSharedJob(panam: ref<ScriptedPuppet>, topic: CName) -> Bool {
+    if !IsDefined(panam) || !PHEConfig.Get(this.GetGameInstance()).partnerJobs
+      || this.m_jobTalkSequence <= this.m_lastDiscussedJob
+      || this.m_jobTalkSequence != this.Fact(n"phe_jobs_together")
+      || NotEquals(panam.GetEntityID(), this.m_jobTalkActor) { return false; }
+    let now = this.GameMinute();
+    let jobAge = now - this.m_jobTalkMinute;
+    let topicAge = now - this.m_lastJobTopicMinute;
+    return jobAge >= 0 && jobAge < 60
+      && (NotEquals(topic, this.m_lastJobTopic) || topicAge < 0 || topicAge >= 120);
+  }
+
+  public func CanDiscussTopic(player: ref<PlayerPuppet>, topic: CName, opt panam: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(player) { return false; }
+    if PHEPartner.IsJobTalkTopic(topic) { return this.HasRecentSharedJob(panam, topic); }
     let night = this.CampNight();
-    if !IsDefined(player) || night <= 0 { return false; }
+    if night <= 0 || this.m_lastCasualChatNight == night { return false; }
+    let game = this.GetGameInstance();
     let place = PHEDirector.Place(player);
+    if place == PHEDirector.PlaceCamp() && PHEConfig.Get(game).partnerEvenings
+      && this.Fact(n"phe_evening_invite_day") == night { return false; }
     let outdoors = place == PHEDirector.PlaceCamp() || place == PHEDirector.PlaceBadlands();
     if Equals(topic, n"camp_stars") {
-      return outdoors && !PHEDirector.Raining(this.GetGameInstance()) && this.CampTopicFresh(topic, night);
+      return outdoors && !PHEDirector.Raining(game) && this.CampTopicFresh(topic, night);
     }
     return Equals(topic, n"camp_trains") && (outdoors || place == PHEDirector.PlaceHome())
       && this.CampTopicFresh(topic, night);
@@ -756,13 +792,18 @@ public class PHEPartner extends ScriptableSystem {
 
   public func StartCasualTalk(player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, topic: CName) -> Bool {
     let game = this.GetGameInstance();
-    if !this.CanStartCasualTalk(player, panam) || !this.CanDiscussTopic(player, topic)
+    if !this.CanStartCasualTalk(player, panam) || !this.CanDiscussTopic(player, topic, panam)
       || PHEVoice.Get(game).IsBusy() || !this.ReadyToTalk(panam)
       || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 { return false; }
     let all = PHEVoiceBank.Category(topic);
     let lines = PHEVoice.Usable(game, all);
     if ArraySize(lines) == 0 || ArraySize(lines) != ArraySize(all) { return false; }
     this.StartTalk(n"casual_chat", panam, lines);
+    if PHEPartner.IsJobTalkTopic(topic) {
+      this.m_talkingAboutJob = this.m_jobTalkSequence;
+      this.m_talkJobTopic = topic;
+      return this.IsTalking();
+    }
     this.m_talkCampTopic = topic;
     this.m_talkCampNight = this.CampNight();
     return this.IsTalking();
@@ -1233,6 +1274,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkKind = kind;
     this.m_talkCampTopic = n"";
     this.m_talkCampNight = 0;
+    this.m_talkingAboutJob = 0;
+    this.m_talkJobTopic = n"";
     this.m_talkSpeaker = panam;
     this.m_talkActor = panam.GetEntityID();
     this.m_talkAwaySince = 0.0;
@@ -1255,6 +1298,8 @@ public class PHEPartner extends ScriptableSystem {
     let talkDay = this.m_talkDay;
     this.m_talkCampTopic = n"";
     this.m_talkCampNight = 0;
+    this.m_talkingAboutJob = 0;
+    this.m_talkJobTopic = n"";
     PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(kind) + " conversation stopped early: " + reason + ".");
     if this.m_lineStarted {
       PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_lineRequest);
@@ -1309,7 +1354,14 @@ public class PHEPartner extends ScriptableSystem {
     let talkActor = this.m_talkActor;
     if Equals(this.m_talkCampTopic, n"camp_stars") { this.m_starsHeardNight = this.m_talkCampNight; }
     if Equals(this.m_talkCampTopic, n"camp_trains") { this.m_trainsHeardNight = this.m_talkCampNight; }
-    if Equals(kind, n"casual_chat") { this.m_lastCasualChatNight = this.m_talkCampNight; }
+    if Equals(kind, n"casual_chat") && this.m_talkCampNight > 0 { this.m_lastCasualChatNight = this.m_talkCampNight; }
+    if Equals(kind, n"casual_chat") && this.m_talkingAboutJob > 0 {
+      this.m_lastDiscussedJob = this.m_talkingAboutJob;
+      this.m_lastJobTopic = this.m_talkJobTopic;
+      this.m_lastJobTopicMinute = this.GameMinute();
+    }
+    this.m_talkingAboutJob = 0;
+    this.m_talkJobTopic = n"";
     this.m_talkCampTopic = n"";
     this.m_talkCampNight = 0;
     this.m_talkRaidToken = 0;
@@ -1398,6 +1450,7 @@ public class PHEPartner extends ScriptableSystem {
     }
     if Equals(this.m_talkKind, n"casual_chat") && (!this.CasualTalkPair(player, original)
       || this.Cold() || !config.partnerTalk || !config.everydayTalk || !config.companionVoice
+      || this.m_talkingAboutJob > 0 && !config.partnerJobs
       || PHEActivities.Get(this.GetGameInstance()).Active() || !this.OutOfCombat(player)
       || NPCPuppet.IsInCombat(original)) {
       this.DropTalk("the optional conversation lost its context");

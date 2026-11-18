@@ -94,17 +94,23 @@ class CampConversationTests(unittest.TestCase):
         self.place = "camp"
         self.distance = 2.0
         self.player = NS(GetWorldPosition=lambda: 0.0)
-        self.actor = NS(GetWorldPosition=lambda: self.distance)
-        self.config = NS(companionVoice=True, partnerEvenings=True, partnerTalk=True, everydayTalk=True)
+        self.actor = NS(GetWorldPosition=lambda: self.distance, GetEntityID=lambda: 144)
+        self.config = NS(companionVoice=True, partnerEvenings=True, partnerTalk=True, everydayTalk=True, partnerJobs=True)
         self.flags = NS(lover=True, tower=False, talking=False, cold=False, busy=False, combat=False, plan=False)
         self.state = NS(
             GetGameInstance=lambda: "game", Hour=lambda: self.hour, Today=lambda: self.day,
-            m_lastCasualChatNight=0, Fact=lambda key: self.invitation, Cold=lambda: self.flags.cold,
+            m_lastCasualChatNight=0, Fact=lambda key: self.jobs if key == "phe_jobs_together" else self.invitation,
+            Cold=lambda: self.flags.cold, m_talkingAboutJob=0, m_talkJobTopic="",
+            m_talkCampTopic="", m_talkCampNight=0,
+            m_jobTalkSequence=6, m_jobTalkActor=144, m_jobTalkMinute=295, m_lastDiscussedJob=0,
+            m_lastJobTopic="", m_lastJobTopicMinute=0, GameMinute=lambda: self.minute,
             IsTalking=lambda: self.flags.talking, OutOfCombat=lambda player: not self.flags.combat,
             CasualTalkPair=lambda player, actor: player is self.player and actor is self.actor,
-            ReadyToTalk=lambda actor: True, CanDiscussTopic=lambda player, topic: topic == "camp_stars",
+            ReadyToTalk=lambda actor: True, CampTopicFresh=lambda topic, night: True,
             StartTalk=self.start_talk,
         )
+        self.jobs = 6
+        self.minute = 300
         self.lines = ["panam-opening", "v-reply"]
         self.started = []
         self.bindings = {
@@ -116,7 +122,8 @@ class CampConversationTests(unittest.TestCase):
                               PlaceBadlands=lambda: "badlands", PlaceHome=lambda: "home",
                               Raining=lambda game: self.paused),
             "PHEConfig": NS(Get=lambda game: self.config),
-            "PHEPartner": NS(IsPartner=lambda game: self.flags.lover, AwaitingTowerReunion=lambda game: self.flags.tower),
+            "PHEPartner": NS(IsPartner=lambda game: self.flags.lover, AwaitingTowerReunion=lambda game: self.flags.tower,
+                             IsJobTalkTopic=lambda topic: run(PARTNER, "IsJobTalkTopic", self.state, {"topic": topic})),
             "PHECompanion": NS(Get=lambda game: NS(QuietReason=lambda player: "native call" if self.paused else "")),
             "PHEVoice": NS(Get=lambda game: NS(IsBusy=lambda: self.flags.busy), Usable=lambda game, lines: self.lines),
             "PHEVoiceBank": NS(Category=lambda topic: ["panam-opening", "v-reply"]),
@@ -124,6 +131,9 @@ class CampConversationTests(unittest.TestCase):
         }
         self.state.CampNight = lambda: run(PARTNER, "CampNight", self.state, {})
         self.state.CanStartCasualTalk = lambda player, panam: self.available(player=player, panam=panam)
+        self.state.CanDiscussTopic = lambda player, topic, panam: self.offered(topic, player=player, panam=panam)
+        self.state.HasRecentSharedJob = lambda panam, topic: run(
+            PARTNER, "HasRecentSharedJob", self.state, self.bindings | {"panam": panam, "topic": topic})
 
     def start_talk(self, kind, actor, lines):
         self.started.append((kind, actor, lines))
@@ -132,20 +142,23 @@ class CampConversationTests(unittest.TestCase):
     def available(self, **overrides):
         return run(PARTNER, "CanStartCasualTalk", self.state, self.bindings | overrides)
 
+    def offered(self, topic, **overrides):
+        return run(PARTNER, "CanDiscussTopic", self.state, self.bindings | {"topic": topic} | overrides)
+
     def test_same_night_spans_midnight_and_scheduled_conversation_has_priority(self):
-        self.assertTrue(self.available())
+        self.assertTrue(self.offered("camp_stars"))
         self.invitation = 5
-        self.assertFalse(self.available())
+        self.assertFalse(self.offered("camp_stars"))
         self.hour, self.day = 1, 5
-        self.assertFalse(self.available())
+        self.assertFalse(self.offered("camp_stars"))
         self.config.partnerEvenings = False
-        self.assertTrue(self.available())
+        self.assertTrue(self.offered("camp_stars"))
         self.state.m_lastCasualChatNight = 5
-        self.assertFalse(self.available())
+        self.assertFalse(self.offered("camp_stars"))
         self.hour = 4
         self.assertEqual(self.state.CampNight(), 0)
         self.hour = 19
-        self.assertTrue(self.available())
+        self.assertTrue(self.offered("camp_stars"))
 
     def test_mood_current_speaker_combat_and_other_plans_gate_choices(self):
         self.assertFalse(self.available(panam=object()))
@@ -194,21 +207,18 @@ class CampConversationTests(unittest.TestCase):
 
     def test_optional_stars_are_unavailable_in_rain_but_trains_remain(self):
         self.state.CampTopicFresh = lambda topic, night: True
-        def offered(topic):
-            return run(PARTNER, "CanDiscussTopic", self.state, self.bindings | {"topic": topic})
-
         self.place = "badlands"
-        self.assertTrue(offered("camp_stars"))
+        self.assertTrue(self.offered("camp_stars"))
         self.paused = True
-        self.assertFalse(offered("camp_stars"))
-        self.assertTrue(offered("camp_trains"))
+        self.assertFalse(self.offered("camp_stars"))
+        self.assertTrue(self.offered("camp_trains"))
         self.paused = False
         self.place = "home"
-        self.assertFalse(offered("camp_stars"))
-        self.assertTrue(offered("camp_trains"))
+        self.assertFalse(self.offered("camp_stars"))
+        self.assertTrue(self.offered("camp_trains"))
         self.place = "city"
-        self.assertFalse(offered("camp_trains"))
-        self.assertFalse(offered("unsupported"))
+        self.assertFalse(self.offered("camp_trains"))
+        self.assertFalse(self.offered("unsupported"))
 
     def test_scheduled_and_optional_talk_share_topics_but_only_optional_consumes_choice(self):
         completion = function_body(PARTNER, "FinishTalk")
@@ -223,6 +233,73 @@ class CampConversationTests(unittest.TestCase):
                 self.assertEqual(self.state.m_starsHeardNight, 5)
                 self.assertEqual(self.state.m_lastCasualChatNight, 5 if speaker_kind == "casual_chat" else 0)
                 self.assertEqual(self.state.m_talkCampNight, 0)
+
+    def test_the_credit_path_binds_the_latest_gig_to_the_actual_owned_actor(self):
+        source = function_body(PARTNER, "RecordSharedJob").split("this.CancelJobReaction", 1)[0]
+        self.state.SetFactValue = lambda key, value: setattr(self, "jobs", value)
+        env = self.bindings | {
+            "category": "partner_job_gig", "speaker": self.actor, "actor": 144,
+            "PHEStandaloneCompanion": NS(Get=lambda game: NS(Actor=lambda: self.actor)),
+        }
+        run("func Capture() {" + source + "}", "Capture", self.state, env)
+        self.assertEqual(self.state.m_jobTalkActor, 144)
+        self.assertEqual(self.jobs, 7)
+        self.assertTrue(self.offered("job_chat_thanks"))
+        run("func Capture() {" + source + "}", "Capture", self.state, env | {"actor": 145})
+        self.assertEqual(self.jobs, 8)
+        self.assertFalse(self.offered("job_chat_thanks"), "the newer job cannot inherit the previous actor")
+
+    def test_after_job_topics_require_the_participating_actor_and_latest_job(self):
+        self.hour = 15
+        self.place = "city"
+        topic = "job_chat_thanks"
+        self.assertTrue(self.available())
+        self.assertTrue(self.offered(topic))
+        self.assertFalse(self.offered(topic, panam=NS(GetEntityID=lambda: 145)))
+        self.jobs = 7
+        self.assertFalse(self.offered(topic))
+        self.jobs = 6
+        self.minute = 354
+        self.assertTrue(self.offered(topic))
+        self.minute = 355
+        self.assertFalse(self.offered(topic))
+        self.minute = 294
+        self.assertFalse(self.offered(topic))
+
+    def test_completion_consumes_only_the_spoken_jobs_choice(self):
+        args = self.bindings | {"topic": "job_chat_thanks"}
+        self.assertTrue(run(PARTNER, "StartCasualTalk", self.state, args))
+        self.assertEqual(self.state.m_talkingAboutJob, 6)
+        self.assertEqual(self.state.m_lastDiscussedJob, 0)
+        self.jobs = self.state.m_jobTalkSequence = 7
+        completion = function_body(PARTNER, "FinishTalk")
+        history = "if Equals(this.m_talkCampTopic" + completion.split("if Equals(this.m_talkCampTopic", 1)[1]
+        history = history.split("this.m_talkRaidToken = 0;", 1)[0]
+        run("func History() {" + history + "}", "History", self.state, {"kind": "casual_chat"})
+        self.assertEqual(self.state.m_lastDiscussedJob, 6)
+        self.assertFalse(self.offered("job_chat_thanks"))
+        self.assertTrue(self.offered("job_chat_tease"))
+        self.state.m_lastDiscussedJob = 7
+        self.assertFalse(self.offered("job_chat_tease"))
+        self.assertEqual(self.state.m_lastCasualChatNight, 0)
+
+    def test_post_job_choices_use_voiced_v_lines_and_indexed_panam_replies(self):
+        categories = json.loads((SOURCE / "voice/selection.json").read_text(encoding="utf-8"))["categories"]
+        face = (SCRIPTS / "PHEPartnerPresentationBank.reds").read_text(encoding="utf-8")
+        bank = SOURCE / "resources/r6/audioware/PanamHappyEnding"
+        for topic, speaker_id, reply_id in (
+            ("job_chat_thanks", "1882434479258726400", "1775177777418670080"),
+            ("job_chat_tease", "1782254292790202368", "1791369425094201348"),
+        ):
+            with self.subTest(topic=topic):
+                first, reply = categories[topic]
+                self.assertEqual(first["speaker"], "v")
+                self.assertEqual(first["string_id"], speaker_id)
+                self.assertEqual(reply["string_id"], reply_id)
+                self.assertNotIn("speaker", reply)
+                for suffix in ("", "_m"):
+                    self.assertTrue((bank / f"phe_vo_{speaker_id}{suffix}.ogg").is_file())
+                self.assertIn(f'"{reply_id}"', face)
 
     def test_recordings_use_both_speakers_and_exist_in_the_shipped_bank(self):
         categories = json.loads((SOURCE / "voice/selection.json").read_text(encoding="utf-8"))["categories"]

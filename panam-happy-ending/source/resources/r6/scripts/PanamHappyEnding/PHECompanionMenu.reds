@@ -162,6 +162,8 @@ public class PHECompanionMenu extends ScriptableSystem {
       if partner.CanStartCasualTalk(player, companion) {
         if partner.CanDiscussTopic(player, n"camp_stars") { ArrayPush(actions, 17); }
         if partner.CanDiscussTopic(player, n"camp_trains") { ArrayPush(actions, 18); }
+        if partner.CanDiscussTopic(player, n"job_chat_thanks", companion) { ArrayPush(actions, 19); }
+        if partner.CanDiscussTopic(player, n"job_chat_tease", companion) { ArrayPush(actions, 20); }
       }
     }
     return actions;
@@ -185,8 +187,19 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 16: return "Continue Panam's story after the Tower";
       case 17: return "Look at the stars";
       case 18: return "Talk about trains";
+      case 19: return "Thanks, Panam.";
+      case 20: return "Well, well, not bad.";
       default: return PHEActivities.Get(this.GetGameInstance()).CanConfirmPrivate() ? "Another time" : "Cancel our current plan";
     }
+  }
+  private func ConversationTopic(action: Int32) -> CName {
+    switch action {
+      case 17: return n"camp_stars";
+      case 18: return n"camp_trains";
+      case 19: return n"job_chat_thanks";
+      case 20: return n"job_chat_tease";
+    }
+    return n"";
   }
   public func Augment(value: Variant) -> Variant {
     let data: DialogChoiceHubs = FromVariant<DialogChoiceHubs>(value);
@@ -255,10 +268,10 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 16: PHEEndingBridge.Get(this.GetGameInstance()).Continue(); break;
       case 17:
       case 18:
-        let topic = index == 17 ? n"camp_stars" : n"camp_trains";
-        if !PHEPartner.Get(this.GetGameInstance()).StartCasualTalk(GetPlayer(this.GetGameInstance()), provider.Actor(), topic) {
-          return false;
-        }
+      case 19:
+      case 20:
+        if !PHEPartner.Get(this.GetGameInstance()).StartCasualTalk(
+          GetPlayer(this.GetGameInstance()), provider.Actor(), this.ConversationTopic(index)) { return false; }
         break;
       default: return false;
     }

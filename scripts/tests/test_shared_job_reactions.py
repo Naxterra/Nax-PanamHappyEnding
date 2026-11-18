@@ -129,6 +129,7 @@ class JobQueueTests(unittest.TestCase):
         self.receiver = NS(m_jobReaction=None, m_celebrateReaction=None, m_celebrateAt=0.0, m_celebrateInvited=False)
         self.receiver.Now = lambda: self.now
         self.receiver.GetGameInstance = lambda: 'game'
+        self.receiver.GameMinute = lambda: 500
         self.receiver.Fact = lambda name: self.facts.get(name, 0)
         self.receiver.SetFactValue = lambda name, value: self.facts.__setitem__(name, value)
         self.receiver.Log = lambda text: None
@@ -138,6 +139,7 @@ class JobQueueTests(unittest.TestCase):
             PHEVoice=NS(Get=lambda game: self.voice),
             PHECompanion=NS(Get=lambda game: companion),
             PHEDeps=NS(FindPanam=lambda state: self.current, IsPanam=lambda actor: True),
+            PHEStandaloneCompanion=NS(Get=lambda game: NS(Actor=lambda: self.current)),
             GameInstance=NS(FindEntityByID=lambda game, identity: self.resolved),
             ScriptedPuppet=NS(IsDefeated=lambda actor: actor.defeated),
             PHERelationship=NS(Get=lambda game: NS(OnJobTogether=self.reward)),

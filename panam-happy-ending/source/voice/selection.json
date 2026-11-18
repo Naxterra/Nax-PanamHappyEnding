@@ -375,6 +375,24 @@
       {
         "string_id": "1773693698549362688",
         "text": "Haha, beautiful!"
+      }
+    ],
+    "job_chat_thanks": [
+      {
+        "string_id": "1882434479258726400",
+        "text": "Thanks, Panam.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1775177777418670080",
+        "text": "V, I know I can count on you."
+      }
+    ],
+    "job_chat_tease": [
+      {
+        "string_id": "1782254292790202368",
+        "text": "Well, well, not bad.",
+        "speaker": "v"
       },
       {
         "string_id": "1791369425094201348",

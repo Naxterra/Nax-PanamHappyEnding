@@ -126,6 +126,7 @@ Each batch is agreed with the owner, built completely, validated, installed with
 ### Batch 9: questing and raids together
 
 - Current milestone: typed gig and NCPD completion reactions with observed same-companion participation, persistent reward receipts and a narrow positive-story whitelist. Five reply animations passed playback rehearsal. A genuine Assault in Progress evidence pickup and a Rite of Passage theft/escape each produced one shared-job reward and confirmed typed reply on the original actor; save/reload produced no duplicate reward or cue. Other scanner variants and the whitelisted story quest still need native completion tests. Broad quest commentary and complete raid outcomes are still open.
+- After a shared gig or NCPD job, looking at the participating companion in quiet gameplay can offer a sincere or teasing voiced follow-up. One completed exchange uses that job's conversation and creates no additional job or relationship reward.
 - Commentary for the main and side quests she can join: arriving, during, and after, keyed to the quests' own facts.
 - Gigs and NCPD jobs: she reacts to the type of job.
 - Raids: the night before, during, and the celebration after as an evening at the camp.

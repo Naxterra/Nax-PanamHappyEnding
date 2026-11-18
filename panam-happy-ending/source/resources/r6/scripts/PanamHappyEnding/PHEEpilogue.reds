@@ -408,6 +408,7 @@ public class PHEEpilogue extends ScriptableSystem {
         this.m_closeTicks += 1;
       } else {
         this.m_closeTicks = 0;
+        if night { this.HintCampfireDeparture(player, distance); }
       }
       if this.m_closeTicks >= 5 {
         this.FinishObjective("campfire", "phe_campfire_marker");
@@ -525,14 +526,27 @@ public class PHEEpilogue extends ScriptableSystem {
     }
   }
 
+  private func HintCampfireDeparture(player: ref<PlayerPuppet>, distance: Float) -> Void {
+    if distance > 5.0 || player.IsDead() || player.IsInCombat() || this.MustStayQuiet(player) { return; }
+    let game = this.GetGameInstance();
+    let owner = PHEStandaloneCompanion.Get(game);
+    if IsDefined(owner) && owner.Enabled() && owner.NativeCampReturnBlocked(player) && this.TakeTogetherHint() {
+      PHEDeps.Notify(game, "Leave camp so Panam is out of view. Call her, then return together.");
+    }
+  }
+
+  private func TakeTogetherHint() -> Bool {
+    let now = this.Now();
+    if this.m_lastHint > 0.0 && now >= this.m_lastHint && now - this.m_lastHint < 60.0 { return false; }
+    this.m_lastHint = now;
+    return true;
+  }
+
   // At most once a minute, tells V what is missing for the moment at the quiet camp spot. Night City Allies
   // only lets a companion in V's squad speak, so a Panam who waits or idles nearby is asked to
   // follow first.
   private func HintTogether(game: GameInstance, logText: String) -> Void {
-    if this.Now() - this.m_lastHint <= 60.0 {
-      return;
-    }
-    this.m_lastHint = this.Now();
+    if !this.TakeTogetherHint() { return; }
     if PHEDeps.CompanionPanamInSquad() {
       PHEDeps.Notify(game, "Stay close to Panam at the quiet camp spot.");
     } else if PHEDeps.CompanionPanamSpawned() {

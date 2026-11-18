@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEPOT = ROOT / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
 LIFE = (DEPOT / 'PHEHomeLife.reds').read_text(encoding='utf-8-sig')
 EPILOGUE = (DEPOT / 'PHEEpilogue.reds').read_text(encoding='utf-8-sig')
+STANDALONE = (DEPOT / 'PHEStandaloneCompanion.reds').read_text(encoding='utf-8-sig')
 
 
 class StorageData:
@@ -136,7 +137,72 @@ class CampfireTests(unittest.TestCase):
         block=body.split('else if stage == 3 {',1)[1].split('else if stage == 4',1)[0]
         self.assertIn('if night && this.CampfireReady(player, distance)',block)
         self.assertIn('this.m_closeTicks = 0;',block)
+        self.assertIn('if night { this.HintCampfireDeparture(player, distance); }', block)
         self.assertLess(block.index('if this.m_closeTicks >= 5'),block.index('this.Enter(4)'))
+
+    def test_campfire_handoff_hint_tracks_the_owning_guard_and_throttles(self):
+        now = 30.0
+        blocked = True
+        enabled = True
+        quiet = False
+        notices = []
+        player = NS(IsDead=lambda: False, IsInCombat=lambda: False)
+        owner = NS(Enabled=lambda: enabled, NativeCampReturnBlocked=lambda player: blocked)
+        epilogue = NS(GetGameInstance=lambda: 'game', MustStayQuiet=lambda player: quiet,
+                      Now=lambda: now, m_lastHint=0.0)
+        epilogue.TakeTogetherHint = lambda: run(EPILOGUE, 'TakeTogetherHint', epilogue, {})
+
+        def show(distance=5.0):
+            run(EPILOGUE, 'HintCampfireDeparture', epilogue, dict(
+                player=player, distance=distance, PHEStandaloneCompanion=NS(Get=lambda game: owner),
+                PHEDeps=NS(Notify=lambda game, message: notices.append(message))))
+
+        show(distance=5.01)
+        quiet = True
+        show()
+        quiet = False
+        enabled = False
+        show()
+        enabled = True
+        blocked = False
+        show()
+        self.assertEqual(notices, [])
+        self.assertEqual(epilogue.m_lastHint, 0.0)
+
+        blocked = True
+        show()
+        now = 89.9
+        show()
+        self.assertEqual(len(notices), 1)
+        self.assertIn('then return together', notices[0])
+        now = 90.0
+        show()
+        self.assertEqual(len(notices), 2)
+        now = 10.0
+        show()
+        self.assertEqual(len(notices), 3)
+
+    def test_call_preserves_follow_intent_and_explains_only_the_native_camp_block(self):
+        for player, partner, blocked in ((object(), True, True), (object(), True, False),
+                                         (None, True, True), (object(), False, True)):
+            with self.subTest(player=player is not None, partner=partner, blocked=blocked):
+                notices, states, intents = [], [], []
+                owner = NS(
+                    GetGameInstance=lambda: 'game', Enabled=lambda: True, Mode=lambda: 2,
+                    SetMode=intents.append, CancelWaitRestore=lambda: None, State=states.append,
+                    NativeCampReturnBlocked=lambda player: blocked)
+                accepted = run(STANDALONE, 'Call', owner, dict(
+                    GetPlayer=lambda game: player, PHEPartner=NS(IsPartner=lambda game: partner),
+                    PHEDeps=NS(Notify=lambda game, message, logged: notices.append((message, logged)))))
+                self.assertEqual(accepted, partner)
+                self.assertEqual(intents, [1] if partner else [])
+                if partner and player is not None and blocked:
+                    self.assertEqual(notices, [(states[0], True)])
+                    self.assertIn('Leave camp', states[0])
+                else:
+                    self.assertEqual(notices, [])
+                    if partner:
+                        self.assertIn('gameplay is free', states[0])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

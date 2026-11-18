@@ -253,12 +253,20 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return actor;
   }
   public func Call() -> Bool {
-    if !this.Enabled() || !PHEPartner.IsPartner(this.GetGameInstance()) { return false; }
+    let game = this.GetGameInstance();
+    if !this.Enabled() || !PHEPartner.IsPartner(game) { return false; }
     let following = this.Mode() == 1;
     this.SetMode(1);
     this.CancelWaitRestore();
     this.m_nextSpawn = 0.0;
     if !following { this.m_roleMode = 0; }
+    let player = GetPlayer(game);
+    if IsDefined(player) && this.NativeCampReturnBlocked(player) {
+      let hint = "Leave camp so Panam is out of view. She can join you once you're clear.";
+      this.State(hint);
+      PHEDeps.Notify(game, hint, true);
+      return true;
+    }
     this.State("Panam will join V when the area is ready and gameplay is free.");
     return true;
   }
@@ -1127,7 +1135,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   // The native resident returns to her camp. The existing owned-companion
   // catch-up remains pending until V leaves, so it cannot introduce a visible
   // second Panam immediately after that resident's reunion scene releases.
-  private func NativeCampReturnBlocked(player: ref<PlayerPuppet>) -> Bool {
+  public func NativeCampReturnBlocked(player: ref<PlayerPuppet>) -> Bool {
     let game = this.GetGameInstance();
     let q = GameInstance.GetQuestsSystem(game);
     if q.GetFact(n"phe_tower_native_actor_handoff") <= 0 || q.GetFact(n"phe_tower_reunion_scene_done") <= 0 { return false; }

@@ -134,7 +134,6 @@ class KissArmsStage(Stage):
         transaction = NS(
             IsSlotEmpty=lambda player, slot: slot not in self.occupied,
             IsSlotSpawningAnyItem=lambda player, slot: slot in self.pending,
-            IsSlotSpawningItem=lambda player, slot, item: slot in self.pending,
             GetItemInSlot=lambda player, slot: self.attached_item,
             HasItem=lambda player, item: self.held,
             AddItemToSlot=add_attachment,
@@ -213,8 +212,12 @@ class TowerStagingTests(unittest.TestCase):
                 item = s.saved_arm if correct_item else ('holstered', 99)
                 s.attached_item = NS(GetItemID=lambda:item)
                 s.check()
+                if not correct_item:
+                    self.assertEqual(s.arm_messages, [])
+                    s.player.IsAttached = lambda: False
+                    s.check()
                 self.assertEqual(len(s.arm_messages), 1)
-                self.assertIn(str(correct_item), s.arm_messages[0])
+                self.assertIn('observed' if correct_item else 'could not confirm', s.arm_messages[0])
                 s.check()
                 self.assertEqual(len(s.attachments), 1)
                 self.assertEqual(len(s.arm_messages), 1)

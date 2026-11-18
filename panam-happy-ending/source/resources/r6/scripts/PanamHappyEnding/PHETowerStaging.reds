@@ -139,21 +139,19 @@ public class PHETowerStaging extends ScriptableSystem {
   private func CheckKissArmsAttachment(player: ref<PlayerPuppet>) -> Void {
     if this.m_kissArmChecksRemaining <= 0 { return; }
     this.m_kissArmChecksRemaining = this.m_kissArmChecksRemaining - 1;
-    if !IsDefined(player) || !player.IsAttached() { return; }
     let game = this.GetGameInstance();
     let transaction = GameInstance.GetTransactionSystem(game);
-    let armSlot = t"AttachmentSlots.RightArm";
-    if !IsDefined(transaction) { return; }
-    if transaction.IsSlotSpawningItem(player, armSlot, this.m_kissArmsPending) {
-      if this.m_kissArmChecksRemaining == 0 {
-        PHELog.Info(game, "quest", "Tower kiss holstered-arm attachment was still pending after three checks.");
+    if IsDefined(transaction) && IsDefined(player) && player.IsAttached() {
+      let attached = transaction.GetItemInSlot(player, t"AttachmentSlots.RightArm");
+      if IsDefined(attached) && Equals(attached.GetItemID(), this.m_kissArmsPending) {
+        this.m_kissArmChecksRemaining = 0;
+        PHELog.Info(game, "quest", "Tower kiss observed V's holstered arms in the native slot.");
+        return;
       }
-      return;
     }
-    let attached = transaction.GetItemInSlot(player, armSlot);
-    let isAttached = IsDefined(attached) && Equals(attached.GetItemID(), this.m_kissArmsPending);
-    this.m_kissArmChecksRemaining = 0;
-    PHELog.Info(game, "quest", "Tower kiss observed the requested holstered arms in the native slot: " + ToString(isAttached) + ".");
+    if this.m_kissArmChecksRemaining == 0 {
+      PHELog.Info(game, "quest", "Tower kiss could not confirm the holstered-arm attachment within three checks.");
+    }
   }
   public func Check(player: ref<PlayerPuppet>) -> Void {
     this.CheckKissArmsAttachment(player);

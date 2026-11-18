@@ -58,6 +58,7 @@ public class PHEPartner extends ScriptableSystem {
   private let m_pendingAffectionResponse: Int32;
   private let m_eveningDrops: Int32;
   private persistent let m_eveningRaidToken: Int32;
+  private let m_raidDwellActor: EntityID;
   private let m_eveningArrivalReadyAt: Float;
   private let m_eveningArrivalCheckAt: Float;
   private let m_eveningArrivalStatus: CName;
@@ -712,7 +713,12 @@ public class PHEPartner extends ScriptableSystem {
     let over: Bool = today > invited + 1 || (today == invited + 1 && hour >= 4);
     if over {
       if this.m_eveningRaidToken > 0 {
+        let grudge = this.Fact(n"phe_evening_invite_grudge") > 0;
         this.CloseInvitation(gameJournalEntryState.Inactive, "the raid celebration did not finish tonight.");
+        if grudge {
+          this.Invite(today, true);
+          PHEDeps.Notify(this.GetGameInstance(), "Panam still wants to talk it out at camp tonight.");
+        }
         return;
       }
       if this.Fact(n"phe_evening_attended_day") == invited + 1 {
@@ -731,13 +737,19 @@ public class PHEPartner extends ScriptableSystem {
     }
     if !tonight { return; }
     let expected: EntityID;
-    if this.m_eveningRaidToken > 0 {
-      expected = PHEActivities.Get(this.GetGameInstance()).RaidCelebrationActor(this.m_eveningRaidToken);
-      if !EntityID.IsDefined(expected) { this.CancelRaidCelebration(this.m_eveningRaidToken); return; }
+    let raid = this.m_eveningRaidToken > 0;
+    if raid {
+      let activities = PHEActivities.Get(this.GetGameInstance());
+      if !activities.RaidCelebrationPending(this.m_eveningRaidToken) { this.CancelRaidCelebration(this.m_eveningRaidToken); return; }
+      expected = activities.RaidCelebrationActor(this.m_eveningRaidToken);
+      if !EntityID.IsDefined(expected) || NotEquals(expected, this.m_raidDwellActor) {
+        this.m_closeTicks = 0;
+        this.m_raidDwellActor = expected;
+      }
     }
     this.PrepareCampArrival(player, invited + 1, true, false);
     let panam: ref<ScriptedPuppet>;
-    if this.TogetherAtCamp(player, panam, expected) {
+    if (!raid || EntityID.IsDefined(expected)) && this.TogetherAtCamp(player, panam, expected) {
       this.SetFactValue(n"phe_evening_attended_day", invited + 1);
       // A welcome line, then one of the three evening conversations in turn. With a grudge open,
       // the evening starts cold and V apologises first. That is how they make up.
@@ -773,12 +785,12 @@ public class PHEPartner extends ScriptableSystem {
         this.AddLines(plan, n"evening_love");
       }
       this.StartTalk(n"evening", panam, plan);
-    } else if EntityID.IsDefined(expected) && !IsDefined(panam)
+    } else if raid && !IsDefined(panam)
       && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0
       && this.OutOfCombat(player) && this.Now() - this.m_lastHint > 60.0
       && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0 {
       this.m_lastHint = this.Now();
-      PHEDeps.Notify(this.GetGameInstance(), "Bring the Panam who joined the raid to the campfire. The celebration is still waiting.");
+      PHEDeps.Notify(this.GetGameInstance(), "The raid celebration is waiting for your travelling companion. Call Panam and meet her here.");
     }
   }
 
@@ -1108,7 +1120,7 @@ public class PHEPartner extends ScriptableSystem {
   private func PanamNear(player: ref<PlayerPuppet>, range: Float, opt expected: EntityID) -> ref<ScriptedPuppet> {
     // Conversations always use the provider's exact actor. A camp resident is
     // never silently selected for audio without the matching native animation.
-    if !PHEDeps.HasNightCityAllies() {
+    if EntityID.IsDefined(expected) || !PHEDeps.HasNightCityAllies() {
       let state: String;
       let actor = PHEDeps.FindPanam(state);
       if IsDefined(actor) && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= range
@@ -1120,8 +1132,7 @@ public class PHEPartner extends ScriptableSystem {
     let i: Int32 = 0;
     while i < ArraySize(found) {
       let actor = found[i];
-      if IsDefined(actor) && (!EntityID.IsDefined(expected) || Equals(actor.GetEntityID(), expected))
-        && PHEVoice.AvailablePanam(this.GetGameInstance(), actor) {
+      if PHEVoice.AvailablePanam(this.GetGameInstance(), actor) {
         return actor;
       }
       i += 1;

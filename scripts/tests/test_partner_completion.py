@@ -276,21 +276,27 @@ class EpilogueVoiceTests(unittest.TestCase):
 
 
 class RaidCelebrationTests(unittest.TestCase):
-    def test_only_the_matching_token_and_original_actor_earn_one_raid_reward(self):
+    def test_reload_can_replace_the_job_actor_but_only_the_live_companion_earns_the_celebration(self):
         calls = []
+        companion = NS(IsAttached=lambda: True, GetEntityID=lambda: 202)
         activity = NS(m_sequence=9, m_phase=12, m_kind='raid', m_actor=101,
                       Entry=lambda *args: calls.append(args), Fact=lambda name: 5,
                       EndJournal=lambda success: calls.append(success),
                       Set=lambda fact, value: calls.append((fact, value)))
         activity.Clear = lambda: setattr(activity, 'm_phase', 0)
-        activity.RaidCelebrationMatches = lambda token, actor: run(
-            ACTIVITIES, 'RaidCelebrationMatches', activity, dict(token=token, actor=actor))
-        bindings = dict(gameJournalEntryState=NS(Succeeded='succeeded'))
-        for token, actor in ((0, 101), (8, 101), (9, 202)):
+        activity.RaidCelebrationPending = lambda token: run(
+            ACTIVITIES, 'RaidCelebrationPending', activity, dict(token=token))
+        activity.RaidCelebrationActor = lambda token: run(
+            ACTIVITIES, 'RaidCelebrationActor', activity, dict(
+                token=token, EntityID=lambda: 0, PHEDeps=NS(FindPanam=lambda state: companion)))
+        bindings = dict(gameJournalEntryState=NS(Succeeded='succeeded'),
+                        EntityID=NS(IsDefined=lambda actor: actor != 0))
+        for token, actor in ((0, 202), (8, 202), (9, 101), (9, 303)):
             run(ACTIVITIES, 'OnCampEveningCompleted', activity, dict(bindings, raidToken=token, actor=actor))
         self.assertEqual(calls, [])
+        self.assertEqual(activity.m_actor, 101)
         for _ in range(2):
-            run(ACTIVITIES, 'OnCampEveningCompleted', activity, dict(bindings, raidToken=9, actor=101))
+            run(ACTIVITIES, 'OnCampEveningCompleted', activity, dict(bindings, raidToken=9, actor=202))
         self.assertEqual(calls, [('raid', 'celebrate', 'succeeded'), ('phe_raids_together', 6), True])
 
     def test_invitation_retries_after_a_refusal_and_is_bounded_by_the_night(self):
@@ -378,11 +384,14 @@ class RaidCelebrationTests(unittest.TestCase):
                                    FindPanam=lambda state: owned, NearbyPanams=lambda *args: in_range),
                         PHEVoice=NS(AvailablePanam=lambda game, actor: available or actor is other))
         self.assertIs(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=0)), other)
+        self.assertIsNone(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)))
+        owned = expected
         self.assertIs(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)), expected)
         available = False
         self.assertIsNone(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)))
         available = True
         nca = False
+        owned = other
         self.assertIsNone(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)))
         owned = expected
         self.assertIs(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)), expected)
@@ -398,7 +407,8 @@ class RaidCelebrationTests(unittest.TestCase):
         self.assertTrue(evaluate(absence_guard, receiver, dict(context, raidCelebration=False)))
         self.assertFalse(evaluate(absence_guard, receiver, dict(context, raidCelebration=True)))
         context['original'] = NS(IsDead=lambda: True)
-        self.assertTrue(evaluate(absence_guard, receiver, dict(context, raidCelebration=True)))
+        self.assertTrue(evaluate(absence_guard, receiver, dict(context, raidCelebration=False)))
+        self.assertFalse(evaluate(absence_guard, receiver, dict(context, raidCelebration=True)))
 
     def test_daily_invitation_text_waits_until_it_can_open_the_appointment(self):
         calls = []

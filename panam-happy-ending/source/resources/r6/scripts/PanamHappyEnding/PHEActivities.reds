@@ -450,16 +450,21 @@ public class PHEActivities extends ScriptableSystem {
     if GameInstance.GetMappinSystem(this.GetGameInstance()).GetPointOfInterestMappinSavedState(this.m_target, phase, variant, active)
       && (Cast<Int32>(phase) == EnumInt(gamedataMappinPhase.CompletedPhase) || Cast<Int32>(variant) != this.m_variant) { this.Cancel(); }
   }
-  public func RaidCelebrationMatches(token: Int32, actor: EntityID) -> Bool {
-    return token > 0 && token == this.m_sequence && Equals(this.m_kind, n"raid")
-      && this.m_phase == 12 && Equals(actor, this.m_actor);
+  public func RaidCelebrationPending(token: Int32) -> Bool {
+    return token > 0 && token == this.m_sequence && Equals(this.m_kind, n"raid") && this.m_phase == 12;
   }
   public func RaidCelebrationActor(token: Int32) -> EntityID {
-    if this.RaidCelebrationMatches(token, this.m_actor) { return this.m_actor; }
+    if !this.RaidCelebrationPending(token) { return new EntityID(); }
+    // Native job participation is already earned. A later reload or recall
+    // can register a new body for the same provider's companion. Only the
+    // companion can participate in a fresh celebration, never a camp resident.
+    let state: String;
+    let actor = PHEDeps.FindPanam(state);
+    if IsDefined(actor) && actor.IsAttached() { return actor.GetEntityID(); }
     return new EntityID();
   }
   public func OnCampEveningCompleted(raidToken: Int32, actor: EntityID) -> Void {
-    if !this.RaidCelebrationMatches(raidToken, actor) { return; }
+    if !EntityID.IsDefined(actor) || !Equals(actor, this.RaidCelebrationActor(raidToken)) { return; }
     this.Entry(n"raid", "celebrate", gameJournalEntryState.Succeeded);
     this.Set(n"phe_raids_together", this.Fact(n"phe_raids_together") + 1);
     this.EndJournal(true);
@@ -794,14 +799,12 @@ public class PHEActivities extends ScriptableSystem {
     let original = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_actor) as ScriptedPuppet;
     let entities = GameInstance.GetDynamicEntitySystem();
     let raidCelebration = Equals(this.m_kind, n"raid") && this.m_phase == 12;
-    // At camp the original may be temporarily streamed out or belong to a
-    // provider that does not use dynamic registration. Keep the bounded
-    // invitation window for that exact actor in either case.
-    if IsDefined(original) && original.IsDead()
-      || !raidCelebration && this.Now() - this.m_startedAt > 8.0 && entities.IsReady()
-        && !entities.IsManaged(this.m_actor) && !IsDefined(original) {
+    // The exact raid actor is required until the job is earned. After that
+    // the celebration can wait for the provider to restore its companion.
+    if !raidCelebration && (IsDefined(original) && original.IsDead()
+      || this.Now() - this.m_startedAt > 8.0 && entities.IsReady()
+        && !entities.IsManaged(this.m_actor) && !IsDefined(original)) {
       this.Cancel();
-      if raidCelebration { this.Hint("The raid is done, but Panam is unavailable for the camp celebration."); }
       return;
     }
     if PHEOutings.IsDate(this.m_kind) || Equals(this.m_kind, n"private") {

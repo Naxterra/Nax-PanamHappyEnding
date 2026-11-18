@@ -44,6 +44,7 @@ public class PHEActivities extends ScriptableSystem {
   private let m_dateKnown: Bool;
   private let m_dateWarned: Bool;
   private let m_dateSettleUntil: Float;
+  private let m_dateProviderRemoved: Bool;
   private persistent let m_dateRecoveryMinute: Int32;
   private persistent let m_dateRecoveryClockMinute: Int32;
   private persistent let m_dateRecoveryFailed: Bool;
@@ -385,13 +386,17 @@ public class PHEActivities extends ScriptableSystem {
     this.m_startedAt = this.Now();
     return true;
   }
-  public func UpdateDateProvider(available: Bool, busy: Bool) -> Void {
+  public func UpdateDateProvider(available: Bool, busy: Bool, inGame: Bool) -> Void {
     this.m_dateStatusAt = this.Now();
     this.m_dateKnown = true;
     this.m_dateWarned = false;
     this.m_dateSettleUntil = 0.0;
+    this.m_dateProviderRemoved = false;
     this.m_dateAvailable = available;
     this.m_dateBusy = busy;
+    // A busy report during teardown protects the actor. Only the loaded
+    // provider session can confirm or close a booking in this save.
+    if !inGame { return; }
     if !this.m_dateRecoveryFailed {
       this.m_dateRecoveryMinute = 0;
       this.m_dateRecoveryClockMinute = 0;
@@ -420,8 +425,9 @@ public class PHEActivities extends ScriptableSystem {
     if Equals(this.m_kind, n"date") && !this.m_dateBusy && !this.m_dateSeen { this.Cancel(); }
   }
   public func OnDateProviderRemoved() -> Void {
-    if !this.ReservesNativeActor() { return; }
-    this.m_dateSettleUntil = this.Now() + 2.0;
+    if this.ReservesNativeActor() { this.m_dateProviderRemoved = true; }
+  }
+  private func ReleaseRemovedDate() -> Void {
     if !PHEStandaloneCompanion.Get(this.GetGameInstance()).CanRecoverActivityReservation() { return; }
     // An accepted booking already has its journal result. Phase 22 also
     // retains a reservation after the shared journal has been closed.
@@ -577,6 +583,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_dateDispatched = false;
     this.m_dateSeen = false;
     this.m_dateSettleUntil = 0.0;
+    this.m_dateProviderRemoved = false;
     this.m_dateRecoveryMinute = 0;
     this.m_dateRecoveryClockMinute = 0;
     this.m_dateRecoveryFailed = false;
@@ -631,12 +638,15 @@ public class PHEActivities extends ScriptableSystem {
     return !this.m_dateKnown || this.Now() - this.m_dateStatusAt > 5.0;
   }
   public func CanRecoverTravellingActor() -> Bool {
-    return this.Active() && Equals(this.m_kind, n"date") && this.DateStatusStale()
+    return this.ReservesNativeActor() && !this.m_dateProviderRemoved && this.DateStatusStale()
       && this.Now() >= this.m_dateSettleUntil
       && PHEStandaloneCompanion.Get(this.GetGameInstance()).CanRecoverActivityReservation();
   }
   public func RecoveryStatus() -> String {
     if !this.ReservesNativeActor() { return "No outside-date reservation needs recovery."; }
+    if this.m_dateProviderRemoved {
+      return "The old date provider is gone. Finish any active scene or move away from another Panam so the booking can close.";
+    }
     if this.Now() < this.m_dateSettleUntil { return "Checking whether your outside date can resume."; }
     if !this.DateStatusStale() {
       return this.m_dateBusy ? "The outside date still has control. Finish or leave it using that activity's own controls."
@@ -792,6 +802,7 @@ public class PHEActivities extends ScriptableSystem {
     if !IsDefined(player) { return; }
     let board = player.GetPlayerStateMachineBlackboard();
     if !IsDefined(board) || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 { return; }
+    if this.m_dateProviderRemoved && this.ReservesNativeActor() { this.ReleaseRemovedDate(); return; }
     if !this.m_retiredTargetsCleaned { this.ClearRetiredPracticeTargets(); }
     if Equals(this.m_kind, n"out_range") {
       if GameInstance.GetDynamicEntitySystem().IsReady() { this.RetirePracticePlan(); }
@@ -912,6 +923,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_dateKnown = false;
     this.m_dateBusy = false;
     this.m_dateSettleUntil = this.m_startedAt + 5.0;
+    this.m_dateProviderRemoved = false;
     this.m_pin = new NewMappinID(0ul);
     this.m_arrival = 0u;
     if Equals(this.m_kind, n"date") { this.m_dateDispatched = this.m_phase == 21; }
@@ -926,5 +938,6 @@ public class PHEActivities extends ScriptableSystem {
     this.m_arrival = 0u;
     this.m_dateAvailable = false;
     this.m_dateKnown = false;
+    this.m_dateProviderRemoved = false;
   }
 }

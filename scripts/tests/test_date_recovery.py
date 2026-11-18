@@ -83,6 +83,7 @@ class State:
     m_dateAvailable: bool = True
     m_dateWarned: bool = False
     m_dateSettleUntil: float = 0.0
+    m_dateProviderRemoved: bool = False
     m_startedAt: float = 50.0
     m_dateRecoveryMinute: int = 0
     m_dateRecoveryClockMinute: int = 0
@@ -116,9 +117,15 @@ class State:
         return run_scalar(function_body(SOURCE, 'RecoverTravellingActor'), self)
     def RecoverStaleDate(self): return run_scalar(function_body(SOURCE, 'RecoverStaleDate'), self)
     def OnDateProviderRemoved(self):
+        return run_scalar(function_body(SOURCE, 'OnDateProviderRemoved'), self)
+    def ReleaseRemovedDate(self):
         provider = SimpleNamespace(Get=lambda game:SimpleNamespace(CanRecoverActivityReservation=lambda:self.native_safe))
-        return run_scalar(function_body(SOURCE, 'OnDateProviderRemoved'), self,
+        return run_scalar(function_body(SOURCE, 'ReleaseRemovedDate'), self,
                           {'PHEStandaloneCompanion':provider})
+    def TickRemovedDate(self):
+        route = next(line.strip() for line in function_body(SOURCE, 'Tick').splitlines()
+                     if 'this.ReleaseRemovedDate();' in line)
+        return run_scalar(route, self)
 
 
 class DateRecoveryTests(unittest.TestCase):
@@ -213,7 +220,7 @@ class DateRecoveryTests(unittest.TestCase):
         prefix = update.split('if !Equals(this.m_kind, n"date")')[0]
         guard = '!busy && (this.m_dateSeen || this.m_phase == 22)'
         idle = block_after(update, 'else if ' + guard)
-        run_scalar(prefix, state, {'available':True, 'busy':False})
+        run_scalar(prefix, state, {'available':True, 'busy':False, 'inGame':True})
         self.assertTrue(state.m_dateKnown)
         self.assertTrue(evaluate(guard, state, {'busy':False}))
         run_scalar(idle, state)
@@ -226,13 +233,14 @@ class DateRecoveryTests(unittest.TestCase):
             with self.subTest(phase=phase, accepted=accepted):
                 state = State(m_phase=phase, m_dateSeen=accepted, m_dateKnown=False, m_dateBusy=False)
                 state.OnDateProviderRemoved()
+                state.TickRemovedDate()
                 self.assertEqual((state.cleared, state.journal), (0, []))
                 state.native_safe = True
-                state.OnDateProviderRemoved()
-                state.OnDateProviderRemoved()
+                state.TickRemovedDate()
+                state.TickRemovedDate()
                 self.assertEqual((state.cleared, state.journal), (1, journal))
 
-    def test_restore_waits_for_loader_and_removal_defers_stale_warning_while_unsafe(self):
+    def test_restore_waits_for_loader_and_removal_can_finish_after_sampling_stops(self):
         restore = function_body(SOURCE, 'OnRestored')
         state = State(m_startedAt=50.0)
         run_scalar(next(line.strip() for line in restore.splitlines()
@@ -242,18 +250,31 @@ class DateRecoveryTests(unittest.TestCase):
         self.assertEqual(state.hints, [])
         state.now = 54.9
         state.OnDateProviderRemoved()  # Confirmed absence, with a native scene in control.
-        state.now = 56.0
-        state.RecoverStaleDate()
+        state.now = 200.0  # Native release remains pending after loader sampling stops.
+        state.TickRemovedDate()
         self.assertEqual(state.hints, [])
         self.assertFalse(state.CanRecoverTravellingActor())
-        state.now = 57.0  # The loader stopped reporting again.
-        state.RecoverStaleDate()
+        self.assertIn('provider is gone', run_scalar(function_body(SOURCE, 'RecoveryStatus'), state))
+        state.native_safe = True
+        state.TickRemovedDate()
+        self.assertEqual(state.cleared, 1)
         self.assertEqual(len(state.hints), 1)
+
+    def test_busy_teardown_reports_hold_without_conferring_a_booking_result(self):
+        for phase, dispatched in ((20, False), (21, True)):
+            state = State(m_phase=phase, m_dateDispatched=dispatched, m_dateSeen=False,
+                          m_dateKnown=False, m_dateBusy=False)
+            run_scalar(function_body(SOURCE, 'UpdateDateProvider'), state,
+                       {'available':False, 'busy':True, 'inGame':False})
+            self.assertTrue(state.m_dateKnown and state.m_dateBusy)
+            self.assertFalse(state.m_dateSeen or state.m_dateAvailable)
+            self.assertEqual((state.m_phase, state.journal, state.cleared), (phase, [], 0))
 
     def test_removed_provider_leaves_independent_dates_and_other_plans_running(self):
         for kind in ('out_beach', 'out_bar', 'home', 'private'):
             state = State(m_kind=kind, native_safe=True)
             state.OnDateProviderRemoved()
+            state.TickRemovedDate()
             self.assertEqual((state.cleared, state.journal), (0, []), kind)
 
     def test_fresh_busy_heartbeat_blocks_even_explicit_recovery(self):
@@ -292,7 +313,7 @@ class DateRecoveryTests(unittest.TestCase):
         prefix = function_body(SOURCE, 'UpdateDateProvider').split('if !Equals(this.m_kind, n"date")')[0]
         for failed in (False, True):
             state = State(m_dateRecoveryMinute=110, m_dateRecoveryClockMinute=106, m_dateRecoveryFailed=failed)
-            run_scalar(prefix, state, {'available':True, 'busy':True})
+            run_scalar(prefix, state, {'available':True, 'busy':True, 'inGame':True})
             self.assertEqual(state.m_dateRecoveryMinute, 110 if failed else 0)
             self.assertTrue(state.m_dateBusy)
             self.assertTrue(state.m_dateKnown)

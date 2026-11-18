@@ -11,8 +11,8 @@ local function fixture()
     beach = { active = false }, shooting = { active = false }, autofix = { active = false }
   }
   local activity = { released = false, dispatched = false, failed = false, samples = {} }
-  function activity:UpdateDateProvider(available, busy)
-    self.samples[#self.samples + 1] = { available = available, busy = busy }
+  function activity:UpdateDateProvider(available, busy, inGame)
+    self.samples[#self.samples + 1] = { available = available, busy = busy, inGame = inGame }
   end
   function activity:DateReady() return self.released and not self.dispatched end
   function activity:DispatchDate()
@@ -106,13 +106,14 @@ do
   assert(#activity.samples == 0, "initializing provider reported idle before the restored session")
   provider.beach.active = true
   bridge:tick(0.25)
-  assert(#activity.samples == 1 and activity.samples[1].busy and not activity.samples[1].available)
+  assert(#activity.samples == 1 and activity.samples[1].busy and not activity.samples[1].available
+     and activity.samples[1].inGame == false)
   provider.beach.active = false
   bridge:tick(0.25)
   assert(#activity.samples == 1, "idle overwrote a busy reservation during a transition")
   provider.runtimeData.inGame = true
   bridge:tick(0.25)
-  assert(#activity.samples == 2 and not activity.samples[2].busy)
+  assert(#activity.samples == 2 and not activity.samples[2].busy and activity.samples[2].inGame)
 end
 do
   local bridge, activity, provider = fixture()
@@ -131,6 +132,14 @@ do
   function provider:sendMessageAndReact() end
   bridge:tick(0.25)
   assert(activity.failed, "an unconfirmed empty booking was accepted")
+end
+do
+  local bridge, activity, provider = fixture()
+  activity.released = true
+  function provider:sendMessageAndReact() self.runtimeData.inGame = false end
+  bridge:tick(0.25)
+  assert(activity.dispatched and not activity.failed and #activity.samples == 1,
+         "a session transition during dispatch was treated as a failed date")
 end
 do
   local bridge, activity, provider, events = fixture()

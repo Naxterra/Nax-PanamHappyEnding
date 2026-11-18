@@ -37,13 +37,14 @@ function M.new(api)
         and type(mod.sendMessageAndReact) == "function" and mod.messenger ~= nil
         and type(mod.messenger.forceIncoming) == "function"
         and mod.runtimeData.inMenu ~= true
-      activity:UpdateDateProvider(ready, busy)
+      activity:UpdateDateProvider(ready, busy, inGame)
       if not ready or busy or not activity:DateReady() then return end
       -- Dispatch marks the persistent request before the provider can reenter.
       if not activity:DispatchDate() then return end
       local called, why = pcall(function() mod:sendMessageAndReact() end)
+      if mod.runtimeData == nil or mod.runtimeData.inGame ~= true then return end
       local afterBusy, afterKnown = state(mod)
-      if afterKnown then activity:UpdateDateProvider(ready, afterBusy) end
+      if afterKnown then activity:UpdateDateProvider(ready, afterBusy, true) end
       local key = names[mod.currentCategory]
       local accepted = afterKnown and key ~= nil and mod[key].active == true
       if not called or not accepted then

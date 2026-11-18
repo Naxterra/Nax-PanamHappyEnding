@@ -20,6 +20,8 @@ class KissCameraTests(unittest.TestCase):
         cls.imported=H.Gltf(cls.build/'roundtrip/phe_kiss_player.anims.glb')
         cls.roots={n:json.loads((cls.inputs/f'{n}-motion.json').read_text(encoding='utf-8-sig')) for n in ('player','panam')}
         cls.motion=json.loads((cls.build/'roundtrip/motion.json').read_text(encoding='utf-8-sig'))
+        cls.tower=H.Gltf(cls.build/f'roundtrip/{K.TOWER_CLIP}.anims.glb')
+        cls.tower_motion=json.loads((cls.build/'roundtrip/tower-motion.json').read_text(encoding='utf-8-sig'))
         cls.frame=K.player_frame(ROOT);cls.anchor=K.mouth_anchor(cls.inputs/'head.rig.json')
 
     def pose(self,time):
@@ -115,17 +117,60 @@ class KissCameraTests(unittest.TestCase):
             cam=H.in_frame(self.frame,v[self.imported.names['Torso_fppCamera_Aim_JNT']][0])
             self.assertGreaterEqual(H.length(H.sub(mouth,cam)),.199,f'lip clearance at {t:g}s')
 
-    def test_tower_lip_distance_proxy_during_the_player_camera_release_track(self):
-        # Check the paired bone poses from the ordinary kiss's 5.8 s cut to the
-        # end of V's 13.8 s camera track. Rendered contact and gameplay handback
-        # need separate checks in the full 15.1 s scene.
-        for i in range(round(K.CONTACT_END*H.FPS),round(K.DURATION*H.FPS)+1):
+    def test_tower_lens_passes_to_the_side_of_both_actors_during_contact(self):
+        # World-space proxies measured from the imported clip. The actual camera
+        # and skinned mesh clearance still need the in-game contact check.
+        previous=None
+        for i in range(round(K.DURATION*H.FPS)+1):
             t=i/H.FPS
-            player=self.imported.world(self.pose(t))
+            pose=H.native_pose(self.tower,self.tower_motion,K.TOWER_CLIP,t)
+            player=self.tower.world(pose)
+            camera,rotation=player[self.tower.names['Torso_fppCamera_Aim_JNT']]
+            camera=H.in_frame(self.frame,camera)
+            rotation=H.qmul(self.frame[1],rotation)
+            if previous is not None:
+                self.assertLess(H.length(H.sub(camera,previous[0])),.035,t)
+                self.assertGreater(abs(H.dot(rotation,previous[1])),.9975,t)
+            previous=camera,rotation
+            if not K.TOWER_CONTACT_IN[1]<=t<=K.TOWER_RELEASE[0]:
+                continue
+
             resident=self.p.world(H.native_pose(self.p,self.roots['panam'],K.NATIVE_P,t))
-            mouth=H.in_frame(resident[self.p.names['Head']],self.anchor)
-            camera=H.in_frame(self.frame,player[self.imported.names['Torso_fppCamera_Aim_JNT']][0])
-            self.assertGreaterEqual(H.length(H.sub(mouth,camera)),.199,f'Tower lip clearance at {t:g}s')
+            head=resident[self.p.names['Head']]
+            mouth=H.in_frame(head,self.anchor)
+            v_head=H.in_frame(self.frame,self.tower.point(player,'Head'))
+            self.assertGreater(H.length(H.sub(camera,head[0])),.38,t)
+            self.assertGreater(H.length(H.sub(camera,v_head)),.38,t)
+            self.assertLess(abs(camera[0]),.48,t)
+            self.assertLess(abs(H.rotate(rotation,(0,0,-1))[1]),.38,t)
+            contact=H.add(mouth,K.TOWER_AIM_FROM_LIPS)
+            self.assertGreater(H.dot(H.unit(H.sub(contact,camera)),H.rotate(rotation,(0,0,-1))),.9999,t)
+
+            for model,world,frame in ((self.tower,player,self.frame),(self.p,resident,((0,0,0),H.IDENTITY))):
+                for side in ('Left','Right'):
+                    for a,b in (('Arm','ForeArm'),('ForeArm','Hand'),('Hand','HandMiddle3')):
+                        start=H.in_frame(frame,model.point(world,side+a))
+                        end=H.in_frame(frame,model.point(world,side+b))
+                        segment=H.sub(end,start)
+                        progress=max(0,min(1,H.dot(H.sub(camera,start),segment)/H.dot(segment,segment)))
+                        self.assertGreater(H.length(H.sub(camera,H.add(start,H.scale(segment,progress)))),.27,t)
+
+    def test_tower_camera_keeps_the_original_body_and_joins_the_native_track(self):
+        corrected=self.tower.doc['animations'][0]['extras']
+        original=next(a['extras'] for a in self.v.doc['animations'] if a['name']==K.NATIVE_V)
+        for key in ('constTrackKeys','trackKeys'):
+            self.assertEqual(corrected[key],original[key],key)
+        for i in range(round(K.DURATION*H.FPS)+1):
+            t=i/H.FPS
+            before=self.v.world(H.native_pose(self.v,self.roots['player'],K.NATIVE_V,t))
+            after=self.tower.world(H.native_pose(self.tower,self.tower_motion,K.TOWER_CLIP,t))
+            for name in self.tower.names:
+                if name.startswith('Torso_fppCamera_') and K.tower_weight(t)>0:
+                    continue
+                a,b=before[self.v.names[name]],after[self.tower.names[name]]
+                self.assertLess(H.length(H.sub(a[0],b[0])),.002,(t,name))
+                self.assertGreater(abs(H.dot(a[1],b[1])),.9999,(t,name))
+
 
     def test_contact_aims_at_native_reference_lips_in_animated_head_frame(self):
         # Check the entire performed contact, including the former early-release gap.
@@ -192,12 +237,17 @@ class KissCameraTests(unittest.TestCase):
 
     def test_player_control_graph_retains_the_authored_camera(self):
         solver=H.load_solver(ROOT)
-        for i in range(0,round(K.DURATION*H.FPS)+1,5):
-            local=self.pose(i/H.FPS);before=self.imported.world(local)
-            solver.apply(self.imported,local)
-            after=self.imported.world(local)
-            name='Torso_fppCamera_Aim_JNT';a,b=before[self.imported.names[name]],after[self.imported.names[name]]
-            self.assertLess(H.length(H.sub(a[0],b[0])),.002)
-            self.assertGreater(abs(H.dot(a[1],b[1])),.9999)
+        for model,motion,clip in ((self.imported,self.motion,K.CLIP),(self.tower,self.tower_motion,K.TOWER_CLIP)):
+            for i in range(0,round(K.DURATION*H.FPS)+1,5):
+                time=i/H.FPS
+                local=H.native_pose(model,motion,clip,time)
+                before=model.world(local)
+                solver.apply(model,local)
+                after=model.world(local)
+                name='Torso_fppCamera_Aim_JNT'
+                a,b=before[model.names[name]],after[model.names[name]]
+                self.assertLess(H.length(H.sub(a[0],b[0])),.002,(clip,time))
+                self.assertGreater(abs(H.dot(a[1],b[1])),.9999,(clip,time))
+
 
 if __name__=='__main__':unittest.main(verbosity=2)

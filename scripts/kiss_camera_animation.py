@@ -1,8 +1,7 @@
-"""Re-aim the native male kiss camera without changing either actor's body performance.
+"""Author the native male kiss cameras without changing either actor's body performance.
 
-The aim point is Panam's native reference lip-bone midpoint, carried by her animated
-Head transform. This is an offline framing correction, not proof of facial contact
-or full engine camera evaluation.
+The aim point is derived from Panam's native reference lip-bone midpoint carried
+by her animated Head transform. These are offline framing corrections.
 """
 import copy
 import importlib.util
@@ -14,6 +13,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import handholding_animation as H
 
 CLIP='phe_kiss_player'
+TOWER_CLIP='phe_tower_kiss_player'
 NATIVE_V='synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_man_player_1'
 NATIVE_P='synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_female_average'
 DURATION=13.8
@@ -51,6 +51,12 @@ def player_frame(workspace):
 CONTACT_IN=(2.8,3.6)
 CONTACT_END=5.8
 HORIZON_OUT=(5.8,6.4)
+TOWER_CONTACT_IN=(2.45,3.5)
+TOWER_RELEASE=(5.8,6.75)
+# Right, up and back in Panam's paired frame. The lens skirts both heads and
+# stays within the Tower placement check's 55 cm lateral volume.
+TOWER_LENS_FROM_LIPS=(.37,.11,-.12)
+TOWER_AIM_FROM_LIPS=(0,-.04,0)
 
 def _rise(time,start,end):
     return H.smooth(min(1,max(0,(time-start)/(end-start))))
@@ -112,45 +118,77 @@ def correct_camera(model,local,mouth,contact,horizon,clearance=0,held=None):
     # after the lips stop guiding the aim.
     level=H.look_rotation(H.rotate(aimed,(0,0,-1)))
     rotation=H.slerp(aimed,level,horizon)
+    place_camera(model,local,camera,rotation)
+    return H.rotate(H.qinv(q),offset),H.qmul(H.qinv(q),aimed)
+
+
+def place_camera(model,local,camera,rotation):
     target=H.add(camera,H.rotate(rotation,(0,0,-1)))
     rest=model.rest[model.names['Torso_fppCamera_Aim_JNT']][1]
     model.set_world(local,'Torso_fppCamera_Control_GRP',position=camera,rotation=H.qmul(rotation,H.qinv(rest)))
     model.set_world(local,'Torso_fppCamera_Aim_JNT',position=camera,rotation=rotation)
     model.set_world(local,'Torso_fppCamera_Target_JNT',position=target)
     model.set_world(local,'Torso_fppCamera_Up_GRP',position=H.add(target,H.scale(H.rotate(rotation,(0,1,0)),.2)))
-    return H.rotate(H.qinv(q),offset),H.qmul(H.qinv(q),aimed)
+
+
+def tower_weight(time):
+    return _rise(time,*TOWER_CONTACT_IN)*_fall(time,*TOWER_RELEASE)
+
+
+def tower_camera(model,local,mouth,frame,weight):
+    native_lens,native_rotation=model.world(local)[model.names['Torso_fppCamera_Aim_JNT']]
+    inverse=H.qinv(frame[1])
+
+    def player_space(point):
+        return H.rotate(inverse,H.sub(point,frame[0]))
+
+    profile=player_space(H.add(mouth,TOWER_LENS_FROM_LIPS))
+    contact=player_space(H.add(mouth,TOWER_AIM_FROM_LIPS))
+    lens=H.lerp(native_lens,profile,weight)
+    # Derive the upright rotation in the paired frame, before returning to V's track.
+    aim=H.look_rotation(H.rotate(frame[1],H.unit(H.sub(contact,lens))))
+    rotation=H.slerp(native_rotation,H.qmul(inverse,aim),weight)
+    place_camera(model,local,lens,rotation)
 
 def build(workspace):
     root=Path(workspace);inputs=root/'research/kiss-camera';out=root/'panam-happy-ending/_build/kiss-camera'
     v=H.Gltf(inputs/'player.glb');p=H.Gltf(inputs/'panam.glb')
     roots={n:json.loads((inputs/f'{n}-motion.json').read_text(encoding='utf-8-sig')) for n in ('player','panam')}
-    anchor=mouth_anchor(inputs/'head.rig.json');frame=player_frame(root);frames=[];held=None
+    anchor=mouth_anchor(inputs/'head.rig.json');frame=player_frame(root)
+    frames=[];tower_frames=[];held=None
     for i in range(round(DURATION*H.FPS)+1):
         time=i/H.FPS
         local=H.native_pose(v,roots['player'],NATIVE_V,time)
-        contact=contact_weight(time);mouth=None
-        if contact>0:
+        tower_local=local.copy()
+        contact=contact_weight(time);profile=tower_weight(time)
+        if contact>0 or profile>0:
             panam=p.world(H.native_pose(p,roots['panam'],NATIVE_P,time))
             mouth=H.in_frame(panam[p.names['Head']],anchor)
-            mouth=H.rotate(H.qinv(frame[1]),H.sub(mouth,frame[0]))
-            applied=correct_camera(v,local,mouth,contact,horizon_weight(time),clearance_weight(time))
+        if profile>0:
+            tower_camera(v,tower_local,mouth,frame,profile)
+        if contact>0:
+            local_mouth=H.rotate(H.qinv(frame[1]),H.sub(mouth,frame[0]))
+            applied=correct_camera(v,local,local_mouth,contact,horizon_weight(time),clearance_weight(time))
             # Retain the final performed lip aim and full clearance, then release
             # both after the cut without evaluating Panam's unused native frames.
             if applied is not None:held=applied
         else:
             correct_camera(v,local,None,0,horizon_weight(time),hold_weight(time),held)
         frames.append(local)
+        tower_frames.append(tower_local)
     extras=next(a['extras'] for a in v.doc['animations'] if a['name']==NATIVE_V)
-    H.write_animation(v,frames,CLIP,out/f'raw/{CLIP}.anims.glb',animation_extras=extras)
-    H.write_animation(v,frames,CLIP,out/f'pose/{CLIP}.anims.glb','Unknown',True,extras)
     doc=json.loads((inputs/'player.anims.json').read_text(encoding='utf-8-sig'))
     data=doc['Data']['RootChunk'];data['animations']=[];data['animationDataChunks']=[]
     for key in data:
         if key=='fallbackAnimDataBuffer':data[key]={'BufferId':'0','Flags':0,'Bytes':''}
         elif key.startswith('fallback'):data[key]=[] if isinstance(data[key],list) else 0
-    doc['Header']['ArchiveFileName']=r'panam_happy_ending\animations\phe_kiss_player.anims'
     (out/'templates').mkdir(parents=True,exist_ok=True)
-    (out/f'templates/{CLIP}.anims.json').write_text(json.dumps(doc))
-    print(f'Authored kiss camera: {len(frames)} samples; native body/root/float tracks retained.')
+    for name,poses in ((CLIP,frames),(TOWER_CLIP,tower_frames)):
+        H.write_animation(v,poses,name,out/f'raw/{name}.anims.glb',animation_extras=extras)
+        H.write_animation(v,poses,name,out/f'pose/{name}.anims.glb','Unknown',True,extras)
+        doc['Header']['ArchiveFileName']=f'panam_happy_ending\\animations\\{name}.anims'
+        (out/f'templates/{name}.anims.json').write_text(json.dumps(doc))
+        print(f'Authored {name}: {len(poses)} samples, with native body, root and float tracks.')
+
 
 if __name__=='__main__':build(sys.argv[1])

@@ -1328,12 +1328,13 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private func YieldToActivity(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     let board = player.GetPlayerStateMachineBlackboard();
     let reserved = PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor();
+    // Native calls pause dialogue but do not take ownership of follower AI.
     let busy = this.StoryPending() || reserved || !IsDefined(board)
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) > 2
       || (board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 2
         && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID())
         && !PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player))
-      || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalActivityReason()) > 0;
+      || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalModActivityReason()) > 0;
     let conversation = PHEPartner.Get(this.GetGameInstance()).ReservesConversationActor(actor)
       && this.OnlyIdleCampResidentNear(player, this.ResidentRadius());
     let commitment = this.KeepsCommitmentActor(player, actor);
@@ -1343,7 +1344,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
         || this.ForeignPanamDialogueNear(player, this.ResidentRadius()));
     if foreign { busy = true; }
     if busy {
-      // A new phone/date/scene cannot strip her follower combat role. Let the
+      // A new date or scene cannot strip her follower combat role. Let the
       // native fight or owned workspot finish before taking movement control.
       if player.IsInCombat() || NPCPuppet.IsInCombat(actor) || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)
         || !IsDefined(GetMountedVehicle(actor)) && GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) { return true; }

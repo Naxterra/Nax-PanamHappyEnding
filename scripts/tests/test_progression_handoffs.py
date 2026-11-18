@@ -74,6 +74,44 @@ class ProgressionHandoffTests(unittest.TestCase):
         cls.voice = source('PHEVoice.reds')
         cls.partner = source('PHEPartner.reds')
         cls.ending = source('PHEEndingBridge.reds')
+        cls.companion = source('PHECompanion.reds')
+
+    def test_native_call_pauses_speech_without_releasing_the_follower_role(self):
+        external = function_body(self.companion, 'ExternalActivityReason')
+        phone_guard = guard_containing(external, 'return "a phone call is active";', 'IsPhoneCallActive')
+        mod_activity = (function_body(self.companion, 'ExternalModActivityReason')
+                        if 'func ExternalModActivityReason(' in self.companion else external)
+        date_guard = guard_containing(mod_activity, 'return "another Panam date is active";', 'm_externalDate')
+        busy = binding_expression(function_body(self.provider, 'YieldToActivity'), 'busy')
+        for phone, date, story, reserved, tier, expected in [
+            (False, False, False, False, 1, False),
+            (True, False, False, False, 1, False),
+            (True, True, False, False, 1, True),
+            (True, False, True, False, 1, True),
+            (True, False, False, True, 1, True),
+            (True, False, False, False, 3, True),
+        ]:
+            with self.subTest(phone=phone, date=date, story=story, reserved=reserved, tier=tier):
+                date_active = evaluate(date_guard, NS(m_externalDate=date), {
+                    'age': 0.1, 'PHEConfig': NS(Get=lambda game: NS(activityCompatibility=True)),
+                    'game': 'game',
+                })
+                reason = 'another Panam date is active' if date_active else ''
+                speech_paused = evaluate(phone_guard, bindings={
+                    'phone': NS(IsPhoneCallActive=lambda: phone),
+                })
+                companion = NS(
+                    ExternalActivityReason=lambda: 'a phone call is active' if speech_paused else reason,
+                    ExternalModActivityReason=lambda: reason,
+                )
+                receiver = NS(StoryPending=lambda: story, GetGameInstance=lambda: 'game')
+                bindings = {
+                    'board': NS(GetInt=lambda key: tier), 'reserved': reserved,
+                    'GetAllBlackboardDefs': lambda: NS(PlayerStateMachine=NS(SceneTier='tier')),
+                    'PHECompanion': NS(Get=lambda game: companion), 'StrLen': len,
+                }
+                self.assertEqual(speech_paused, phone)
+                self.assertEqual(evaluate(busy, receiver, bindings), expected)
 
     def test_earned_continuation_cannot_start_inside_active_native_tower(self):
         body=function_body(self.ending,'CanContinue')

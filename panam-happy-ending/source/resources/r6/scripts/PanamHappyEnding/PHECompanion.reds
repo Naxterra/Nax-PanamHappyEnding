@@ -232,6 +232,10 @@ public class PHECompanion extends ScriptableSystem {
   public func ExternalActivityReason() -> String {
     let phone = GameInstance.GetPhoneManager(this.GetGameInstance());
     if IsDefined(phone) && phone.IsPhoneCallActive() { return "a phone call is active"; }
+    return this.ExternalModActivityReason();
+  }
+
+  public func ExternalModActivityReason() -> String {
     if PHEConfig.Get(this.GetGameInstance()).activityCompatibility {
       let age = this.Now() - this.m_externalSeen;
       if age >= 0.0 && age <= 2.0 {

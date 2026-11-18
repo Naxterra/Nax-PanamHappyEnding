@@ -17,8 +17,6 @@ spec = importlib.util.spec_from_file_location('tower_resource_helpers', ROOT / '
 a = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(a)
 
-TOWER_KISS_CLIP = 'phe_tower_kiss_player'
-TOWER_KISS_ASSET = rf'panam_happy_ending\animations\{TOWER_KISS_CLIP}.anims'
 STAGING = set(range(4000, 4018))
 REACHABLE = {702, 593, 596, 598, 600, 1256, 1493, 1495, 2416, 2422, 2599, 238} | STAGING
 EDGES = {
@@ -167,9 +165,9 @@ class TowerIsolationTests(unittest.TestCase):
                 self.assertEqual(refs['cinematicAnimNames'][:native_count], original_refs['cinematicAnimNames'])
                 self.assertEqual({k: v for k, v in refs.items() if k not in ('cinematicAnimSets', 'cinematicAnimNames')},
                                  {k: v for k, v in original_refs.items() if k not in ('cinematicAnimSets', 'cinematicAnimNames')})
-                self.assertEqual(refs['cinematicAnimSets'][native_count]['asyncAnimSet']['DepotPath']['$value'], TOWER_KISS_ASSET)
+                self.assertEqual(refs['cinematicAnimSets'][native_count]['asyncAnimSet']['DepotPath']['$value'], a.KISS_PLAYER)
                 self.assertEqual([name['$value'] for name in refs['cinematicAnimNames'][native_count]['animationNames']],
-                                 [TOWER_KISS_CLIP])
+                                 [a.CLIP_KISS_CAMERA])
                 players = json.loads(json.dumps(self.native_root['playerActors']))
                 player = next(actor for actor in players if actor['actorId']['id'] == 8)
                 player['bodyCinematicAnimSets'].append({'$type': 'scnCinematicAnimSetSRRefId', 'id': native_count})
@@ -348,13 +346,22 @@ class TowerIsolationTests(unittest.TestCase):
                     if ident == 600:
                         player = next(e['Data'] for e in native['events'] if e['Data']['$type'] == 'scnPlaySkAnimEvent'
                                       and e['Data']['performer']['id'] == 2049)
-                        player['animName']['Data']['unk1'][0]['$value'] = TOWER_KISS_CLIP
+                        player['animName']['Data']['unk1'][0]['$value'] = a.CLIP_KISS_CAMERA
                         player['cameraParallaxSpace'] = 'Trajectory'
                         marker = player['rootMotionData']['originMarker']
                         marker.update({'type': 'Entity', 'isMounted': 0})
                         marker['nodeRef'].update({'$storage': 'uint64', '$value': '0'})
                         marker['entityRef']['reference'].update({'$storage': 'string', '$value': '#panam'})
                         marker['entityRef']['names'] = [{'$type': 'CName', '$storage': 'string', '$value': 'panam'}]
+                    if ident == 2416:
+                        blink = [event for event in native['events']
+                                 if event['Data']['$type'] == 'scneventsVFXEvent'
+                                 and event['Data']['effectEntry']['effectName']['$value'] == 'blink_slow']
+                        self.assertEqual(len(blink), 1)
+                        data = blink[0]['Data']
+                        self.assertEqual((data['performerId']['id'], data['action'], data['startTime']),
+                                         (2049, 'Play', 3416))
+                        native['events'].remove(blink[0])
                     self.assertEqual(actual, native, ident)
                     expected_behaviors = [x for x in self.native_nodes[ident]['actorBehaviors']
                                           if x['actorId']['id'] in (0, 8)]

@@ -48,26 +48,18 @@ if($LASTEXITCODE -ne 0){throw 'Kiss camera authoring failed.'}
 New-Item -ItemType Directory -Force -Path (Join-Path $build 'compiled'),(Join-Path $build 'roundtrip') | Out-Null
 & $wkit cr2w (Join-Path $build 'templates') --deserialize --outpath (Join-Path $build 'compiled') --verbosity Minimal
 if($LASTEXITCODE -ne 0){throw 'Kiss animation template failed.'}
-$clips = @('phe_kiss_player', 'phe_tower_kiss_player')
-& (Join-Path $PSScriptRoot 'import-handholding.ps1') -BuildDirectory $build -GameDirectory $game -AnimationNames $clips
-foreach ($clip in $clips) {
-    foreach ($suffix in @('json', 'glb')) {
-        $old = Join-Path $build "roundtrip\$clip.anims.$suffix"
-        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
-    }
+& (Join-Path $PSScriptRoot 'import-handholding.ps1') -BuildDirectory $build -GameDirectory $game -AnimationNames @('phe_kiss_player')
+foreach($suffix in @('json','glb')){
+    $old=Join-Path $build "roundtrip\phe_kiss_player.anims.$suffix"
+    if(Test-Path -LiteralPath $old){Remove-Item -LiteralPath $old -Force}
 }
 & $wkit cr2w (Join-Path $build 'compiled') --serialize --outpath (Join-Path $build 'roundtrip') --verbosity Minimal
-if ($LASTEXITCODE -ne 0) { throw 'Kiss animation serialization failed.' }
+if($LASTEXITCODE -ne 0){throw 'Kiss animation serialization failed.'}
 & $wkit export (Join-Path $build 'compiled') --outpath (Join-Path $build 'roundtrip') --gamepath $game --verbosity Minimal
-if ($LASTEXITCODE -ne 0) { throw 'Kiss animation verification export failed.' }
-foreach ($clip in $clips) {
-    $motion = if ($clip -eq 'phe_kiss_player') { 'motion.json' } else { 'tower-motion.json' }
-    & (Join-Path $PSScriptRoot 'decode-handholding-root.ps1') -InputFile (Join-Path $build "compiled\$clip.anims") -OutputFile (Join-Path $build "roundtrip\$motion") -ClipPattern $clip -ExpectedCount 1
-}
+if($LASTEXITCODE -ne 0){throw 'Kiss animation verification export failed.'}
+& (Join-Path $PSScriptRoot 'decode-handholding-root.ps1') -InputFile (Join-Path $build 'compiled\phe_kiss_player.anims') -OutputFile (Join-Path $build 'roundtrip\motion.json') -ClipPattern 'phe_kiss_player' -ExpectedCount 1
 & python -B -I (Join-Path $PSScriptRoot 'tests\test_kiss_camera.py')
 if($LASTEXITCODE -ne 0){throw 'Kiss camera verification failed.'}
 $destination=Join-Path $workspace 'panam-happy-ending\source\archive\panam_happy_ending\animations'
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
-foreach ($clip in $clips) {
-    Copy-Item -LiteralPath (Join-Path $build "compiled\$clip.anims") -Destination (Join-Path $destination "$clip.anims") -Force
-}
+Copy-Item -LiteralPath (Join-Path $build 'compiled\phe_kiss_player.anims') -Destination (Join-Path $destination 'phe_kiss_player.anims') -Force

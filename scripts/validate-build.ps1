@@ -102,17 +102,20 @@ $kissAnims = @($kiss.events | Where-Object { $_.Data.'$type' -eq 'scnPlaySkAnimE
 Assert-True ($kissAnims.Count -eq 2) 'kiss section must retain both synchronized actor animations'
 Assert-True (@($kissAnims | Where-Object { $_.Data.performer.id -eq 1 -and $_.Data.animName.Data.unk1[0].'$value' -like 'synced__sq027_09_new_camp_wakeup__player_kisses_panam*' }).Count -eq 1) 'Panam synchronized kiss animation is missing'
 $kissPlayer = @($kissAnims | Where-Object { $_.Data.performer.id -eq 2049 })[0].Data
-Assert-True ($kissPlayer.animName.Data.unk1[0].'$value' -eq 'phe_tower_kiss_player' -and $kissPlayer.cameraParallaxSpace -eq 'Trajectory') 'Tower player kiss must use the corrected trajectory camera'
+Assert-True ($kissPlayer.animName.Data.unk1[0].'$value' -eq 'phe_kiss_player' -and $kissPlayer.cameraParallaxSpace -eq 'Trajectory') 'Tower player kiss must use the corrected trajectory camera'
 $kissPlayerActor = @($root.playerActors | Where-Object { $_.actorId.id -eq 8 })
 Assert-True ($kissPlayerActor.Count -eq 1) 'Tower scene must contain one player actor 8'
 $kissReferences = $root.resouresReferences
 $kissCameraSet = @($kissPlayerActor[0].bodyCinematicAnimSets | Where-Object {
-    $kissReferences.cinematicAnimSets[$_.id].asyncAnimSet.DepotPath.'$value' -eq 'panam_happy_ending\animations\phe_tower_kiss_player.anims' -and
-    $kissReferences.cinematicAnimNames[$_.id].animationNames.'$value' -contains 'phe_tower_kiss_player'
+    $kissReferences.cinematicAnimSets[$_.id].asyncAnimSet.DepotPath.'$value' -eq 'panam_happy_ending\animations\phe_kiss_player.anims' -and
+    $kissReferences.cinematicAnimNames[$_.id].animationNames.'$value' -contains 'phe_kiss_player'
 })
 Assert-True ($kissCameraSet.Count -eq 1) 'Tower player actor must bind the corrected kiss camera asset once'
 $kissOrigin = $kissPlayer.rootMotionData.originMarker
 Assert-True ($kissOrigin.type -eq 'Entity' -and $kissOrigin.isMounted -eq 0 -and $kissOrigin.nodeRef.'$value' -eq '0' -and $kissOrigin.entityRef.reference.'$value' -eq '#panam' -and @($kissOrigin.entityRef.names).Count -eq 1 -and $kissOrigin.entityRef.names[0].'$value' -eq 'panam') 'Tower V kiss origin must follow the exact native resident instead of the old car marker'
+Assert-True (@($kissDialogue.events | Where-Object {
+    $_.Data.'$type' -eq 'scneventsVFXEvent' -and $_.Data.effectEntry.effectName.'$value' -eq 'blink_slow'
+}).Count -eq 0) 'Tower kiss dialogue still blacks out at contact'
 $kissDialogueLines = @($kissDialogue.events | Where-Object { $_.Data.'$type' -eq 'scnDialogLineEvent' } | ForEach-Object { $_.Data.screenplayLineId.id })
 Assert-True ($kissDialogueLines.Count -eq 3 -and $kissDialogueLines[0] -eq 32001 -and $kissDialogueLines[1] -eq 32257 -and $kissDialogueLines[2] -eq 32513) 'kiss branch dialogue is incomplete'
 Assert-True (@($kissDialogue.events | Where-Object { $_.Data.'$type' -match 'CameraParamsEvent' }).Count -eq 2) 'kiss branch camera events are missing'
@@ -532,12 +535,10 @@ foreach ($actor in @('panam', 'player')) {
     Assert-True ((Test-Path -LiteralPath $asset) -and (Test-Path -LiteralPath $verified)) "hand-holding $actor animation is missing"
     Assert-True ((Get-FileHash -LiteralPath $asset).Hash -eq (Get-FileHash -LiteralPath $verified).Hash) "hand-holding $actor animation differs from verified import"
 }
-foreach ($clip in @('phe_kiss_player', 'phe_tower_kiss_player')) {
-    $kissAsset = Join-Path $sourceArchive "panam_happy_ending\animations\$clip.anims"
-    $kissVerified = Join-Path $projectDirectory "_build\kiss-camera\compiled\$clip.anims"
-    Assert-True ((Test-Path -LiteralPath $kissAsset) -and (Test-Path -LiteralPath $kissVerified)) "$clip camera animation is missing"
-    Assert-True ((Get-FileHash -LiteralPath $kissAsset).Hash -eq (Get-FileHash -LiteralPath $kissVerified).Hash) "$clip camera animation differs from the verified import"
-}
+$kissAsset = Join-Path $sourceArchive 'panam_happy_ending\animations\phe_kiss_player.anims'
+$kissVerified = Join-Path $projectDirectory '_build\kiss-camera\compiled\phe_kiss_player.anims'
+Assert-True ((Test-Path -LiteralPath $kissAsset) -and (Test-Path -LiteralPath $kissVerified)) 'kiss camera animation is missing'
+Assert-True ((Get-FileHash -LiteralPath $kissAsset).Hash -eq (Get-FileHash -LiteralPath $kissVerified).Hash) 'kiss camera animation differs from the verified import'
 foreach ($suite in @('test_companion_recovery.py','test_companion_vehicle_lifecycle.py','test_companion_wait_home.py','test_companion_menu_home.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py','test_home_compatibility.py','test_partner_completion.py','test_dialogue_source_lifecycle.py','test_tower_generator_functions.py','test_tower_retry_phase.py','test_tower_arrival_geometry.py','test_tower_approach.py','test_tower_staging.py','test_commitment_reservation.py','test_commitment_controls.py','test_shared_job_reactions.py','test_private_home_lifecycle.py','test_companion_departure.py','test_tower_kiss_gate.py','test_camp_morning_resume.py')) {
     & python -B -I (Join-Path $PSScriptRoot ('tests\' + $suite))
     if ($LASTEXITCODE -ne 0) { throw "Recovery and feature checks failed: $suite" }

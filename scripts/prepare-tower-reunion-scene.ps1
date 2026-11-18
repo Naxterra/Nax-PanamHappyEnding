@@ -374,7 +374,7 @@ function Set-TowerKissPlayerOrigin($kissSection) {
 
 function Set-TowerKissCamera($sceneRoot, $kissSection) {
     $nativeClip = 'synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_man_player_1'
-    $cameraClip = 'phe_tower_kiss_player'
+    $cameraClip = 'phe_kiss_player'
     $playerEvent = @($kissSection.events | Where-Object {
         $_.Data.'$type' -eq 'scnPlaySkAnimEvent' -and $_.Data.performer.id -eq 2049 -and
         $_.Data.animName.Data.unk1[0].'$value' -eq $nativeClip
@@ -391,10 +391,10 @@ function Set-TowerKissCamera($sceneRoot, $kissSection) {
     })
     if ($original.Count -ne 1) { throw 'The native synchronized player set changed.' }
 
-    # Use the Tower working-distance shot for this exact male V performance.
+    # Use the existing corrected camera for this exact male V performance.
     # Append the reference so all other native animation indices stay intact.
     $binding = $references.cinematicAnimSets[$original[0].id] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
-    $binding.asyncAnimSet.DepotPath.'$value' = 'panam_happy_ending\animations\phe_tower_kiss_player.anims'
+    $binding.asyncAnimSet.DepotPath.'$value' = 'panam_happy_ending\animations\phe_kiss_player.anims'
     $references.cinematicAnimSets += $binding
     $references.cinematicAnimNames += [pscustomobject]@{
         '$type' = 'scnAnimSetAnimNames'
@@ -457,6 +457,15 @@ $noKissExit = Get-SceneNode 1256
 $cameraReset = Get-SceneNode 1495
 Set-TowerKissPlayerOrigin $kiss
 Set-TowerKissCamera $root $kiss
+# The native dialogue section runs in parallel with the paired animation.
+# Its slow eyelid effect blacks out the view at contact even with a clear lens.
+$kissDialogue = Get-SceneNode 2416
+$blink = @($kissDialogue.events | Where-Object {
+    $_.Data.'$type' -eq 'scneventsVFXEvent' -and $_.Data.performerId.id -eq 2049 -and
+    $_.Data.action -eq 'Play' -and $_.Data.effectEntry.effectName.'$value' -eq 'blink_slow'
+})
+if ($blink.Count -ne 1) { throw 'The native Tower kiss blink event changed.' }
+$kissDialogue.events = @($kissDialogue.events | Where-Object { $_.Data.id.id -ne $blink[0].Data.id.id })
 
 # The Tower phone thread already explains the surgery and coma. Enter the
 # native voiced reassurance section directly: Panam promises that she and the

@@ -128,7 +128,7 @@ class PrivateLifecycleTests(unittest.TestCase):
                           m_cursor=3, m_resumeHome=True, m_savedHomeDay=70, m_savedHomeActor=101, Now=lambda: 10.0)
             opt_in=[]
             receiver.GetGameInstance=lambda: 'game'
-            run(ACTIVITIES, 'OnRestored', receiver, dict(NewMappinID=lambda value: value,
+            run(ACTIVITIES, 'OnRestored', receiver, dict(NewMappinID=lambda value: value, EntityID=lambda: 0,
                 PHEFacts=NS(SetIntimacyOptIn=lambda game,value:opt_in.append(value))))
             with self.subTest(phase=phase):
                 self.assertEqual(receiver.m_phase, expected)
@@ -146,7 +146,7 @@ class PrivateLifecycleTests(unittest.TestCase):
                           m_savedHomeActor=101, m_savedHomeDay=70, m_sequence=8,
                           ClearPin=lambda: None, ClearRetiredPracticeTargets=lambda: None,
                           Now=lambda: 100.0, Hint=lambda text: None)
-            run(ACTIVITIES, 'Clear', receiver, {})
+            run(ACTIVITIES, 'Clear', receiver, dict(EntityID=lambda: 0))
             with self.subTest(resume=resume):
                 self.assertEqual((receiver.m_kind, receiver.m_phase), ('home', 3) if resume else ('', 0))
                 self.assertFalse(receiver.m_resumeHome)

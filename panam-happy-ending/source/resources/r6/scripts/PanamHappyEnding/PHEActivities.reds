@@ -402,24 +402,21 @@ public class PHEActivities extends ScriptableSystem {
       this.m_dateRecoveryClockMinute = 0;
     }
     if !Equals(this.m_kind, n"date") || !this.Active() { return; }
-    if busy && !this.m_dateDispatched {
-      this.m_dateSeen = true;
-      this.m_phase = 22;
-      this.EndJournal(false);
-      return;
-    }
-    if busy && this.m_dateDispatched {
-      if !this.m_dateSeen && this.m_phase != 22 {
-        this.m_dateSeen = true;
-        this.Entry(n"date", "arrange", gameJournalEntryState.Succeeded);
-        // Booking is confirmed. Provider idle is not a date-success receipt.
-        this.EndJournal(true);
-        this.Log("supported date provider accepted the booking; no completion reward granted.");
-      }
-    } else if !busy && (this.m_dateSeen || this.m_phase == 22) {
+    if !busy && (this.m_dateSeen || this.m_phase == 22) {
       this.Log("the supported date activity ended; releasing only the travelling-actor reservation.");
       this.Clear();
     }
+  }
+  public func ConfirmDateBooking() -> Bool {
+    // Only the bridge call that just dispatched and confirmed an activity can
+    // acknowledge its booking. Busy state can survive loading a different save.
+    if !Equals(this.m_kind, n"date") || this.m_phase != 21 || !this.m_dateDispatched
+      || !this.m_dateBusy || this.m_dateSeen { return false; }
+    this.m_dateSeen = true;
+    this.Entry(n"date", "arrange", gameJournalEntryState.Succeeded);
+    this.EndJournal(true);
+    this.Log("supported date provider accepted the booking; no completion reward granted.");
+    return true;
   }
   public func DateFailed() -> Void {
     if Equals(this.m_kind, n"date") && !this.m_dateBusy && !this.m_dateSeen { this.Cancel(); }
@@ -802,7 +799,6 @@ public class PHEActivities extends ScriptableSystem {
     if !IsDefined(player) { return; }
     let board = player.GetPlayerStateMachineBlackboard();
     if !IsDefined(board) || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 { return; }
-    if this.m_dateProviderRemoved && this.ReservesNativeActor() { this.ReleaseRemovedDate(); return; }
     if !this.m_retiredTargetsCleaned { this.ClearRetiredPracticeTargets(); }
     if Equals(this.m_kind, n"out_range") {
       if GameInstance.GetDynamicEntitySystem().IsReady() { this.RetirePracticePlan(); }
@@ -812,6 +808,7 @@ public class PHEActivities extends ScriptableSystem {
     if !this.m_towerInitialized { this.m_towerInitialized = true; this.m_towerWasDone = towerDone; }
     if towerDone && !this.m_towerWasDone && this.Fact(n"phe_tower_catchup_done") == 0 { this.m_towerPending = true; }
     this.m_towerWasDone = towerDone;
+    if this.m_dateProviderRemoved && this.ReservesNativeActor() { this.ReleaseRemovedDate(); return; }
     let config = PHEConfig.Get(this.GetGameInstance());
     let state: String;
     let actor = PHEDeps.FindPanam(state);

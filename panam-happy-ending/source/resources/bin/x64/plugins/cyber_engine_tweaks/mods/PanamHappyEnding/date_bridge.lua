@@ -51,7 +51,7 @@ function M.new(api)
         api.log("[PHE][activities] supported date booking did not confirm: " .. tostring(why or mod.currentCategory))
         -- A partial activity still owns its actor until the provider releases it.
         if afterKnown and not afterBusy then activity:DateFailed() end
-      else
+      elseif activity:ConfirmDateBooking() then
         api.log("[PHE][activities] supported date booking accepted: " .. mod.currentCategory)
       end
     end)

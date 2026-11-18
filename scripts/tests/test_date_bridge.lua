@@ -22,6 +22,11 @@ local function fixture()
     return true
   end
   function activity:DateFailed() self.failed = true end
+  function activity:ConfirmDateBooking()
+    assert(self.dispatched and self.samples[#self.samples].busy)
+    events[#events + 1] = "confirmed"
+    return true
+  end
   function activity:ReservesNativeActor() return self.reserved == true end
   function activity:OnDateProviderRemoved() events[#events + 1] = "provider removed" end
   function provider:sendMessageAndReact()
@@ -48,9 +53,9 @@ do
   assert(#events == 0, "booking happened before native actor release")
   activity.released = true
   bridge:tick(0.25)
-  assert(events[1] == "dispatch" and events[2] == "book" and #events == 2)
+  assert(events[1] == "dispatch" and events[2] == "book" and events[3] == "confirmed" and #events == 3)
   bridge:tick(0.25)
-  assert(#events == 2, "repeated update booked twice")
+  assert(#events == 3, "repeated update booked twice")
   assert(not activity.failed and activity.samples[#activity.samples].busy)
 end
 do

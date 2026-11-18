@@ -103,6 +103,7 @@ class State:
     def GetGameInstance(self): return None
     def Hint(self, message): self.hints.append(message)
     def Log(self, message): self.logs.append(message)
+    def Entry(self, *args): pass
     def EndJournal(self, success): self.journal.append(success)
     def Clear(self): self.cleared += 1; self.m_kind = ''; self.m_phase = 0
     def Cancel(self): self.cancelled += 1; self.Clear()
@@ -219,7 +220,7 @@ class DateRecoveryTests(unittest.TestCase):
         update = function_body(SOURCE, 'UpdateDateProvider')
         prefix = update.split('if !Equals(this.m_kind, n"date")')[0]
         guard = '!busy && (this.m_dateSeen || this.m_phase == 22)'
-        idle = block_after(update, 'else if ' + guard)
+        idle = block_after(update, 'if ' + guard)
         run_scalar(prefix, state, {'available':True, 'busy':False, 'inGame':True})
         self.assertTrue(state.m_dateKnown)
         self.assertTrue(evaluate(guard, state, {'busy':False}))
@@ -260,15 +261,26 @@ class DateRecoveryTests(unittest.TestCase):
         self.assertEqual(state.cleared, 1)
         self.assertEqual(len(state.hints), 1)
 
-    def test_busy_teardown_reports_hold_without_conferring_a_booking_result(self):
-        for phase, dispatched in ((20, False), (21, True)):
-            state = State(m_phase=phase, m_dateDispatched=dispatched, m_dateSeen=False,
-                          m_dateKnown=False, m_dateBusy=False)
-            run_scalar(function_body(SOURCE, 'UpdateDateProvider'), state,
-                       {'available':False, 'busy':True, 'inGame':False})
-            self.assertTrue(state.m_dateKnown and state.m_dateBusy)
-            self.assertFalse(state.m_dateSeen or state.m_dateAvailable)
-            self.assertEqual((state.m_phase, state.journal, state.cleared), (phase, [], 0))
+    def test_busy_reports_hold_without_conferring_a_booking_result(self):
+        for in_game in (False, True):
+            for phase, dispatched in ((20, False), (21, True)):
+                state = State(m_phase=phase, m_dateDispatched=dispatched, m_dateSeen=False,
+                              m_dateKnown=False, m_dateBusy=False)
+                run_scalar(function_body(SOURCE, 'UpdateDateProvider'), state,
+                           {'available':False, 'busy':True, 'inGame':in_game})
+                self.assertTrue(state.m_dateKnown and state.m_dateBusy)
+                self.assertFalse(state.m_dateSeen or state.m_dateAvailable)
+                self.assertEqual((state.m_phase, state.journal, state.cleared), (phase, [], 0))
+
+    def test_explicit_booking_receipt_confirms_once_after_dispatch_and_busy_report(self):
+        body = function_body(SOURCE, 'ConfirmDateBooking')
+        scope = {'gameJournalEntryState':SimpleNamespace(Succeeded='succeeded')}
+        state = State(m_dateDispatched=True, m_dateBusy=False, m_dateSeen=False)
+        self.assertFalse(run_scalar(body, state, scope))
+        state.m_dateBusy = True
+        self.assertTrue(run_scalar(body, state, scope))
+        self.assertFalse(run_scalar(body, state, scope))
+        self.assertEqual(state.journal, [True])
 
     def test_removed_provider_leaves_independent_dates_and_other_plans_running(self):
         for kind in ('out_beach', 'out_bar', 'home', 'private'):

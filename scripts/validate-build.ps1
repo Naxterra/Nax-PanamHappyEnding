@@ -104,12 +104,13 @@ Assert-True (@($kissAnims | Where-Object { $_.Data.performer.id -eq 1 -and $_.Da
 $kissPlayer = @($kissAnims | Where-Object { $_.Data.performer.id -eq 2049 })[0].Data
 Assert-True ($kissPlayer.animName.Data.unk1[0].'$value' -eq 'phe_kiss_player' -and $kissPlayer.cameraParallaxSpace -eq 'Trajectory') 'Tower player kiss must use the corrected trajectory camera'
 $kissPlayerActor = @($root.playerActors | Where-Object { $_.actorId.id -eq 8 })
+Assert-True ($kissPlayerActor.Count -eq 1) 'Tower scene must contain one player actor 8'
 $kissReferences = $root.resouresReferences
 $kissCameraSet = @($kissPlayerActor[0].bodyCinematicAnimSets | Where-Object {
     $kissReferences.cinematicAnimSets[$_.id].asyncAnimSet.DepotPath.'$value' -eq 'panam_happy_ending\animations\phe_kiss_player.anims' -and
     $kissReferences.cinematicAnimNames[$_.id].animationNames.'$value' -contains 'phe_kiss_player'
 })
-Assert-True ($kissPlayerActor.Count -eq 1 -and $kissCameraSet.Count -eq 1) 'Tower player actor must bind the corrected kiss camera asset once'
+Assert-True ($kissCameraSet.Count -eq 1) 'Tower player actor must bind the corrected kiss camera asset once'
 $kissOrigin = $kissPlayer.rootMotionData.originMarker
 Assert-True ($kissOrigin.type -eq 'Entity' -and $kissOrigin.isMounted -eq 0 -and $kissOrigin.nodeRef.'$value' -eq '0' -and $kissOrigin.entityRef.reference.'$value' -eq '#panam' -and @($kissOrigin.entityRef.names).Count -eq 1 -and $kissOrigin.entityRef.names[0].'$value' -eq 'panam') 'Tower V kiss origin must follow the exact native resident instead of the old car marker'
 $kissDialogueLines = @($kissDialogue.events | Where-Object { $_.Data.'$type' -eq 'scnDialogLineEvent' } | ForEach-Object { $_.Data.screenplayLineId.id })

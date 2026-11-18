@@ -115,6 +115,16 @@ class KissCameraTests(unittest.TestCase):
             cam=H.in_frame(self.frame,v[self.imported.names['Torso_fppCamera_Aim_JNT']][0])
             self.assertGreaterEqual(H.length(H.sub(mouth,cam)),.199,f'lip clearance at {t:g}s')
 
+    def test_tower_camera_stays_clear_while_panam_continues_her_native_performance(self):
+        # The Tower omits the ordinary kiss's 5.8 s cut of Panam's performance.
+        for i in range(round(K.CONTACT_END*H.FPS),round(K.DURATION*H.FPS)+1):
+            t=i/H.FPS
+            player=self.imported.world(self.pose(t))
+            resident=self.p.world(H.native_pose(self.p,self.roots['panam'],K.NATIVE_P,t))
+            mouth=H.in_frame(resident[self.p.names['Head']],self.anchor)
+            camera=H.in_frame(self.frame,player[self.imported.names['Torso_fppCamera_Aim_JNT']][0])
+            self.assertGreaterEqual(H.length(H.sub(mouth,camera)),.199,f'Tower lip clearance at {t:g}s')
+
     def test_contact_aims_at_native_reference_lips_in_animated_head_frame(self):
         # Check the entire performed contact, including the former early-release gap.
         # Bone-based reference lips are not mesh proof.

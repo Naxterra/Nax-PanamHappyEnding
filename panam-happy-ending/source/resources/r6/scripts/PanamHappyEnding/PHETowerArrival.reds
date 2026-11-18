@@ -344,25 +344,31 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     if !IsDefined(navigation) || !IsDefined(spatial) { return false; }
     let nav = navigation.FindPointInSphereForCharacter(point, 0.2, actor);
     if !Equals(nav.status, worldNavigationRequestStatus.OK) || Vector4.Distance(nav.point, point) > 0.15 { return false; }
+    let support = this.KissStepSupport(spatial, point);
+    if !TraceResult.IsValid(support) { return false; }
+    point.Z = support.position.Z;
+    if AbsF(point.Z - origin.Z) > 0.12 || !PHETowerArrival.ApproachLegIsClear(game, origin, point) { return false; }
+    let wall = navigation.FindWallInLineForCharacter(origin, point, 0.25, actor);
+    if !IsDefined(wall) || NotEquals(wall.status, worldNavigationRequestStatus.OK) || wall.isHit { return false; }
+    return this.KissPoseIsClear(player, playerPosition, point,
+      this.KissDestinationFrom(point, right, forward, new Vector4(0.0, 0.0, 1.0, 0.0)));
+  }
+
+  private func KissStepSupport(spatial: ref<SpatialQueriesSystem>, point: Vector4) -> TraceResult {
     let top = point;
     let bottom = point;
     top.Z += 0.25;
     bottom.Z -= 0.25;
     let terrain: TraceResult;
     let solid: TraceResult;
-    let hasTerrain = spatial.SyncRaycastByCollisionGroup(top, bottom, n"Terrain", terrain);
-    let hasSolid = spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", solid);
-    if !hasTerrain && !hasSolid { return false; }
+    let hasTerrain = spatial.SyncRaycastByCollisionGroup(top, bottom, n"Terrain", terrain) && TraceResult.IsValid(terrain);
+    let hasSolid = spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", solid) && TraceResult.IsValid(solid);
     if hasSolid && (!hasTerrain || solid.position.Z > terrain.position.Z) {
-      point.Z = solid.position.Z;
-    } else {
-      point.Z = terrain.position.Z;
+      return solid;
     }
-    if AbsF(point.Z - origin.Z) > 0.12 || !PHETowerArrival.ApproachLegIsClear(game, origin, point) { return false; }
-    let wall = navigation.FindWallInLineForCharacter(origin, point, 0.25, actor);
-    if !IsDefined(wall) || NotEquals(wall.status, worldNavigationRequestStatus.OK) || wall.isHit { return false; }
-    return this.KissPoseIsClear(player, playerPosition, point,
-      this.KissDestinationFrom(point, right, forward, new Vector4(0.0, 0.0, 1.0, 0.0)));
+    if hasTerrain { return terrain; }
+    let missing: TraceResult;
+    return missing;
   }
 
   private func KissPoseIsClear(player: ref<PlayerPuppet>, playerPosition: Vector4, actorPosition: Vector4, target: Vector4) -> Bool {

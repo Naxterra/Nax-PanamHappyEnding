@@ -38,6 +38,8 @@ class Stage:
         self.m_yaw = 0
         self.m_closeInvalidSince = 0.0
         self.m_kissStepStarted = 0.0
+        self.m_kissStepOrigin = point()
+        self.m_kissStepReleased = False
         self.now=100.0
         self.m_entryWaitSince=0.0
         self.m_entryWaitNotified=False
@@ -69,6 +71,7 @@ class Stage:
             'PHETowerArrival':NS(InCampArea=lambda player,actor:self.in_camp),
             'GameInstance':NS(GetSceneSystem=lambda game:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda ident:self.in_scene)),GetSimTime=lambda g:self.now),
             'EngineTime':NS(ToFloat=lambda x:x),
+            'ToString':str, 'FloatToStringPrec':lambda x,digits:f'{x:.{digits}f}',
             'PHEDeps':NS(Notify=lambda *a:setattr(self,'hints',self.hints+1)),
             'PHELog':NS(Info=lambda *a:setattr(self,'logs',self.logs+1)),
         }
@@ -191,8 +194,10 @@ class TowerStagingTests(unittest.TestCase):
         s.check()
         self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
         s.now += .02
+        logs_before = s.logs
         s.check()
         s.check()
+        self.assertEqual(s.logs, logs_before + 2)
         self.assertEqual(s.Fact('phe_tower_stage_move_done'), 0)
         self.assertEqual(s.Fact('phe_tower_stage_ready'), 1)
         self.assertFalse(s.kiss_clear)

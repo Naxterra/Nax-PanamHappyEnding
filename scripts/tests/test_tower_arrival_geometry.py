@@ -90,6 +90,63 @@ class TowerArrivalGeometryTests(unittest.TestCase):
             self.assertAlmostEqual(dot(local,npc.GetWorldForward()),.55078125)
             self.assertAlmostEqual(dot(local,npc.GetWorldUp()),.00836181641)
 
+    def test_short_kiss_step_checks_the_predicted_native_stop_and_facing(self):
+        support_helper=function_body(self.gate,'KissStepSupport')
+        prefer_solid=guards_for(support_helper,'return solid;')[0][0]
+        for terrain,solid,expected in ((1.0,1.06,True),(1.06,1.0,False),(None,1.0,True),
+                                       (1.0,None,False),(None,None,False)):
+            with self.subTest(terrain=terrain,solid=solid):
+                self.assertEqual(evaluate(prefer_solid,bindings=dict(
+                    hasTerrain=terrain is not None, hasSolid=solid is not None,
+                    terrain=NS(position=Vec(0,0,terrain)), solid=NS(position=Vec(0,0,solid)))),expected)
+
+        projection=returned(function_body(self.gate,'KissDestinationFrom'))
+        step_distance=evaluate(returned(function_body(self.source,'KissStepDistance')))
+        for ground,navigation_delta,wall,vehicle_clear,expected in (
+            (1.07,.11,False,True,True),(1.12001,.1,False,True,False),
+            (None,.1,False,True,False),(1.07,.1501,False,True,False),
+            (1.07,.11,True,True,False),(1.07,.11,False,False,False),
+        ):
+            with self.subTest(ground=ground,navigation=navigation_delta,wall=wall,vehicle_clear=vehicle_clear):
+                npc=actor(position=Vec(10,10,1))
+                player=actor(id=1,position=Vec(11.5,10,1))
+                proof=[]
+                nav=NS(FindPointInSphereForCharacter=lambda point,*args:NS(
+                    status='OK',point=point+Vec(0,0,navigation_delta)),
+                    FindWallInLineForCharacter=lambda *args:NS(status='OK',isHit=wall))
+                def paired_space(player,player_pos,npc_pos,target):
+                    proof.append((npc_pos,target))
+                    return True
+                receiver=NS(
+                    GetGameInstance=lambda:None,
+                    KissStepSupport=lambda spatial,point:NS(position=Vec(0,0,ground)) if ground is not None else None,
+                    KissDestinationFrom=lambda position,right,forward,up:evaluate(
+                        projection,bindings=dict(position=position,right=right,forward=forward,up=up)),
+                    KissPoseIsClear=paired_space,
+                )
+                class VectorMath(Vec):
+                    def __init__(self,x,y,z,w):
+                        super().__init__(x,y,z)
+                    Length=staticmethod(Vec.length)
+                    Normalize=staticmethod(lambda v:v/v.length())
+                    Distance=staticmethod(lambda a,b:(a-b).length())
+                bindings=dict(
+                    player=player,actor=npc,Vector4=VectorMath,AbsF=abs,
+                    PHETowerArrival=NS(KissStepDistance=lambda:step_distance,
+                                       ApproachLegIsClear=lambda *a:vehicle_clear),
+                    GameInstance=NS(GetAINavigationSystem=lambda g:nav,GetSpatialQueriesSystem=lambda g:object()),
+                    worldNavigationRequestStatus=NS(OK='OK'),TraceResult=NS(IsValid=lambda trace:trace is not None),
+                )
+                self.assertEqual(run(self.gate,'KissStepIsClear',receiver,bindings),expected)
+                if expected:
+                    stop,target=proof[0]
+                    self.assertAlmostEqual(stop.X,10.65)
+                    self.assertAlmostEqual(stop.Z,1.07)
+                    self.assertAlmostEqual(target.X-stop.X,.55078125)
+                    self.assertAlmostEqual(target.Y-stop.Y,.00537109375)
+                else:
+                    self.assertEqual(proof,[])
+
     def test_idle_camp_permission_preserves_phone_menu_dialogue_and_pending_gates(self):
         source=self.source.split('public class PHETowerArrivalGate',1)[0]
         body=function_body(source,'PermitsIdleCampActor').split('for other in nearby {')[0]

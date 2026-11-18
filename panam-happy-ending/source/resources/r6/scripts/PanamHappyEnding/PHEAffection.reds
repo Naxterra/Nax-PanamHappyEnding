@@ -123,6 +123,8 @@ public class PHEAffection extends ScriptableSystem {
     return this.m_phase != PHEAffection.Idle() || this.m_returnPending;
   }
 
+  public func RoadsideHoldActive() -> Bool { return this.m_roadsideHold && this.SuppressesCompanionSpawn(); }
+
   public func BindingVerified() -> Bool { return this.m_bindingVerified; }
 
   private func AutomaticProbeReady() -> Bool {

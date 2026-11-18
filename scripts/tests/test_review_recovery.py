@@ -187,6 +187,8 @@ class ReviewRecoveryTests(unittest.TestCase):
         case.bindings['PHEVoice'].IsConversation = lambda category: True
         case.bindings['PHEVoiceBank'] = NS(Ids=lambda: ['v1'], HasMaleVRecording=lambda: [False],
             TextsMaleV=lambda: ['V reply'], TextsFemaleV=lambda: ['V reply'], EntryPrefix=lambda: 'phe_vo_')
+        case.bindings['PHEVoice'].Entry = lambda string_id, male: run(VOICE, 'Entry', None,
+            dict(case.bindings, stringId=string_id, useMaleRecording=male))
         case.bindings['PHEPartnerPresentationBank'] = NS(Index=lambda stringId: 0)
         case.bindings['ArrayFindFirst'] = lambda values,item: values.index(item) if item in values else -1
         return case
@@ -197,16 +199,27 @@ class ReviewRecoveryTests(unittest.TestCase):
                 case = self.voice()
                 if outcome == 'not_ready': case.receiver.PlaybackBlockReason = lambda: 'source unavailable'
                 if outcome == 'no_handle': case.handle = None
-                # The fixed V-only fixture has no male recording suffix. The
-                # harness cannot parse a ternary nested inside concatenation.
-                voice_source = VOICE.replace('(useMaleRecording ? "_m" : "")', '""')
-                voice_source = voice_source.replace('maleV ? textsMaleV[index] : textsFemaleV[index]', 'textsMaleV[index]')
+                # The fixture uses male V. The harness does not parse ternaries.
+                voice_source = VOICE.replace('maleV ? textsMaleV[index] : textsFemaleV[index]', 'textsMaleV[index]')
                 result = run(voice_source, 'Say', case.receiver,
                     dict(case.bindings, speaker=case.player, stringId='v1', category='partner_morning'))
                 self.assertEqual(result, expected)
                 self.assertEqual(len(case.scheduled), int(expected))
                 self.assertEqual(case.outcomes, {} if expected else {43: -1})
                 self.assertFalse(case.receiver.m_confirmed)
+
+    def test_recording_preflight_asks_audioware_for_the_same_v_variant(self):
+        case = self.voice()
+        requested = []
+        case.bindings['PHEVoiceBank'].HasMaleVRecording = lambda: [True]
+        def duration(game, entry):
+            requested.append(entry)
+            return 1.0 if entry.endswith('_m') else 0.0
+        case.bindings['PHEDeps'].Duration = duration
+        args = dict(case.bindings, game='game', stringId='v1')
+        self.assertTrue(run(VOICE, 'HasRecording', None, args))
+        self.assertFalse(run(VOICE, 'HasRecording', None, dict(args, stringId='unknown')))
+        self.assertEqual(requested, ['phe_vo_v1_m'])
 
     def test_completed_tower_receipt_cannot_be_retroactively_aborted_by_later_release(self):
         for context in ('scene', 'combat', 'mounted', 'external', 'missing', 'replacement'):

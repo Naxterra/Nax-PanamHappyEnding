@@ -246,7 +246,13 @@ public class PHECompanionMenu extends ScriptableSystem {
     if this.m_index < 0 || this.m_index >= ArraySize(this.m_actions) { return false; }
     let index = this.m_actions[this.m_index];
     let allowed = this.Actions();
-    if !ArrayContains(allowed, index) { return false; }
+    if !ArrayContains(allowed, index) {
+      if index < 21 || index > 23 { return false; }
+      PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+      ListenerActionConsumer.Consume(consumer);
+      this.Hide();
+      return true;
+    }
     // Record only a validated choice in this hub. Native keys and the two
     // cursors distinguish input bindings from a rendered/dispatch mismatch.
     let nativeKeys: array<Int32> = ListenerAction.GetKey(action);
@@ -289,8 +295,10 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 21:
       case 22:
       case 23:
-        PHEPartner.Get(this.GetGameInstance()).TakeRoadsideChoice(
-          GetPlayer(this.GetGameInstance()), provider.Actor(), this.ConversationTopic(index));
+        if !PHEPartner.Get(this.GetGameInstance()).TakeRoadsideChoice(
+          GetPlayer(this.GetGameInstance()), provider.Actor(), this.ConversationTopic(index)) {
+          PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+        }
         break;
       default: return false;
     }

@@ -38,8 +38,8 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner conversations")
   @runtimeProperty("ModSettings.displayName", "Roadside conversations")
-  @runtimeProperty("ModSettings.description", "Let Panam suggest staying a little longer after you stop together in the Badlands.")
-  public let roadsideMoments: Bool = true;
+  @runtimeProperty("ModSettings.description", "Let Panam suggest staying a little longer after you stop together in the Badlands. Requires the complete One More Minute voice and facial recordings.")
+  public let roadsideMoments: Bool = false;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner conversations")

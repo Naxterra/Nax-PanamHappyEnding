@@ -623,7 +623,10 @@ tickMenuRequest = function(delta)
     if ok and type(kind) == "number" and kind > 0 then
       request(kind, ({[1]="kiss", [2]="hug", [3]="greeting", [4]="hand-holding", [6]="private time"})[kind])
     elseif ok and roadsideActor ~= nil then
-      if not request(4, "hand-holding", roadsideActor) then partner:OnRoadsideHoldRefused(roadsideActor) end
+      if not request(4, "hand-holding", roadsideActor) then
+        local handled, reason = pcall(function() partner:OnRoadsideHoldRefused(roadsideActor) end)
+        if not handled then log("[PHE][cet] roadside scene refusal could not be handed back: " .. tostring(reason)) end
+      end
     end
   end
   if companionControl ~= nil then

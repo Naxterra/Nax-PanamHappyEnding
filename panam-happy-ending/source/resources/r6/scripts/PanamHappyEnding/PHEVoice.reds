@@ -135,7 +135,9 @@ public class PHEVoice extends ScriptableSystem {
   }
 
   private static func Entry(stringId: String, useMaleRecording: Bool) -> String {
-    return PHEVoiceBank.EntryPrefix() + stringId + (useMaleRecording ? "_m" : "");
+    let entry = PHEVoiceBank.EntryPrefix() + stringId;
+    if useMaleRecording { return entry + "_m"; }
+    return entry;
   }
 
   public static func HasRecording(game: GameInstance, stringId: String) -> Bool {

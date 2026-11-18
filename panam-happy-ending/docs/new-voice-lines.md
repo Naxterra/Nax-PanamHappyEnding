@@ -34,6 +34,22 @@ The delivery's own speech check flagged six files for listening: p03 ("Nomad"), 
 - Where a line names V's gender, deliver both versions with the suffixes `_m` (male V) and `_f` (female V), for example `phe_new_p10_m.wav` and `phe_new_p10_f.wav`. All other lines need one file.
 - Put all files in one folder. The mod's voice build picks them up by id, adds subtitles from this list and plays them like the recorded lines.
 
+## One More Minute recording candidates
+
+The roadside conversation is off by default. It stays pending until these candidates are reviewed, the voice bank contains every reply, and every Panam take has a matching facial performance. The optional setting logs a missing performance if an otherwise eligible shared stop reaches an incomplete bank.
+
+| Category | Recording | Speaker | Line |
+| --- | --- | --- | --- |
+| `roadside_invite` | `phe_new_road_p01` | Panam | Finally, some quiet. Got a minute? |
+| `roadside_routes` | `phe_new_road_v01` | Male V | You ever miss the old routes? |
+| `roadside_routes` | `phe_new_road_p02` | Panam | Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet. |
+| `roadside_hold` | `phe_new_road_v02` | Male V | Stay. Give me your hand. |
+| `roadside_hold` | `phe_new_road_p03` | Panam | Yeah. I was hoping you would ask. |
+| `roadside_later` | `phe_new_road_v03` | Male V | Another time? |
+| `roadside_later` | `phe_new_road_p04` | Panam | Sure. Road is not going anywhere. |
+| `roadside_blocked` | `phe_new_road_p05` | Panam | It is all right. We can just stand here a minute. |
+| `roadside_after` | Original game take `4120463431552000000` | Panam | This is nice. |
+
 ## 1. The vow by the fire (end of the epilogue)
 
 This plays after her recorded fire conversation. Panam is sitting close to V at the camp fire at night, quiet, nervous and sincere.

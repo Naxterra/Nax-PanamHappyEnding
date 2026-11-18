@@ -37,6 +37,8 @@ public class PHEPartner extends ScriptableSystem {
   private let m_roadsideChoices: Bool;
   private let m_roadsideHoldQueued: Bool;
   private let m_roadsideHolding: Bool;
+  private let m_roadsideReturned: Bool;
+  private let m_reportedRoadsideAssets: Bool;
   private persistent let m_lastRoadsideNight: Int32;
   private let m_talkSpeaker: wref<ScriptedPuppet>;
   private let m_talkActor: EntityID;
@@ -458,6 +460,7 @@ public class PHEPartner extends ScriptableSystem {
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.ClearRoadside();
+    this.m_reportedRoadsideAssets = false;
     this.m_lastAffectionResponse = -1;
     this.m_pendingAffectionResponse = -1;
     this.m_affectionTalkNextAt = 0.0;
@@ -831,6 +834,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_roadsideChoices = false;
     this.m_roadsideHoldQueued = false;
     this.m_roadsideHolding = false;
+    this.m_roadsideReturned = false;
   }
 
   // Admit the invitation only when all of its replies have been authored.
@@ -877,9 +881,20 @@ public class PHEPartner extends ScriptableSystem {
     let game = this.GetGameInstance();
     let owner = PHEStandaloneCompanion.Get(game);
     if IsDefined(this.m_roadside) {
+      if this.m_roadsideHolding && PHEAffection.Get(game).RoadsideHoldActive() { return; }
       if this.Now() > this.m_roadsideUntil { this.ClearRoadside(); return; }
-      if !this.m_roadsideHolding && (!this.RoadsideContext(player, owner.Actor())
-        || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0) { this.ClearRoadside(); }
+      let actor = owner.Actor();
+      if !this.RoadsideContext(player, actor) { this.ClearRoadside(); return; }
+      let quiet = StrLen(PHECompanion.Get(game).QuietReason(player)) == 0;
+      if this.m_roadsideReturned {
+        // Scene release can precede the player's return to normal gameplay.
+        if quiet && !PHEVoice.Get(game).IsBusy() && this.ReadyToTalk(actor) {
+          this.m_roadsideReturned = false;
+          this.StartTalk(n"roadside_after", actor, this.RoadsideLines(n"roadside_after"));
+        }
+      } else if !quiet {
+        this.ClearRoadside();
+      }
       return;
     }
     let ride = owner.RoadsideRide();
@@ -893,17 +908,23 @@ public class PHEPartner extends ScriptableSystem {
       || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0
       || !ride.StillAtStop(game, player, actor) || PHEEpilogue.Get(game).ReservesCommitmentControls(player) { return; }
     let invite = this.RoadsideLines(n"roadside_invite");
-    if ArraySize(invite) == 0 { return; }
+    if ArraySize(invite) == 0 { this.ReportRoadsideAssetGap(n"roadside_invite"); return; }
     let kinds: array<CName> = [n"roadside_routes", n"roadside_hold", n"roadside_later", n"roadside_after", n"roadside_blocked"];
     for kind in kinds {
       let lines = this.RoadsideLines(kind);
-      if ArraySize(lines) == 0 { return; }
+      if ArraySize(lines) == 0 { this.ReportRoadsideAssetGap(kind); return; }
     }
     owner.ConsumeRoadsideRide();
     this.m_roadside = ride;
     this.m_roadsideUntil = now + 15.0;
     this.m_roadsideNight = night;
     this.StartTalk(n"roadside_invite", actor, invite);
+  }
+
+  private func ReportRoadsideAssetGap(kind: CName) -> Void {
+    if this.m_reportedRoadsideAssets { return; }
+    this.m_reportedRoadsideAssets = true;
+    this.Log("One More Minute is inactive because the voice or facial performance is unavailable for " + NameToString(kind) + ".");
   }
 
   public func TakeRoadsideChoice(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, kind: CName) -> Bool {
@@ -971,15 +992,13 @@ public class PHEPartner extends ScriptableSystem {
     if !this.m_roadsideHolding { return; }
     this.m_roadsideHolding = false;
     let game = this.GetGameInstance();
-    let player = GetPlayer(game);
     let actor = PHEStandaloneCompanion.Get(game).Actor();
-    if !completed || !IsDefined(actor) || NotEquals(actor.GetEntityID(), id) || this.IsTalking()
-      || !this.RoadsideContext(player, actor) || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 {
+    if !completed || !IsDefined(actor) || NotEquals(actor.GetEntityID(), id) || this.IsTalking() {
       this.ClearRoadside();
       return;
     }
     this.m_roadsideUntil = this.Now() + 12.0;
-    this.StartTalk(n"roadside_after", actor, this.RoadsideLines(n"roadside_after"));
+    this.m_roadsideReturned = true;
   }
 
   private func TickEvening(player: ref<PlayerPuppet>) -> Void {

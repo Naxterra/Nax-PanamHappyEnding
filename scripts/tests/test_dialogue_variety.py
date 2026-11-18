@@ -453,6 +453,21 @@ class RoadsideRideTests(unittest.TestCase):
             self.assertTrue(self.observe(now, 30.0 + (now - 3) * 0.8))
         self.assertFalse(self.observe(10, 30.0 + 7 * 0.8))
 
+    def test_only_the_successfully_returned_actor_opens_the_closing_line_window(self):
+        actor = NS(GetEntityID=lambda: 7)
+        owner = NS(Actor=lambda: actor)
+        bindings = {"PHEStandaloneCompanion": NS(Get=lambda game: owner)}
+        for identity, completed in [(7, True), (7, False), (8, True)]:
+            with self.subTest(identity=identity, completed=completed):
+                state = NS(m_roadsideHolding=True, m_roadsideReturned=False, m_roadsideUntil=45.0,
+                           GetGameInstance=lambda: "game", IsTalking=lambda: False, Now=lambda: 81.0)
+                state.ClearRoadside = lambda: run(PARTNER, "ClearRoadside", state, {})
+                run(PARTNER, "OnRoadsideHoldReturn", state, bindings | {"id": identity, "completed": completed})
+                self.assertFalse(state.m_roadsideHolding)
+                eligible = identity == 7 and completed
+                self.assertEqual(state.m_roadsideReturned, eligible)
+                self.assertEqual(state.m_roadsideUntil, 93.0 if eligible else 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

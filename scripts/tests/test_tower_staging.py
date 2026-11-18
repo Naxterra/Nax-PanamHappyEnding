@@ -43,6 +43,8 @@ class Stage:
         self.now=100.0
         self.m_entryWaitSince=0.0
         self.m_entryWaitNotified=False
+        self.m_kissArmsPending=None
+        self.m_kissArmChecksRemaining=0
         self.facts = dict(phe_tower_reunion_started=1, phe_tower_reunion_scene_done=0,
                           phe_tower_scene_entered_count=7, phe_epilogue_active=1,
                           phe_tower_stage_completed_count=3, phe_tower_stage_failed_count=2)
@@ -97,6 +99,7 @@ class Stage:
     def Completed(self, actor): return self.run('Completed', actor=actor)
     def StageReceiptComplete(self): return self.run('StageReceiptComplete')
     def RestoreMissingKissArms(self, player): self.run('RestoreMissingKissArms', player=player)
+    def CheckKissArmsAttachment(self, player): self.run('CheckKissArmsAttachment', player=player)
     def run(self, name, **bindings):
         return run(SOURCE, name, self, dict(self.bindings, **bindings))
     def arm(self): self.run('Arm', player=self.player, actor=self.actor)
@@ -120,11 +123,21 @@ class KissArmsStage(Stage):
         self.saved_arm = ('holstered', 2)
         self.held = True
         self.attachments = []
+        self.accept_attachment = False
+        self.attached_item = None
+        self.arm_messages = []
+
+        def add_attachment(player, slot, item):
+            self.attachments.append((slot, item))
+            return self.accept_attachment
+
         transaction = NS(
             IsSlotEmpty=lambda player, slot: slot not in self.occupied,
             IsSlotSpawningAnyItem=lambda player, slot: slot in self.pending,
+            IsSlotSpawningItem=lambda player, slot, item: slot in self.pending,
+            GetItemInSlot=lambda player, slot: self.attached_item,
             HasItem=lambda player, item: self.held,
-            AddItemToSlot=lambda player, slot, item: bool(self.attachments.append((slot, item))),
+            AddItemToSlot=add_attachment,
         )
         equipment = NS(
             IsEquipPending=lambda: self.equip_pending,
@@ -139,6 +152,7 @@ class KissArmsStage(Stage):
             TweakDBInterface=NS(GetWeaponItemRecord=lambda item: NS(
                 HolsteredItem=lambda: NS(GetID=lambda: self.representations[item]))),
             GetAllBlackboardDefs=lambda: NS(PlayerStateMachine=NS(SceneTier='tier')),
+            PHELog=NS(Info=lambda game, category, message: self.arm_messages.append(message)),
         )
         self.representations = {'fists': 'plain', 'cyberware': 'holstered'}
         self.arm()
@@ -183,6 +197,27 @@ class TowerStagingTests(unittest.TestCase):
         s.SetFact('phe_tower_kiss_arms_check', 1)
         s.check()
         self.assertEqual(s.attachments, [('AttachmentSlots.RightArm', s.saved_arm)])
+
+    def test_accepted_reattachment_is_observed_after_spawn_and_matches_the_exact_item(self):
+        for correct_item in (True, False):
+            with self.subTest(correct_item=correct_item):
+                s = KissArmsStage()
+                s.accept_attachment = True
+                s.SetFact('phe_tower_kiss_arms_check', 1)
+                s.check()
+                self.assertEqual(s.arm_messages, [])
+                s.pending.add('AttachmentSlots.RightArm')
+                s.check()
+                self.assertEqual(s.arm_messages, [])
+                s.pending.clear()
+                item = s.saved_arm if correct_item else ('holstered', 99)
+                s.attached_item = NS(GetItemID=lambda:item)
+                s.check()
+                self.assertEqual(len(s.arm_messages), 1)
+                self.assertIn(str(correct_item), s.arm_messages[0])
+                s.check()
+                self.assertEqual(len(s.attachments), 1)
+                self.assertEqual(len(s.arm_messages), 1)
 
     def test_facing_uses_the_direction_from_panam_to_v(self):
         class VectorMath(Vec):

@@ -20,6 +20,8 @@ public class PHETowerStaging extends ScriptableSystem {
   private let m_yaw: Float;
   private let m_entryWaitSince: Float;
   private let m_entryWaitNotified: Bool;
+  private let m_kissArmsPending: ItemID;
+  private let m_kissArmChecksRemaining: Int32;
 
   public static func Get(game: GameInstance) -> ref<PHETowerStaging> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHETowerStaging") as PHETowerStaging;
@@ -60,6 +62,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_armed = true;
     this.m_entryWaitSince = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
     this.m_entryWaitNotified = false;
+    this.m_kissArmChecksRemaining = 0;
     this.SetFact(n"phe_tower_stage_abort", 0);
     this.SetFact(n"phe_tower_stage_ready", 0);
     this.SetFact(n"phe_tower_stage_move_done", 0);
@@ -126,10 +129,34 @@ public class PHETowerStaging extends ScriptableSystem {
     // The loadout already has this item. Restore only its physical attachment
     // using the native arm slot, once per selected kiss.
     this.SetFact(n"phe_tower_kiss_arms_check", 0);
-    let accepted = transaction.AddItemToSlot(player, armSlot, selected);
-    PHELog.Info(game, "quest", "Tower kiss holstered-arm attachment accepted: " + ToString(accepted) + ".");
+    if !transaction.AddItemToSlot(player, armSlot, selected) {
+      PHELog.Info(game, "quest", "Tower kiss holstered-arm attachment was refused.");
+      return;
+    }
+    this.m_kissArmsPending = selected;
+    this.m_kissArmChecksRemaining = 3;
+  }
+  private func CheckKissArmsAttachment(player: ref<PlayerPuppet>) -> Void {
+    if this.m_kissArmChecksRemaining <= 0 { return; }
+    this.m_kissArmChecksRemaining = this.m_kissArmChecksRemaining - 1;
+    if !IsDefined(player) || !player.IsAttached() { return; }
+    let game = this.GetGameInstance();
+    let transaction = GameInstance.GetTransactionSystem(game);
+    let armSlot = t"AttachmentSlots.RightArm";
+    if !IsDefined(transaction) { return; }
+    if transaction.IsSlotSpawningItem(player, armSlot, this.m_kissArmsPending) {
+      if this.m_kissArmChecksRemaining == 0 {
+        PHELog.Info(game, "quest", "Tower kiss holstered-arm attachment was still pending after three checks.");
+      }
+      return;
+    }
+    let attached = transaction.GetItemInSlot(player, armSlot);
+    let isAttached = IsDefined(attached) && Equals(attached.GetItemID(), this.m_kissArmsPending);
+    this.m_kissArmChecksRemaining = 0;
+    PHELog.Info(game, "quest", "Tower kiss observed the requested holstered arms in the native slot: " + ToString(isAttached) + ".");
   }
   public func Check(player: ref<PlayerPuppet>) -> Void {
+    this.CheckKissArmsAttachment(player);
     if !this.m_armed { return; }
     let game = this.GetGameInstance();
     if this.Fact(n"phe_tower_stage_failed_count") != this.m_failedBefore {
@@ -271,6 +298,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_kissStepFallback = false;
     this.m_entryWaitSince = 0.0;
     this.m_entryWaitNotified = false;
+    this.m_kissArmChecksRemaining = 0;
     this.SetFact(n"phe_tower_kiss_arms_check", 0);
     // A saved positive readiness needs current native evidence again. The
     // completed graph receipt remains useful for an already performed scene.

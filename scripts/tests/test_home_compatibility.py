@@ -328,13 +328,13 @@ class HomeCompatibilityTests(unittest.TestCase):
         for story,reserved,external,tier,home,expected in [
                 (False,False,'',1,False,False),(False,False,'',2,True,False),
                 (False,False,'',2,False,True),(True,False,'',2,True,True),
-                (False,True,'',2,True,True),(False,False,'phone',2,True,True),
+                (False,True,'',2,True,True),(False,False,'another Panam date is active',2,True,True),
                 (False,False,'',3,True,True)]:
             receiver=NS(StoryPending=lambda:story,GetGameInstance=lambda:'game')
             bindings=dict(reserved=reserved,player=Actor(1),board=NS(GetInt=lambda key:tier),
                           GetAllBlackboardDefs=lambda:NS(PlayerStateMachine=NS(SceneTier='tier')),
                           GameInstance=NS(GetSceneSystem=lambda g:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda id:True))),
-                          PHECompanion=NS(Get=lambda g:NS(HomeAmbientGameplay=lambda p:home,ExternalActivityReason=lambda:external)),StrLen=len)
+                          PHECompanion=NS(Get=lambda g:NS(HomeAmbientGameplay=lambda p:home,ExternalModActivityReason=lambda:external)),StrLen=len)
             self.assertEqual(evaluate(busy,receiver,bindings),expected)
 
 

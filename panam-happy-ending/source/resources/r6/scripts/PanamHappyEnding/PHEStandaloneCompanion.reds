@@ -545,7 +545,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || entities.IsTagged(this.m_waitID, n"phe_partner_dialogue_actor")
       || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor)
       || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(player)
-      || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalActivityReason()) > 0
+      || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalModActivityReason()) > 0
       || !loading && StrLen(PHECompanion.Get(this.GetGameInstance()).NativePanamActivityReason(player)) > 0 {
       this.WaitRestoreContextUnavailable("waiting-position movement lost its safe native context"); return;
     }

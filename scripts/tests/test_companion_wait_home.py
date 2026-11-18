@@ -18,6 +18,7 @@ SOURCE=(ROOT/'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/PH
 class HomeWaitTests(unittest.TestCase):
     def setUp(self):
         self.flags=NS(tier=2,home=True,dialogue=False,scene=False,workspot=False,native='',position=0,
+                      phone=False,external='',
                       now=101.0,ticks=5,board=True,system=True,inspection=True,dead=False,defeated=False,
                       combat=False,mounted=False,pending=False,visible=True)
         self.failures=[];self.released=[];self.applied=[];self.logs=[];self.actions=[]
@@ -44,7 +45,9 @@ class HomeWaitTests(unittest.TestCase):
         self.bindings=dict(player=self.player,AbsF=abs,StrLen=len,EntityID=NS(ToDebugString=str),AngleNormalize180=lambda x:x,
             PHEConfig=NS(Get=lambda game:NS(preserveCompanionPosition=True)),
             PHECompanion=NS(Get=lambda game:NS(HomeAmbientGameplay=lambda player:self.flags.home,
-                ExternalActivityReason=lambda:'',NativePanamActivityReason=lambda player:self.flags.native)),
+                ExternalActivityReason=lambda:'a phone call is active' if self.flags.phone else self.flags.external,
+                ExternalModActivityReason=lambda:self.flags.external,
+                NativePanamActivityReason=lambda player:self.flags.native)),
             Quaternion=NS(ToEulerAngles=lambda x:NS(Yaw=0,Pitch=0,Roll=0)),
             Vector4=NS(Distance=lambda a,b:abs(a-b)),
             ScriptedPuppet=NS(IsDefeated=lambda actor:self.flags.defeated),NPCPuppet=NS(IsInCombat=lambda actor:self.flags.combat),
@@ -93,7 +96,8 @@ class HomeWaitTests(unittest.TestCase):
 
     def test_issued_action_losing_context_is_cancelled_and_failed(self):
         for key,value in [('home',False),('dialogue',True),('scene',True),('workspot',True),
-                          ('native','native activity'),('board',False),('system',False),
+                          ('native','native activity'),('external','another Panam date is active'),
+                          ('board',False),('system',False),
                           ('inspection',False),('mounted',True),('combat',True),('pending',True)]:
             with self.subTest(key=key,value=value):
                 self.setUp();self.receiver.m_waitRestoreIssued=True;self.receiver.m_waitAction=object()
@@ -104,6 +108,16 @@ class HomeWaitTests(unittest.TestCase):
                 self.assertFalse(self.receiver.m_waitRestorePending)
                 self.assertFalse(self.receiver.m_waitRestoreIssued)
                 self.assertEqual((self.receiver.m_waitID,self.receiver.m_waitPosition),(101,0))
+
+    def test_native_call_keeps_the_issued_wait_restore_alive(self):
+        self.receiver.m_waitRestoreIssued=True
+        self.receiver.m_waitAction=NS(GetStatus=lambda:'complete')
+        self.flags.phone=True
+        self.restore()
+        self.assertEqual(self.failures,[])
+        self.assertEqual(self.released,[False])
+        self.assertFalse(self.receiver.m_waitRestorePending)
+        self.assertEqual((self.receiver.m_waitID,self.receiver.m_waitPosition,self.receiver.m_mode),(101,0,2))
 
     def test_native_loading_then_transient_home_unknown_then_ready_preserves_wait(self):
         self.flags.tier=0;self.flags.home=False

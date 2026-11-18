@@ -9,7 +9,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from redscript_guards import function_body, evaluate
+from redscript_guards import function_body, evaluate, guards_for
 from test_shared_job_reactions import run
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -298,9 +298,11 @@ class RaidCelebrationTests(unittest.TestCase):
         can_invite = False
         talking = False
         calls = []
+        existing_invitation = 42
         partner = NS(InviteAfterRaid=lambda token: calls.append(('try', token)) or can_invite,
                      IsRaidCelebrationInProgress=lambda token: talking)
         activity = NS(m_sequence=9, m_raidCelebrationUntil=0, m_raidCelebrationOfferedNight=0,
+                      Fact=lambda name: existing_invitation,
                       GetGameInstance=lambda: 'game', Today=lambda: clock.day, Hour=lambda: clock.hour,
                       Cancel=lambda: calls.append('cancel'), Hint=lambda message: calls.append('notice'))
         activity.NightDay = lambda: clock.day + int(clock.hour >= 4)
@@ -312,21 +314,23 @@ class RaidCelebrationTests(unittest.TestCase):
         tick()
         self.assertEqual(activity.m_raidCelebrationUntil, 44)
         self.assertEqual(activity.m_raidCelebrationOfferedNight, 0)
+        self.assertEqual(calls, ['notice', ('try', 9)])
+        existing_invitation = 0
         can_invite = True
         tick()
         tick()
-        self.assertEqual(calls, [('try', 9), ('try', 9)])
+        self.assertEqual(calls, ['notice', ('try', 9), ('try', 9)])
         clock.day, clock.hour = 43, 3
         tick()
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 3)
         clock.hour = 4
         tick()
         self.assertEqual(activity.m_raidCelebrationOfferedNight, 44)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
         clock.day = 44
         talking = True
         tick()
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
         talking = False
         tick()
         self.assertEqual(calls[-2:], ['cancel', 'notice'])
@@ -357,6 +361,44 @@ class RaidCelebrationTests(unittest.TestCase):
         for token in (0, 9, 11):
             run(PARTNER, 'CancelRaidCelebration', partner, dict(token=token, gameJournalEntryState=state))
             self.assertEqual(calls, ['drop', 'close'] if token == 11 else [])
+
+    def test_camp_search_keeps_the_original_actor_under_either_provider(self):
+        expected = NS(GetWorldPosition=lambda: 4.0, GetEntityID=lambda: 101)
+        other = NS(GetWorldPosition=lambda: 1.0, GetEntityID=lambda: 202)
+        player = NS(GetWorldPosition=lambda: 0.0)
+        nca = True
+        available = True
+        owned = other
+        in_range = [other, expected]
+        partner = NS(GetGameInstance=lambda: 'game')
+        bindings = dict(player=player, range=5.0, ArraySize=len,
+                        Vector4=NS(Distance=lambda a, b: abs(a-b)),
+                        EntityID=NS(IsDefined=lambda value: value != 0),
+                        PHEDeps=NS(HasNightCityAllies=lambda: nca,
+                                   FindPanam=lambda state: owned, NearbyPanams=lambda *args: in_range),
+                        PHEVoice=NS(AvailablePanam=lambda game, actor: available or actor is other))
+        self.assertIs(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=0)), other)
+        self.assertIs(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)), expected)
+        available = False
+        self.assertIsNone(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)))
+        available = True
+        nca = False
+        self.assertIsNone(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)))
+        owned = expected
+        self.assertIs(run(PARTNER, 'PanamNear', partner, dict(bindings, expected=101)), expected)
+
+    def test_raid_celebration_retains_a_temporarily_unregistered_actor(self):
+        tick = function_body(ACTIVITIES, 'Tick')
+        actor_check = tick.split('let original =', 1)[1].split('if PHEOutings.IsDate', 1)[0]
+        cancellations = guards_for(actor_check, 'this.Cancel();')
+        absence_guard = next(path[-1] for path in cancellations if 'entities.IsManaged(this.m_actor)' in path[-1])
+        receiver = NS(Now=lambda: 60.0, m_startedAt=0.0, m_actor=101)
+        entities = NS(IsReady=lambda: True, IsManaged=lambda actor: False)
+        context = dict(entities=entities, original=None)
+        self.assertTrue(evaluate(absence_guard, receiver, dict(context, raidCelebration=False)))
+        self.assertFalse(evaluate(absence_guard, receiver, dict(context, raidCelebration=True)))
+        context['original'] = NS(IsDead=lambda: True)
+        self.assertTrue(evaluate(absence_guard, receiver, dict(context, raidCelebration=True)))
 
     def test_daily_invitation_text_waits_until_it_can_open_the_appointment(self):
         calls = []

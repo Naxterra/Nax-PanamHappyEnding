@@ -454,6 +454,10 @@ public class PHEActivities extends ScriptableSystem {
     return token > 0 && token == this.m_sequence && Equals(this.m_kind, n"raid")
       && this.m_phase == 12 && Equals(actor, this.m_actor);
   }
+  public func RaidCelebrationActor(token: Int32) -> EntityID {
+    if this.RaidCelebrationMatches(token, this.m_actor) { return this.m_actor; }
+    return new EntityID();
+  }
   public func OnCampEveningCompleted(raidToken: Int32, actor: EntityID) -> Void {
     if !this.RaidCelebrationMatches(raidToken, actor) { return; }
     this.Entry(n"raid", "celebrate", gameJournalEntryState.Succeeded);
@@ -466,7 +470,12 @@ public class PHEActivities extends ScriptableSystem {
     let night = this.NightDay();
     // A saved phase-12 plan from an older build gets a fresh opportunity.
     // An unmarked ordinary invitation from that save still has its own outcome.
-    if this.m_raidCelebrationUntil == 0 { this.m_raidCelebrationUntil = night + 1; }
+    if this.m_raidCelebrationUntil == 0 {
+      this.m_raidCelebrationUntil = night + 1;
+      if this.Fact(n"phe_evening_invite_day") > 0 {
+        this.Hint("Finish the current evening first. The saved raid still needs its own celebration.");
+      }
+    }
     if night > this.m_raidCelebrationUntil {
       if partner.IsRaidCelebrationInProgress(this.m_sequence) { return; }
       this.Cancel();
@@ -784,9 +793,16 @@ public class PHEActivities extends ScriptableSystem {
     }
     let original = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_actor) as ScriptedPuppet;
     let entities = GameInstance.GetDynamicEntitySystem();
+    let raidCelebration = Equals(this.m_kind, n"raid") && this.m_phase == 12;
+    // At camp the original may be temporarily streamed out or belong to a
+    // provider that does not use dynamic registration. Keep the bounded
+    // invitation window for that exact actor in either case.
     if IsDefined(original) && original.IsDead()
-      || this.Now() - this.m_startedAt > 8.0 && entities.IsReady() && !entities.IsManaged(this.m_actor) && !IsDefined(original) {
-      this.Cancel(); return;
+      || !raidCelebration && this.Now() - this.m_startedAt > 8.0 && entities.IsReady()
+        && !entities.IsManaged(this.m_actor) && !IsDefined(original) {
+      this.Cancel();
+      if raidCelebration { this.Hint("The raid is done, but Panam is unavailable for the camp celebration."); }
+      return;
     }
     if PHEOutings.IsDate(this.m_kind) || Equals(this.m_kind, n"private") {
       this.TickOwnedPlan(player, actor);

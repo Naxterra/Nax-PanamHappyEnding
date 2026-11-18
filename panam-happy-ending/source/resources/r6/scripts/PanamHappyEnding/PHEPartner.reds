@@ -414,7 +414,6 @@ public class PHEPartner extends ScriptableSystem {
   // when she wants to talk a grudge out.
   public func InviteTonight(reason: String) -> Void {
     if this.Fact(n"phe_evening_invite_day") > 0 {
-      this.m_eveningRaidToken = 0;
       this.SetFactValue(n"phe_evening_invite_grudge", 1);
       return;
     }
@@ -592,9 +591,9 @@ public class PHEPartner extends ScriptableSystem {
       || PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player));
   }
 
-  private func TogetherAtCamp(player: ref<PlayerPuppet>, out panam: ref<ScriptedPuppet>) -> Bool {
+  private func TogetherAtCamp(player: ref<PlayerPuppet>, out panam: ref<ScriptedPuppet>, opt expected: EntityID) -> Bool {
     let atCamp: Bool = Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0;
-    panam = this.PanamNear(player, 6.0);
+    panam = this.PanamNear(player, 6.0, expected);
     let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
     let quiet: Bool = !this.OutOfCombat(player) || VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player)
       || (IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0);
@@ -681,6 +680,7 @@ public class PHEPartner extends ScriptableSystem {
       this.m_eveningArrivalStatus = status;
       this.Log((morning ? "morning" : "evening") + " companion availability: " + NameToString(status) + ".");
     }
+    if !morning && this.m_eveningRaidToken > 0 { return; }
     if !IsDefined(this.PanamNear(player, 6.0)) && now - this.m_lastHint > 120.0 {
       this.m_lastHint = now;
       let message: String;
@@ -729,11 +729,15 @@ public class PHEPartner extends ScriptableSystem {
       }
       return;
     }
-    if tonight { this.PrepareCampArrival(player, invited + 1, true, false); }
+    if !tonight { return; }
+    let expected: EntityID;
+    if this.m_eveningRaidToken > 0 {
+      expected = PHEActivities.Get(this.GetGameInstance()).RaidCelebrationActor(this.m_eveningRaidToken);
+      if !EntityID.IsDefined(expected) { this.CancelRaidCelebration(this.m_eveningRaidToken); return; }
+    }
+    this.PrepareCampArrival(player, invited + 1, true, false);
     let panam: ref<ScriptedPuppet>;
-    if tonight && this.TogetherAtCamp(player, panam) {
-      if this.m_eveningRaidToken > 0
-        && !PHEActivities.Get(this.GetGameInstance()).RaidCelebrationMatches(this.m_eveningRaidToken, panam.GetEntityID()) { return; }
+    if this.TogetherAtCamp(player, panam, expected) {
       this.SetFactValue(n"phe_evening_attended_day", invited + 1);
       // A welcome line, then one of the three evening conversations in turn. With a grudge open,
       // the evening starts cold and V apologises first. That is how they make up.
@@ -769,6 +773,12 @@ public class PHEPartner extends ScriptableSystem {
         this.AddLines(plan, n"evening_love");
       }
       this.StartTalk(n"evening", panam, plan);
+    } else if EntityID.IsDefined(expected) && !IsDefined(panam)
+      && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0
+      && this.OutOfCombat(player) && this.Now() - this.m_lastHint > 60.0
+      && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0 {
+      this.m_lastHint = this.Now();
+      PHEDeps.Notify(this.GetGameInstance(), "Bring the Panam who joined the raid to the campfire. The celebration is still waiting.");
     }
   }
 
@@ -1095,21 +1105,24 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   // Any Panam close to V: the companion, or the camp's own Panam if she is not following V.
-  private func PanamNear(player: ref<PlayerPuppet>, range: Float) -> ref<ScriptedPuppet> {
+  private func PanamNear(player: ref<PlayerPuppet>, range: Float, opt expected: EntityID) -> ref<ScriptedPuppet> {
     // Conversations always use the provider's exact actor. A camp resident is
     // never silently selected for audio without the matching native animation.
     if !PHEDeps.HasNightCityAllies() {
       let state: String;
       let actor = PHEDeps.FindPanam(state);
       if IsDefined(actor) && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= range
+        && (!EntityID.IsDefined(expected) || Equals(actor.GetEntityID(), expected))
         && PHEVoice.AvailablePanam(this.GetGameInstance(), actor) { return actor; }
       return null;
     }
     let found: array<ref<ScriptedPuppet>> = PHEDeps.NearbyPanams(this.GetGameInstance(), player, range);
     let i: Int32 = 0;
     while i < ArraySize(found) {
-      if PHEVoice.AvailablePanam(this.GetGameInstance(), found[i]) {
-        return found[i];
+      let actor = found[i];
+      if IsDefined(actor) && (!EntityID.IsDefined(expected) || Equals(actor.GetEntityID(), expected))
+        && PHEVoice.AvailablePanam(this.GetGameInstance(), actor) {
+        return actor;
       }
       i += 1;
     }

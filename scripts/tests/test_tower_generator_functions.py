@@ -181,7 +181,7 @@ $phase = [pscustomobject]@{ Data=[pscustomobject]@{ RootChunk=[pscustomobject]@{
 
     def test_acquisition_barrier_has_only_native_idle_and_timed_exit(self):
         stage = self.stage_index()
-        self.assertEqual(set(stage), set(range(4001, 4015)))
+        self.assertEqual(set(stage), set(range(4001, 4018)))
         section = stage[4001]
         self.assertEqual(section['sectionDuration']['stu'], 250)
         self.assertEqual({x['actorId']['id'] for x in section['actorBehaviors']}, {0, 8})
@@ -231,7 +231,7 @@ $phase = [pscustomobject]@{ Data=[pscustomobject]@{ RootChunk=[pscustomobject]@{
         self.assertEqual(self.targets(stage[4002]), {(4012, 0, 1), (4004, 0, 1), (4005, 0, 1)})
         self.assertEqual(self.targets(stage[4012]), {(4013, 0, 1)})
         self.assertEqual(self.targets(stage[4013]), {(4014, 0, 1)})
-        self.assertEqual(self.targets(stage[4014]), {(4007, 0, 1), (4003, 0, 1)})
+        self.assertEqual(self.targets(stage[4014]), {(4007, 0, 1), (4015, 0, 1)})
         moved = stage[4006]['questNode']['Data']['type']['Data']
         self.assertEqual((moved['factName'], moved['setExactValue'], moved['value']),
                          ('phe_tower_stage_move_done', 1, 1))
@@ -241,11 +241,27 @@ $phase = [pscustomobject]@{ Data=[pscustomobject]@{ RootChunk=[pscustomobject]@{
                          ('phe_tower_stage_ready', 'Greater', 0))
         self.assertEqual(self.targets(stage[4007]), {(4008, 0, 0)})
         self.assertEqual(self.targets(stage[4008]), {(4009, 0, 1)})
-        self.assertEqual(self.targets(stage[4008], 1), {(4004, 0, 0), (4005, 0, 0)})
+        self.assertEqual(self.targets(stage[4008], 1), {(4004, 0, 0), (4005, 0, 0), (4016, 0, 0)})
         completed = stage[4009]['questNode']['Data']['type']['Data']
         self.assertEqual((completed['factName'], completed['setExactValue'], completed['value']),
                          ('phe_tower_stage_completed_count', 0, 1))
         self.assertEqual(self.targets(stage[4009]), {(593, 0, 0)})
+
+    def test_optional_step_reports_completion_without_blocking_the_safe_reply(self):
+        stage = self.stage_index()
+        step = stage[4016]['questNode']['Data']
+        original = stage[4003]['questNode']['Data']
+        self.assertEqual(step['entityReference'], original['entityReference'])
+        params = dict(step['nodeParams']['Data'])
+        expected = dict(original['nodeParams']['Data'], desiredDistanceFromTarget=.85)
+        for key in ('movementTargetRef', 'facingTargetRef'):
+            self.assertEqual(params.pop(key)['Data'], expected.pop(key)['Data'])
+        self.assertEqual(params, expected)
+        self.assertEqual(self.targets(stage[4015]), {(4007, 0, 1), (4016, 0, 1), (4003, 0, 1)})
+        self.assertEqual(self.targets(stage[4016]), {(4017, 0, 1)})
+        self.assertEqual(self.targets(stage[4017]), set())
+        self.assertEqual(stage[4017]['questNode']['Data']['type']['Data'],
+                         stage[4006]['questNode']['Data']['type']['Data'])
 
     def test_timeout_and_abort_cancel_only_owned_staging_and_exit_without_credit(self):
         stage = self.stage_index()
@@ -258,7 +274,8 @@ $phase = [pscustomobject]@{ Data=[pscustomobject]@{ RootChunk=[pscustomobject]@{
         self.assertEqual(self.targets(stage[4004]), {(4010, 0, 0)})
         self.assertEqual(self.targets(stage[4005]), {(4010, 0, 0)})
         self.assertEqual(self.targets(stage[4010]), {(4011, 0, 0)})
-        self.assertEqual(self.targets(stage[4010], 1), {(4003, 0, 0), (4004, 0, 0), (4005, 0, 0), (4007, 0, 0), (4013, 0, 0)})
+        self.assertEqual(self.targets(stage[4010], 1), {(4003, 0, 0), (4004, 0, 0), (4005, 0, 0),
+                                                       (4007, 0, 0), (4013, 0, 0), (4016, 0, 0)})
         self.assertEqual((stage[4011]['$type'], stage[4011]['type'], stage[4011]['outputSockets']),
                          ('scnEndNode', 'Terminating', []))
         # Every cut targets a native CutDestination socket, never its In socket.

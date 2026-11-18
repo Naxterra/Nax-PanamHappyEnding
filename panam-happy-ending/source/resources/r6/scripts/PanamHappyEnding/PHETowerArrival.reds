@@ -15,6 +15,8 @@ public abstract class PHETowerArrival {
   // needs V beside her; our scene does not take over that owner's locomotion.
   public static func ArrivalRadius() -> Float { return 8.0; }
   public static func CloseArrivalRadius() -> Float { return 2.0; }
+  // Matches the optional short MoveTo in the reunion scene.
+  public static func KissStepDistance() -> Float { return 0.85; }
   public static func CampAreaRadius() -> Float { return 90.0; }
   public static func AnchorPath() -> String {
     return "quests/main_quest/prologue/phe_tower_reunion/meet_panam/meet_panam_at_camp/phe_tower_camp_marker";
@@ -41,7 +43,7 @@ public abstract class PHETowerArrival {
     return distance <= PHETowerArrival.ArrivalRadius();
   }
 
-  private static func ApproachLegIsClear(game: GameInstance, legStart: Vector4, legEnd: Vector4) -> Bool {
+  public static func ApproachLegIsClear(game: GameInstance, legStart: Vector4, legEnd: Vector4) -> Bool {
     let spatial = GameInstance.GetSpatialQueriesSystem(game);
     if !IsDefined(spatial) { return false; }
     let delta = legEnd - legStart;
@@ -272,8 +274,10 @@ public class PHETowerArrivalGate extends ScriptableSystem {
   }
 
   public func KissDestination(actor: ref<ScriptedPuppet>) -> Vector4 {
-    return actor.GetWorldPosition() + actor.GetWorldRight() * -0.00537109375
-      + actor.GetWorldForward() * 0.55078125 + actor.GetWorldUp() * 0.00836181641;
+    return this.KissDestinationFrom(actor.GetWorldPosition(), actor.GetWorldRight(), actor.GetWorldForward(), actor.GetWorldUp());
+  }
+  private func KissDestinationFrom(position: Vector4, right: Vector4, forward: Vector4, up: Vector4) -> Vector4 {
+    return position + right * -0.00537109375 + forward * 0.55078125 + up * 0.00836181641;
   }
   private func ClearBodyBox(game: GameInstance, from: Vector4, to: Vector4, halfWidth: Float) -> Bool {
     let direction = to - from;
@@ -318,7 +322,50 @@ public class PHETowerArrivalGate extends ScriptableSystem {
     let actorPosition = actor.GetWorldPosition();
     if Vector4.Distance(playerPosition, actorPosition) > PHETowerArrival.Radius()
       || AbsF(playerPosition.Z - actorPosition.Z) > 0.5 { return false; }
-    let target = this.KissDestination(actor);
+    return this.KissPoseIsClear(player, playerPosition, actorPosition, this.KissDestination(actor));
+  }
+
+  // Estimate where the native short walk towards V would stop. This preview
+  // only authorizes the walk. The kiss still checks the actual final pose.
+  public func KissStepIsClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let origin = actor.GetWorldPosition();
+    let playerPosition = player.GetWorldPosition();
+    let delta = playerPosition - origin;
+    delta.Z = 0.0;
+    let distance = Vector4.Length(delta);
+    let stop = PHETowerArrival.KissStepDistance();
+    if distance < stop + 0.35 || AbsF(playerPosition.Z - origin.Z) > 0.25 { return false; }
+    let forward = Vector4.Normalize(delta);
+    let right = new Vector4(forward.Y, -forward.X, 0.0, 0.0);
+    let point = origin + forward * (distance - stop);
+    let game = this.GetGameInstance();
+    let navigation = GameInstance.GetAINavigationSystem(game);
+    let spatial = GameInstance.GetSpatialQueriesSystem(game);
+    if !IsDefined(navigation) || !IsDefined(spatial) { return false; }
+    let nav = navigation.FindPointInSphereForCharacter(point, 0.2, actor);
+    if !Equals(nav.status, worldNavigationRequestStatus.OK) || Vector4.Distance(nav.point, point) > 0.15 { return false; }
+    let top = point;
+    let bottom = point;
+    top.Z += 0.25;
+    bottom.Z -= 0.25;
+    let terrain: TraceResult;
+    let solid: TraceResult;
+    let hasTerrain = spatial.SyncRaycastByCollisionGroup(top, bottom, n"Terrain", terrain);
+    let hasSolid = spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", solid);
+    if !hasTerrain && !hasSolid { return false; }
+    if hasSolid && (!hasTerrain || solid.position.Z > terrain.position.Z) {
+      point.Z = solid.position.Z;
+    } else {
+      point.Z = terrain.position.Z;
+    }
+    if AbsF(point.Z - origin.Z) > 0.12 || !PHETowerArrival.ApproachLegIsClear(game, origin, point) { return false; }
+    let wall = navigation.FindWallInLineForCharacter(origin, point, 0.25, actor);
+    if !IsDefined(wall) || NotEquals(wall.status, worldNavigationRequestStatus.OK) || wall.isHit { return false; }
+    return this.KissPoseIsClear(player, playerPosition, point,
+      this.KissDestinationFrom(point, right, forward, new Vector4(0.0, 0.0, 1.0, 0.0)));
+  }
+
+  private func KissPoseIsClear(player: ref<PlayerPuppet>, playerPosition: Vector4, actorPosition: Vector4, target: Vector4) -> Bool {
     let game = this.GetGameInstance();
     let navigation = GameInstance.GetAINavigationSystem(game);
     if !IsDefined(navigation) || !navigation.IsPointOnNavmesh(player, target, 0.1) { return false; }

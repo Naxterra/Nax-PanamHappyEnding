@@ -78,9 +78,12 @@ class TowerArrivalGeometryTests(unittest.TestCase):
 
     def test_kiss_destination_uses_the_full_native_panam_frame(self):
         expr=returned(function_body(self.gate,'KissDestination'))
+        pose_expr=returned(function_body(self.gate,'KissDestinationFrom'))
+        receiver=NS(KissDestinationFrom=lambda position,right,forward,up:evaluate(
+            pose_expr,bindings=dict(position=position,right=right,forward=forward,up=up)))
         for yaw in (0,90,180,-45):
             npc=actor(position=Vec(1700,2200,180),yaw=yaw)
-            result=evaluate(expr,bindings={'actor':npc})
+            result=evaluate(expr,receiver,bindings={'actor':npc})
             local=result-npc.GetWorldPosition()
             dot=lambda a,b:a.X*b.X+a.Y*b.Y+a.Z*b.Z
             self.assertAlmostEqual(dot(local,npc.GetWorldRight()),-.00537109375)
@@ -377,12 +380,12 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                       PHETowerArrival=NS(InCampArea=lambda *a:flags['camp'],Radius=lambda:3.5),
                       Vector4=NS(Distance=lambda a,b:flags['distance'] if b is not target and a is not target else (a-b).length()),
                       worldNavigationRequestStatus=NS(OK='OK'),AbsF=abs,MinF=min)
-        bindings['actorFloorOffset']=evaluate(binding_expression(function_body(self.gate,'KissSpaceIsClear'),
+        bindings['actorFloorOffset']=evaluate(binding_expression(function_body(self.gate,'KissPoseIsClear'),
                                                                 'actorFloorOffset'),receiver,bindings) if npc else 0.0
         return flags,receiver,bindings
 
     def test_authored_origin_rise_does_not_tighten_the_target_ground_bound(self):
-        body=function_body(self.gate,'KissSpaceIsClear')
+        body=function_body(self.gate,'KissPoseIsClear')
         paths=guards_for(body,'return false;')
         # Captured native standing pose: both feet match physical terrain, but
         # the navmesh is .10672 m above Panam and .09836 m above V's paired origin.
@@ -404,8 +407,9 @@ class TowerArrivalGeometryTests(unittest.TestCase):
                 self.assertEqual(False if rejected else evaluate(returned(body),receiver,bindings),expected)
 
     def test_clearance_rejects_unknown_lower_floor_wall_and_body_obstructions(self):
-        body=function_body(self.gate,'KissSpaceIsClear')
-        paths=guards_for(body,'return false;')
+        body=function_body(self.gate,'KissPoseIsClear')
+        admission=function_body(self.gate,'KissSpaceIsClear')
+        paths=guards_for(admission,'return false;')+guards_for(body,'return false;')
         for changes,expected in [({},True),({'camp':False},False),({'present':False},False),
                                  ({'attached':False},False),({'distance':3.51},False),({'height':.51},False),({'nav':False},False),
                                  ({'ground_status':'Pending'},False),({'ground_status':'FAILED'},False),

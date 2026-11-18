@@ -281,7 +281,23 @@ function New-TowerStagingNodes() {
     $condition.comparisonType = 'Equal'
     $condition.value = 2
     Set-SocketDestination $route.Data.outputSockets[0] 4007 1
-    Set-SocketDestination $route.Data.outputSockets[1] 4003 1
+    Set-SocketDestination $route.Data.outputSockets[1] 4015 1
+
+    # If the current pose blocks only the kiss, offer one small native walk
+    # towards V. Readiness also runs in parallel so a stalled optional move
+    # can be cut and the spoken reply can still use a stable conversation pose.
+    $stepRoute = Copy-TowerStagingNode $route 4015 911500
+    $stepRoute.Data.questNode.Data.condition.Data.type.Data.value = 4
+    $stepStart = $stepRoute.Data.outputSockets[0] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+    Set-SocketDestination $stepStart 4016 1
+    Set-SocketDestination $stepRoute.Data.outputSockets[0] 4007 1
+    $stepRoute.Data.outputSockets[0].destinations += $stepStart.destinations[0]
+    Set-SocketDestination $stepRoute.Data.outputSockets[1] 4003 1
+    $shortMove = Copy-TowerStagingNode $move 4016 911600
+    # Matches PHETowerArrival.KissStepDistance.
+    $shortMove.Data.questNode.Data.nodeParams.Data.desiredDistanceFromTarget = 0.85
+    Set-SocketDestination $shortMove.Data.outputSockets[0] 4017 1
+    $stepMoved = Copy-TowerStagingNode $moved 4017 911700
 
     # Cancel the losing branches before leaving staging. The CutDestination
     # input is ordinal zero in these native scnQuestNode mappings; their normal
@@ -290,7 +306,7 @@ function New-TowerStagingNodes() {
     $success = Copy-TowerStagingNode $cutTemplate 4008 910800
     Set-SocketDestination $success.Data.outputSockets[0] 4009 1
     $success.Data.outputSockets[1].destinations = @()
-    foreach ($id in @(4004, 4005)) {
+    foreach ($id in @(4004, 4005, 4016)) {
         $socket = $success.Data.outputSockets[1] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
         Set-SocketDestination $socket $id
         $success.Data.outputSockets[1].destinations += $socket.destinations[0]
@@ -304,14 +320,15 @@ function New-TowerStagingNodes() {
     $retry = Copy-TowerStagingNode $cutTemplate 4010 911000
     Set-SocketDestination $retry.Data.outputSockets[0] 4011
     $retry.Data.outputSockets[1].destinations = @()
-    foreach ($id in @(4003, 4004, 4005, 4007, 4013)) {
+    foreach ($id in @(4003, 4004, 4005, 4007, 4013, 4016)) {
         $socket = $retry.Data.outputSockets[1] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
         Set-SocketDestination $socket $id
         $retry.Data.outputSockets[1].destinations += $socket.destinations[0]
     }
     $endTemplate = $nodes | Where-Object { $_.Data.nodeId.id -eq 238 } | Select-Object -First 1
     $end = Copy-TowerStagingNode $endTemplate 4011 911100
-    return @($acquire, $hub, $move, $abort, $timer, $moved, $ready, $success, $completed, $retry, $end, $requestRoute, $waitRoute, $route)
+    return @($acquire, $hub, $move, $abort, $timer, $moved, $ready, $success, $completed, $retry, $end,
+             $requestRoute, $waitRoute, $route, $stepRoute, $shortMove, $stepMoved)
 }
 
 function Set-TowerSectionActorBehaviors([int] $entry) {

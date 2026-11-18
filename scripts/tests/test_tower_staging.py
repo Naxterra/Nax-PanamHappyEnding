@@ -37,6 +37,7 @@ class Stage:
         self.m_position = point()
         self.m_yaw = 0
         self.m_closeInvalidSince = 0.0
+        self.m_kissStepStarted = 0.0
         self.now=100.0
         self.m_entryWaitSince=0.0
         self.m_entryWaitNotified=False
@@ -48,6 +49,7 @@ class Stage:
         self.dead = self.combat = self.mounted = False
         self.external = self.ending = ''
         self.facing = True
+        self.kiss_clear, self.step_clear = True, False
         self.player_position, self.actor_position, self.yaw = point(), point(0, 1.5), 0
         self.aborts, self.logs, self.hints, self.geometry_samples = [], 0, 0, 0
         self.actor = NS(GetEntityID=lambda:self.actor_id, GetWorldPosition=lambda:self.actor_position,
@@ -79,7 +81,9 @@ class Stage:
         def geometry(player, actor):
             self.geometry_samples += 1
             return self.clear
-        return NS(ConversationSpaceIsClear=geometry)
+        return NS(ConversationSpaceIsClear=geometry,
+                  KissSpaceIsClear=lambda player, actor:self.kiss_clear,
+                  KissStepIsClear=lambda player, actor:self.step_clear)
     def ApproachHint(self): self.hints += 1
     def ReadyLog(self): self.logs += 1
     def Abort(self, reason):
@@ -155,6 +159,52 @@ class TowerStagingTests(unittest.TestCase):
         s.check()
         s.check()
         self.assertEqual(s.Fact('phe_tower_stage_ready'), 1)
+
+    def test_blocked_pair_retries_after_a_safe_step_and_checks_the_actual_pose(self):
+        s = Stage()
+        s.kiss_clear, s.step_clear = False, True
+        s.arm()
+        s.enter()
+        s.SetFact('phe_tower_stage_route', 1)
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_route'), 4)
+        s.check()
+        s.move_done()
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
+        s.actor_position = point(0, .85)
+        s.kiss_clear = True
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 1)
+
+    def test_stalled_optional_step_returns_to_conversation_without_a_move_receipt(self):
+        s = Stage()
+        s.kiss_clear, s.step_clear = False, True
+        s.arm()
+        s.enter()
+        s.SetFact('phe_tower_stage_route', 1)
+        s.check()
+        s.check()
+        s.now += 3.99
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
+        s.now += .02
+        s.check()
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_move_done'), 0)
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 1)
+        self.assertFalse(s.kiss_clear)
+
+    def test_blocked_short_step_does_not_move_the_actor(self):
+        s = Stage()
+        s.kiss_clear = False
+        s.arm()
+        s.enter()
+        s.SetFact('phe_tower_stage_route', 1)
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_route'), 2)
 
     def test_close_route_requires_facing_and_distance_margin(self):
         for facing, distance_to_player, expected in ((False, 1.5, 3), (True, 1.66, 3), (True, 1.65, 2)):

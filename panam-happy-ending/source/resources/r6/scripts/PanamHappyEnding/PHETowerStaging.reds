@@ -13,6 +13,7 @@ public class PHETowerStaging extends ScriptableSystem {
   private persistent let m_retryOrigin: Vector4;
   private let m_stableTicks: Int32;
   private let m_closeInvalidSince: Float;
+  private let m_kissStepStarted: Float;
   private let m_position: Vector4;
   private let m_yaw: Float;
   private let m_entryWaitSince: Float;
@@ -52,6 +53,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_failedBefore = this.Fact(n"phe_tower_stage_failed_count");
     this.m_stableTicks = 0;
     this.m_closeInvalidSince = 0.0;
+    this.m_kissStepStarted = 0.0;
     this.m_armed = true;
     this.m_entryWaitSince = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
     this.m_entryWaitNotified = false;
@@ -119,6 +121,7 @@ public class PHETowerStaging extends ScriptableSystem {
       this.SetFact(n"phe_tower_stage_ready", 0);
       this.m_stableTicks = 0;
       this.m_closeInvalidSince = 0.0;
+      this.m_kissStepStarted = 0.0;
       return;
     }
     // The native graph has already acknowledged this exact entry's approach.
@@ -145,26 +148,43 @@ public class PHETowerStaging extends ScriptableSystem {
       this.Abort("V moved away during the approach"); return;
     }
     let gate = this.ArrivalGate();
+    if !IsDefined(gate) { return; }
     let route = this.Fact(n"phe_tower_stage_route");
     // Only the acquired native graph requests a route. Older saves already
     // staging a walk still wait for that graph's normal move receipt.
     if route == 1 {
-      if !IsDefined(gate) { return; }
       let selectedRoute = 3;
       if Vector4.Distance(actor.GetWorldPosition(), playerPosition) <= 1.65
-        && this.FacesPlayer(player, actor) && gate.ConversationSpaceIsClear(player, actor) { selectedRoute = 2; }
+        && this.FacesPlayer(player, actor) && gate.ConversationSpaceIsClear(player, actor) {
+        selectedRoute = 2;
+        if Vector4.Distance(playerPosition, this.m_playerOrigin) <= 0.35
+          && !gate.KissSpaceIsClear(player, actor) && gate.KissStepIsClear(player, actor) {
+          selectedRoute = 4;
+          PHELog.Info(game, "quest", "Tower staging requests a short native step away from the obstructed kiss position.");
+        }
+      }
       this.SetFact(n"phe_tower_stage_route", selectedRoute);
       return;
     }
-    if route != 2 && this.Fact(n"phe_tower_stage_move_done") == 0 { return; }
+    let closeRoute = route == 2 || route == 4;
+    let moveDone = this.Fact(n"phe_tower_stage_move_done") > 0;
+    if !closeRoute && !moveDone { return; }
+    if route == 4 {
+      let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
+      if this.m_kissStepStarted <= 0.0 || now < this.m_kissStepStarted { this.m_kissStepStarted = now; }
+      // The native graph cuts this move before releasing to conversation.
+      // An early movement receipt alone cannot authorize the kiss position.
+      if now - this.m_kissStepStarted < 4.0 && Vector4.Distance(playerPosition, this.m_playerOrigin) <= 0.35
+        && (!moveDone || !gate.KissSpaceIsClear(player, actor)) { return; }
+    }
     let position = actor.GetWorldPosition();
     let orientation = Quaternion.ToEulerAngles(actor.GetWorldOrientation());
     if Vector4.Distance(position, playerPosition) > 2.0
       || AbsF(position.Z - playerPosition.Z) > 0.5
-      || !IsDefined(gate) || !gate.ConversationSpaceIsClear(player, actor)
-      || route == 2 && !this.FacesPlayer(player, actor) {
+      || !gate.ConversationSpaceIsClear(player, actor)
+      || closeRoute && !this.FacesPlayer(player, actor) {
       this.m_stableTicks = 0;
-      if route == 2 {
+      if closeRoute {
         this.SetFact(n"phe_tower_stage_ready", 0);
         let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
         if this.m_closeInvalidSince <= 0.0 || now < this.m_closeInvalidSince { this.m_closeInvalidSince = now; }
@@ -189,6 +209,7 @@ public class PHETowerStaging extends ScriptableSystem {
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_stableTicks = 0;
     this.m_closeInvalidSince = 0.0;
+    this.m_kissStepStarted = 0.0;
     this.m_entryWaitSince = 0.0;
     this.m_entryWaitNotified = false;
     // A saved positive readiness needs current native evidence again. The

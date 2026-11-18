@@ -107,7 +107,7 @@ class TowerApproachTests(unittest.TestCase):
         geometry.TowerArrivalGeometryTests.setUpClass()
         fixture=geometry.TowerArrivalGeometryTests()
         flags,receiver,bindings=fixture.geometry_context(pair=False)
-        final=function_body(fixture.gate,'KissSpaceIsClear')
+        final=function_body(fixture.gate,'KissPoseIsClear')
         self.assertFalse(evaluate(returned(final),receiver,bindings))
 
     def test_exact_actor_and_attached_reference_are_required(self):

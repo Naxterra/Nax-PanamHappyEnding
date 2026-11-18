@@ -17,7 +17,7 @@ spec = importlib.util.spec_from_file_location('tower_resource_helpers', ROOT / '
 a = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(a)
 
-STAGING = set(range(4000, 4015))
+STAGING = set(range(4000, 4018))
 REACHABLE = {702, 593, 596, 598, 600, 1256, 1493, 1495, 2416, 2422, 2599, 238} | STAGING
 EDGES = {
     (702, 0, 0, 4001, 0, 0),
@@ -34,6 +34,7 @@ EDGES = {
     (4008, 0, 0, 4009, 0, 1),
     (4008, 1, 0, 4004, 0, 0),
     (4008, 1, 0, 4005, 0, 0),
+    (4008, 1, 0, 4016, 0, 0),
     (4009, 0, 0, 593, 0, 0),
     (4010, 0, 0, 4011, 0, 0),
     (4010, 1, 0, 4003, 0, 0),
@@ -41,10 +42,15 @@ EDGES = {
     (4010, 1, 0, 4005, 0, 0),
     (4010, 1, 0, 4007, 0, 0),
     (4010, 1, 0, 4013, 0, 0),
+    (4010, 1, 0, 4016, 0, 0),
     (4012, 0, 0, 4013, 0, 1),
     (4013, 0, 0, 4014, 0, 1),
     (4014, 0, 0, 4007, 0, 1),
-    (4014, 0, 1, 4003, 0, 1),
+    (4014, 0, 1, 4015, 0, 1),
+    (4015, 0, 0, 4007, 0, 1),
+    (4015, 0, 0, 4016, 0, 1),
+    (4015, 0, 1, 4003, 0, 1),
+    (4016, 0, 0, 4017, 0, 1),
     (593, 2, 0, 596, 0, 0),
     (596, 0, 0, 1493, 0, 1),
     (596, 0, 1, 598, 0, 0),
@@ -238,13 +244,14 @@ class TowerIsolationTests(unittest.TestCase):
             4006: ('questSetVar_NodeType', 'phe_tower_stage_move_done'),
             4009: ('questSetVar_NodeType', 'phe_tower_stage_completed_count'),
             4012: ('questSetVar_NodeType', 'phe_tower_stage_route'),
+            4017: ('questSetVar_NodeType', 'phe_tower_stage_move_done'),
         }
         for path, document in self.scenes:
             with self.subTest(resource=str(path)):
                 index = nodes(document['Data']['RootChunk'])
                 quest_nodes = {ident: index[ident] for ident in reachable(index, 702)
                                if index[ident]['$type'] == 'scnQuestNode'}
-                conditions = {4003, 4004, 4005, 4007, 4013, 4014}
+                conditions = {4003, 4004, 4005, 4007, 4013, 4014, 4015, 4016}
                 self.assertEqual(set(quest_nodes), set(expected) | conditions,
                                  'foreign quest nodes are reachable')
                 actual = {}
@@ -255,7 +262,7 @@ class TowerIsolationTests(unittest.TestCase):
                     actual[ident] = (mutation['$type'], mutation.get('preset', mutation.get('tier', mutation.get('factName'))))
                     if ident in (4000, 4009):
                         self.assertEqual((mutation['setExactValue'], mutation['value']), (0, 1))
-                    if ident in (4006, 4012):
+                    if ident in (4006, 4012, 4017):
                         self.assertEqual((mutation['setExactValue'], mutation['value']), (1, 1))
                 self.assertEqual(actual, expected)
                 self.assertEqual(index[2599]['outputSockets'][0]['destinations'], [])
@@ -278,7 +285,8 @@ class TowerIsolationTests(unittest.TestCase):
                 self.assertIsNone(transition['scalingData'])
                 self.assertEqual((signal['startTime'], signal['osockStamp']['name']), (249, 0))
                 for ident, kind, comparison, value in ((4013, 'questPauseConditionNodeDefinition', 'Greater', 1),
-                                                       (4014, 'questConditionNodeDefinition', 'Equal', 2)):
+                                                       (4014, 'questConditionNodeDefinition', 'Equal', 2),
+                                                       (4015, 'questConditionNodeDefinition', 'Equal', 4)):
                     node = index[ident]['questNode']['Data']
                     check = node['condition']['Data']['type']['Data']
                     self.assertEqual((node['$type'], check['factName'], check['comparisonType'], check['value']),

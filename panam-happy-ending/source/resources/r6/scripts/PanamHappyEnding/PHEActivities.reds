@@ -59,6 +59,7 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_towerPending: Bool;
   private persistent let m_raidCelebrationUntil: Int32;
   private persistent let m_raidCelebrationOfferedNight: Int32;
+  private let m_raidCelebrationSpeaker: EntityID;
 
   public static func Get(game: GameInstance) -> ref<PHEActivities> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEActivities") as PHEActivities;
@@ -463,8 +464,16 @@ public class PHEActivities extends ScriptableSystem {
     if IsDefined(actor) && actor.IsAttached() { return actor.GetEntityID(); }
     return new EntityID();
   }
+  public func AdmitRaidCelebrationSpeaker(token: Int32, actor: EntityID) -> Bool {
+    if !EntityID.IsDefined(actor) || !Equals(actor, this.RaidCelebrationActor(token)) { return false; }
+    this.m_raidCelebrationSpeaker = actor;
+    return true;
+  }
   public func OnCampEveningCompleted(raidToken: Int32, actor: EntityID) -> Void {
-    if !EntityID.IsDefined(actor) || !Equals(actor, this.RaidCelebrationActor(raidToken)) { return; }
+    // The conversation checked this exact live speaker through its final
+    // line. A squad toggle in the meantime cannot erase the exchange.
+    if !this.RaidCelebrationPending(raidToken) || !EntityID.IsDefined(actor)
+      || NotEquals(actor, this.m_raidCelebrationSpeaker) { return; }
     this.Entry(n"raid", "celebrate", gameJournalEntryState.Succeeded);
     this.Set(n"phe_raids_together", this.Fact(n"phe_raids_together") + 1);
     this.EndJournal(true);
@@ -553,6 +562,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_dateRecoveryFailed = false;
     this.m_raidCelebrationUntil = 0;
     this.m_raidCelebrationOfferedNight = 0;
+    this.m_raidCelebrationSpeaker = new EntityID();
     if this.m_resumeHome {
       this.m_resumeHome = false;
       this.m_kind = n"home";
@@ -863,6 +873,7 @@ public class PHEActivities extends ScriptableSystem {
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.m_retiredTargetsCleaned = false;
     this.m_talkActive = false;
+    this.m_raidCelebrationSpeaker = new EntityID();
     this.m_privateConsent = false;
     this.m_dateTickAt = 0.0;
     // Restored consent cannot start another private scene. A genuinely completed

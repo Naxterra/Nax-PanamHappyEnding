@@ -279,7 +279,7 @@ class RaidCelebrationTests(unittest.TestCase):
     def test_reload_can_replace_the_job_actor_but_only_the_live_companion_earns_the_celebration(self):
         calls = []
         companion = NS(IsAttached=lambda: True, GetEntityID=lambda: 202)
-        activity = NS(m_sequence=9, m_phase=12, m_kind='raid', m_actor=101,
+        activity = NS(m_sequence=9, m_phase=12, m_kind='raid', m_actor=101, m_raidCelebrationSpeaker=0,
                       Entry=lambda *args: calls.append(args), Fact=lambda name: 5,
                       EndJournal=lambda success: calls.append(success),
                       Set=lambda fact, value: calls.append((fact, value)))
@@ -291,6 +291,11 @@ class RaidCelebrationTests(unittest.TestCase):
                 token=token, EntityID=lambda: 0, PHEDeps=NS(FindPanam=lambda state: companion)))
         bindings = dict(gameJournalEntryState=NS(Succeeded='succeeded'),
                         EntityID=NS(IsDefined=lambda actor: actor != 0))
+        admit = lambda token, actor: run(ACTIVITIES, 'AdmitRaidCelebrationSpeaker', activity,
+                                         dict(bindings, token=token, actor=actor))
+        self.assertFalse(admit(9, 303))
+        self.assertTrue(admit(9, 202))
+        companion = None
         for token, actor in ((0, 202), (8, 202), (9, 101), (9, 303)):
             run(ACTIVITIES, 'OnCampEveningCompleted', activity, dict(bindings, raidToken=token, actor=actor))
         self.assertEqual(calls, [])

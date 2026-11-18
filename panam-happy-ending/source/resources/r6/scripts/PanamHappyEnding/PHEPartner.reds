@@ -738,8 +738,8 @@ public class PHEPartner extends ScriptableSystem {
     if !tonight { return; }
     let expected: EntityID;
     let raid = this.m_eveningRaidToken > 0;
+    let activities = PHEActivities.Get(this.GetGameInstance());
     if raid {
-      let activities = PHEActivities.Get(this.GetGameInstance());
       if !activities.RaidCelebrationPending(this.m_eveningRaidToken) { this.CancelRaidCelebration(this.m_eveningRaidToken); return; }
       expected = activities.RaidCelebrationActor(this.m_eveningRaidToken);
       if !EntityID.IsDefined(expected) || NotEquals(expected, this.m_raidDwellActor) {
@@ -750,6 +750,7 @@ public class PHEPartner extends ScriptableSystem {
     this.PrepareCampArrival(player, invited + 1, true, false);
     let panam: ref<ScriptedPuppet>;
     if (!raid || EntityID.IsDefined(expected)) && this.TogetherAtCamp(player, panam, expected) {
+      if raid && !activities.AdmitRaidCelebrationSpeaker(this.m_eveningRaidToken, panam.GetEntityID()) { return; }
       this.SetFactValue(n"phe_evening_attended_day", invited + 1);
       // A welcome line, then one of the three evening conversations in turn. With a grudge open,
       // the evening starts cold and V apologises first. That is how they make up.
@@ -790,7 +791,9 @@ public class PHEPartner extends ScriptableSystem {
       && this.OutOfCombat(player) && this.Now() - this.m_lastHint > 60.0
       && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0 {
       this.m_lastHint = this.Now();
-      PHEDeps.Notify(this.GetGameInstance(), "The raid celebration is waiting for your travelling companion. Call Panam and meet her here.");
+      let hint = PHEDeps.HasNightCityAllies() ? "Ask Panam to rejoin your squad, then meet her at the campfire."
+        : "Call Panam to resume following, then meet her at the campfire.";
+      PHEDeps.Notify(this.GetGameInstance(), hint);
     }
   }
 

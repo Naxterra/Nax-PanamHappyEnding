@@ -57,6 +57,8 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_towerInitialized: Bool;
   private persistent let m_towerWasDone: Bool;
   private persistent let m_towerPending: Bool;
+  private persistent let m_raidCelebrationUntil: Int32;
+  private persistent let m_raidCelebrationOfferedNight: Int32;
 
   public static func Get(game: GameInstance) -> ref<PHEActivities> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEActivities") as PHEActivities;
@@ -431,10 +433,11 @@ public class PHEActivities extends ScriptableSystem {
   public func OnSharedJob(hash: Uint32, actor: EntityID) -> Void {
     if !Equals(this.m_kind, n"raid") || this.m_phase != 11 || hash != this.m_target || NotEquals(actor, this.m_actor) { return; }
     this.m_phase = 12;
+    this.m_raidCelebrationUntil = this.NightDay() + 1;
     this.ClearPin();
     this.Entry(n"raid", "job", gameJournalEntryState.Succeeded);
     this.Entry(n"raid", "celebrate", gameJournalEntryState.Active);
-    PHEPartner.Get(this.GetGameInstance()).InviteAfterRaid();
+    this.TickRaidCelebration();
     this.Log("the planned native raid completed with the original companion's qualified participation.");
   }
   public func OnJobScanComplete() -> Void {
@@ -447,12 +450,32 @@ public class PHEActivities extends ScriptableSystem {
     if GameInstance.GetMappinSystem(this.GetGameInstance()).GetPointOfInterestMappinSavedState(this.m_target, phase, variant, active)
       && (Cast<Int32>(phase) == EnumInt(gamedataMappinPhase.CompletedPhase) || Cast<Int32>(variant) != this.m_variant) { this.Cancel(); }
   }
-  public func OnCampEveningCompleted() -> Void {
-    if !Equals(this.m_kind, n"raid") || this.m_phase != 12 { return; }
+  public func RaidCelebrationMatches(token: Int32, actor: EntityID) -> Bool {
+    return token > 0 && token == this.m_sequence && Equals(this.m_kind, n"raid")
+      && this.m_phase == 12 && Equals(actor, this.m_actor);
+  }
+  public func OnCampEveningCompleted(raidToken: Int32, actor: EntityID) -> Void {
+    if !this.RaidCelebrationMatches(raidToken, actor) { return; }
     this.Entry(n"raid", "celebrate", gameJournalEntryState.Succeeded);
     this.Set(n"phe_raids_together", this.Fact(n"phe_raids_together") + 1);
     this.EndJournal(true);
     this.Clear();
+  }
+  private func TickRaidCelebration() -> Void {
+    let partner = PHEPartner.Get(this.GetGameInstance());
+    let night = this.NightDay();
+    // A saved phase-12 plan from an older build gets a fresh opportunity.
+    // An unmarked ordinary invitation from that save still has its own outcome.
+    if this.m_raidCelebrationUntil == 0 { this.m_raidCelebrationUntil = night + 1; }
+    if night > this.m_raidCelebrationUntil {
+      if partner.IsRaidCelebrationInProgress(this.m_sequence) { return; }
+      this.Cancel();
+      this.Hint("The raid is done, but the camp celebration expired.");
+      return;
+    }
+    if this.m_raidCelebrationOfferedNight < night && partner.InviteAfterRaid(this.m_sequence) {
+      this.m_raidCelebrationOfferedNight = night;
+    }
   }
   public func ObserveBedStart(player: ref<PlayerPuppet>) -> Void {
     this.m_nativeBedArmed = Equals(this.m_kind, n"home") && this.m_phase == 3 && PHEActivities.AtHome(player)
@@ -514,6 +537,8 @@ public class PHEActivities extends ScriptableSystem {
     this.m_dateRecoveryMinute = 0;
     this.m_dateRecoveryClockMinute = 0;
     this.m_dateRecoveryFailed = false;
+    this.m_raidCelebrationUntil = 0;
+    this.m_raidCelebrationOfferedNight = 0;
     if this.m_resumeHome {
       this.m_resumeHome = false;
       this.m_kind = n"home";
@@ -543,8 +568,11 @@ public class PHEActivities extends ScriptableSystem {
     if Equals(this.m_kind, n"tower_catchup") { this.m_towerPending = false; }
     if Equals(this.m_kind, n"arrival") { this.Set(StringToName("phe_job_arrival_abandoned_" + ToString(this.m_target)), 1); }
     let token = this.m_sequence;
+    let raidCelebration = Equals(this.m_kind, n"raid") && this.m_phase == 12;
     this.Clear();
-    PHEPartner.Get(this.GetGameInstance()).CancelActivityTalk(token);
+    let partner = PHEPartner.Get(this.GetGameInstance());
+    if raidCelebration { partner.CancelRaidCelebration(token); }
+    partner.CancelActivityTalk(token);
     this.Log("shared plan cancelled; native jobs, beds and external activities left untouched.");
   }
   public func RecoverTravellingActor() -> Bool {
@@ -798,6 +826,7 @@ public class PHEActivities extends ScriptableSystem {
       if this.m_phase == 10 && (this.Hour() >= 19 || this.Hour() < 4 || this.m_cursor > 0) && this.Ready(player, actor)
         && Equals(actor.GetEntityID(), this.m_actor) { this.Talk(n"raid_prepare", actor); }
       if this.m_phase == 11 { this.PinRaid(); }
+      if this.m_phase == 12 { this.TickRaidCelebration(); }
       return;
     }
     if Equals(this.m_kind, n"arrival") && (!this.ArrivalActive(this.m_target)

@@ -110,14 +110,18 @@ public class PHEEpilogue extends ScriptableSystem {
 
   // ---------------------------------------------------------------- voice
 
-  // Queues one line per category entry. The lines are spoken one after another on Panam while she
-  // is within 25 m of V. If she is not, SpeakQueued skips the rest of the queue.
+  private func ClearQueue() -> Void {
+    ArrayClear(this.m_queue);
+    this.m_queueCategory = n"";
+    this.m_queueFailures = 0;
+    this.m_queueLineStarted = false;
+    this.m_queueRequest = 0;
+  }
+
+  // Each optional exchange belongs to one stage. A new scene may wait for
+  // the previous request to finish, but cannot inherit its unsaid lines.
   private func QueueCategory(category: CName) -> Void {
-    if ArraySize(this.m_queue) == 0 {
-      this.m_queueFailures = 0;
-      this.m_queueLineStarted = false;
-      this.m_queueRequest = 0;
-    }
+    this.ClearQueue();
     let selected: array<String> = PHEVoiceBank.Category(category);
     let lines: array<String> = PHEVoice.Usable(this.GetGameInstance(), selected);
     let i: Int32 = 0;
@@ -126,6 +130,19 @@ public class PHEEpilogue extends ScriptableSystem {
       i += 1;
     }
     this.m_queueCategory = category;
+  }
+
+  private func QueueMatchesStage() -> Bool {
+    let stage = this.Fact(n"phe_epilogue_stage");
+    return stage == 1 && Equals(this.m_queueCategory, n"epilogue_leave")
+      || stage == 2 && Equals(this.m_queueCategory, n"epilogue_road")
+      || stage == 4 && Equals(this.m_queueCategory, n"epilogue_welcome");
+  }
+
+  private func WaitingForQueuedSpeaker() -> Bool {
+    let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+    return owner.Enabled() && (owner.Mode() == 1 || owner.Mode() == 0)
+      && (owner.Spawned() || !Equals(this.m_queueCategory, n"epilogue_welcome"));
   }
 
   private func PanamWithin(player: ref<PlayerPuppet>, range: Float) -> ref<ScriptedPuppet> {
@@ -205,11 +222,10 @@ public class PHEEpilogue extends ScriptableSystem {
     if ArraySize(this.m_queue) == 0 {
       return;
     }
+    if !this.QueueMatchesStage() { this.ClearQueue(); return; }
     if !PHEDeps.HasAudioware() {
       this.Log("optional epilogue audio is unavailable; its texts remain active.");
-      ArrayClear(this.m_queue);
-      this.m_queueLineStarted = false;
-      this.m_queueRequest = 0;
+      this.ClearQueue();
       return;
     }
     let voice: ref<PHEVoice> = PHEVoice.Get(this.GetGameInstance());
@@ -225,20 +241,19 @@ public class PHEEpilogue extends ScriptableSystem {
         this.m_queueFailures += 1;
         if this.m_queueFailures >= 3 {
           PHELog.Warn(this.GetGameInstance(), "epilogue", "optional queued audio failed three playback attempts; continuing through its existing texts.");
-          ArrayClear(this.m_queue);
+          this.ClearQueue();
         }
       }
       if ArraySize(this.m_queue) == 0 { return; }
     }
     if this.MustStayQuiet(player) { return; }
-    // Her lines are only spoken by Panam herself. Without her nearby they are skipped and the
-    // texts tell the story, so no line ever comes out of V's own position.
+    // Follow may be pending while native camp Panam still owns the reunion,
+    // before the standalone controller can register a travelling companion.
     let speaker: ref<GameObject> = this.PanamWithin(player, 25.0);
     if !IsDefined(speaker) {
-      let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
-      if owner.Enabled() && owner.Mode() == 1 && owner.Spawned() { return; }
+      if this.WaitingForQueuedSpeaker() { return; }
       this.Log("skipped voiced " + NameToString(this.m_queueCategory) + " lines: Panam is not with V. The texts tell the story instead.");
-      ArrayClear(this.m_queue);
+      this.ClearQueue();
       return;
     }
     let line: String = NameToString(this.m_queue[0]);
@@ -254,7 +269,7 @@ public class PHEEpilogue extends ScriptableSystem {
       this.m_queueFailures += 1;
       if this.m_queueFailures >= 3 {
         PHELog.Warn(this.GetGameInstance(), "epilogue", "optional queued audio failed three starts; continuing through its existing texts.");
-        ArrayClear(this.m_queue);
+        this.ClearQueue();
       }
     }
   }
@@ -294,6 +309,16 @@ public class PHEEpilogue extends ScriptableSystem {
     this.m_queueLineStarted = false;
     this.m_queueRequest = 0;
     this.m_queueFailures = 0;
+    // Older saves could append a category while an earlier queue was
+    // pending. Retain only the unsaid lines belonging to the saved stage.
+    if ArraySize(this.m_queue) == 0 { return; }
+    if !this.QueueMatchesStage() { this.ClearQueue(); return; }
+    let allowed = PHEVoiceBank.Category(this.m_queueCategory);
+    let i = ArraySize(this.m_queue) - 1;
+    while i >= 0 {
+      if !ArrayContains(allowed, NameToString(this.m_queue[i])) { ArrayErase(this.m_queue, i); }
+      i = i - 1;
+    }
     this.m_lastSayFailure = 0.0;
   }
 
@@ -366,7 +391,6 @@ public class PHEEpilogue extends ScriptableSystem {
       return; // A mod scene is running. Nothing else happens, and no queued line plays over it.
     }
     this.m_sceneRunning = false;
-    this.SpeakQueued(player);
 
     if stage == 0 {
       let towerDone: Bool = this.Fact(n"phe_tower_reunion_scene_done") > 0;
@@ -419,6 +443,7 @@ public class PHEEpilogue extends ScriptableSystem {
     } else if stage == 4 {
       this.TickCommitment(player, distance);
     }
+    this.SpeakQueued(player);
   }
 
   // Stage 4: V and Panam at the quiet camp spot. phe_commitment_fire is 0 before the moment and 1 + the index

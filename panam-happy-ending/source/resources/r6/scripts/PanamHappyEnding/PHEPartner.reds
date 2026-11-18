@@ -35,6 +35,7 @@ public class PHEPartner extends ScriptableSystem {
   private let m_talkActor: EntityID;
   private let m_talkFulfillsCampMorning: Bool;
   private let m_talkDay: Int32;
+  private let m_talkRaidToken: Int32;
   private let m_talkAwaySince: Float;
   private let m_lineStarted: Bool;
   private let m_lineRequest: Int32;
@@ -56,6 +57,7 @@ public class PHEPartner extends ScriptableSystem {
   private let m_lastAffectionResponse: Int32;
   private let m_pendingAffectionResponse: Int32;
   private let m_eveningDrops: Int32;
+  private persistent let m_eveningRaidToken: Int32;
   private let m_eveningArrivalReadyAt: Float;
   private let m_eveningArrivalCheckAt: Float;
   private let m_eveningArrivalStatus: CName;
@@ -385,12 +387,34 @@ public class PHEPartner extends ScriptableSystem {
     PHEDeps.Notify(this.GetGameInstance(), "Panam wants to celebrate with you at the camp tonight.");
   }
 
-  public func InviteAfterRaid() -> Void { this.InviteToCelebrate(); }
+  public func InviteAfterRaid(token: Int32) -> Bool {
+    let game = this.GetGameInstance();
+    if token <= 0 || !PHEConfig.Get(game).partnerEvenings || this.Cold() || this.IsTalking()
+      || this.Fact(n"phe_evening_invite_day") > 0 || this.Fact(n"phe_morning_after_day") > 0 { return false; }
+    let day = this.Today();
+    if this.Hour() < 4 { day = day - 1; }
+    this.Invite(day, false, token);
+    PHEDeps.Notify(game, "Celebrate the raid with Panam at camp between 19:00 and 04:00.");
+    return true;
+  }
+
+  public func IsRaidCelebrationInProgress(token: Int32) -> Bool {
+    return token > 0 && token == this.m_eveningRaidToken && token == this.m_talkRaidToken && this.IsTalking();
+  }
+
+  public func CancelRaidCelebration(token: Int32) -> Void {
+    if token <= 0 || token != this.m_eveningRaidToken { return; }
+    if this.IsRaidCelebrationInProgress(token) { this.DropTalk("the raid celebration was cancelled"); }
+    if token == this.m_eveningRaidToken {
+      this.CloseInvitation(gameJournalEntryState.Inactive, "the raid celebration invitation was closed.");
+    }
+  }
 
   // Opens an invitation for tonight unless one is open already. Used by the relationship model
   // when she wants to talk a grudge out.
   public func InviteTonight(reason: String) -> Void {
     if this.Fact(n"phe_evening_invite_day") > 0 {
+      this.m_eveningRaidToken = 0;
       this.SetFactValue(n"phe_evening_invite_grudge", 1);
       return;
     }
@@ -428,6 +452,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkSpeaker = null;
     this.m_talkActor = new EntityID();
     this.m_talkKind = n"";
+    this.m_talkRaidToken = 0;
     this.m_talkFulfillsCampMorning = false;
     this.m_talkDay = 0;
     this.m_talkAwaySince = 0.0;
@@ -514,20 +539,21 @@ public class PHEPartner extends ScriptableSystem {
       return;
     }
     let id: String = ids[sent];
+    let opensEvening = StrContains(id, "invite") && PHEConfig.Get(this.GetGameInstance()).partnerEvenings;
+    if opensEvening && this.Fact(n"phe_evening_invite_day") > 0 { return; }
     this.SetEntry(PHEPartner.TextsPath(), "gameJournalPhoneConversation", gameJournalEntryState.Active);
     this.SetEntry(PHEPartner.TextsPath() + "/" + id, "gameJournalPhoneMessage", gameJournalEntryState.Active);
     this.SetFactValue(n"phe_partner_text_index", sent + 1);
     this.SetFactValue(n"phe_partner_text_day", today + 1);
     this.Log("Panam texted " + id + " (" + IntToString(sent + 1) + " of " + IntToString(ArraySize(ids)) + ").");
-    if StrContains(id, "invite") && PHEConfig.Get(this.GetGameInstance()).partnerEvenings {
-      this.Invite(today);
-    }
+    if opensEvening { this.Invite(today); }
   }
 
   // ---------------------------------------------------------------- evenings and mornings
 
   // phe_evening_invite_day holds the invited game day + 1 (0 means no open invitation).
-  private func Invite(today: Int32, opt grudge: Bool) -> Void {
+  private func Invite(today: Int32, opt grudge: Bool, opt raidToken: Int32) -> Void {
+    this.m_eveningRaidToken = raidToken;
     this.SetFactValue(n"phe_evening_invite_day", today + 1);
     this.SetFactValue(n"phe_evening_invite_grudge", grudge ? 1 : 0);
     this.SetFactValue(n"phe_evening_arrival_requested_day", 0);
@@ -546,6 +572,7 @@ public class PHEPartner extends ScriptableSystem {
 
   private func CloseInvitation(state: gameJournalEntryState, reason: String) -> Void {
     this.m_eveningDrops = 0;
+    this.m_eveningRaidToken = 0;
     this.SetFactValue(n"phe_evening_invite_day", 0);
     this.SetFactValue(n"phe_evening_invite_grudge", 0);
     this.SetEntry(PHEPartner.ObjectivePath() + "/phe_evening_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
@@ -684,6 +711,10 @@ public class PHEPartner extends ScriptableSystem {
     let tonight: Bool = (today == invited && hour >= 19) || (today == invited + 1 && hour < 4);
     let over: Bool = today > invited + 1 || (today == invited + 1 && hour >= 4);
     if over {
+      if this.m_eveningRaidToken > 0 {
+        this.CloseInvitation(gameJournalEntryState.Inactive, "the raid celebration did not finish tonight.");
+        return;
+      }
       if this.Fact(n"phe_evening_attended_day") == invited + 1 {
         this.Invite(today, this.Fact(n"phe_evening_invite_grudge") > 0);
         this.Log("V reached the camp but the evening did not finish; rescheduled for tonight without a missed-invitation penalty.");
@@ -701,6 +732,8 @@ public class PHEPartner extends ScriptableSystem {
     if tonight { this.PrepareCampArrival(player, invited + 1, true, false); }
     let panam: ref<ScriptedPuppet>;
     if tonight && this.TogetherAtCamp(player, panam) {
+      if this.m_eveningRaidToken > 0
+        && !PHEActivities.Get(this.GetGameInstance()).RaidCelebrationMatches(this.m_eveningRaidToken, panam.GetEntityID()) { return; }
       this.SetFactValue(n"phe_evening_attended_day", invited + 1);
       // A welcome line, then one of the three evening conversations in turn. With a grudge open,
       // the evening starts cold and V apologises first. That is how they make up.
@@ -1087,6 +1120,7 @@ public class PHEPartner extends ScriptableSystem {
     if !IsDefined(panam) { return; }
     if campMorning && !this.PrepareCampMorning(panam, lines) { return; }
     this.m_activityToken = 0;
+    this.m_talkRaidToken = Equals(kind, n"evening") ? this.m_eveningRaidToken : 0;
     if Equals(kind, n"morning") { this.m_wakeTogether = false; }
     this.m_talkFulfillsCampMorning = campMorning;
     this.m_talkDay = Equals(kind, n"morning") ? this.Today() + 1 : this.Fact(n"phe_evening_invite_day");
@@ -1107,6 +1141,7 @@ public class PHEPartner extends ScriptableSystem {
   private func DropTalk(reason: String, opt nativeYield: Bool) -> Void {
     let activityToken = this.m_activityToken;
     this.m_activityToken = 0;
+    this.m_talkRaidToken = 0;
     let campMorning: Bool = this.m_talkFulfillsCampMorning;
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
@@ -1161,6 +1196,9 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
     let talkDay = this.m_talkDay;
+    let raidToken = this.m_talkRaidToken == this.m_eveningRaidToken ? this.m_talkRaidToken : 0;
+    let talkActor = this.m_talkActor;
+    this.m_talkRaidToken = 0;
     if Equals(kind, n"affection") && this.m_pendingAffectionResponse >= 0 {
       this.m_lastAffectionResponse = this.m_pendingAffectionResponse;
     }
@@ -1186,7 +1224,7 @@ public class PHEPartner extends ScriptableSystem {
       if IsDefined(relationship) {
         relationship.OnEveningTogether();
       }
-      PHEActivities.Get(this.GetGameInstance()).OnCampEveningCompleted();
+      if raidToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnCampEveningCompleted(raidToken, talkActor); }
     } else if Equals(kind, n"morning") {
       this.ClearWake();
       if campMorning && this.Fact(n"phe_morning_after_day") > 0 { this.CloseMorning(gameJournalEntryState.Succeeded); }

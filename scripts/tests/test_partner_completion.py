@@ -17,6 +17,8 @@ DEPOT = ROOT / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
 LIFE = (DEPOT / 'PHEHomeLife.reds').read_text(encoding='utf-8-sig')
 EPILOGUE = (DEPOT / 'PHEEpilogue.reds').read_text(encoding='utf-8-sig')
 STANDALONE = (DEPOT / 'PHEStandaloneCompanion.reds').read_text(encoding='utf-8-sig')
+ACTIVITIES = (DEPOT / 'PHEActivities.reds').read_text(encoding='utf-8-sig')
+PARTNER = (DEPOT / 'PHEPartner.reds').read_text(encoding='utf-8-sig')
 
 
 class StorageData:
@@ -209,6 +211,173 @@ class CampfireTests(unittest.TestCase):
                     self.assertIn('Leave camp', notices[0])
                 if partner:
                     self.assertIn('gameplay is free', states[0])
+
+
+class EpilogueVoiceTests(unittest.TestCase):
+    def fixture(self):
+        stage = NS(value=1)
+        owner = NS(enabled=True, mode=0, spawned=False)
+        owner.Enabled = lambda: owner.enabled
+        owner.Mode = lambda: owner.mode
+        owner.Spawned = lambda: owner.spawned
+        lines = {'epilogue_leave': ['leave'], 'epilogue_road': ['road'], 'epilogue_welcome': ['welcome']}
+        bindings = dict(
+            ArrayContains=lambda values, value: value in values,
+            ArrayErase=lambda values, index: values.pop(index),
+            ArrayClear=list.clear, ArrayPush=list.append, ArraySize=len,
+            NameToString=str, StringToName=str,
+            PHEVoiceBank=NS(Category=lines.__getitem__),
+            PHEVoice=NS(Usable=lambda game, selected: selected),
+            PHEStandaloneCompanion=NS(Get=lambda game: owner))
+        epilogue = NS(
+            GetGameInstance=lambda: 'game', Fact=lambda name: stage.value, m_queue=['leave'],
+            m_queueCategory='epilogue_leave', m_queueFailures=2, m_queueLineStarted=True, m_queueRequest=51)
+        epilogue.QueueMatchesStage = lambda: run(EPILOGUE, 'QueueMatchesStage', epilogue, bindings)
+        epilogue.ClearQueue = lambda: run(EPILOGUE, 'ClearQueue', epilogue, bindings)
+        return stage, owner, epilogue, bindings
+
+    def test_travel_line_waits_during_default_or_accepted_follow_before_actor_registration(self):
+        stage, owner, epilogue, bindings = self.fixture()
+        self.assertTrue(epilogue.QueueMatchesStage())
+        for mode, enabled, expected in ((0, True, True), (1, True, True), (2, True, False),
+                                        (3, True, False), (1, False, False)):
+            owner.mode, owner.enabled = mode, enabled
+            self.assertEqual(run(EPILOGUE, 'WaitingForQueuedSpeaker', epilogue, bindings), expected)
+
+        stage.value = 4
+        epilogue.m_queueCategory = 'epilogue_welcome'
+        owner.mode, owner.enabled = 1, True
+        self.assertFalse(run(EPILOGUE, 'WaitingForQueuedSpeaker', epilogue, bindings))
+        owner.spawned = True
+        self.assertTrue(run(EPILOGUE, 'WaitingForQueuedSpeaker', epilogue, bindings))
+
+    def test_new_stage_replaces_pending_lines_and_does_not_inherit_the_old_request(self):
+        stage, _, epilogue, bindings = self.fixture()
+        stage.value = 2
+        self.assertFalse(epilogue.QueueMatchesStage())
+        run(EPILOGUE, 'QueueCategory', epilogue, dict(bindings, category='epilogue_road'))
+        self.assertEqual(epilogue.m_queue, ['road'])
+        self.assertTrue(epilogue.QueueMatchesStage())
+        self.assertEqual((epilogue.m_queueFailures, epilogue.m_queueLineStarted, epilogue.m_queueRequest), (0, False, 0))
+
+    def test_restored_mixed_queue_keeps_only_its_current_stage_lines(self):
+        stage, _, epilogue, bindings = self.fixture()
+        stage.value = 2
+        epilogue.m_queueCategory = 'epilogue_road'
+        epilogue.m_queue = ['leave', 'road']
+        run(EPILOGUE, 'OnRestored', epilogue, bindings)
+        self.assertEqual(epilogue.m_queue, ['road'])
+        self.assertEqual(epilogue.m_queueRequest, 0)
+
+        stage.value = 4
+        run(EPILOGUE, 'OnRestored', epilogue, bindings)
+        self.assertEqual(epilogue.m_queue, [])
+        self.assertEqual(epilogue.m_queueCategory, '')
+
+
+class RaidCelebrationTests(unittest.TestCase):
+    def test_only_the_matching_token_and_original_actor_earn_one_raid_reward(self):
+        calls = []
+        activity = NS(m_sequence=9, m_phase=12, m_kind='raid', m_actor=101,
+                      Entry=lambda *args: calls.append(args), Fact=lambda name: 5,
+                      EndJournal=lambda success: calls.append(success),
+                      Set=lambda fact, value: calls.append((fact, value)))
+        activity.Clear = lambda: setattr(activity, 'm_phase', 0)
+        activity.RaidCelebrationMatches = lambda token, actor: run(
+            ACTIVITIES, 'RaidCelebrationMatches', activity, dict(token=token, actor=actor))
+        bindings = dict(gameJournalEntryState=NS(Succeeded='succeeded'))
+        for token, actor in ((0, 101), (8, 101), (9, 202)):
+            run(ACTIVITIES, 'OnCampEveningCompleted', activity, dict(bindings, raidToken=token, actor=actor))
+        self.assertEqual(calls, [])
+        for _ in range(2):
+            run(ACTIVITIES, 'OnCampEveningCompleted', activity, dict(bindings, raidToken=9, actor=101))
+        self.assertEqual(calls, [('raid', 'celebrate', 'succeeded'), ('phe_raids_together', 6), True])
+
+    def test_invitation_retries_after_a_refusal_and_is_bounded_by_the_night(self):
+        clock = NS(day=42, hour=22)
+        can_invite = False
+        talking = False
+        calls = []
+        partner = NS(InviteAfterRaid=lambda token: calls.append(('try', token)) or can_invite,
+                     IsRaidCelebrationInProgress=lambda token: talking)
+        activity = NS(m_sequence=9, m_raidCelebrationUntil=0, m_raidCelebrationOfferedNight=0,
+                      GetGameInstance=lambda: 'game', Today=lambda: clock.day, Hour=lambda: clock.hour,
+                      Cancel=lambda: calls.append('cancel'), Hint=lambda message: calls.append('notice'))
+        activity.NightDay = lambda: clock.day + int(clock.hour >= 4)
+        bindings = dict(PHEPartner=NS(Get=lambda game: partner))
+
+        def tick():
+            run(ACTIVITIES, 'TickRaidCelebration', activity, bindings)
+
+        tick()
+        self.assertEqual(activity.m_raidCelebrationUntil, 44)
+        self.assertEqual(activity.m_raidCelebrationOfferedNight, 0)
+        can_invite = True
+        tick()
+        tick()
+        self.assertEqual(calls, [('try', 9), ('try', 9)])
+        clock.day, clock.hour = 43, 3
+        tick()
+        self.assertEqual(len(calls), 2)
+        clock.hour = 4
+        tick()
+        self.assertEqual(activity.m_raidCelebrationOfferedNight, 44)
+        self.assertEqual(len(calls), 3)
+        clock.day = 44
+        talking = True
+        tick()
+        self.assertEqual(len(calls), 3)
+        talking = False
+        tick()
+        self.assertEqual(calls[-2:], ['cancel', 'notice'])
+
+    def test_raid_invitation_never_replaces_an_existing_evening_or_morning(self):
+        calls = []
+        facts = {'phe_evening_invite_day': 42, 'phe_morning_after_day': 0}
+        partner = NS(GetGameInstance=lambda: 'game', Fact=facts.__getitem__, Cold=lambda: False,
+                     IsTalking=lambda: False, Today=lambda: 42, Hour=lambda: 3,
+                     Invite=lambda *args: calls.append(args))
+        bindings = dict(token=9, PHEConfig=NS(Get=lambda game: NS(partnerEvenings=True)),
+                        PHEDeps=NS(Notify=lambda game, message: calls.append(message)))
+        self.assertFalse(run(PARTNER, 'InviteAfterRaid', partner, bindings))
+        facts.update(phe_evening_invite_day=0, phe_morning_after_day=43)
+        self.assertFalse(run(PARTNER, 'InviteAfterRaid', partner, bindings))
+        self.assertEqual(calls, [])
+        facts['phe_morning_after_day'] = 0
+        self.assertTrue(run(PARTNER, 'InviteAfterRaid', partner, bindings))
+        self.assertEqual(calls[0], (41, False, 9))
+
+    def test_invitation_cancellation_touches_only_its_own_talk_and_appointment(self):
+        calls = []
+        partner = NS(m_eveningRaidToken=11, m_talkRaidToken=11, IsTalking=lambda: True,
+                     DropTalk=lambda reason: calls.append('drop'), CloseInvitation=lambda *args: calls.append('close'))
+        partner.IsRaidCelebrationInProgress = lambda token: run(
+            PARTNER, 'IsRaidCelebrationInProgress', partner, dict(token=token))
+        state = NS(Inactive='inactive')
+        for token in (0, 9, 11):
+            run(PARTNER, 'CancelRaidCelebration', partner, dict(token=token, gameJournalEntryState=state))
+            self.assertEqual(calls, ['drop', 'close'] if token == 11 else [])
+
+    def test_daily_invitation_text_waits_until_it_can_open_the_appointment(self):
+        calls = []
+        facts = dict(phe_partner_text_index=0, phe_partner_text_day=0, phe_evening_invite_day=41)
+        partner = NS(m_apartSince=0.0, Fact=facts.__getitem__, Now=lambda: 3000.0,
+                     Hour=lambda: 12, Today=lambda: 42, GetGameInstance=lambda: 'game',
+                     SetEntry=lambda *args: calls.append(args), SetFactValue=lambda fact, value: facts.update({fact: value}),
+                     Invite=lambda day: calls.append(day), Log=lambda message: None)
+        bindings = dict(
+            ArraySize=len, IntToString=str, StrContains=lambda text, value: value in text,
+            PHEPartner=NS(TextIds=lambda: ['phe_text_invite'], TextsPath=lambda: 'texts'),
+            PHEConfig=NS(Get=lambda game: NS(partnerEvenings=True)),
+            gameJournalEntryState=NS(Active='active'))
+        run(PARTNER, 'TickTexts', partner, bindings)
+        self.assertEqual(facts['phe_partner_text_index'], 0)
+        self.assertEqual(calls, [])
+        facts['phe_evening_invite_day'] = 0
+        run(PARTNER, 'TickTexts', partner, bindings)
+        self.assertEqual(facts['phe_partner_text_index'], 1)
+        self.assertIn(('texts/phe_text_invite', 'gameJournalPhoneMessage', 'active'), calls)
+        self.assertEqual(calls[-1], 42)
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

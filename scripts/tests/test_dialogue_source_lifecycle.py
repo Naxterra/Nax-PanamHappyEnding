@@ -152,13 +152,16 @@ class VoiceLifecycleTests(unittest.TestCase):
         self.assertFalse(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 42}))
 
     def test_native_presentation_can_release_a_finished_line_without_restarting_it(self):
-        for elapsed, should_retry in ((4.99, True), (5.0, False), (5.3, False), (5.6, False)):
-            with self.subTest(elapsed=elapsed):
+        for offset, should_retry in ((5.0, True), (5.49, True), (5.5, False), (5.8, False), (6.1, False)):
+            with self.subTest(offset=offset):
                 self.setUp()
                 self.receiver.m_category = "partner_casual_chat"
                 self.receiver.m_pendingPresentation = False
-                self.check()
-                self.now = self.receiver.m_startedAt + elapsed
+                original_busy_end = self.receiver.m_busyUntil
+                self.check()  # At t=101 the confirmed playhead is 0.5 s into a 5 s line.
+                self.assertEqual(self.receiver.m_confirmedEndAt, 105.5)
+                self.assertGreater(self.receiver.m_busyUntil, original_busy_end)
+                self.now = self.receiver.m_startedAt + offset
                 self.receiver.Cancel(42, True, True)
                 self.assertEqual(self.outcomes, {42: -1 if should_retry else 1})
                 self.assertEqual(run(VOICE, "RetryAfterNativeUI", self.receiver, {"request": 42}), should_retry)

@@ -59,6 +59,7 @@ public class PHEVoice extends ScriptableSystem {
   private let m_category: CName;
   private let m_duration: Float;
   private let m_startedAt: Float;
+  private let m_confirmedEndAt: Float;
   private let m_busyUntil: Float;
   private let m_subtitleId: CRUID;
   private let m_subtitleShown: Bool;
@@ -452,6 +453,10 @@ public class PHEVoice extends ScriptableSystem {
       PHELog.Info(game, "voice", "CONFIRMED " + this.m_entry + " is playing: Audioware reports position " + FloatToStringPrec(position, 2)
         + " s of " + FloatToStringPrec(this.m_duration, 2) + " s (check " + IntToString(attempt) + ").");
       this.m_confirmed = true;
+      if Equals(this.m_category, n"partner_casual_chat") {
+        this.m_confirmedEndAt = this.Now() + MaxF(this.m_duration - position, 0.0);
+        this.m_busyUntil = MaxF(this.m_busyUntil, this.m_confirmedEndAt + 0.6);
+      }
       PHEPartnerPresentation.Get(game).LogPlayhead(request, position);
       this.ReportOutcome(true);
       this.ScheduleCheck(0.1, attempt);
@@ -483,8 +488,9 @@ public class PHEVoice extends ScriptableSystem {
     let pending: Bool = this.m_pendingPresentation;
     let active = pending || IsDefined(this.m_handle);
     let casualUI = retryAfterUI && Equals(this.m_category, n"partner_casual_chat");
-    // The busy window includes a handoff delay after the recording ends.
-    let finished = casualUI && this.m_confirmed && this.Now() >= this.m_startedAt + this.m_duration;
+    // The confirmed playhead accounts for a delayed audio start. The
+    // channel can remain busy briefly after the recording itself ends.
+    let finished = casualUI && this.m_confirmed && this.Now() >= this.m_confirmedEndAt;
     this.m_pendingPresentation = false;
     let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());
     if IsDefined(presentation) { presentation.Cancel(request); }

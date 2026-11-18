@@ -44,7 +44,8 @@ class HomeWaitTests(unittest.TestCase):
         self.receiver.CancelWaitRestore=lambda:run(SOURCE,'CancelWaitRestore',self.receiver,self.bindings)
         self.bindings=dict(player=self.player,AbsF=abs,StrLen=len,EntityID=NS(ToDebugString=str),AngleNormalize180=lambda x:x,
             PHEConfig=NS(Get=lambda game:NS(preserveCompanionPosition=True)),
-            PHECompanion=NS(Get=lambda game:NS(HomeAmbientGameplay=lambda player:self.flags.home,
+            PHECompanion=NS(Get=lambda game:NS(HomeAmbientGameplay=lambda player,allow_native_call=False:
+                self.flags.home and (allow_native_call or not self.flags.phone),
                 ExternalActivityReason=lambda:'a phone call is active' if self.flags.phone else self.flags.external,
                 ExternalModActivityReason=lambda:self.flags.external,
                 NativePanamActivityReason=lambda player:self.flags.native)),

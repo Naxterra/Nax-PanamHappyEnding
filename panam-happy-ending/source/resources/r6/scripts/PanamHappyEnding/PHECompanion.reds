@@ -332,19 +332,19 @@ public class PHECompanion extends ScriptableSystem {
   // Only ordinary H10 free movement under the positively identified idle
   // default scene is compatible. No foreign actor, workspot, tier or fact is
   // stopped or changed. All callers recheck this during their own performance.
-  public func HomeAmbientGameplay(player: ref<PlayerPuppet>) -> Bool {
+  public func HomeAmbientGameplay(player: ref<PlayerPuppet>, opt allowNativeCall: Bool) -> Bool {
     let game = this.GetGameInstance();
     let owner = PHEStandaloneCompanion.Get(game);
     if !IsDefined(player) || !PHEActivities.AtHome(player) || !owner.UsesStandalone()
       || !PHEConfig.Get(game).activityCompatibility
       || player.IsDead() || player.IsInCombat() || IsDefined(GetMountedVehicle(player))
-      || this.InMenu() || this.InBraindance() || StrLen(this.ExternalActivityReason()) > 0
+      || this.InMenu() || this.InBraindance() || StrLen(this.ExternalModActivityReason()) > 0
       || StrLen(owner.NativeEndingReason()) > 0 { return false; }
     let board = this.PlayerState(player);
     if !IsDefined(board) || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 2 { return false; }
     let blackboards = GameInstance.GetBlackboardSystem(game);
     let phone = GameInstance.GetPhoneManager(game);
-    if !IsDefined(phone) || phone.IsPhoneCallActive()
+    if !IsDefined(phone) || !allowNativeCall && phone.IsPhoneCallActive()
       || !IsDefined(blackboards.Get(GetAllBlackboardDefs().UI_System))
       || !IsDefined(blackboards.Get(GetAllBlackboardDefs().Braindance)) { return false; }
     let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();

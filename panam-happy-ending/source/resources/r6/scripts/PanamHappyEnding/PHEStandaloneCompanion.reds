@@ -533,7 +533,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if !IsDefined(board) { this.WaitRestoreContextUnavailable("waiting-position movement lost its player state"); return; }
     let tier = board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier);
     let loading = tier == 0;
-    let home = tier == 2 && PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player);
+    let home = tier == 2 && PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player, true);
     let sceneSystem = GameInstance.GetSceneSystem(this.GetGameInstance());
     if !IsDefined(sceneSystem) { this.WaitRestoreContextUnavailable("waiting-position movement lost its scene inspection"); return; }
     let scene = sceneSystem.GetScriptInterface();
@@ -1333,7 +1333,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) > 2
       || (board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) == 2
         && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID())
-        && !PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player))
+        && !PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player, true))
       || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalModActivityReason()) > 0;
     let conversation = PHEPartner.Get(this.GetGameInstance()).ReservesConversationActor(actor)
       && this.OnlyIdleCampResidentNear(player, this.ResidentRadius());

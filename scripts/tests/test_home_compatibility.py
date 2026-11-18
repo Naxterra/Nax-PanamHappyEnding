@@ -86,7 +86,7 @@ class HomeCompatibilityTests(unittest.TestCase):
     def home_context(self, **changes):
         flags = dict(home=True, standalone=True, compatibility=True, dead=False,
                      combat=False, mounted=False, menu=False, bd=False, external='',
-                     ending='', tier=2, board=True, phone=True, phone_active=False,
+                     ending='', tier=2, board=True, phone=True, phone_active=False, allow_native_call=False,
                      ui_board=True, bd_board=True, player_scene=True, player_dialogue=False,
                      player_workspot=False, intro=0, sit=0, holo=0, johnny=True,
                      johnny_dead=False, johnny_combat=False, johnny_scene=True,
@@ -98,7 +98,7 @@ class HomeCompatibilityTests(unittest.TestCase):
         johnny = johnny if flags['johnny'] else None
         owner = NS(UsesStandalone=lambda:flags['standalone'], NativeEndingReason=lambda:flags['ending'])
         receiver = NS(InMenu=lambda:flags['menu'], InBraindance=lambda:flags['bd'],
-                      ExternalActivityReason=lambda:flags['external'])
+                      ExternalModActivityReason=lambda:flags['external'])
         scenes = NS(IsEntityInScene=lambda id:flags['player_scene'] if id==1 else flags['johnny_scene'],
                     IsEntityInDialogue=lambda id:flags['player_dialogue'] if id==1 else flags['johnny_dialogue'])
         workspots = NS(IsActorInWorkspot=lambda a:flags['player_workspot'] if a is player else flags['johnny_workspot'])
@@ -111,6 +111,7 @@ class HomeCompatibilityTests(unittest.TestCase):
                              johnny_default_sit_active=flags['sit'], holo_setup_started=flags['holo'],
                              av_toy_flying=flags['flying'], av_toy_loading=flags['loading'])[key]),
                         phone=NS(IsPhoneCallActive=lambda:flags['phone_active']) if flags['phone'] else None,
+                        allowNativeCall=flags['allow_native_call'],
                         blackboards=NS(Get=lambda key:object() if flags[key+'_board'] else None),
                         nearby=[object()]*flags['count'], PHEActivities=NS(AtHome=lambda p:flags['home']),
                         PHEConfig=NS(Get=lambda g:NS(activityCompatibility=flags['compatibility'])),
@@ -128,7 +129,10 @@ class HomeCompatibilityTests(unittest.TestCase):
                  ({'mounted':True}, True), ({'menu':True}, True), ({'bd':True}, True),
                  ({'external':'phone'}, True), ({'ending':'ending'}, True), ({'tier':1}, True),
                  ({'tier':3}, True), ({'board':False}, True), ({'phone':False}, True),
-                 ({'phone_active':True}, True), ({'ui_board':False}, True), ({'bd_board':False}, True),
+                 ({'phone_active':True}, True), ({'phone_active':True,'allow_native_call':True}, False),
+                 ({'phone_active':True,'allow_native_call':True,'external':'another Panam date is active'}, True),
+                 ({'phone_active':True,'allow_native_call':True,'player_dialogue':True}, True),
+                 ({'ui_board':False}, True), ({'bd_board':False}, True),
                  ({'player_scene':False}, True), ({'player_dialogue':True}, True),
                  ({'player_workspot':True}, True), ({'intro':1}, True), ({'sit':1}, True), ({'holo':1}, True),
                  ({'flying':1}, True), ({'loading':99}, True), ({'flying':-1}, True), ({'loading':-1}, True),
@@ -219,7 +223,7 @@ class HomeCompatibilityTests(unittest.TestCase):
 
     def test_spawn_speech_start_and_steps_share_the_same_home_gate(self):
         self.assertIn('HomeAmbientGameplay(player)', function_body(self.provider, 'Free'))
-        self.assertIn('HomeAmbientGameplay(player)', function_body(self.provider, 'YieldToActivity'))
+        self.assertIn('HomeAmbientGameplay(player, true)', function_body(self.provider, 'YieldToActivity'))
         self.assertIn('HomeAmbientGameplay(player)', function_body(self.voice, 'WantsAmbientPresentation'))
         self.assertIn('HomeAmbientGameplay(player)', function_body(self.presenter, 'Safe'))
         self.assertIn('this.Safe(player, this.m_actor)', function_body(self.presenter, 'Step'))
@@ -334,7 +338,7 @@ class HomeCompatibilityTests(unittest.TestCase):
             bindings=dict(reserved=reserved,player=Actor(1),board=NS(GetInt=lambda key:tier),
                           GetAllBlackboardDefs=lambda:NS(PlayerStateMachine=NS(SceneTier='tier')),
                           GameInstance=NS(GetSceneSystem=lambda g:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda id:True))),
-                          PHECompanion=NS(Get=lambda g:NS(HomeAmbientGameplay=lambda p:home,ExternalModActivityReason=lambda:external)),StrLen=len)
+                          PHECompanion=NS(Get=lambda g:NS(HomeAmbientGameplay=lambda p,allow_native_call:home,ExternalModActivityReason=lambda:external)),StrLen=len)
             self.assertEqual(evaluate(busy,receiver,bindings),expected)
 
 

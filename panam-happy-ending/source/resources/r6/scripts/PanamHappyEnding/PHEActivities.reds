@@ -428,6 +428,8 @@ public class PHEActivities extends ScriptableSystem {
   private func HoldUnconfirmedDate() -> Void {
     this.m_phase = 22;
     this.EndJournal(false);
+    this.Log("closed an unconfirmed booking while the outside date holds the companion.");
+    this.Hint("An outside date is active. This booking is closed. You can make a new plan with Panam when that date ends.");
   }
   public func OnDateProviderRemoved() -> Void {
     if this.ReservesNativeActor() { this.m_dateProviderRemoved = true; }

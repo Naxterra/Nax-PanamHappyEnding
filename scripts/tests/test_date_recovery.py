@@ -278,7 +278,10 @@ class DateRecoveryTests(unittest.TestCase):
         body = function_body(SOURCE, 'UpdateDateProvider')
         state = State(m_phase=20, m_dateDispatched=False, m_dateSeen=False)
         run_scalar(body, state, {'available':True, 'busy':True, 'inGame':True})
+        run_scalar(body, state, {'available':True, 'busy':True, 'inGame':True})
         self.assertEqual((state.m_phase, state.journal), (22, [False]))
+        self.assertEqual(len(state.hints), 1)
+        self.assertIn('unconfirmed booking', state.logs[0])
         run_scalar(body, state, {'available':True, 'busy':False, 'inGame':True})
         self.assertEqual((state.m_phase, state.cleared, state.journal), (0, 1, [False]))
 

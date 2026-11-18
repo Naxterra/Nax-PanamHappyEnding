@@ -39,7 +39,7 @@ class Stage:
         self.m_closeInvalidSince = 0.0
         self.m_kissStepStarted = 0.0
         self.m_kissStepOrigin = point()
-        self.m_kissStepReleased = False
+        self.m_kissStepFallback = False
         self.now=100.0
         self.m_entryWaitSince=0.0
         self.m_entryWaitNotified=False
@@ -176,6 +176,12 @@ class TowerStagingTests(unittest.TestCase):
         s.check()
         self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
         s.actor_position = point(0, .85)
+        s.kiss_clear = True
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
+        s.kiss_clear = False
+        s.check()
+        self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)
         s.kiss_clear = True
         s.check()
         self.assertEqual(s.Fact('phe_tower_stage_ready'), 0)

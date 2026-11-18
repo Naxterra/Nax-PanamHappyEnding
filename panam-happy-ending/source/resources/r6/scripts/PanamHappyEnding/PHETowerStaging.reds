@@ -11,11 +11,11 @@ public class PHETowerStaging extends ScriptableSystem {
   private persistent let m_playerOrigin: Vector4;
   private persistent let m_retryBlocked: Bool;
   private persistent let m_retryOrigin: Vector4;
+  private persistent let m_kissStepOrigin: Vector4;
   private let m_stableTicks: Int32;
   private let m_closeInvalidSince: Float;
   private let m_kissStepStarted: Float;
-  private let m_kissStepOrigin: Vector4;
-  private let m_kissStepReleased: Bool;
+  private let m_kissStepFallback: Bool;
   private let m_position: Vector4;
   private let m_yaw: Float;
   private let m_entryWaitSince: Float;
@@ -56,7 +56,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_stableTicks = 0;
     this.m_closeInvalidSince = 0.0;
     this.m_kissStepStarted = 0.0;
-    this.m_kissStepReleased = false;
+    this.m_kissStepFallback = false;
     this.m_armed = true;
     this.m_entryWaitSince = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
     this.m_entryWaitNotified = false;
@@ -162,6 +162,7 @@ public class PHETowerStaging extends ScriptableSystem {
         selectedRoute = 2;
         if Vector4.Distance(playerPosition, this.m_playerOrigin) <= 0.35
           && !gate.KissSpaceIsClear(player, actor) && gate.KissStepIsClear(player, actor) {
+          this.m_kissStepOrigin = actor.GetWorldPosition();
           selectedRoute = 4;
           PHELog.Info(game, "quest", "Tower staging requests a short native step away from the obstructed kiss position.");
         }
@@ -172,22 +173,21 @@ public class PHETowerStaging extends ScriptableSystem {
     let closeRoute = route == 2 || route == 4;
     let moveDone = this.Fact(n"phe_tower_stage_move_done") > 0;
     if !closeRoute && !moveDone { return; }
-    if route == 4 && !this.m_kissStepReleased {
+    if route == 4 && !this.m_kissStepFallback {
       let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
-      if this.m_kissStepStarted <= 0.0 || now < this.m_kissStepStarted {
-        this.m_kissStepStarted = now;
-        this.m_kissStepOrigin = actor.GetWorldPosition();
-      }
+      if this.m_kissStepStarted <= 0.0 || now < this.m_kissStepStarted { this.m_kissStepStarted = now; }
       // The native graph cuts this move before releasing to conversation.
       // An early movement receipt alone cannot authorize the kiss position.
       let landed = moveDone && gate.KissSpaceIsClear(player, actor);
-      if !landed && now - this.m_kissStepStarted < 4.0 && Vector4.Distance(playerPosition, this.m_playerOrigin) <= 0.35 { return; }
       if !landed {
+        this.m_stableTicks = 0;
+        this.SetFact(n"phe_tower_stage_ready", 0);
+        if now - this.m_kissStepStarted < 4.0 && Vector4.Distance(playerPosition, this.m_playerOrigin) <= 0.35 { return; }
         let displacement = Vector4.Distance(actor.GetWorldPosition(), this.m_kissStepOrigin);
         PHELog.Info(game, "quest", "Tower short step ended without verified kiss placement. Native move receipt: "
           + ToString(moveDone) + "; resident moved " + FloatToStringPrec(displacement, 2) + " m.");
+        this.m_kissStepFallback = true;
       }
-      this.m_kissStepReleased = true;
     }
     let position = actor.GetWorldPosition();
     let orientation = Quaternion.ToEulerAngles(actor.GetWorldOrientation());
@@ -222,7 +222,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_stableTicks = 0;
     this.m_closeInvalidSince = 0.0;
     this.m_kissStepStarted = 0.0;
-    this.m_kissStepReleased = false;
+    this.m_kissStepFallback = false;
     this.m_entryWaitSince = 0.0;
     this.m_entryWaitNotified = false;
     // A saved positive readiness needs current native evidence again. The

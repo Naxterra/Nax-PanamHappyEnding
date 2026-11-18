@@ -8,9 +8,11 @@ public class PHERoadsideRide extends IScriptable {
   private let m_sampleAt: Float;
   private let m_vehiclePoint: Vector4;
   private let m_previousSpeed: Float;
+  private let m_wasPaused: Bool;
   private let m_movingSeconds: Float;
   private let m_distance: Float;
   private let m_exitAt: Float;
+  private let m_parked: Bool;
   private let m_stopPoint: Vector4;
   private let m_onFootAt: Float;
   private let m_ready: Bool;
@@ -23,7 +25,7 @@ public class PHERoadsideRide extends IScriptable {
     this.m_previousSpeed = AbsF(vehicle.GetCurrentSpeed());
   }
 
-  public func Observe(game: GameInstance, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, now: Float, exitFinished: Bool) -> Bool {
+  public func Observe(game: GameInstance, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, now: Float, exitFinished: Bool, paused: Bool) -> Bool {
     let vehicle: ref<VehicleObject> = this.m_vehicle;
     let originalActor: ref<ScriptedPuppet> = this.m_actor;
     let elapsed = now - this.m_sampleAt;
@@ -45,24 +47,29 @@ public class PHERoadsideRide extends IScriptable {
     if IsDefined(vCar) && IsDefined(panamCar) {
       if this.m_exitAt > 0.0 || !PHERoadsideRide.Occupies(game, player, vehicle)
         || !PHERoadsideRide.Occupies(game, actor, vehicle) { return false; }
-      if speed >= 1.0 && this.m_previousSpeed >= 1.0 && distance >= elapsed * 0.75 {
+      if !paused && !this.m_wasPaused && speed >= 1.0 && this.m_previousSpeed >= 1.0 && distance >= elapsed * 0.75 {
         this.m_movingSeconds += elapsed;
         this.m_distance += distance;
       }
       this.m_previousSpeed = speed;
+      this.m_wasPaused = paused;
       return true;
     }
 
     // Start the stop window when the first passenger gets out. Any old mount
     // command or seat workspot can finish during that window.
-    if this.m_distance < 30.0 || this.m_movingSeconds < 3.0 || speed > 0.5
+    if this.m_distance < 30.0 || this.m_movingSeconds < 3.0
       || Vector4.Distance(player.GetWorldPosition(), position) > 14.0
       || Vector4.Distance(actor.GetWorldPosition(), position) > 14.0 { return false; }
-    if this.m_exitAt <= 0.0 {
-      this.m_exitAt = now;
+    if this.m_exitAt <= 0.0 { this.m_exitAt = now; }
+    if now - this.m_exitAt > 30.0 { return false; }
+    if !this.m_parked {
+      if now - this.m_exitAt > 5.0 { return false; }
+      if speed > 0.5 { return true; }
+      this.m_parked = true;
       this.m_stopPoint = position;
     }
-    if now - this.m_exitAt > 30.0 || Vector4.Distance(position, this.m_stopPoint) > 3.0 { return false; }
+    if speed > 0.5 || Vector4.Distance(position, this.m_stopPoint) > 3.0 { return false; }
     if IsDefined(vCar) || IsDefined(panamCar) || !exitFinished
       || PHERoadsideRide.Occupies(game, player, vehicle) || PHERoadsideRide.Occupies(game, actor, vehicle) {
       this.m_onFootAt = 0.0;

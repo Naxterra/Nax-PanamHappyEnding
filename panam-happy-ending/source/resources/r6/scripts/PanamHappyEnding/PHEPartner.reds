@@ -31,6 +31,13 @@ public class PHEPartner extends ScriptableSystem {
   private let m_closeTicks: Int32;
   private let m_talk: array<String>;
   private let m_talkKind: CName;
+  private let m_roadside: ref<PHERoadsideRide>;
+  private let m_roadsideUntil: Float;
+  private let m_roadsideNight: Int32;
+  private let m_roadsideChoices: Bool;
+  private let m_roadsideHoldQueued: Bool;
+  private let m_roadsideHolding: Bool;
+  private persistent let m_lastRoadsideNight: Int32;
   private let m_talkSpeaker: wref<ScriptedPuppet>;
   private let m_talkActor: EntityID;
   private let m_talkFulfillsCampMorning: Bool;
@@ -450,6 +457,7 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.ClearRoadside();
     this.m_lastAffectionResponse = -1;
     this.m_pendingAffectionResponse = -1;
     this.m_affectionTalkNextAt = 0.0;
@@ -499,6 +507,7 @@ public class PHEPartner extends ScriptableSystem {
       if ArraySize(this.m_talk) > 0 {
         this.DropTalk("V and Panam are no longer together");
       }
+      this.ClearRoadside();
       return;
     }
     let config: ref<PHEConfig> = PHEConfig.Get(game);
@@ -548,6 +557,7 @@ public class PHEPartner extends ScriptableSystem {
       this.TickWake(player);
     }
     this.TickAfterAffection(player);
+    if !this.IsTalking() { this.TickRoadside(player); }
   }
 
   // The next text goes out once she has been apart from V for 20 minutes, between 09:00 and 22:00,
@@ -808,6 +818,168 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkCampTopic = topic;
     this.m_talkCampNight = this.CampNight();
     return this.IsTalking();
+  }
+
+  private static func IsRoadsideTalk(kind: CName) -> Bool {
+    return StrBeginsWith(NameToString(kind), "roadside_");
+  }
+
+  private func ClearRoadside() -> Void {
+    this.m_roadside = null;
+    this.m_roadsideUntil = 0.0;
+    this.m_roadsideNight = 0;
+    this.m_roadsideChoices = false;
+    this.m_roadsideHoldQueued = false;
+    this.m_roadsideHolding = false;
+  }
+
+  // Admit the invitation only when all of its replies have been authored.
+  // Missing facial performances must not leave Panam speaking motionlessly.
+  private func RoadsideLines(kind: CName) -> array<String> {
+    let lines = PHEVoiceBank.Category(kind);
+    let usable = PHEVoice.Usable(this.GetGameInstance(), lines);
+    let missing: array<String>;
+    let expected = Equals(kind, n"roadside_routes") || Equals(kind, n"roadside_hold") || Equals(kind, n"roadside_later") ? 2 : 1;
+    if ArraySize(lines) != expected || ArraySize(usable) != expected { return missing; }
+    let first = true;
+    for line in lines {
+      let byV = expected == 2 && first;
+      if NotEquals(PHEVoice.IsVLine(line), byV) || !PHEVoice.HasRecording(this.GetGameInstance(), line)
+        || !byV && PHEPartnerPresentationBank.Index(line) <= 0 { return missing; }
+      first = false;
+    }
+    return lines;
+  }
+
+  private func RoadsideContext(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    let owner = PHEStandaloneCompanion.Get(game);
+    return IsDefined(this.m_roadside) && this.Now() <= this.m_roadsideUntil
+      && config.roadsideMoments && config.companionVoice && config.partnerTalk && config.everydayTalk
+      && this.Fact(n"sq027_panam_lover") > 0 && !PHEPartner.AwaitingTowerReunion(game)
+      && !this.Cold() && owner.Enabled() && owner.Mode() == 1
+      && this.CasualTalkPair(player, actor) && this.OutOfCombat(player) && !NPCPuppet.IsInCombat(actor)
+      && !PHEActivities.Get(game).ReservesNativeActor() && !PHEEpilogue.Get(game).ReservesCommitmentControls(player)
+      && this.m_roadside.StillAtStop(game, player, actor);
+  }
+
+  public func HasRoadsideChoices(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    return this.m_roadsideChoices && this.RoadsideContext(player, actor)
+      && this.CanStartCasualTalk(player, actor) && this.ReadyToTalk(actor) && !PHEVoice.Get(game).IsBusy()
+      && StrLen(PHECompanion.Get(game).QuietReason(player)) == 0;
+  }
+
+  public func WaitingForRoadsideChoice() -> Bool { return this.m_roadsideChoices; }
+
+  private func TickRoadside(player: ref<PlayerPuppet>) -> Void {
+    let game = this.GetGameInstance();
+    let owner = PHEStandaloneCompanion.Get(game);
+    if IsDefined(this.m_roadside) {
+      if this.Now() > this.m_roadsideUntil { this.ClearRoadside(); return; }
+      if !this.m_roadsideHolding && (!this.RoadsideContext(player, owner.Actor())
+        || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0) { this.ClearRoadside(); }
+      return;
+    }
+    let ride = owner.RoadsideRide();
+    let night = this.CampNight();
+    if !IsDefined(ride) || night <= 0 || night == this.m_lastRoadsideNight
+      || !PHEVoice.IsMaleV(game) || !PHEDeps.HasAudioware() || !PHEConfig.Get(game).roadsideMoments { return; }
+    let actor = owner.Actor();
+    let now = this.Now();
+    if !ride.CanOffer(actor, now) || !this.CanStartCasualTalk(player, actor) || !this.ReadyToTalk(actor)
+      || PHEVoice.Get(game).IsBusy() || PHEMotionSpeech.Moving(player, actor)
+      || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0
+      || !ride.StillAtStop(game, player, actor) || PHEEpilogue.Get(game).ReservesCommitmentControls(player) { return; }
+    let invite = this.RoadsideLines(n"roadside_invite");
+    if ArraySize(invite) == 0 { return; }
+    let kinds: array<CName> = [n"roadside_routes", n"roadside_hold", n"roadside_later", n"roadside_after", n"roadside_blocked"];
+    for kind in kinds {
+      let lines = this.RoadsideLines(kind);
+      if ArraySize(lines) == 0 { return; }
+    }
+    owner.ConsumeRoadsideRide();
+    this.m_roadside = ride;
+    this.m_roadsideUntil = now + 15.0;
+    this.m_roadsideNight = night;
+    this.StartTalk(n"roadside_invite", actor, invite);
+  }
+
+  public func TakeRoadsideChoice(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, kind: CName) -> Bool {
+    if !this.HasRoadsideChoices(player, actor)
+      || !Equals(kind, n"roadside_routes") && !Equals(kind, n"roadside_hold") && !Equals(kind, n"roadside_later") { return false; }
+    let config = PHEConfig.Get(this.GetGameInstance());
+    if Equals(kind, n"roadside_hold") && (!config.sceneAffection || !config.handHolding) { return false; }
+    let lines = this.RoadsideLines(kind);
+    if ArraySize(lines) == 0 { this.ClearRoadside(); return false; }
+    this.m_roadsideChoices = false;
+    this.m_roadsideUntil = this.Now() + 25.0;
+    this.StartTalk(kind, actor, lines);
+    return this.IsTalking();
+  }
+
+  private func FinishRoadsideTalk(kind: CName, actor: ref<ScriptedPuppet>) -> Void {
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    if !this.RoadsideContext(player, actor) || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 {
+      this.ClearRoadside();
+      return;
+    }
+    if Equals(kind, n"roadside_invite") {
+      this.m_lastRoadsideNight = this.m_roadsideNight;
+      this.m_roadsideChoices = true;
+      this.m_roadsideUntil = this.Now() + 25.0;
+    } else if Equals(kind, n"roadside_hold") {
+      this.m_roadsideHoldQueued = true;
+      this.m_roadsideUntil = this.Now() + 5.0;
+    } else {
+      this.ClearRoadside();
+    }
+  }
+
+  // The CET poll uses the ordinary paired-scene path and its camera/body lease.
+  public func TakeRoadsideHold() -> ref<ScriptedPuppet> {
+    if !this.m_roadsideHoldQueued { return null; }
+    this.m_roadsideHoldQueued = false;
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    let actor = PHEStandaloneCompanion.Get(game).Actor();
+    if this.IsTalking() || !this.RoadsideContext(player, actor) || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 {
+      this.ClearRoadside();
+      return null;
+    }
+    this.m_roadsideHolding = true;
+    this.m_roadsideUntil = this.Now() + 45.0;
+    return actor;
+  }
+
+  public func OnRoadsideHoldRefused(actor: ref<ScriptedPuppet>) -> Void {
+    if !this.m_roadsideHolding { return; }
+    this.m_roadsideHolding = false;
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    if this.IsTalking() || !this.RoadsideContext(player, actor) || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 {
+      this.ClearRoadside();
+      return;
+    }
+    this.m_roadsideUntil = this.Now() + 12.0;
+    this.StartTalk(n"roadside_blocked", actor, this.RoadsideLines(n"roadside_blocked"));
+  }
+
+  public func OnRoadsideHoldReturn(id: EntityID, completed: Bool) -> Void {
+    if !this.m_roadsideHolding { return; }
+    this.m_roadsideHolding = false;
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    let actor = PHEStandaloneCompanion.Get(game).Actor();
+    if !completed || !IsDefined(actor) || NotEquals(actor.GetEntityID(), id) || this.IsTalking()
+      || !this.RoadsideContext(player, actor) || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 {
+      this.ClearRoadside();
+      return;
+    }
+    this.m_roadsideUntil = this.Now() + 12.0;
+    this.StartTalk(n"roadside_after", actor, this.RoadsideLines(n"roadside_after"));
   }
 
   private func TickEvening(player: ref<PlayerPuppet>) -> Void {
@@ -1297,6 +1469,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
     let talkDay = this.m_talkDay;
+    if PHEPartner.IsRoadsideTalk(kind) { this.ClearRoadside(); }
     this.m_talkCampTopic = n"";
     this.m_talkCampNight = 0;
     this.m_talkingAboutJob = 0;
@@ -1350,6 +1523,7 @@ public class PHEPartner extends ScriptableSystem {
     let campMorning: Bool = this.m_talkFulfillsCampMorning;
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
+    let speaker: ref<ScriptedPuppet> = this.m_talkSpeaker;
     let talkDay = this.m_talkDay;
     let raidToken = this.m_talkRaidToken == this.m_eveningRaidToken ? this.m_talkRaidToken : 0;
     let talkActor = this.m_talkActor;
@@ -1376,6 +1550,11 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkActor = new EntityID();
     this.m_talkDay = 0;
     this.m_lineStarted = false;
+    if PHEPartner.IsRoadsideTalk(kind) {
+      this.Log("the " + NameToString(kind) + " conversation is done.");
+      this.FinishRoadsideTalk(kind, speaker);
+      return;
+    }
     if Equals(kind, n"evening") {
       let evenings: Int32 = this.Fact(n"phe_evenings_together") + 1;
       this.SetFactValue(n"phe_evenings_together", evenings);
@@ -1423,6 +1602,10 @@ public class PHEPartner extends ScriptableSystem {
     if !IsDefined(companion) { return false; }
     let reason = companion.QuietReason(player);
     if StrLen(reason) == 0 { return false; }
+    if PHEPartner.IsRoadsideTalk(this.m_talkKind) {
+      this.DropTalk("native activity took priority at the roadside stop");
+      return true;
+    }
     if NotEquals(this.m_talkKind, n"casual_chat") { return true; }
     if PHECompanion.IsMenuOrPhoneReason(reason) {
       this.WaitForTalkContext("the menu or call remained open for a minute");
@@ -1467,8 +1650,16 @@ public class PHEPartner extends ScriptableSystem {
     // cannot notice that the conversation's Panam was replaced or detached.
     // Keep the protected camp-yield checkpoint above this check, but require
     // the original live conversation actor before consuming any other line.
+    let roadside = PHEPartner.IsRoadsideTalk(this.m_talkKind);
+    if Equals(this.m_talkKind, n"roadside_invite") && this.m_lineStarted && voice.OutcomeOf(this.m_lineRequest) > 0 {
+      this.m_lastRoadsideNight = this.m_roadsideNight;
+    }
     if !this.TalkActorAvailable() {
       this.DropTalk("the conversation's original Panam left the world");
+      return;
+    }
+    if roadside && !this.RoadsideContext(player, original) {
+      this.DropTalk("the original roadside stop is no longer available");
       return;
     }
     if Equals(this.m_talkKind, n"casual_chat") && (!this.CasualTalkPair(player, original)
@@ -1490,6 +1681,7 @@ public class PHEPartner extends ScriptableSystem {
       return;
     }
     if this.m_lineStarted && voice.RetryAfterNativeUI(this.m_lineRequest) {
+      if roadside { this.DropTalk("a menu or call interrupted the roadside conversation"); return; }
       this.m_lineStarted = false;
     }
     if this.m_lineStarted {

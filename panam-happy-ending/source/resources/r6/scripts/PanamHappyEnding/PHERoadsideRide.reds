@@ -77,9 +77,7 @@ public class PHERoadsideRide extends IScriptable {
       return true;
     }
 
-    let hour = GameTime.Hours(GameInstance.GetTimeSystem(game).GetGameTime());
-    if hour >= 4 && hour < 19 || PHEDirector.Place(player) != PHEDirector.PlaceBadlands()
-      || IsEntityInInteriorArea(player) || IsEntityInInteriorArea(actor) || PHEDirector.Raining(game) { return false; }
+    if !PHERoadsideRide.OpenBadlands(game, player, actor) { return false; }
     if this.m_onFootAt <= 0.0 { this.m_onFootAt = now; }
     this.m_ready = now - this.m_onFootAt >= 1.0
       && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 3.5;
@@ -89,6 +87,29 @@ public class PHERoadsideRide extends IScriptable {
   public static func Occupies(game: GameInstance, puppet: ref<ScriptedPuppet>, vehicle: ref<VehicleObject>) -> Bool {
     let seat = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithObjects(puppet);
     return Equals(seat.parentId, vehicle.GetEntityID()) && IsNameValid(seat.slotId.id);
+  }
+
+  public func CanOffer(actor: ref<ScriptedPuppet>, now: Float) -> Bool {
+    let original: ref<ScriptedPuppet> = this.m_actor;
+    return this.m_ready && IsDefined(original) && Equals(original, actor) && now - this.m_exitAt <= 30.0;
+  }
+
+  public func StillAtStop(game: GameInstance, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let original: ref<ScriptedPuppet> = this.m_actor;
+    let vehicle: ref<VehicleObject> = this.m_vehicle;
+    return IsDefined(original) && Equals(original, actor) && IsDefined(vehicle) && vehicle.IsAttached()
+      && AbsF(vehicle.GetCurrentSpeed()) <= 0.5 && Vector4.Distance(vehicle.GetWorldPosition(), this.m_stopPoint) <= 3.0
+      && !IsDefined(GetMountedVehicle(player)) && !IsDefined(GetMountedVehicle(actor))
+      && Vector4.Distance(player.GetWorldPosition(), this.m_stopPoint) <= 14.0
+      && Vector4.Distance(actor.GetWorldPosition(), this.m_stopPoint) <= 14.0
+      && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 5.0
+      && PHERoadsideRide.OpenBadlands(game, player, actor);
+  }
+
+  private static func OpenBadlands(game: GameInstance, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let hour = GameTime.Hours(GameInstance.GetTimeSystem(game).GetGameTime());
+    return (hour < 4 || hour >= 19) && PHEDirector.Place(player) == PHEDirector.PlaceBadlands()
+      && !IsEntityInInteriorArea(player) && !IsEntityInInteriorArea(actor) && !PHEDirector.Raining(game);
   }
 
   public func Status() -> String {

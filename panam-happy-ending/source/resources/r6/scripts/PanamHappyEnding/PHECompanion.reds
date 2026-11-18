@@ -1014,7 +1014,7 @@ public class PHECompanion extends ScriptableSystem {
     // Nothing is said in between while one of the recorded conversations is running, and the
     // pause before her next own line starts when the conversation ends.
     let partner: ref<PHEPartner> = PHEPartner.Get(game);
-    if IsDefined(partner) && partner.IsTalking() {
+    if IsDefined(partner) && (partner.IsTalking() || partner.WaitingForRoadsideChoice()) {
       this.m_lastLineAt = now;
       return;
     }

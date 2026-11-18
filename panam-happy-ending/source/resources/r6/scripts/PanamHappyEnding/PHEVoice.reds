@@ -134,6 +134,17 @@ public class PHEVoice extends ScriptableSystem {
     return index >= 0 && byV[index];
   }
 
+  private static func Entry(stringId: String, useMaleRecording: Bool) -> String {
+    return PHEVoiceBank.EntryPrefix() + stringId + (useMaleRecording ? "_m" : "");
+  }
+
+  public static func HasRecording(game: GameInstance, stringId: String) -> Bool {
+    let ids = PHEVoiceBank.Ids();
+    let recordings = PHEVoiceBank.HasMaleVRecording();
+    let index = ArrayFindFirst(ids, stringId);
+    return index >= 0 && PHEDeps.Duration(game, StringToName(PHEVoice.Entry(stringId, PHEVoice.IsMaleV(game) && recordings[index]))) > 0.0;
+  }
+
   // True for a line of the owner's voice pack (docs\new-voice-lines.md), which the game never
   // recorded.
   public static func IsPackLine(stringId: String) -> Bool {
@@ -294,7 +305,7 @@ public class PHEVoice extends ScriptableSystem {
 
     let maleV: Bool = PHEVoice.IsMaleV(game);
     let useMaleRecording: Bool = maleV && maleRecordings[index];
-    let entry: String = PHEVoiceBank.EntryPrefix() + stringId + (useMaleRecording ? "_m" : "");
+    let entry: String = PHEVoice.Entry(stringId, useMaleRecording);
     let text: String = maleV ? textsMaleV[index] : textsFemaleV[index];
     let duration: Float = PHEDeps.Duration(game, StringToName(entry));
     if duration <= 0.0 {

@@ -38,6 +38,7 @@ public class PHEAffection extends ScriptableSystem {
   private let m_returnPending: Bool;
   private let m_returnPendingSince: Float;
   private let m_afterAffectionPending: Bool;
+  private let m_roadsideHold: Bool;
   private let m_borrowArmed: Bool;
   private let m_borrowedID: EntityID;
   private let m_borrowedHandle: ref<IScriptable>;
@@ -149,6 +150,7 @@ public class PHEAffection extends ScriptableSystem {
   }
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_roadsideHold = false;
     this.m_borrowEpoch += 1;
     this.m_generation += 1;
     this.m_phase = PHEAffection.Idle();
@@ -236,6 +238,11 @@ public class PHEAffection extends ScriptableSystem {
     }
     if PHEActivities.Get(this.GetGameInstance()).OnDateMoment(this.m_borrowedID, this.m_kind, returned && this.m_completed) {
       this.m_afterAffectionPending = false;
+    }
+    if this.m_roadsideHold {
+      this.m_roadsideHold = false;
+      this.m_afterAffectionPending = false;
+      PHEPartner.Get(this.GetGameInstance()).OnRoadsideHoldReturn(this.m_borrowedID, returned && this.m_completed);
     }
     if this.m_afterAffectionPending {
       this.m_afterAffectionPending = false;
@@ -556,6 +563,15 @@ public class PHEAffection extends ScriptableSystem {
       + ", restore " + (this.m_restoreCheck ? "waiting for native idle" : "clear");
   }
 
+  public func RequestRoadsideHold(actor: ref<ScriptedPuppet>) -> String {
+    let state: String;
+    let panam = PHEDeps.FindPanam(state);
+    if !IsDefined(actor) || NotEquals(actor, panam) { return "the original roadside companion is unavailable"; }
+    let reason = this.Request(4);
+    if StrLen(reason) == 0 { this.m_roadsideHold = true; }
+    return reason;
+  }
+
   public func Request(kind: Int32) -> String {
     let reason: String = this.Refusal(kind);
     if StrLen(reason) > 0 {
@@ -567,6 +583,7 @@ public class PHEAffection extends ScriptableSystem {
     let panam: ref<ScriptedPuppet> = PHEDeps.FindPanam(state);
     if !this.TakeCompanion(panam) { return "the original companion could not be borrowed safely"; }
     this.m_kind = kind;
+    this.m_roadsideHold = false;
     if kind == 5 { this.m_probeAttempts += 1; }
     this.m_generation += 1;
     this.m_phase = PHEAffection.WaitingForScene();

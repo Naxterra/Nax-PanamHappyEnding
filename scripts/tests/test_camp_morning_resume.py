@@ -55,6 +55,7 @@ class SavedMorningTests(unittest.TestCase):
                              PHEStandaloneCompanion=NS(Get=lambda game:NS(Owns=lambda ident:ident==101)),
                              gameJournalEntryState=NS(Inactive='inactive'))
         self.receiver.ClearCampMorningPlan = lambda: run(PARTNER, 'ClearCampMorningPlan', self.receiver, self.bindings)
+        self.receiver.ClearRoadside = lambda: run(PARTNER, 'ClearRoadside', self.receiver, self.bindings)
         self.receiver.CloseMorning = self.close
         self.receiver.ClearWake = lambda: setattr(self.receiver,'m_pendingWake',False)
         self.receiver.CheckpointCampMorningLine = lambda: run(PARTNER, 'CheckpointCampMorningLine', self.receiver, self.bindings)
@@ -110,6 +111,18 @@ class SavedMorningTests(unittest.TestCase):
         self.receiver.Today = lambda: 70
         self.assertFalse(self.prepare())  # Old appointment still belongs to day70.
         self.assertEqual(self.receiver.m_campMorningDay, 70)
+
+    def test_load_clears_the_roadside_offer_but_keeps_the_heard_night(self):
+        self.receiver.m_roadside = object()
+        self.receiver.m_roadsideUntil = 150.0
+        self.receiver.m_roadsideChoices = True
+        self.receiver.m_roadsideHoldQueued = True
+        self.receiver.m_lastRoadsideNight = 70
+        run(PARTNER, 'OnRestored', self.receiver, self.bindings)
+        self.assertIsNone(self.receiver.m_roadside)
+        self.assertFalse(self.receiver.m_roadsideChoices)
+        self.assertFalse(self.receiver.m_roadsideHoldQueued)
+        self.assertEqual(self.receiver.m_lastRoadsideNight, 70)
 
     def test_empty_new_proposal_neither_replaces_saved_authored_plan_nor_hides_pack_change(self):
         self.assertFalse(self.prepare([]))

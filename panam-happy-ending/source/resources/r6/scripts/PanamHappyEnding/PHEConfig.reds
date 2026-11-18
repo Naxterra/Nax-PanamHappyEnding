@@ -37,6 +37,12 @@ public class PHEConfig {
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner conversations")
+  @runtimeProperty("ModSettings.displayName", "Roadside conversations")
+  @runtimeProperty("ModSettings.description", "Let Panam suggest staying a little longer after you stop together in the Badlands.")
+  public let roadsideMoments: Bool = true;
+
+  @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
+  @runtimeProperty("ModSettings.category", "Partner conversations")
   @runtimeProperty("ModSettings.displayName", "Respect other Panam activities")
   @runtimeProperty("ModSettings.description", "Pause this mod's conversations and affection during supported dates and voicemail playback. Native phone calls always pause speech.")
   public let activityCompatibility: Bool = true;

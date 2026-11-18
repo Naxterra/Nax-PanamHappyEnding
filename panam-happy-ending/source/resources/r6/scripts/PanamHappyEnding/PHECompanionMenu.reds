@@ -137,6 +137,10 @@ public class PHECompanionMenu extends ScriptableSystem {
     let sceneGameplay = this.SceneControlsReady(player);
     let activities = PHEActivities.Get(this.GetGameInstance());
     let config = PHEConfig.Get(this.GetGameInstance());
+    if sceneGameplay && PHEPartner.Get(this.GetGameInstance()).HasRoadsideChoices(player, PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor()) {
+      if config.sceneAffection && config.handHolding { return [21, 22, 23]; }
+      return [21, 23];
+    }
     if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
       if config.sceneAffection && sceneGameplay {
         ArrayPush(actions, 3); ArrayPush(actions, 4);
@@ -189,6 +193,9 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 18: return "Talk about trains";
       case 19: return "Thanks, Panam.";
       case 20: return "Well, well, not bad.";
+      case 21: return "Tell me about the old routes";
+      case 22: return "Stay and hold hands";
+      case 23: return "Another time";
       default: return PHEActivities.Get(this.GetGameInstance()).CanConfirmPrivate() ? "Another time" : "Cancel our current plan";
     }
   }
@@ -198,6 +205,9 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 18: return n"camp_trains";
       case 19: return n"job_chat_thanks";
       case 20: return n"job_chat_tease";
+      case 21: return n"roadside_routes";
+      case 22: return n"roadside_hold";
+      case 23: return n"roadside_later";
     }
     return n"";
   }
@@ -275,6 +285,12 @@ public class PHECompanionMenu extends ScriptableSystem {
           PHEDeps.Notify(this.GetGameInstance(), PHEVoice.Get(this.GetGameInstance()).IsBusy()
             ? "Let the current line finish first." : "That conversation is unavailable.");
         }
+        break;
+      case 21:
+      case 22:
+      case 23:
+        PHEPartner.Get(this.GetGameInstance()).TakeRoadsideChoice(
+          GetPlayer(this.GetGameInstance()), provider.Actor(), this.ConversationTopic(index));
         break;
       default: return false;
     }

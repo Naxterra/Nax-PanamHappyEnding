@@ -15,6 +15,7 @@ SOURCE = ROOT / "panam-happy-ending/source"
 SCRIPTS = SOURCE / "resources/r6/scripts/PanamHappyEnding"
 COMPANION = (SCRIPTS / "PHECompanion.reds").read_text(encoding="utf-8")
 PARTNER = (SCRIPTS / "PHEPartner.reds").read_text(encoding="utf-8")
+RIDE = (SCRIPTS / "PHERoadsideRide.reds").read_text(encoding="utf-8")
 
 
 class AmbientHistoryTests(unittest.TestCase):
@@ -124,7 +125,9 @@ class CampConversationTests(unittest.TestCase):
                               Raining=lambda game: self.paused),
             "PHEConfig": NS(Get=lambda game: self.config),
             "PHEPartner": NS(IsPartner=lambda game: self.flags.lover, AwaitingTowerReunion=lambda game: self.flags.tower,
-                             IsJobTalkTopic=lambda topic: run(PARTNER, "IsJobTalkTopic", self.state, {"topic": topic})),
+                             IsJobTalkTopic=lambda topic: run(PARTNER, "IsJobTalkTopic", self.state, {"topic": topic}),
+                             IsRoadsideTalk=lambda kind: run(PARTNER, "IsRoadsideTalk", self.state, {
+                                 "kind": kind, "NameToString": str, "StrBeginsWith": str.startswith})),
             "PHECompanion": NS(Get=lambda game: NS(QuietReason=lambda player: "native call" if self.paused else "")),
             "PHEVoice": NS(Get=lambda game: NS(IsBusy=lambda: self.flags.busy), Usable=lambda game, lines: self.lines),
             "PHEVoiceBank": NS(Category=lambda topic: ["panam-opening", "v-reply"]),
@@ -246,6 +249,11 @@ class CampConversationTests(unittest.TestCase):
         self.state.m_talkKind = "evening"
         self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
         self.assertEqual(len(dropped), 2)
+
+        self.state.m_talkKind = "roadside_invite"
+        preemption.quiet = "a phone call is active"
+        self.assertTrue(run(PARTNER, "YieldTalkBetweenLines", self.state, args))
+        self.assertEqual(dropped[-1], "native activity took priority at the roadside stop")
 
     def test_optional_stars_are_unavailable_indoors_or_in_rain_but_trains_remain(self):
         self.state.CampTopicFresh = lambda topic, night: True
@@ -381,6 +389,69 @@ class CampConversationTests(unittest.TestCase):
                 for row in lines:
                     audio = SOURCE / "resources/r6/audioware/PanamHappyEnding" / ("phe_vo_" + row["string_id"] + ".ogg")
                     self.assertTrue(audio.is_file(), audio)
+
+
+class RoadsideRideTests(unittest.TestCase):
+    def setUp(self):
+        self.point = 0.0
+        self.speed = 10.0
+        self.car = NS(GetEntityID=lambda: 1, IsAttached=lambda: True,
+                      GetWorldPosition=lambda: self.point, GetCurrentSpeed=lambda: self.speed)
+        self.player = NS(GetWorldPosition=lambda: self.point)
+        self.actor = NS(GetWorldPosition=lambda: self.point)
+        self.drive = NS(m_actor=self.actor, m_vehicle=self.car, m_sampleAt=0.0, m_vehiclePoint=0.0,
+                        m_previousSpeed=10.0, m_wasPaused=False, m_movingSeconds=0.0, m_distance=0.0,
+                        m_exitAt=0.0, m_parked=False, m_onFootAt=0.0, m_ready=False)
+        self.mounts = [self.car, self.car]
+        self.bindings = {
+            "game": "game", "player": self.player, "actor": self.actor,
+            "GetMountedVehicle": lambda puppet: self.mounts[0 if puppet is self.player else 1],
+            "PHERoadsideRide": NS(Occupies=lambda game, puppet, vehicle: vehicle in self.mounts,
+                                  OpenBadlands=lambda game, player, actor: True),
+            "AbsF": abs, "MaxF": max, "Vector4": NS(Distance=lambda a, b: abs(a - b)),
+        }
+
+    def observe(self, now, point, paused=False, exit_finished=True):
+        self.point = point
+        return run(RIDE, "Observe", self.drive, self.bindings | {
+            "now": now, "paused": paused, "exitFinished": exit_finished})
+
+    def test_call_keeps_earned_distance_without_crediting_the_pause_or_resume(self):
+        for now in range(1, 4):
+            self.assertTrue(self.observe(now, now * 10.0, paused=now == 2))
+        self.assertEqual(self.drive.m_distance, 10.0)
+        self.assertEqual(self.drive.m_movingSeconds, 1.0)
+        self.assertTrue(self.observe(4, 40.0))
+        self.mounts[1] = NS(GetEntityID=lambda: 2)
+        self.assertFalse(self.observe(5, 50.0, paused=True))
+
+    def test_dismount_waits_for_a_real_stop_and_both_actors(self):
+        for now in range(1, 4):
+            self.assertTrue(self.observe(now, now * 10.0))
+        self.speed = 0.7
+        self.mounts[0] = None
+        self.assertTrue(self.observe(4, 31.0))
+        self.assertFalse(self.drive.m_ready)
+        self.speed = 0.0
+        self.assertTrue(self.observe(5, 31.2))
+        self.assertFalse(self.drive.m_ready)
+        self.mounts[1] = None
+        self.assertTrue(self.observe(6, 31.2))
+        self.assertTrue(self.observe(7, 31.2))
+        self.assertTrue(run(RIDE, "CanOffer", self.drive, {"actor": self.actor, "now": 7.0}))
+        self.assertFalse(run(RIDE, "CanOffer", self.drive, {"actor": object(), "now": 7.0}))
+        self.assertFalse(run(RIDE, "CanOffer", self.drive, {"actor": self.actor, "now": 34.1}))
+        self.speed = 1.0
+        self.assertFalse(self.observe(8, 32.0))
+
+    def test_coasting_beyond_the_exit_grace_clears_the_ride(self):
+        for now in range(1, 4):
+            self.assertTrue(self.observe(now, now * 10.0))
+        self.speed = 0.8
+        self.mounts = [None, None]
+        for now in range(4, 10):
+            self.assertTrue(self.observe(now, 30.0 + (now - 3) * 0.8))
+        self.assertFalse(self.observe(10, 30.0 + 7 * 0.8))
 
 
 if __name__ == "__main__":

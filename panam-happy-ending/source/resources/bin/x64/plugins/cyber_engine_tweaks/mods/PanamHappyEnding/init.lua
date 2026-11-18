@@ -383,7 +383,7 @@ local function affectionLeaseBusy()
     or getFact("phe_affection_go") > 0 or getFact("phe_affection_return") > 0
 end
 
-local function request(kind, name)
+local function request(kind, name, roadsideActor)
   if menuRequest ~= nil then
     say("[PHE][affection] a menu request is already queued")
     return false
@@ -427,7 +427,10 @@ local function request(kind, name)
         acquiredMenu = true
       end
     end
-    local called, reason = pcall(function() return system:Request(kind) end)
+    local called, reason = pcall(function()
+      if roadsideActor ~= nil then return system:RequestRoadsideHold(roadsideActor) end
+      return system:Request(kind)
+    end)
     if not called then reason = "the scene request failed: " .. tostring(reason) end
     if reason ~= "" then
       companionControl:cancel()
@@ -603,12 +606,15 @@ tickMenuRequest = function(delta)
   if standaloneMode then
     -- Native systems can briefly remain visible after their methods disappear
     -- during loading. Retry polling without interrupting ownership cleanup.
-    local ok, kind = pcall(function()
+    local ok, kind, roadsideActor, partner = pcall(function()
       local menu = system("PanamHappyEnding.PHECompanionMenu")
       if menu ~= nil and menu.Tick ~= nil then menu:Tick() end
       local actor = system("PanamHappyEnding.PHEStandaloneCompanion")
-      if actor ~= nil and actor.TakeMenuAction ~= nil then return actor:TakeMenuAction() end
-      return 0
+      local action = actor ~= nil and actor.TakeMenuAction ~= nil and actor:TakeMenuAction() or 0
+      if action > 0 then return action end
+      local roadside = system("PanamHappyEnding.PHEPartner")
+      if roadside ~= nil and roadside.TakeRoadsideHold ~= nil then return 0, roadside:TakeRoadsideHold(), roadside end
+      return action
     end)
     if not ok and not standaloneMenuPollFailed then
       log("[PHE][cet] standalone menu poll deferred during a native transition: "..tostring(kind))
@@ -616,6 +622,8 @@ tickMenuRequest = function(delta)
     standaloneMenuPollFailed = not ok
     if ok and type(kind) == "number" and kind > 0 then
       request(kind, ({[1]="kiss", [2]="hug", [3]="greeting", [4]="hand-holding", [6]="private time"})[kind])
+    elseif ok and roadsideActor ~= nil then
+      if not request(4, "hand-holding", roadsideActor) then partner:OnRoadsideHoldRefused(roadsideActor) end
     end
   end
   if companionControl ~= nil then

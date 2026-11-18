@@ -1600,13 +1600,17 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_departRetryAt = this.Now() + 5.0;
     return true;
   }
+  public func RoadsideRide() -> ref<PHERoadsideRide> { return this.m_roadsideRide; }
+
+  public func ConsumeRoadsideRide() -> Void { this.m_roadsideRide = null; }
+
   public func ObserveRoadsideRide(player: ref<PlayerPuppet>) -> Void {
     let vehicle = GetMountedVehicle(player);
     if !IsDefined(this.m_roadsideRide) && !IsDefined(vehicle) { return; }
 
     let game = this.GetGameInstance();
     let now = this.Now();
-    if !this.Enabled() || this.Mode() != 1 || now < this.m_readyAt || this.m_suspended || this.m_resumeRequested
+    if !this.Enabled() || !PHEConfig.Get(game).roadsideMoments || this.Mode() != 1 || now < this.m_readyAt || this.m_suspended || this.m_resumeRequested
       || this.m_borrowed || this.m_yielded || this.StoryPending() || PHEActivities.Get(game).Active()
       || GameInstance.GetQuestsSystem(game).GetFact(n"sq027_panam_lover") <= 0 || PHEPartner.AwaitingTowerReunion(game)
       || player.IsDead() || player.IsInCombat() {

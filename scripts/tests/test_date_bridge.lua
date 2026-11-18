@@ -21,7 +21,9 @@ local function fixture()
     events[#events + 1] = "dispatch"
     return true
   end
-  function activity:DateFailed() self.failed = true end
+  function activity:DateFailed()
+    if self.samples[#self.samples].busy then self.held = true else self.failed = true end
+  end
   function activity:ConfirmDateBooking()
     assert(self.dispatched and self.samples[#self.samples].busy)
     events[#events + 1] = "confirmed"
@@ -128,7 +130,7 @@ do
     error("partial provider failure")
   end
   bridge:tick(0.25)
-  assert(not activity.failed, "partial activity lost its reservation")
+  assert(activity.held and not activity.failed, "partial activity lost its reservation")
   assert(activity.samples[#activity.samples].busy)
 end
 do

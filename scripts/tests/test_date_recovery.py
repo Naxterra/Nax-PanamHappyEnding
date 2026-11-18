@@ -117,6 +117,7 @@ class State:
     def RecoverTravellingActor(self):
         return run_scalar(function_body(SOURCE, 'RecoverTravellingActor'), self)
     def RecoverStaleDate(self): return run_scalar(function_body(SOURCE, 'RecoverStaleDate'), self)
+    def HoldUnconfirmedDate(self): return run_scalar(function_body(SOURCE, 'HoldUnconfirmedDate'), self)
     def OnDateProviderRemoved(self):
         return run_scalar(function_body(SOURCE, 'OnDateProviderRemoved'), self)
     def ReleaseRemovedDate(self):
@@ -270,7 +271,24 @@ class DateRecoveryTests(unittest.TestCase):
                            {'available':False, 'busy':True, 'inGame':in_game})
                 self.assertTrue(state.m_dateKnown and state.m_dateBusy)
                 self.assertFalse(state.m_dateSeen or state.m_dateAvailable)
-                self.assertEqual((state.m_phase, state.journal, state.cleared), (phase, [], 0))
+                expected = (22, [False], 0) if in_game and phase == 20 else (phase, [], 0)
+                self.assertEqual((state.m_phase, state.journal, state.cleared), expected)
+
+    def test_competing_activity_releases_waiting_request_without_redispatch(self):
+        body = function_body(SOURCE, 'UpdateDateProvider')
+        state = State(m_phase=20, m_dateDispatched=False, m_dateSeen=False)
+        run_scalar(body, state, {'available':True, 'busy':True, 'inGame':True})
+        self.assertEqual((state.m_phase, state.journal), (22, [False]))
+        run_scalar(body, state, {'available':True, 'busy':False, 'inGame':True})
+        self.assertEqual((state.m_phase, state.cleared, state.journal), (0, 1, [False]))
+
+    def test_unconfirmed_dispatch_keeps_hold_until_busy_provider_releases(self):
+        state = State(m_dateDispatched=True, m_dateBusy=True, m_dateSeen=False)
+        run_scalar(function_body(SOURCE, 'DateFailed'), state)
+        self.assertEqual((state.m_phase, state.cleared, state.journal), (22, 0, [False]))
+        run_scalar(function_body(SOURCE, 'UpdateDateProvider'), state,
+                   {'available':True, 'busy':False, 'inGame':True})
+        self.assertEqual((state.m_phase, state.cleared, state.journal), (0, 1, [False]))
 
     def test_explicit_booking_receipt_confirms_once_after_dispatch_and_busy_report(self):
         body = function_body(SOURCE, 'ConfirmDateBooking')

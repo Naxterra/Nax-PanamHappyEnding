@@ -375,6 +375,7 @@ public class PHEActivities extends ScriptableSystem {
   public func DateReady() -> Bool {
     let player = GetPlayer(this.GetGameInstance());
     return Equals(this.m_kind, n"date") && this.m_phase == 20 && !this.m_dateDispatched && this.m_dateAvailable && !this.m_dateBusy
+      && this.Now() - this.m_startedAt <= 60.0
       && IsDefined(player) && !player.IsInCombat() && !IsDefined(GetMountedVehicle(player))
       && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0
       && PHEStandaloneCompanion.Get(this.GetGameInstance()).NativeStoryActorReleased();
@@ -402,6 +403,7 @@ public class PHEActivities extends ScriptableSystem {
       this.m_dateRecoveryClockMinute = 0;
     }
     if !Equals(this.m_kind, n"date") || !this.Active() { return; }
+    if busy && this.m_phase == 20 { this.HoldUnconfirmedDate(); return; }
     if !busy && (this.m_dateSeen || this.m_phase == 22) {
       this.Log("the supported date activity ended; releasing only the travelling-actor reservation.");
       this.Clear();
@@ -419,7 +421,13 @@ public class PHEActivities extends ScriptableSystem {
     return true;
   }
   public func DateFailed() -> Void {
-    if Equals(this.m_kind, n"date") && !this.m_dateBusy && !this.m_dateSeen { this.Cancel(); }
+    if !Equals(this.m_kind, n"date") || this.m_phase != 21 || this.m_dateSeen { return; }
+    if this.m_dateBusy { this.HoldUnconfirmedDate(); return; }
+    this.Cancel();
+  }
+  private func HoldUnconfirmedDate() -> Void {
+    this.m_phase = 22;
+    this.EndJournal(false);
   }
   public func OnDateProviderRemoved() -> Void {
     if this.ReservesNativeActor() { this.m_dateProviderRemoved = true; }

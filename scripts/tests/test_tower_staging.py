@@ -96,6 +96,7 @@ class Stage:
         self.m_stableTicks = 0
     def Completed(self, actor): return self.run('Completed', actor=actor)
     def StageReceiptComplete(self): return self.run('StageReceiptComplete')
+    def RestoreMissingKissArms(self, player): self.run('RestoreMissingKissArms', player=player)
     def run(self, name, **bindings):
         return run(SOURCE, name, self, dict(self.bindings, **bindings))
     def arm(self): self.run('Arm', player=self.player, actor=self.actor)
@@ -105,7 +106,84 @@ class Stage:
     def complete(self): self.facts['phe_tower_stage_completed_count'] += 1
 
 
+class KissArmsStage(Stage):
+    def __init__(self):
+        super().__init__()
+        self.tier = 4
+        self.player.IsReplacer = lambda: False
+        self.player.GetEntityID = lambda: 1
+        self.player.GetPlayerStateMachineBlackboard = lambda: NS(GetInt=lambda _: self.tier)
+        self.occupied = set()
+        self.pending = set()
+        self.equip_pending = False
+        self.arm_cyberware = ('cyberware', 1)
+        self.saved_arm = ('holstered', 2)
+        self.held = True
+        self.attachments = []
+        transaction = NS(
+            IsSlotEmpty=lambda player, slot: slot not in self.occupied,
+            IsSlotSpawningAnyItem=lambda player, slot: slot in self.pending,
+            HasItem=lambda player, item: self.held,
+            AddItemToSlot=lambda player, slot, item: bool(self.attachments.append((slot, item))),
+        )
+        equipment = NS(
+            IsEquipPending=lambda: self.equip_pending,
+            GetActiveItem=lambda area: self.arm_cyberware,
+            GetItemInEquipSlot=lambda area, index: self.saved_arm if area == 'right' else ('fists', 0),
+        )
+        self.bindings['GameInstance'].GetTransactionSystem = lambda _: transaction
+        self.bindings.update(
+            EquipmentSystem=NS(GetData=lambda player: equipment),
+            ItemID=NS(IsValid=lambda item: item is not None, GetTDBID=lambda item: item[0]),
+            gamedataEquipmentArea=NS(ArmsCW='arms', BaseFists='fists', RightArm='right'),
+            TweakDBInterface=NS(GetWeaponItemRecord=lambda item: NS(
+                HolsteredItem=lambda: NS(GetID=lambda: self.representations[item]))),
+            GetAllBlackboardDefs=lambda: NS(PlayerStateMachine=NS(SceneTier='tier')),
+        )
+        self.representations = {'fists': 'plain', 'cyberware': 'holstered'}
+        self.arm()
+        self.enter()
+        self.complete()
+
+
 class TowerStagingTests(unittest.TestCase):
+    def test_selected_tower_kiss_reattaches_the_exact_saved_item_once_even_if_refused(self):
+        s = KissArmsStage()
+        s.check()
+        self.assertEqual(s.attachments, [])
+        s.SetFact('phe_tower_kiss_arms_check', 1)
+        s.check()
+        s.check()
+        self.assertEqual(s.attachments, [('AttachmentSlots.RightArm', s.saved_arm)])
+
+    def test_kiss_arms_check_waits_for_an_empty_slot_and_never_replaces_other_gear(self):
+        for field, value in (
+            ('tier', 1), ('in_scene', False), ('actor_id', 102),
+            ('occupied', {'AttachmentSlots.RightArm'}),
+            ('pending', {'AttachmentSlots.RightArm'}),
+            ('occupied', {'AttachmentSlots.WeaponLeft'}),
+            ('pending', {'AttachmentSlots.WeaponRight'}),
+            ('equip_pending', True), ('held', False), ('saved_arm', ('custom', 2)),
+        ):
+            with self.subTest(field=field, value=value):
+                s = KissArmsStage()
+                s.SetFact('phe_tower_kiss_arms_check', 1)
+                setattr(s, field, value)
+                s.check()
+                self.assertEqual(s.attachments, [])
+
+    def test_kiss_arms_check_accepts_existing_base_fists_and_clears_stale_request(self):
+        s = KissArmsStage()
+        s.arm_cyberware = None
+        s.saved_arm = ('plain', 3)
+        s.SetFact('phe_tower_kiss_arms_check', 1)
+        s.run('OnRestored')
+        s.check()
+        self.assertEqual(s.attachments, [])
+        s.SetFact('phe_tower_kiss_arms_check', 1)
+        s.check()
+        self.assertEqual(s.attachments, [('AttachmentSlots.RightArm', s.saved_arm)])
+
     def test_facing_uses_the_direction_from_panam_to_v(self):
         class VectorMath(Vec):
             def __init__(self, x, y, z, w):

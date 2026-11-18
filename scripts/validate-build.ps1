@@ -122,7 +122,11 @@ Assert-True (@($kissDialogue.events | Where-Object { $_.Data.'$type' -match 'Cam
 Assert-True (@($kiss.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.destinations.Count -eq 1 -and $_.destinations[0].nodeId.id -eq 1495 }).Count -eq 1) 'kiss branch does not enter camera cleanup'
 Assert-True (@($kiss.outputSockets | Where-Object { $_.stamp.name -ne 0 -and $_.destinations.Count -gt 0 }).Count -eq 0) 'kiss branch still calls the vanilla persistent Panam cleanup'
 Assert-True ($cameraReset.questNode.Data.type.Data.'$type' -eq 'questCameraClippingPlane_NodeType' -and $cameraReset.questNode.Data.type.Data.preset -eq 'Normal') 'kiss camera clipping reset is missing'
-Assert-True ($cameraReset.outputSockets[0].destinations.Count -eq 1 -and $cameraReset.outputSockets[0].destinations[0].nodeId.id -eq 238) 'camera cleanup does not reach the scene end'
+$cameraNear = Get-SceneNode $scene 1493
+$armsCheck = Get-SceneNode $scene 4018
+$armsCheckEnd = Get-SceneNode $scene 4019
+Assert-True ($cameraNear.outputSockets[0].destinations[0].nodeId.id -eq 4018 -and $armsCheck.outputSockets[0].destinations[0].nodeId.id -eq 2422) 'the selected kiss must open its arms check before playing'
+Assert-True ($cameraReset.outputSockets[0].destinations[0].nodeId.id -eq 4019 -and $armsCheckEnd.outputSockets[0].destinations[0].nodeId.id -eq 238) 'the kiss must close its arms check after the camera reset and before scene exit'
 
 Assert-True (@($thanks.outputSockets | Where-Object { $_.stamp.name -eq 2 -and $_.destinations.Count -eq 1 -and $_.destinations[0].nodeId.id -eq 1256 }).Count -eq 1) 'non-kiss dialogue does not enter Panam exit movement'
 Assert-True (@($thanksExit.events | Where-Object { $_.Data.'$type' -eq 'scnPlaySkAnimEvent' }).Count -eq 2) 'non-kiss branch lost Panam approval/turn animations'

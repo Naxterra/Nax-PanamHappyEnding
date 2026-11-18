@@ -17,7 +17,7 @@ spec = importlib.util.spec_from_file_location('tower_resource_helpers', ROOT / '
 a = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(a)
 
-STAGING = set(range(4000, 4018))
+STAGING = set(range(4000, 4020))
 REACHABLE = {702, 593, 596, 598, 600, 1256, 1493, 1495, 2416, 2422, 2599, 238} | STAGING
 EDGES = {
     (702, 0, 0, 4001, 0, 0),
@@ -55,11 +55,13 @@ EDGES = {
     (596, 0, 0, 1493, 0, 1),
     (596, 0, 1, 598, 0, 0),
     (596, 1, 0, 2599, 0, 1),
-    (1493, 0, 0, 2422, 0, 0),
+    (1493, 0, 0, 4018, 0, 1),
+    (4018, 0, 0, 2422, 0, 0),
     (2422, 0, 0, 2416, 0, 0),
     (2422, 0, 1, 600, 0, 0),
     (600, 0, 0, 1495, 0, 1),
-    (1495, 0, 0, 238, 0, 0),
+    (1495, 0, 0, 4019, 0, 1),
+    (4019, 0, 0, 238, 0, 0),
     (598, 2, 0, 1256, 0, 0),
     (1256, 0, 0, 238, 0, 0),
 }
@@ -259,6 +261,8 @@ class TowerIsolationTests(unittest.TestCase):
             4009: ('questSetVar_NodeType', 'phe_tower_stage_completed_count'),
             4012: ('questSetVar_NodeType', 'phe_tower_stage_route'),
             4017: ('questSetVar_NodeType', 'phe_tower_stage_move_done'),
+            4018: ('questSetVar_NodeType', 'phe_tower_kiss_arms_check'),
+            4019: ('questSetVar_NodeType', 'phe_tower_kiss_arms_check'),
         }
         for path, document in self.scenes:
             with self.subTest(resource=str(path)):
@@ -276,8 +280,10 @@ class TowerIsolationTests(unittest.TestCase):
                     actual[ident] = (mutation['$type'], mutation.get('preset', mutation.get('tier', mutation.get('factName'))))
                     if ident in (4000, 4009):
                         self.assertEqual((mutation['setExactValue'], mutation['value']), (0, 1))
-                    if ident in (4006, 4012, 4017):
+                    if ident in (4006, 4012, 4017, 4018):
                         self.assertEqual((mutation['setExactValue'], mutation['value']), (1, 1))
+                    if ident == 4019:
+                        self.assertEqual((mutation['setExactValue'], mutation['value']), (1, 0))
                 self.assertEqual(actual, expected)
                 self.assertEqual(index[2599]['outputSockets'][0]['destinations'], [])
 

@@ -1,7 +1,7 @@
 module PanamHappyEnding
 
-// This coordinator only publishes this mod's scene conditions. Movement and
-// acquisition stay in the native scene graph; it never commands the resident.
+// Movement and acquisition stay in the native scene graph. The coordinator
+// publishes its scene conditions and checks V's equipment during the kiss.
 public class PHETowerStaging extends ScriptableSystem {
   private persistent let m_armed: Bool;
   private persistent let m_actor: EntityID;
@@ -64,6 +64,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.SetFact(n"phe_tower_stage_ready", 0);
     this.SetFact(n"phe_tower_stage_move_done", 0);
     this.SetFact(n"phe_tower_stage_route", 0);
+    this.SetFact(n"phe_tower_kiss_arms_check", 0);
   }
   private func Abort(reason: String) -> Void {
     if this.Fact(n"phe_tower_stage_abort") == 0 {
@@ -88,6 +89,46 @@ public class PHETowerStaging extends ScriptableSystem {
     // Forty degrees gives her head room to track V without a body turn.
     return Vector4.Dot(Vector4.Normalize(horizontal), actor.GetWorldForward()) >= 0.766;
   }
+  private func RestoreMissingKissArms(player: ref<PlayerPuppet>) -> Void {
+    if !IsDefined(player) || !player.IsAttached() || player.IsDead() || player.IsReplacer() { return; }
+    let game = this.GetGameInstance();
+    let state = player.GetPlayerStateMachineBlackboard();
+    if !IsDefined(state) || state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 4 { return; }
+    let resident = PHEPartner.NativeCampPanam(game);
+    if !IsDefined(resident) || NotEquals(resident.GetEntityID(), this.m_actor) || !resident.IsAttached() { return; }
+    let scene = GameInstance.GetSceneSystem(game).GetScriptInterface();
+    if !IsDefined(scene) || !scene.IsEntityInScene(player.GetEntityID()) || !scene.IsEntityInScene(this.m_actor) { return; }
+
+    // An item may still be spawning after the cinematic holsters a weapon.
+    // Respect both weapon slots and an existing right-arm item or pending spawn.
+    let transaction = GameInstance.GetTransactionSystem(game);
+    let armSlot = t"AttachmentSlots.RightArm";
+    let rightWeapon = t"AttachmentSlots.WeaponRight";
+    let leftWeapon = t"AttachmentSlots.WeaponLeft";
+    if !IsDefined(transaction) || !transaction.IsSlotEmpty(player, armSlot) || transaction.IsSlotSpawningAnyItem(player, armSlot)
+      || !transaction.IsSlotEmpty(player, rightWeapon) || transaction.IsSlotSpawningAnyItem(player, rightWeapon)
+      || !transaction.IsSlotEmpty(player, leftWeapon) || transaction.IsSlotSpawningAnyItem(player, leftWeapon) { return; }
+
+    let equipment = EquipmentSystem.GetData(player);
+    if !IsDefined(equipment) || equipment.IsEquipPending() { return; }
+    let arms = equipment.GetActiveItem(gamedataEquipmentArea.ArmsCW);
+    if !ItemID.IsValid(arms) { arms = equipment.GetItemInEquipSlot(gamedataEquipmentArea.BaseFists, 0); }
+    if !ItemID.IsValid(arms) { return; }
+    let weapon = TweakDBInterface.GetWeaponItemRecord(ItemID.GetTDBID(arms));
+    if !IsDefined(weapon) { return; }
+    let holstered = weapon.HolsteredItem();
+    if !IsDefined(holstered) { return; }
+    let selected = equipment.GetItemInEquipSlot(gamedataEquipmentArea.RightArm, 0);
+    let expected = holstered.GetID();
+    if !ItemID.IsValid(selected) || NotEquals(ItemID.GetTDBID(selected), expected)
+      || !transaction.HasItem(player, selected) { return; }
+
+    // The loadout already has this item. Restore only its physical attachment
+    // using the native arm slot, once per selected kiss.
+    this.SetFact(n"phe_tower_kiss_arms_check", 0);
+    let accepted = transaction.AddItemToSlot(player, armSlot, selected);
+    PHELog.Info(game, "quest", "Tower kiss holstered-arm attachment accepted: " + ToString(accepted) + ".");
+  }
   public func Check(player: ref<PlayerPuppet>) -> Void {
     if !this.m_armed { return; }
     let game = this.GetGameInstance();
@@ -97,6 +138,7 @@ public class PHETowerStaging extends ScriptableSystem {
       this.m_retryOrigin = this.m_playerOrigin;
       if IsDefined(player) { this.m_retryOrigin = player.GetWorldPosition(); }
       this.SetFact(n"phe_tower_stage_ready", 0);
+      this.SetFact(n"phe_tower_kiss_arms_check", 0);
       this.ApproachHint();
       return;
     }
@@ -104,6 +146,7 @@ public class PHETowerStaging extends ScriptableSystem {
       this.m_armed = false;
       this.m_retryBlocked = false;
       this.SetFact(n"phe_tower_stage_ready", 0);
+      this.SetFact(n"phe_tower_kiss_arms_check", 0);
       return;
     }
     let entered = this.Fact(n"phe_tower_scene_entered_count");
@@ -129,7 +172,10 @@ public class PHETowerStaging extends ScriptableSystem {
     }
     // The native graph has already acknowledged this exact entry's approach.
     // Its later performance and release cannot retroactively fail the approach.
-    if this.StageReceiptComplete() { return; }
+    if this.StageReceiptComplete() {
+      if this.Fact(n"phe_tower_kiss_arms_check") > 0 { this.RestoreMissingKissArms(player); }
+      return;
+    }
     let actor = PHEPartner.NativeCampPanam(game);
     if !IsDefined(player) || !IsDefined(actor) || NotEquals(actor.GetEntityID(), this.m_actor)
       || !actor.IsAttached() || !player.IsAttached() || !PHEConfig.Get(game).towerArrival
@@ -225,6 +271,7 @@ public class PHETowerStaging extends ScriptableSystem {
     this.m_kissStepFallback = false;
     this.m_entryWaitSince = 0.0;
     this.m_entryWaitNotified = false;
+    this.SetFact(n"phe_tower_kiss_arms_check", 0);
     // A saved positive readiness needs current native evidence again. The
     // completed graph receipt remains useful for an already performed scene.
     if this.m_armed && this.Fact(n"phe_tower_stage_completed_count") == this.m_completedBefore {

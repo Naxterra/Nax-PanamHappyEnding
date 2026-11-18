@@ -478,7 +478,12 @@ if ($nodes | Where-Object { $_.Data.nodeId.id -in 4000..4014 }) {
 }
 $entryReceipt = New-TowerEntryReceipt
 $stagingNodes = New-TowerStagingNodes
-$nodes += @($entryReceipt) + $stagingNodes
+$armsCheck = Copy-TowerStagingNode $entryReceipt 4018 911800
+$armsCheck.Data.questNode.Data.type.Data.factName = 'phe_tower_kiss_arms_check'
+$armsCheck.Data.questNode.Data.type.Data.setExactValue = 1
+$armsCheckEnd = Copy-TowerStagingNode $armsCheck 4019 911900
+$armsCheckEnd.Data.questNode.Data.type.Data.value = 0
+$nodes += @($entryReceipt) + $stagingNodes + @($armsCheck, $armsCheckEnd)
 $root.sceneGraph.Data.graph = $nodes
 Set-SocketDestination $start.outputSockets[0] 4001
 
@@ -504,10 +509,11 @@ foreach ($socket in $tierReset.outputSockets) {
 }
 $kissChoiceOut = $choice.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 } | Select-Object -First 1
 $noKissChoiceOut = $choice.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 1 } | Select-Object -First 1
-# Keep the native kiss preparation chain: camera clipping -> staging hub ->
-# synchronized Panam/V kiss section. The second option can enter its original
-# non-kiss section directly.
+# Open the arms check only on the selected kiss, then run the native camera
+# preparation and synchronized performance without blocking on equipment.
 Set-SocketDestination $kissChoiceOut 1493 1
+Set-SocketDestination (Get-SceneNode 1493).outputSockets[0] 4018 1
+Set-SocketDestination $armsCheck.Data.outputSockets[0] 2422
 Set-SocketDestination $noKissChoiceOut 598
 
 # Keep the synchronized kiss section's natural completion, then restore the
@@ -519,7 +525,8 @@ foreach ($socket in $kiss.outputSockets) {
 }
 $kissOut = $kiss.outputSockets | Where-Object { $_.stamp.name -eq 0 -and $_.stamp.ordinal -eq 0 } | Select-Object -First 1
 Set-SocketDestination $kissOut 1495 1
-Set-SocketDestination $cameraReset.outputSockets[0] 238
+Set-SocketDestination $cameraReset.outputSockets[0] 4019 1
+Set-SocketDestination $armsCheckEnd.Data.outputSockets[0] 238
 
 # The short spoken thanks is followed by a native approval/turn/walk section.
 # Previously the mod ended at the line itself, which left Panam frozen in her

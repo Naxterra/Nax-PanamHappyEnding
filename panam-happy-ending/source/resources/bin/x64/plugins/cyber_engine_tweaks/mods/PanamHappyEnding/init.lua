@@ -659,7 +659,7 @@ end)
 local function companionAction(action)
   local actor = system("PanamHappyEnding.PHEStandaloneCompanion")
   if actor == nil or not actor:Enabled() then return end
-  if action == "call" then actor:Call()
+  if action == "call" then actor:CallFromPlayer()
   elseif action == "wait" then actor:WaitHere()
   elseif action == "dismiss" then actor:Dismiss() end
 end

@@ -183,26 +183,32 @@ class CampfireTests(unittest.TestCase):
         self.assertEqual(len(notices), 3)
 
     def test_call_preserves_follow_intent_and_explains_only_the_native_camp_block(self):
-        for player, partner, blocked in ((object(), True, True), (object(), True, False),
-                                         (None, True, True), (object(), False, True)):
-            with self.subTest(player=player is not None, partner=partner, blocked=blocked):
+        cases = (
+            ('CallFromPlayer', object(), True, True, True),
+            ('CallFromPlayer', object(), True, False, False),
+            ('CallFromPlayer', None, True, True, False),
+            ('CallFromPlayer', object(), False, True, False),
+            ('Call', object(), True, True, False),
+        )
+        for entry, player, partner, blocked, should_notify in cases:
+            with self.subTest(entry=entry, player=player is not None, partner=partner, blocked=blocked):
                 notices, states, intents = [], [], []
                 owner = NS(
                     GetGameInstance=lambda: 'game', Enabled=lambda: True, Mode=lambda: 2,
                     SetMode=intents.append, CancelWaitRestore=lambda: None, State=states.append,
                     NativeCampReturnBlocked=lambda player: blocked)
-                accepted = run(STANDALONE, 'Call', owner, dict(
+                bindings = dict(
                     GetPlayer=lambda game: player, PHEPartner=NS(IsPartner=lambda game: partner),
-                    PHEDeps=NS(Notify=lambda game, message, logged: notices.append((message, logged)))))
+                    PHEDeps=NS(Notify=lambda game, message: notices.append(message)))
+                owner.Call = lambda: run(STANDALONE, 'Call', owner, bindings)
+                accepted = run(STANDALONE, entry, owner, bindings)
                 self.assertEqual(accepted, partner)
                 self.assertEqual(intents, [1] if partner else [])
-                if partner and player is not None and blocked:
-                    self.assertEqual(notices, [(states[0], True)])
-                    self.assertIn('Leave camp', states[0])
-                else:
-                    self.assertEqual(notices, [])
-                    if partner:
-                        self.assertIn('gameplay is free', states[0])
+                self.assertEqual(len(notices), int(should_notify))
+                if should_notify:
+                    self.assertIn('Leave camp', notices[0])
+                if partner:
+                    self.assertIn('gameplay is free', states[0])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

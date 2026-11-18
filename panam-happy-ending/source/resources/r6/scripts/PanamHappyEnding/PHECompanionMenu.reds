@@ -226,7 +226,7 @@ public class PHECompanionMenu extends ScriptableSystem {
       + "; local index " + IntToString(this.m_index) + "; action " + IntToString(index) + ".");
     let provider = PHEStandaloneCompanion.Get(this.GetGameInstance());
     switch index {
-      case 0: provider.Call(); break;
+      case 0: provider.CallFromPlayer(); break;
       case 1: provider.WaitHere(); break;
       case 2: provider.Dismiss(); break;
       case 3: provider.QueueAffection(1); break;

@@ -253,21 +253,22 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return actor;
   }
   public func Call() -> Bool {
-    let game = this.GetGameInstance();
-    if !this.Enabled() || !PHEPartner.IsPartner(game) { return false; }
+    if !this.Enabled() || !PHEPartner.IsPartner(this.GetGameInstance()) { return false; }
     let following = this.Mode() == 1;
     this.SetMode(1);
     this.CancelWaitRestore();
     this.m_nextSpawn = 0.0;
     if !following { this.m_roleMode = 0; }
+    this.State("Panam will join V when the area is ready and gameplay is free.");
+    return true;
+  }
+  public func CallFromPlayer() -> Bool {
+    if !this.Call() { return false; }
+    let game = this.GetGameInstance();
     let player = GetPlayer(game);
     if IsDefined(player) && this.NativeCampReturnBlocked(player) {
-      let hint = "Leave camp so Panam is out of view. She can join you once you're clear.";
-      this.State(hint);
-      PHEDeps.Notify(game, hint, true);
-      return true;
+      PHEDeps.Notify(game, "Leave camp so Panam is out of view. She can join you once you're clear.");
     }
-    this.State("Panam will join V when the area is ready and gameplay is free.");
     return true;
   }
   public func WaitHere() -> Bool {

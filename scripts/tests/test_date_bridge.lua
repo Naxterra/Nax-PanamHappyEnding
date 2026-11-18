@@ -104,9 +104,15 @@ do
   provider.runtimeData.inGame = false
   bridge:tick(0.25)
   assert(#activity.samples == 0, "initializing provider reported idle before the restored session")
+  provider.beach.active = true
+  bridge:tick(0.25)
+  assert(#activity.samples == 1 and activity.samples[1].busy and not activity.samples[1].available)
+  provider.beach.active = false
+  bridge:tick(0.25)
+  assert(#activity.samples == 1, "idle overwrote a busy reservation during a transition")
   provider.runtimeData.inGame = true
   bridge:tick(0.25)
-  assert(#activity.samples == 1 and not activity.samples[1].busy)
+  assert(#activity.samples == 2 and not activity.samples[2].busy)
 end
 do
   local bridge, activity, provider = fixture()

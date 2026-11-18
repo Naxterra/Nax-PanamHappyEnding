@@ -27,15 +27,16 @@ function M.new(api)
         if absent and activity:ReservesNativeActor() then activity:OnDateProviderRemoved() end
         return
       end
-      -- Inactive fields during menu or session teardown are not a receipt
-      -- for the restored save. Wait for the provider's loaded-world signal.
-      if mod.runtimeData == nil or mod.runtimeData.inGame ~= true then return end
       local busy, known = state(mod)
-      local ready = known and mod.active == true
+      if not known then return end
+      local inGame = mod.runtimeData ~= nil and mod.runtimeData.inGame == true
+      -- A reported active date keeps its reservation during transitions.
+      -- An idle report needs the provider's loaded-world signal.
+      if not inGame and not busy then return end
+      local ready = inGame and mod.active == true
         and type(mod.sendMessageAndReact) == "function" and mod.messenger ~= nil
         and type(mod.messenger.forceIncoming) == "function"
         and mod.runtimeData.inMenu ~= true
-      if not known then return end
       activity:UpdateDateProvider(ready, busy)
       if not ready or busy or not activity:DateReady() then return end
       -- Dispatch marks the persistent request before the provider can reenter.

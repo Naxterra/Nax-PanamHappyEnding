@@ -43,6 +43,7 @@ public class PHEActivities extends ScriptableSystem {
   private let m_dateStatusAt: Float;
   private let m_dateKnown: Bool;
   private let m_dateWarned: Bool;
+  private let m_dateSettleUntil: Float;
   private persistent let m_dateRecoveryMinute: Int32;
   private persistent let m_dateRecoveryClockMinute: Int32;
   private persistent let m_dateRecoveryFailed: Bool;
@@ -388,6 +389,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_dateStatusAt = this.Now();
     this.m_dateKnown = true;
     this.m_dateWarned = false;
+    this.m_dateSettleUntil = 0.0;
     this.m_dateAvailable = available;
     this.m_dateBusy = busy;
     if !this.m_dateRecoveryFailed {
@@ -418,8 +420,12 @@ public class PHEActivities extends ScriptableSystem {
     if Equals(this.m_kind, n"date") && !this.m_dateBusy && !this.m_dateSeen { this.Cancel(); }
   }
   public func OnDateProviderRemoved() -> Void {
-    if !this.ReservesNativeActor() || !PHEStandaloneCompanion.Get(this.GetGameInstance()).CanRecoverActivityReservation() { return; }
-    this.EndJournal(false);
+    if !this.ReservesNativeActor() { return; }
+    this.m_dateSettleUntil = this.Now() + 2.0;
+    if !PHEStandaloneCompanion.Get(this.GetGameInstance()).CanRecoverActivityReservation() { return; }
+    // An accepted booking already has its journal result. Phase 22 also
+    // retains a reservation after the shared journal has been closed.
+    if !this.m_dateSeen && this.m_phase != 22 { this.EndJournal(false); }
     this.Clear();
     this.Log("the outside date provider is no longer loaded; released the saved reservation without date credit.");
     this.Hint("The old date booking is closed. You can now make a new plan with Panam.");
@@ -570,6 +576,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_nativeBedArmed = false;
     this.m_dateDispatched = false;
     this.m_dateSeen = false;
+    this.m_dateSettleUntil = 0.0;
     this.m_dateRecoveryMinute = 0;
     this.m_dateRecoveryClockMinute = 0;
     this.m_dateRecoveryFailed = false;
@@ -625,10 +632,12 @@ public class PHEActivities extends ScriptableSystem {
   }
   public func CanRecoverTravellingActor() -> Bool {
     return this.Active() && Equals(this.m_kind, n"date") && this.DateStatusStale()
+      && this.Now() >= this.m_dateSettleUntil
       && PHEStandaloneCompanion.Get(this.GetGameInstance()).CanRecoverActivityReservation();
   }
   public func RecoveryStatus() -> String {
     if !this.ReservesNativeActor() { return "No outside-date reservation needs recovery."; }
+    if this.Now() < this.m_dateSettleUntil { return "Checking whether your outside date can resume."; }
     if !this.DateStatusStale() {
       return this.m_dateBusy ? "The outside date still has control. Finish or leave it using that activity's own controls."
         : "Panam is arranging a date.";
@@ -653,6 +662,7 @@ public class PHEActivities extends ScriptableSystem {
     return minute >= this.m_dateRecoveryMinute;
   }
   private func RecoverStaleDate() -> Void {
+    if this.Now() < this.m_dateSettleUntil { return; }
     this.m_dateAvailable = false;
     if !this.m_dateSeen && !this.m_dateDispatched && this.m_phase != 22 { this.Cancel(); return; }
     if !this.m_dateWarned {
@@ -901,6 +911,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_dateAvailable = false;
     this.m_dateKnown = false;
     this.m_dateBusy = false;
+    this.m_dateSettleUntil = this.m_startedAt + 5.0;
     this.m_pin = new NewMappinID(0ul);
     this.m_arrival = 0u;
     if Equals(this.m_kind, n"date") { this.m_dateDispatched = this.m_phase == 21; }

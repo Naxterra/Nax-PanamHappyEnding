@@ -82,6 +82,8 @@ class State:
     m_dateBusy: bool = True
     m_dateAvailable: bool = True
     m_dateWarned: bool = False
+    m_dateSettleUntil: float = 0.0
+    m_startedAt: float = 50.0
     m_dateRecoveryMinute: int = 0
     m_dateRecoveryClockMinute: int = 0
     m_dateRecoveryFailed: bool = False
@@ -219,15 +221,34 @@ class DateRecoveryTests(unittest.TestCase):
         self.assertEqual(state.journal, [])  # No artificial date completion.
 
     def test_removed_provider_releases_saved_booking_once_after_native_safety(self):
-        for phase in (20, 21, 22):
-            with self.subTest(phase=phase):
-                state = State(m_phase=phase, m_dateKnown=False, m_dateBusy=False)
+        for phase, accepted, journal in ((20, False, [False]), (21, False, [False]),
+                                         (21, True, []), (22, False, []), (22, True, [])):
+            with self.subTest(phase=phase, accepted=accepted):
+                state = State(m_phase=phase, m_dateSeen=accepted, m_dateKnown=False, m_dateBusy=False)
                 state.OnDateProviderRemoved()
                 self.assertEqual((state.cleared, state.journal), (0, []))
                 state.native_safe = True
                 state.OnDateProviderRemoved()
                 state.OnDateProviderRemoved()
-                self.assertEqual((state.cleared, state.journal), (1, [False]))
+                self.assertEqual((state.cleared, state.journal), (1, journal))
+
+    def test_restore_waits_for_loader_and_removal_defers_stale_warning_while_unsafe(self):
+        restore = function_body(SOURCE, 'OnRestored')
+        state = State(m_startedAt=50.0)
+        run_scalar(next(line.strip() for line in restore.splitlines()
+                        if 'this.m_dateSettleUntil =' in line), state)
+        self.assertEqual(state.m_dateSettleUntil, 55.0)
+        state.RecoverStaleDate()
+        self.assertEqual(state.hints, [])
+        state.now = 54.9
+        state.OnDateProviderRemoved()  # Confirmed absence, with a native scene in control.
+        state.now = 56.0
+        state.RecoverStaleDate()
+        self.assertEqual(state.hints, [])
+        self.assertFalse(state.CanRecoverTravellingActor())
+        state.now = 57.0  # The loader stopped reporting again.
+        state.RecoverStaleDate()
+        self.assertEqual(len(state.hints), 1)
 
     def test_removed_provider_leaves_independent_dates_and_other_plans_running(self):
         for kind in ('out_beach', 'out_bar', 'home', 'private'):

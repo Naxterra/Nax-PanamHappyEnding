@@ -1573,6 +1573,21 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1825762974383075328");
       ArrayPush(values, "1897947472477696016");
     }
+    if Equals(name, n"camp_stars") {
+      ArrayPush(values, "4136691981871419480");
+      ArrayPush(values, "1873652948373622784");
+      ArrayPush(values, "1873657120682692608");
+      ArrayPush(values, "1873669289415561216");
+      ArrayPush(values, "1873668483823980544");
+    }
+    if Equals(name, n"camp_trains") {
+      ArrayPush(values, "1785152807674597380");
+      ArrayPush(values, "1785152813227855872");
+      ArrayPush(values, "1804187683987460096");
+      ArrayPush(values, "1804188433710911488");
+      ArrayPush(values, "1804201750793883648");
+      ArrayPush(values, "1804203013262610432");
+    }
     if Equals(name, n"morning_talk_1") {
       ArrayPush(values, "1873282441593614336");
       ArrayPush(values, "1539042075245015040");

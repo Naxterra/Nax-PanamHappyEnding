@@ -724,6 +724,58 @@
         "text": "I know."
       }
     ],
+    "camp_stars": [
+      {
+        "string_id": "4136691981871419480",
+        "text": "See what I see?"
+      },
+      {
+        "string_id": "1873652948373622784",
+        "text": "That another area of your expertise? Got maps of the heavens in your library, too?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1873657120682692608",
+        "text": "Of course. That's the Big Dipper. And do you see the small flickering star to the right?"
+      },
+      {
+        "string_id": "1873669289415561216",
+        "text": "Uh, yeeaah...?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1873668483823980544",
+        "text": "You do? Oh dear, that means Ursa Major leak!"
+      }
+    ],
+    "camp_trains": [
+      {
+        "string_id": "1785152807674597380",
+        "text": "I've always been fond of trains."
+      },
+      {
+        "string_id": "1785152813227855872",
+        "text": "And the stations where so many tracks converge."
+      },
+      {
+        "string_id": "1804187683987460096",
+        "text": "Mh, junctions.",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1804188433710911488",
+        "text": "Yes, those. When you see them from above, you feel…"
+      },
+      {
+        "string_id": "1804201750793883648",
+        "text": "Free? Like you could set off on a thousand journeys all at once?",
+        "speaker": "v"
+      },
+      {
+        "string_id": "1804203013262610432",
+        "text": "Perhaps more simply – hopeful."
+      }
+    ],
     "morning_talk_1": [
       {
         "string_id": "1873282441593614336",

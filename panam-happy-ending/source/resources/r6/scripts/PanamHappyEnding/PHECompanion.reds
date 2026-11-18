@@ -94,6 +94,9 @@ public class PHECompanion extends ScriptableSystem {
   private let m_cooldownKeys: array<CName>;
   private let m_cooldownUntil: array<Float>;
   private let m_recent: array<String>;
+  private let m_fieldAmbientTopic: CName;
+  private persistent let m_ambientTopics: array<CName>;
+  private persistent let m_ambientHeardAt: array<Int32>;
 
   public final static func Get(game: GameInstance) -> ref<PHECompanion> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHECompanion") as PHECompanion;
@@ -132,6 +135,7 @@ public class PHECompanion extends ScriptableSystem {
     this.m_pendingEnd = n"";
     this.m_pendingEndUntil = 0.0;
     this.m_lastTickAt = this.Now();
+    this.m_fieldAmbientTopic = n"";
     this.m_blockedReason = "";
     ArrayClear(this.m_cooldownKeys);
     ArrayClear(this.m_cooldownUntil);
@@ -460,8 +464,8 @@ public class PHECompanion extends ScriptableSystem {
     }
   }
 
-  // Picks a line from a category, avoiding the ones she said most recently.
-  private func Pick(category: CName) -> String {
+  // Urgent and earned reactions still have a fallback. Idle talk can wait for a fresh subject.
+  private func Pick(category: CName, ambient: Bool) -> String {
     let all: array<String> = PHEVoiceBank.Category(category);
     let usable: array<String> = PHEVoice.Usable(this.GetGameInstance(), all);
     let lines: array<String>;
@@ -476,12 +480,15 @@ public class PHECompanion extends ScriptableSystem {
     let i: Int32 = 0;
     while i < count {
       let candidate: String = lines[(start + i) % count];
-      if !ArrayContains(this.m_recent, candidate) {
+      if ambient {
+        if this.AmbientTopicFresh(PHEDirector.AmbientTopic(category, candidate)) { return candidate; }
+      } else if !ArrayContains(this.m_recent, candidate) {
         this.Remember(candidate);
         return candidate;
       }
       i += 1;
     }
+    if ambient { return ""; }
     this.Remember(lines[start]);
     return lines[start];
   }
@@ -500,6 +507,36 @@ public class PHECompanion extends ScriptableSystem {
     if ArraySize(this.m_recent) > 12 {
       ArrayErase(this.m_recent, 0);
     }
+  }
+
+  private func AmbientMinute() -> Int32 {
+    let time = GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTime();
+    return GameTime.Days(time) * 1440 + GameTime.Hours(time) * 60 + GameTime.Minutes(time);
+  }
+
+  private func AmbientTopicFresh(topic: CName) -> Bool {
+    let index = ArrayFindFirst(this.m_ambientTopics, topic);
+    if index < 0 || index >= ArraySize(this.m_ambientHeardAt) { return true; }
+    let elapsed = this.AmbientMinute() - this.m_ambientHeardAt[index];
+    return elapsed < 0 || elapsed >= 180;
+  }
+
+  private func RememberAmbientTopic(topic: CName) -> Void {
+    if ArraySize(this.m_ambientTopics) != ArraySize(this.m_ambientHeardAt) {
+      ArrayClear(this.m_ambientTopics);
+      ArrayClear(this.m_ambientHeardAt);
+    }
+    let index = ArrayFindFirst(this.m_ambientTopics, topic);
+    if index >= 0 {
+      ArrayErase(this.m_ambientTopics, index);
+      ArrayErase(this.m_ambientHeardAt, index);
+    }
+    if ArraySize(this.m_ambientTopics) >= 64 {
+      ArrayErase(this.m_ambientTopics, 0);
+      ArrayErase(this.m_ambientHeardAt, 0);
+    }
+    ArrayPush(this.m_ambientTopics, topic);
+    ArrayPush(this.m_ambientHeardAt, this.AmbientMinute());
   }
 
   private func Blocked(text: String) -> Void {
@@ -559,9 +596,15 @@ public class PHECompanion extends ScriptableSystem {
     if Equals(source, category) {
       source = this.MarriedVariant(category, player);
     }
-    let line: String = this.Pick(source);
+    let ambient = PHEDirector.TracksAmbientTopic(category);
+    let line = this.Pick(source, ambient);
     if StrLen(line) == 0 {
-      this.Blocked(name + " skipped: no lines in this category.");
+      if ambient {
+        this.SetCooldown(category, 30.0);
+        this.Blocked(name + " skipped: no fresh ambient topic.");
+      } else {
+        this.Blocked(name + " skipped: no lines in this category.");
+      }
       return false;
     }
     let previousRequest = voice.CurrentRequest();
@@ -571,6 +614,7 @@ public class PHECompanion extends ScriptableSystem {
       this.m_inFlightCooldown = cooldown;
       this.m_fieldRequest = voice.CurrentRequest();
       this.m_fieldCategory = category;
+      this.m_fieldAmbientTopic = ambient ? PHEDirector.AmbientTopic(source, line) : n"";
       this.m_blockedReason = "";
       return true;
     }
@@ -590,6 +634,11 @@ public class PHECompanion extends ScriptableSystem {
 
   // Called by PHEVoice for every line that was started.
   public func OnLineOutcome(category: CName, confirmed: Bool) -> Void {
+    if IsNameValid(this.m_fieldAmbientTopic) && Equals(category, this.m_fieldCategory)
+      && PHEVoice.Get(this.GetGameInstance()).CurrentRequest() == this.m_fieldRequest {
+      if confirmed { this.RememberAmbientTopic(this.m_fieldAmbientTopic); }
+      this.m_fieldAmbientTopic = n"";
+    }
     let cooldown: Float = Equals(category, this.m_inFlight) ? this.m_inFlightCooldown : 30.0;
     this.m_inFlight = n"";
     if Equals(category, n"gift") && this.m_giftPending {

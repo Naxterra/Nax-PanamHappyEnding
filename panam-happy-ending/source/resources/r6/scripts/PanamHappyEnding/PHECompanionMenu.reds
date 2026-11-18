@@ -75,7 +75,8 @@ public class PHECompanionMenu extends ScriptableSystem {
     this.m_nextUpdate = now + 0.1;
     let bb = this.Board();
     let shown = now >= this.m_reopenAt && this.Focused() && this.NativeFree();
-    let actions = this.Actions();
+    let actions: array<Int32>;
+    if shown { actions = this.Actions(); }
     let rows: String;
     for item in actions { rows += ":" + IntToString(item); }
     let count = ArraySize(actions);
@@ -155,6 +156,14 @@ public class PHECompanionMenu extends ScriptableSystem {
     if activities.Active() { ArrayPush(actions, 10); }
     if sceneGameplay && activities.CanConfirmPrivate() { ArrayPush(actions, 15); }
     if PHEEndingBridge.Get(this.GetGameInstance()).CanContinue() { ArrayPush(actions, 16); }
+    if sceneGameplay {
+      let companion = PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor();
+      let partner = PHEPartner.Get(this.GetGameInstance());
+      if partner.CanCampTalk(player, companion) {
+        if partner.CampTopicAvailable(n"camp_stars") { ArrayPush(actions, 17); }
+        if partner.CampTopicAvailable(n"camp_trains") { ArrayPush(actions, 18); }
+      }
+    }
     return actions;
   }
   private func Label(action: Int32) -> String {
@@ -174,6 +183,8 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 14: return "Some time alone?";
       case 15: return "Yes. Stay with me";
       case 16: return "Continue Panam's story after the Tower";
+      case 17: return "Look at the stars";
+      case 18: return "Talk about trains";
       default: return PHEActivities.Get(this.GetGameInstance()).CanConfirmPrivate() ? "Another time" : "Cancel our current plan";
     }
   }
@@ -242,6 +253,13 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 14: PHEActivities.Get(this.GetGameInstance()).StartPrivate(); break;
       case 15: PHEActivities.Get(this.GetGameInstance()).ConfirmPrivate(); break;
       case 16: PHEEndingBridge.Get(this.GetGameInstance()).Continue(); break;
+      case 17:
+      case 18:
+        let topic = index == 17 ? n"camp_stars" : n"camp_trains";
+        if !PHEPartner.Get(this.GetGameInstance()).StartCampTalk(GetPlayer(this.GetGameInstance()), provider.Actor(), topic) {
+          return false;
+        }
+        break;
       default: return false;
     }
     ListenerActionConsumer.Consume(consumer);

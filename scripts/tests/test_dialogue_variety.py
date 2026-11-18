@@ -1,0 +1,211 @@
+"""Check dialogue availability, history and actual speaker plans without launching the game."""
+import json
+from pathlib import Path
+import sys
+from types import SimpleNamespace as NS
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from redscript_guards import function_body
+from test_shared_job_reactions import run
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "panam-happy-ending/source"
+SCRIPTS = SOURCE / "resources/r6/scripts/PanamHappyEnding"
+COMPANION = (SCRIPTS / "PHECompanion.reds").read_text(encoding="utf-8")
+PARTNER = (SCRIPTS / "PHEPartner.reds").read_text(encoding="utf-8")
+
+
+class AmbientHistoryTests(unittest.TestCase):
+    def setUp(self):
+        self.minute = 123
+        self.request = 11
+        self.state = NS(
+            GetGameInstance=lambda: "game", AmbientMinute=lambda: self.minute,
+            m_ambientTopics=[], m_ambientHeardAt=[], m_fieldAmbientTopic="city",
+            m_fieldCategory="dir_city", m_fieldRequest=11,
+        )
+        self.state.RememberAmbientTopic = self.remember
+        self.bindings = {
+            "IsNameValid": bool,
+            "ArraySize": len,
+            "ArrayFindFirst": lambda items, item: items.index(item) if item in items else -1,
+            "ArrayPush": lambda items, item: items.append(item),
+            "ArrayErase": lambda items, index: items.pop(index),
+            "ArrayClear": lambda items: items.clear(),
+            "PHEVoice": NS(Get=lambda game: NS(CurrentRequest=lambda: self.request)),
+        }
+
+    def remember(self, topic):
+        return run(COMPANION, "RememberAmbientTopic", self.state, self.bindings | {"topic": topic})
+
+    def fresh(self, topic):
+        return run(COMPANION, "AmbientTopicFresh", self.state, self.bindings | {"topic": topic})
+
+    def outcome(self, category, confirmed):
+        history = function_body(COMPANION, "OnLineOutcome").split("let cooldown", 1)[0]
+        run("func History() {" + history + "}", "History", self.state,
+            self.bindings | {"category": category, "confirmed": confirmed})
+
+    def test_failed_or_foreign_request_does_not_mark_a_topic_heard(self):
+        self.outcome("dir_tease", True)
+        self.request = 12
+        self.outcome("dir_city", True)
+        self.assertTrue(self.fresh("city"))
+        self.request = 11
+        self.outcome("dir_city", False)
+        self.assertTrue(self.fresh("city"))
+        self.assertEqual(self.state.m_fieldAmbientTopic, "")
+
+    def test_confirmed_topic_survives_restore_and_reopens_at_boundary(self):
+        self.outcome("dir_city", True)
+        self.assertFalse(self.fresh("city"))
+        for name in ("m_ambientTopics", "m_ambientHeardAt"):
+            self.assertIn("persistent let " + name, COMPANION)
+        saved = json.loads(json.dumps([self.state.m_ambientTopics, self.state.m_ambientHeardAt]))
+        self.state.m_ambientTopics, self.state.m_ambientHeardAt = saved
+        self.minute = 302
+        self.assertFalse(self.fresh("city"))
+        self.minute = 303
+        self.assertTrue(self.fresh("city"))
+        self.minute = 122
+        self.assertTrue(self.fresh("city"))
+
+    def test_history_keeps_newly_refreshed_topic_when_at_capacity(self):
+        for index in range(64):
+            self.remember(str(index))
+        self.minute += 1
+        self.remember("0")
+        self.remember("64")
+        self.assertFalse(self.fresh("0"))
+        self.assertTrue(self.fresh("1"))
+        self.assertFalse(self.fresh("64"))
+        self.assertEqual(len(self.state.m_ambientTopics), 64)
+        self.assertEqual(len(self.state.m_ambientHeardAt), 64)
+
+
+class CampConversationTests(unittest.TestCase):
+    def setUp(self):
+        self.day = 4
+        self.hour = 23
+        self.invitation = 0
+        self.paused = False
+        self.actor = object()
+        self.config = NS(companionVoice=True, partnerEvenings=True, partnerTalk=True, everydayTalk=True)
+        self.flags = NS(lover=True, tower=False, talking=False, cold=False, busy=False, combat=False, plan=False)
+        self.state = NS(
+            GetGameInstance=lambda: "game", Hour=lambda: self.hour, Today=lambda: self.day,
+            m_lastCampChatNight=0, Fact=lambda key: self.invitation, Cold=lambda: self.flags.cold,
+            IsTalking=lambda: self.flags.talking, OutOfCombat=lambda player: not self.flags.combat,
+            AtCampWith=lambda player, actor: player == "v" and actor is self.actor,
+            ReadyToTalk=lambda actor: True, CampTopicAvailable=lambda topic: topic == "camp_stars",
+            StartTalk=self.start_talk,
+        )
+        self.lines = ["panam-opening", "v-reply"]
+        self.started = []
+        self.bindings = {
+            "player": "v", "panam": self.actor,
+            "NPCPuppet": NS(IsInCombat=lambda actor: self.flags.combat),
+            "PHEActivities": NS(Get=lambda game: NS(Active=lambda: self.flags.plan)),
+            "PHEConfig": NS(Get=lambda game: self.config),
+            "PHEPartner": NS(IsPartner=lambda game: self.flags.lover, AwaitingTowerReunion=lambda game: self.flags.tower),
+            "PHECompanion": NS(Get=lambda game: NS(QuietReason=lambda player: "native call" if self.paused else "")),
+            "PHEVoice": NS(Get=lambda game: NS(IsBusy=lambda: self.flags.busy), Usable=lambda game, lines: self.lines),
+            "PHEVoiceBank": NS(Category=lambda topic: ["panam-opening", "v-reply"]),
+            "StrLen": len, "ArraySize": len,
+        }
+        self.state.CampNight = lambda: run(PARTNER, "CampNight", self.state, {})
+        self.state.CanCampTalk = lambda player, panam: self.available(player=player, panam=panam)
+
+    def start_talk(self, kind, actor, lines):
+        self.started.append((kind, actor, lines))
+        self.flags.talking = True
+
+    def available(self, **overrides):
+        return run(PARTNER, "CanCampTalk", self.state, self.bindings | overrides)
+
+    def test_same_night_spans_midnight_and_scheduled_conversation_has_priority(self):
+        self.assertTrue(self.available())
+        self.invitation = 5
+        self.assertFalse(self.available())
+        self.hour, self.day = 1, 5
+        self.assertFalse(self.available())
+        self.config.partnerEvenings = False
+        self.assertTrue(self.available())
+        self.state.m_lastCampChatNight = 5
+        self.assertFalse(self.available())
+        self.hour = 4
+        self.assertEqual(self.state.CampNight(), 0)
+        self.hour = 19
+        self.assertTrue(self.available())
+
+    def test_mood_current_speaker_combat_and_other_plans_gate_choices(self):
+        self.assertFalse(self.available(panam=object()))
+        for flag in ("cold", "busy", "combat", "plan", "talking", "tower"):
+            with self.subTest(flag=flag):
+                setattr(self.flags, flag, True)
+                self.assertFalse(self.available())
+                setattr(self.flags, flag, False)
+
+    def test_selection_rechecks_native_activity_and_refuses_a_partial_voice_plan(self):
+        args = self.bindings | {"topic": "camp_stars"}
+        self.paused = True
+        self.assertFalse(run(PARTNER, "StartCampTalk", self.state, args))
+        self.paused = False
+        self.lines = ["panam-opening"]
+        self.assertFalse(run(PARTNER, "StartCampTalk", self.state, args))
+        self.assertEqual(self.started, [])
+        self.assertEqual(self.state.m_lastCampChatNight, 0)
+        self.lines = ["panam-opening", "v-reply"]
+        self.assertTrue(run(PARTNER, "StartCampTalk", self.state, args))
+        self.assertEqual(self.started, [("camp_chat", self.actor, self.lines)])
+        self.assertEqual(self.state.m_talkCampNight, 5)
+        self.assertEqual(self.state.m_lastCampChatNight, 0)
+
+    def test_optional_stars_are_unavailable_in_rain_but_trains_remain(self):
+        self.state.CampTopicFresh = lambda topic, night: True
+        raining = False
+
+        def offered(topic):
+            env = {"topic": topic, "PHEDirector": NS(Raining=lambda game: raining)}
+            return run(PARTNER, "CampTopicAvailable", self.state, env)
+
+        self.assertTrue(offered("camp_stars"))
+        raining = True
+        self.assertFalse(offered("camp_stars"))
+        self.assertTrue(offered("camp_trains"))
+        self.assertFalse(offered("unsupported"))
+
+    def test_scheduled_and_optional_talk_share_topics_but_only_optional_consumes_choice(self):
+        completion = function_body(PARTNER, "FinishTalk")
+        history = "if Equals(this.m_talkCampTopic" + completion.split("if Equals(this.m_talkCampTopic", 1)[1]
+        history = history.split("this.m_talkRaidToken = 0;", 1)[0]
+        for speaker_kind in ("evening", "camp_chat"):
+            with self.subTest(kind=speaker_kind):
+                self.state.m_lastCampChatNight = 0
+                self.state.m_talkCampTopic = "camp_stars"
+                self.state.m_talkCampNight = 5
+                run("func History() {" + history + "}", "History", self.state, {"kind": speaker_kind})
+                self.assertEqual(self.state.m_starsHeardNight, 5)
+                self.assertEqual(self.state.m_lastCampChatNight, 5 if speaker_kind == "camp_chat" else 0)
+                self.assertEqual(self.state.m_talkCampNight, 0)
+
+    def test_recordings_use_both_speakers_and_exist_in_the_shipped_bank(self):
+        categories = json.loads((SOURCE / "voice/selection.json").read_text(encoding="utf-8"))["categories"]
+        # Check exact extracted lines, roles and both plans' installed audio targets.
+        for topic, original, expected in (
+            ("camp_stars", categories["evening_talk_2"][2:7], ["panam", "v", "panam", "v", "panam"]),
+            ("camp_trains", categories["evening_talk_3"][:6], ["panam", "panam", "v", "panam", "v", "panam"]),
+        ):
+            with self.subTest(topic=topic):
+                lines = categories[topic]
+                self.assertEqual(lines, original)
+                self.assertEqual([row.get("speaker", "panam") for row in lines], expected)
+                for row in lines:
+                    audio = SOURCE / "resources/r6/audioware/PanamHappyEnding" / ("phe_vo_" + row["string_id"] + ".ogg")
+                    self.assertTrue(audio.is_file(), audio)
+
+
+if __name__ == "__main__":
+    unittest.main()

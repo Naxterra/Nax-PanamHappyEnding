@@ -67,6 +67,29 @@ public abstract class PHEDirector {
     }
   }
 
+  public static func TracksAmbientTopic(category: CName) -> Bool {
+    return Equals(category, n"morning") || Equals(category, n"night")
+      || Equals(category, n"drive_start") || Equals(category, n"drive_together")
+      || Equals(category, n"quiet_moment") || Equals(category, n"married")
+      || Equals(category, n"dir_camp") || Equals(category, n"dir_city")
+      || Equals(category, n"dir_badlands") || Equals(category, n"dir_tired")
+      || Equals(category, n"dir_tease") || Equals(category, n"dir_nudge");
+  }
+
+  public static func AmbientTopic(source: CName, line: String) -> CName {
+    switch source {
+      case n"dir_city": return n"night_city_promises";
+      case n"dir_tired": return n"tired";
+      case n"dir_nudge": return n"get_moving";
+      case n"drive_start": return n"start_drive";
+    }
+    // The camp and shared ride pools contain two recordings of the same line.
+    if Equals(line, "1913074409953632256") || Equals(line, "4136124817464418304") {
+      return n"could_not_ask_for_more";
+    }
+    return StringToName(line);
+  }
+
   // Her gifts in turn: her own food first, then the clan's food, drinks and liquor.
   public static func GiftItem(index: Int32) -> TweakDBID {
     switch index % 7 {

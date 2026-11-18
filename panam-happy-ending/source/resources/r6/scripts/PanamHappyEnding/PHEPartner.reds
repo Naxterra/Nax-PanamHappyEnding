@@ -35,6 +35,11 @@ public class PHEPartner extends ScriptableSystem {
   private let m_talkActor: EntityID;
   private let m_talkFulfillsCampMorning: Bool;
   private let m_talkDay: Int32;
+  private let m_talkCampTopic: CName;
+  private let m_talkCampNight: Int32;
+  private persistent let m_lastCampChatNight: Int32;
+  private persistent let m_starsHeardNight: Int32;
+  private persistent let m_trainsHeardNight: Int32;
   private let m_talkRaidToken: Int32;
   private let m_talkAwaySince: Float;
   private let m_lineStarted: Bool;
@@ -453,6 +458,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkActor = new EntityID();
     this.m_talkKind = n"";
     this.m_talkRaidToken = 0;
+    this.m_talkCampTopic = n"";
+    this.m_talkCampNight = 0;
     this.m_talkFulfillsCampMorning = false;
     this.m_talkDay = 0;
     this.m_talkAwaySince = 0.0;
@@ -702,6 +709,62 @@ public class PHEPartner extends ScriptableSystem {
     }
   }
 
+  // Day+1 keeps the same positive night key on both sides of midnight.
+  private func CampNight() -> Int32 {
+    let hour = this.Hour();
+    if hour < 4 { return this.Today(); }
+    if hour >= 19 { return this.Today() + 1; }
+    return 0;
+  }
+
+  private func CampTopicFresh(topic: CName, night: Int32) -> Bool {
+    let heard = Equals(topic, n"camp_stars") ? this.m_starsHeardNight : this.m_trainsHeardNight;
+    return heard <= 0 || night < heard || night - heard >= 3;
+  }
+
+  private func AtCampWith(player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(player) && IsDefined(panam)
+      && Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= PHETowerArrival.CampAreaRadius()
+      && Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 3.5
+      && panam.IsAttached() && !panam.IsDead() && !ScriptedPuppet.IsDefeated(panam)
+      && Equals(PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor(), panam)
+      && !IsDefined(GetMountedVehicle(player)) && !IsDefined(GetMountedVehicle(panam));
+  }
+
+  public func CanCampTalk(player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    let night = this.CampNight();
+    let config = PHEConfig.Get(game);
+    return night > 0 && this.m_lastCampChatNight != night && config.companionVoice && config.partnerTalk
+      && config.everydayTalk && PHEPartner.IsPartner(game) && !PHEPartner.AwaitingTowerReunion(game)
+      && !this.IsTalking() && !this.Cold() && !PHEActivities.Get(game).Active()
+      && this.AtCampWith(player, panam) && this.OutOfCombat(player) && !NPCPuppet.IsInCombat(panam)
+      && (!config.partnerEvenings || this.Fact(n"phe_evening_invite_day") != night)
+      && !PHEVoice.Get(game).IsBusy();
+  }
+
+  public func CampTopicAvailable(topic: CName) -> Bool {
+    let night = this.CampNight();
+    if night <= 0 { return false; }
+    if Equals(topic, n"camp_stars") {
+      return !PHEDirector.Raining(this.GetGameInstance()) && this.CampTopicFresh(topic, night);
+    }
+    return Equals(topic, n"camp_trains") && this.CampTopicFresh(topic, night);
+  }
+
+  public func StartCampTalk(player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, topic: CName) -> Bool {
+    let game = this.GetGameInstance();
+    if !this.CanCampTalk(player, panam) || !this.CampTopicAvailable(topic)
+      || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 || !this.ReadyToTalk(panam) { return false; }
+    let all = PHEVoiceBank.Category(topic);
+    let lines = PHEVoice.Usable(game, all);
+    if ArraySize(lines) == 0 || ArraySize(lines) != ArraySize(all) { return false; }
+    this.StartTalk(n"camp_chat", panam, lines);
+    this.m_talkCampTopic = topic;
+    this.m_talkCampNight = this.CampNight();
+    return this.IsTalking();
+  }
+
   private func TickEvening(player: ref<PlayerPuppet>) -> Void {
     let invited: Int32 = this.Fact(n"phe_evening_invite_day") - 1;
     if invited < 0 {
@@ -771,7 +834,14 @@ public class PHEPartner extends ScriptableSystem {
       let evenings: Int32 = this.Fact(n"phe_evenings_together");
       // The automatic meeting does not stage whiskey or glasses. Retain that
       // recorded exchange for a matched drinking scene, not this standing talk.
-      let talk: array<String> = this.Conversation(n"evening", 1 + evenings % 2);
+      let index = 1 + evenings % 2;
+      let topic = index == 1 ? n"camp_stars" : n"camp_trains";
+      let other = index == 1 ? n"camp_trains" : n"camp_stars";
+      if !this.CampTopicFresh(topic, invited + 1) && this.CampTopicFresh(other, invited + 1) {
+        index = 3 - index;
+        topic = other;
+      }
+      let talk: array<String> = this.Conversation(n"evening", index);
       let i: Int32 = 0;
       while i < ArraySize(talk) {
         ArrayPush(plan, talk[i]);
@@ -786,6 +856,10 @@ public class PHEPartner extends ScriptableSystem {
         this.AddLines(plan, n"evening_love");
       }
       this.StartTalk(n"evening", panam, plan);
+      if this.IsTalking() && ArraySize(talk) > 0 {
+        this.m_talkCampTopic = topic;
+        this.m_talkCampNight = invited + 1;
+      }
     } else if raid && !IsDefined(panam)
       && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0
       && this.OutOfCombat(player) && this.Now() - this.m_lastHint > 60.0
@@ -1153,6 +1227,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkDay = Equals(kind, n"morning") ? this.Today() + 1 : this.Fact(n"phe_evening_invite_day");
     if !campMorning { this.m_talk = lines; }
     this.m_talkKind = kind;
+    this.m_talkCampTopic = n"";
+    this.m_talkCampNight = 0;
     this.m_talkSpeaker = panam;
     this.m_talkActor = panam.GetEntityID();
     this.m_talkAwaySince = 0.0;
@@ -1173,6 +1249,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
     let talkDay = this.m_talkDay;
+    this.m_talkCampTopic = n"";
+    this.m_talkCampNight = 0;
     PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(kind) + " conversation stopped early: " + reason + ".");
     if this.m_lineStarted {
       PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_lineRequest);
@@ -1225,6 +1303,11 @@ public class PHEPartner extends ScriptableSystem {
     let talkDay = this.m_talkDay;
     let raidToken = this.m_talkRaidToken == this.m_eveningRaidToken ? this.m_talkRaidToken : 0;
     let talkActor = this.m_talkActor;
+    if Equals(this.m_talkCampTopic, n"camp_stars") { this.m_starsHeardNight = this.m_talkCampNight; }
+    if Equals(this.m_talkCampTopic, n"camp_trains") { this.m_trainsHeardNight = this.m_talkCampNight; }
+    if Equals(kind, n"camp_chat") { this.m_lastCampChatNight = this.m_talkCampNight; }
+    this.m_talkCampTopic = n"";
+    this.m_talkCampNight = 0;
     this.m_talkRaidToken = 0;
     if Equals(kind, n"affection") && this.m_pendingAffectionResponse >= 0 {
       this.m_lastAffectionResponse = this.m_pendingAffectionResponse;
@@ -1309,6 +1392,13 @@ public class PHEPartner extends ScriptableSystem {
       this.DropTalk("the conversation's original Panam left the world");
       return;
     }
+    if Equals(this.m_talkKind, n"camp_chat") && (!this.AtCampWith(player, original)
+      || this.Cold() || !config.partnerTalk || !config.everydayTalk || !config.companionVoice
+      || PHEActivities.Get(this.GetGameInstance()).Active() || !this.OutOfCombat(player)
+      || NPCPuppet.IsInCombat(original)) {
+      this.DropTalk("the optional camp conversation lost its context");
+      return;
+    }
     if !this.OutOfCombat(player) {
       if this.m_lineStarted && voice.CurrentRequest() == this.m_lineRequest && voice.IsBusy() {
         voice.Cancel(this.m_lineRequest);
@@ -1338,6 +1428,7 @@ public class PHEPartner extends ScriptableSystem {
     }
     let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
     if IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0 {
+      if Equals(this.m_talkKind, n"camp_chat") { this.DropTalk("native activity took priority"); }
       return;
     }
     // She waits up to a minute for V to come back to her. If her puppet is gone (despawned, or

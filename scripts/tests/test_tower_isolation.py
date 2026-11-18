@@ -154,9 +154,24 @@ class TowerIsolationTests(unittest.TestCase):
                                  [x['actorId']['id'] for x in self.native_root['actors']])
                 self.assertEqual([x['propId']['id'] for x in root['props']],
                                  [x['propId']['id'] for x in self.native_root['props']])
-                for key in ('screenplayStore', 'locStore', 'resouresReferences',
-                            'playerActors', 'workspots', 'workspotInstances', 'referencePoints'):
+                for key in ('screenplayStore', 'locStore', 'workspots', 'workspotInstances', 'referencePoints'):
                     self.assertEqual(root[key], self.native_root[key], key)
+                refs = root['resouresReferences']
+                original_refs = self.native_root['resouresReferences']
+                native_count = len(original_refs['cinematicAnimSets'])
+                self.assertEqual(len(refs['cinematicAnimSets']), native_count + 1)
+                self.assertEqual(len(refs['cinematicAnimNames']), native_count + 1)
+                self.assertEqual(refs['cinematicAnimSets'][:native_count], original_refs['cinematicAnimSets'])
+                self.assertEqual(refs['cinematicAnimNames'][:native_count], original_refs['cinematicAnimNames'])
+                self.assertEqual({k: v for k, v in refs.items() if k not in ('cinematicAnimSets', 'cinematicAnimNames')},
+                                 {k: v for k, v in original_refs.items() if k not in ('cinematicAnimSets', 'cinematicAnimNames')})
+                self.assertEqual(refs['cinematicAnimSets'][native_count]['asyncAnimSet']['DepotPath']['$value'], a.KISS_PLAYER)
+                self.assertEqual([name['$value'] for name in refs['cinematicAnimNames'][native_count]['animationNames']],
+                                 [a.CLIP_KISS_CAMERA])
+                players = json.loads(json.dumps(self.native_root['playerActors']))
+                player = next(actor for actor in players if actor['actorId']['id'] == 8)
+                player['bodyCinematicAnimSets'].append({'$type': 'scnCinematicAnimSetSRRefId', 'id': native_count})
+                self.assertEqual(root['playerActors'], players)
 
     def test_only_the_exact_native_camp_entry_can_be_acquired(self):
         for path, document in self.scenes:
@@ -332,6 +347,8 @@ class TowerIsolationTests(unittest.TestCase):
                     if ident == 600:
                         player = next(e['Data'] for e in native['events'] if e['Data']['$type'] == 'scnPlaySkAnimEvent'
                                       and e['Data']['performer']['id'] == 2049)
+                        player['animName']['Data']['unk1'][0]['$value'] = a.CLIP_KISS_CAMERA
+                        player['cameraParallaxSpace'] = 'Trajectory'
                         marker = player['rootMotionData']['originMarker']
                         marker.update({'type': 'Entity', 'isMounted': 0})
                         marker['nodeRef'].update({'$storage': 'uint64', '$value': '0'})

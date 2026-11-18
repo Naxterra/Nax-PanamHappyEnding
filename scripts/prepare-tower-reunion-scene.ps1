@@ -372,6 +372,39 @@ function Set-TowerKissPlayerOrigin($kissSection) {
     })
 }
 
+function Set-TowerKissCamera($sceneRoot, $kissSection) {
+    $nativeClip = 'synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_man_player_1'
+    $cameraClip = 'phe_kiss_player'
+    $playerEvent = @($kissSection.events | Where-Object {
+        $_.Data.'$type' -eq 'scnPlaySkAnimEvent' -and $_.Data.performer.id -eq 2049 -and
+        $_.Data.animName.Data.unk1[0].'$value' -eq $nativeClip
+    })
+    $player = @($sceneRoot.playerActors | Where-Object { $_.actorId.id -eq 8 })
+    $references = $sceneRoot.resouresReferences
+    $originalCount = $references.cinematicAnimSets.Count
+    if ($playerEvent.Count -ne 1 -or $player.Count -ne 1 -or $originalCount -ne $references.cinematicAnimNames.Count) {
+        throw 'The Tower kiss player animation contract changed.'
+    }
+    $original = @($player[0].bodyCinematicAnimSets | Where-Object {
+        $references.cinematicAnimSets[$_.id].asyncAnimSet.DepotPath.'$value' -like '*synced__sq027_09_new_camp_wakeup__player_male.anims' -and
+        $references.cinematicAnimNames[$_.id].animationNames.'$value' -contains $nativeClip
+    })
+    if ($original.Count -ne 1) { throw 'The native synchronized player set changed.' }
+
+    # Use the existing corrected camera for this exact male V performance.
+    # Append the reference so all other native animation indices stay intact.
+    $binding = $references.cinematicAnimSets[$original[0].id] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+    $binding.asyncAnimSet.DepotPath.'$value' = 'panam_happy_ending\animations\phe_kiss_player.anims'
+    $references.cinematicAnimSets += $binding
+    $references.cinematicAnimNames += [pscustomobject]@{
+        '$type' = 'scnAnimSetAnimNames'
+        animationNames = @([pscustomobject]@{ '$type' = 'CName'; '$storage' = 'string'; '$value' = $cameraClip })
+    }
+    $player[0].bodyCinematicAnimSets += [pscustomobject]@{ '$type' = 'scnCinematicAnimSetSRRefId'; id = $originalCount }
+    $playerEvent[0].Data.animName.Data.unk1[0].'$value' = $cameraClip
+    $playerEvent[0].Data.cameraParallaxSpace = 'Trajectory'
+}
+
 function Set-TowerKissChoiceCondition($choiceNode) {
     $nativeCondition = $choiceNode.options[0].questCondition.Data.conditions[0]
     if ($nativeCondition.Data.'$type' -ne 'questFactsDBCondition' -or
@@ -423,6 +456,7 @@ $noKiss = Get-SceneNode 598
 $noKissExit = Get-SceneNode 1256
 $cameraReset = Get-SceneNode 1495
 Set-TowerKissPlayerOrigin $kiss
+Set-TowerKissCamera $root $kiss
 
 # The Tower phone thread already explains the surgery and coma. Enter the
 # native voiced reassurance section directly: Panam promises that she and the

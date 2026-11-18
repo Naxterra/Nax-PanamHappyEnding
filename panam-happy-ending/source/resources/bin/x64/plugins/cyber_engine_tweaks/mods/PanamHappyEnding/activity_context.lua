@@ -37,8 +37,8 @@ end
 function M.new(api)
   local self = { age=0, clock=0, sounds={}, channels={} }
   local function readDate()
-    local mod = api.GetMod("Dedrapanamgoondate")
-    if mod == nil then return false, true end
+    local mod, absent = api.providers.date()
+    if mod == nil then return false, absent end
     local known, busy = true, false
     for _, name in ipairs({"beach", "shooting", "autofix"}) do
       local state = mod[name]
@@ -84,7 +84,7 @@ function M.new(api)
     local date = sample("Panam date", readDate)
     local voicemail = sample("voicemail menu", readVoicemail)
     pcall(function()
-      local gifts = api.GetMod("panam_gift_mod") ~= nil
+      local gifts = api.providers.giftsBlockTakeover()
       local wanted = api.GetMod("dedra_wanted_mod") ~= nil
       local life = api.system("PanamHappyEnding.PHEHomeLife")
       if life ~= nil then life:UpdateProviders(gifts, wanted) end

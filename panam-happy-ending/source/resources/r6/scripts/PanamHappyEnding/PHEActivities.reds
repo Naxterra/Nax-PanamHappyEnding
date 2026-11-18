@@ -417,6 +417,13 @@ public class PHEActivities extends ScriptableSystem {
   public func DateFailed() -> Void {
     if Equals(this.m_kind, n"date") && !this.m_dateBusy && !this.m_dateSeen { this.Cancel(); }
   }
+  public func OnDateProviderRemoved() -> Void {
+    if !this.ReservesNativeActor() || !PHEStandaloneCompanion.Get(this.GetGameInstance()).CanRecoverActivityReservation() { return; }
+    this.EndJournal(false);
+    this.Clear();
+    this.Log("the outside date provider is no longer loaded; released the saved reservation without date credit.");
+    this.Hint("The old date booking is closed. You can now make a new plan with Panam.");
+  }
   private func ClearPin() -> Void {
     if this.m_pin.value != 0ul { GameInstance.GetMappinSystem(this.GetGameInstance()).UnregisterMappin(this.m_pin); }
     this.m_pin = new NewMappinID(0ul);
@@ -662,8 +669,8 @@ public class PHEActivities extends ScriptableSystem {
       this.Hint("The shared booking could not be verified. If Panam stays unavailable, finish any outside activity, move away from another Panam, then choose Resume travelling together in the Panam Happy Ending overlay.");
     }
     // Neither a deadline nor an empty nearby-actor query proves that a distant
-    // provider is idle. Only a fresh idle heartbeat or explicit player recovery
-    // may clear this reservation; expiry never calls RecoverTravellingActor.
+    // provider is idle. A fresh idle heartbeat, confirmed provider removal or
+    // explicit player recovery can clear this reservation; expiry never does.
   }
   public func OnTalkLine(token: Int32) -> Void {
     if this.Active() && token == this.m_sequence { this.m_cursor += 1; }

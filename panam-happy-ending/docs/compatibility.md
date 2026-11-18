@@ -106,6 +106,12 @@ The default coast and bar dates are owned by this project and require no externa
 
 The independent supply and concern-text features poll the exact installed `panam_gift_mod` and `dedra_wanted_mod` identities. Their presence suppresses the corresponding project feature even if that provider has been switched off, preserving the owner's choice. Unknown or stale presence suppresses both takeovers. No provider files, settings, messages, timers or actors are changed. Removing the providers still needs a native takeover test; this build does not remove them. The native Stash wrapper composes with the installed EnhancedCraft wrapper and verifies the exact storage object before adding a supply item. Vehicle-trunk and invisible scene stashes do not use this hook.
 
+### Date and delivery migration
+
+- A saved external-date reservation can close after a fresh launch with the supported date provider disabled. The CET export and both date archives must be absent, and the existing native recovery checks must allow gameplay to resume. This closes the old shared-plan journal and releases the companion hold without date credit. A present provider supplies active or idle status only after its gameplay session starts. An unavailable export with mounted provider assets preserves the last observed activity.
+- The supply feature also defers while the supported Panam Gift archive is mounted or the loader cannot confirm its absence. In a provider-free profile, the existing supply flow grants an ordinary inventory item through an opened home or camp stash. The physical courier packages belong to the external delivery mod.
+- Native migration coverage remains open. Exercise the restored date reservation, both independent dates and one due stash delivery across save and reload on a test profile. Keep a provider-enabled control for the same date and stash checks.
+
 The sampled Audioware run warned about its optional emitter-based subtitle propagation. Project playback remained confirmed by advancing playback positions. Later native captures showed captions, mouth movement and gestures during morning and commitment speech. This does not measure frame-accurate synchronization of every line. No second caption stream or emitter-registration lifecycle is introduced to silence the warning.
 
 

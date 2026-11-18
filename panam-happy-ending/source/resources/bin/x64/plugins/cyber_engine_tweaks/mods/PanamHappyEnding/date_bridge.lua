@@ -22,12 +22,19 @@ function M.new(api)
     local ok, errorText = pcall(function()
       local activity = api.system("PanamHappyEnding.PHEActivities")
       if activity == nil then return end
-      local mod = api.GetMod("Dedrapanamgoondate")
+      local mod, absent = api.providers.date()
+      if mod == nil then
+        if absent and activity:ReservesNativeActor() then activity:OnDateProviderRemoved() end
+        return
+      end
+      -- Inactive fields during menu or session teardown are not a receipt
+      -- for the restored save. Wait for the provider's loaded-world signal.
+      if mod.runtimeData == nil or mod.runtimeData.inGame ~= true then return end
       local busy, known = state(mod)
-      local ready = known and mod ~= nil and mod.active == true
+      local ready = known and mod.active == true
         and type(mod.sendMessageAndReact) == "function" and mod.messenger ~= nil
         and type(mod.messenger.forceIncoming) == "function"
-        and mod.runtimeData ~= nil and mod.runtimeData.inGame == true and mod.runtimeData.inMenu ~= true
+        and mod.runtimeData.inMenu ~= true
       if not known then return end
       activity:UpdateDateProvider(ready, busy)
       if not ready or busy or not activity:DateReady() then return end

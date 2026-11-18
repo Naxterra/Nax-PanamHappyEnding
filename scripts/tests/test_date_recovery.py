@@ -95,6 +95,8 @@ class State:
     def Minute(self): return self.minute
     def Now(self): return self.now
     def Active(self): return self.m_phase > 0
+    def ReservesNativeActor(self):
+        return run_scalar(function_body(SOURCE, 'ReservesNativeActor'), self)
     def GetGameInstance(self): return None
     def Hint(self, message): self.hints.append(message)
     def Log(self, message): self.logs.append(message)
@@ -111,6 +113,10 @@ class State:
     def RecoverTravellingActor(self):
         return run_scalar(function_body(SOURCE, 'RecoverTravellingActor'), self)
     def RecoverStaleDate(self): return run_scalar(function_body(SOURCE, 'RecoverStaleDate'), self)
+    def OnDateProviderRemoved(self):
+        provider = SimpleNamespace(Get=lambda game:SimpleNamespace(CanRecoverActivityReservation=lambda:self.native_safe))
+        return run_scalar(function_body(SOURCE, 'OnDateProviderRemoved'), self,
+                          {'PHEStandaloneCompanion':provider})
 
 
 class DateRecoveryTests(unittest.TestCase):
@@ -211,6 +217,23 @@ class DateRecoveryTests(unittest.TestCase):
         run_scalar(idle, state)
         self.assertEqual(state.cleared, 1)
         self.assertEqual(state.journal, [])  # No artificial date completion.
+
+    def test_removed_provider_releases_saved_booking_once_after_native_safety(self):
+        for phase in (20, 21, 22):
+            with self.subTest(phase=phase):
+                state = State(m_phase=phase, m_dateKnown=False, m_dateBusy=False)
+                state.OnDateProviderRemoved()
+                self.assertEqual((state.cleared, state.journal), (0, []))
+                state.native_safe = True
+                state.OnDateProviderRemoved()
+                state.OnDateProviderRemoved()
+                self.assertEqual((state.cleared, state.journal), (1, [False]))
+
+    def test_removed_provider_leaves_independent_dates_and_other_plans_running(self):
+        for kind in ('out_beach', 'out_bar', 'home', 'private'):
+            state = State(m_kind=kind, native_safe=True)
+            state.OnDateProviderRemoved()
+            self.assertEqual((state.cleared, state.journal), (0, []), kind)
 
     def test_fresh_busy_heartbeat_blocks_even_explicit_recovery(self):
         state = State(native_safe=True, m_dateKnown=True, m_dateStatusAt=50.0)

@@ -493,9 +493,11 @@ tickInteractionFocus = function(delta)
 end
 
 installMenuBridge = function()
-  if dateBridge == nil then dateBridge = require("date_bridge").new({ GetMod=GetMod, system=system, log=log }) end
   if activityContext == nil then
+    local providers = require("provider_presence").new({ GetMod=GetMod, ModArchiveExists=ModArchiveExists })
+    dateBridge = require("date_bridge").new({ providers=providers, system=system, log=log })
     activityContext = require("activity_context").new({
+      providers=providers,
       GetMod=GetMod, system=system, Observe=Observe, log=log,
       name=function(value) return CName.new(value) end,
       key=function(value)

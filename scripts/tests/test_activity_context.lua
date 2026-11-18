@@ -1,8 +1,10 @@
-local Module=assert(loadfile(assert(arg[1])))()
+local path=assert(arg[1])
+local Module=assert(loadfile(path))()
+local presence=assert(loadfile((path:gsub("activity_context%.lua$", "provider_presence.lua"))))()
 local cases=0
 local function check(name,fn) fn();cases=cases+1;print("PASS "..name) end
-local function fresh(mods)
-  local s={mods=mods or {},calls={},owners={},audio={},logs={},hooks={}}
+local function fresh(mods,archives)
+  local s={mods=mods or {},archives=archives or {},calls={},owners={},audio={},logs={},hooks={}}
   local native={}
   function native:UpdateExternalActivities(date,menu)
     if s.nativeError then error("temporary native failure") end
@@ -11,8 +13,9 @@ local function fresh(mods)
   function native:OnExternalVoice(entry,label) s.audio[#s.audio+1]={entry,label} end
   local life={}
   function life:UpdateProviders(gifts,wanted) s.owners[#s.owners+1]={gifts,wanted} end
-  s.control=Module.new({
+  local api={
     GetMod=function(name) if s.readError then error("temporary read failure") end;return s.mods[name] end,
+    ModArchiveExists=function(name) if s.archiveError then error("archive status unavailable") end;return s.archives[name] == true end,
     system=function(name)
       if s.missingNative then return nil end
       return name=="PanamHappyEnding.PHEHomeLife" and life or native
@@ -20,7 +23,9 @@ local function fresh(mods)
     name=function(x) return {id=x} end,key=function(x) return assert(x.id) end,
     log=function(x) s.logs[#s.logs+1]=x end,
     Observe=function(class,method,callback) if s.hookError then error("signature unavailable") end;s.hooks[class..method]=callback end
-  })
+  }
+  api.providers=presence.new(api)
+  s.control=Module.new(api)
   s.control:install()
   function s:tick(seconds) self.control:tick(seconds or 0.25);return self.calls[#self.calls] end
   function s:play(name) self.hooks["AudioSystemExtPlay;CNameEntityIDCName"]({}, {id=name}) end
@@ -34,8 +39,19 @@ check("installed gift and wanted providers retain their features",function()
   local gift={active=true};local wanted={enabled=false,hubVisible=false}
   local s=fresh({panam_gift_mod=gift,dedra_wanted_mod=wanted});s:tick()
   assert(s.owners[1][1] and s.owners[1][2] and gift.active and wanted.enabled==false)
-  s.mods.panam_gift_mod=nil;s:tick();assert(not s.owners[2][1] and s.owners[2][2])
-  s.mods.dedra_wanted_mod=nil;s:tick();assert(not s.owners[3][1] and not s.owners[3][2])
+  s.mods.panam_gift_mod=nil;s:tick();assert(s.owners[2][1] and s.owners[2][2])
+  s.mods.dedra_wanted_mod=nil;s:tick();assert(s.owners[3][1] and not s.owners[3][2])
+  local restarted=fresh(s.mods);restarted:tick();assert(not restarted.owners[1][1])
+end)
+check("gift assets without their Lua module block delivery takeover",function()
+  local s=fresh({}, {["dedrapanamgiftra.archive"]=true});s:tick()
+  assert(s.owners[1][1] and not s.owners[1][2])
+end)
+check("gift archive lookup can recover from an unconfirmed read",function()
+  local s=fresh();s.archiveError=true;s:tick()
+  assert(s.owners[1][1] and not s.owners[1][2])
+  s.archiveError=false;s:tick()
+  assert(not s.owners[2][1] and not s.owners[2][2])
 end)
 check("a failed provider read cannot authorize a takeover",function()
   local s=fresh();s:tick();local before=#s.owners

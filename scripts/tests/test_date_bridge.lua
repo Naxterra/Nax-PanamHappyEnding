@@ -1,6 +1,8 @@
 -- Exercise the actual bridge with the supported provider contract, without the game.
 local root = assert(arg[1], "repository root required")
-local factory = assert(loadfile(root .. "/panam-happy-ending/source/resources/bin/x64/plugins/cyber_engine_tweaks/mods/PanamHappyEnding/date_bridge.lua"))()
+local source = root .. "/panam-happy-ending/source/resources/bin/x64/plugins/cyber_engine_tweaks/mods/PanamHappyEnding/"
+local factory = assert(loadfile(source .. "date_bridge.lua"))()
+local presence = assert(loadfile(source .. "provider_presence.lua"))()
 
 local function fixture()
   local events, provider = {}, {
@@ -20,6 +22,8 @@ local function fixture()
     return true
   end
   function activity:DateFailed() self.failed = true end
+  function activity:ReservesNativeActor() return self.reserved == true end
+  function activity:OnDateProviderRemoved() events[#events + 1] = "provider removed" end
   function provider:sendMessageAndReact()
     assert(self == provider)
     events[#events + 1] = "book"
@@ -30,8 +34,10 @@ local function fixture()
   local api = {
     system = function(name) assert(name == "PanamHappyEnding.PHEActivities"); return activity end,
     GetMod = function(name) assert(name == "Dedrapanamgoondate"); return provider end,
+    ModArchiveExists = function() return false end,
     log = function() end
   }
+  api.providers = presence.new(api)
   local bridge = factory.new(api)
   return bridge, activity, provider, events, api
 end
@@ -66,7 +72,41 @@ do
   activity.released = true
   api.GetMod = function() return nil end
   bridge:tick(0.25)
-  assert(#events == 0 and #activity.samples == 0, "missing provider was treated as an idle receipt")
+  assert(#events == 0 and #activity.samples == 0, "an absent provider affected a save without a reservation")
+  activity.reserved = true
+  bridge:tick(0.25)
+  assert(#events == 1 and events[1] == "provider removed" and #activity.samples == 0)
+end
+do
+  for _, mounted in ipairs({"Dedrapanamdatebeach.archive", "Dedrapanamdates.archive", "unavailable"}) do
+    local bridge, activity, _, events, api = fixture()
+    api.GetMod = function() return nil end
+    api.ModArchiveExists = function(name)
+      if mounted == "unavailable" then error("archive depot unavailable") end
+      return name == mounted
+    end
+    activity.reserved = true
+    bridge:tick(0.25)
+    assert(#events == 0 and #activity.samples == 0, "unknown provider released the reservation")
+  end
+end
+do
+  local bridge, activity, _, events, api = fixture()
+  bridge:tick(0.25)
+  api.GetMod = function() return nil end
+  activity.reserved = true
+  bridge:tick(0.25)
+  assert(#events == 0 and #activity.samples == 1, "lost Lua export released the reservation")
+end
+do
+  local bridge, activity, provider = fixture()
+  activity.reserved = true
+  provider.runtimeData.inGame = false
+  bridge:tick(0.25)
+  assert(#activity.samples == 0, "initializing provider reported idle before the restored session")
+  provider.runtimeData.inGame = true
+  bridge:tick(0.25)
+  assert(#activity.samples == 1 and not activity.samples[1].busy)
 end
 do
   local bridge, activity, provider = fixture()

@@ -696,7 +696,9 @@ public class PHECompanion extends ScriptableSystem {
       return;
     }
     PHEEndingBridge.Get(game).RefreshCallPreference();
-    PHEStandaloneCompanion.Get(game).Tick(player);
+    let standalone = PHEStandaloneCompanion.Get(game);
+    standalone.Tick(player);
+    standalone.ObserveRoadsideRide(player);
 
     // Runs on every tick, whether or not Panam is a companion right now.
     PHETowerArrival.Check(game, player);

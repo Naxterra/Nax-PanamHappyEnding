@@ -18,6 +18,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private let m_readyAt: Float;
   private let m_nextSpawn: Float;
   private let m_nextVehicle: Float;
+  private let m_roadsideRide: ref<PHERoadsideRide>;
   private let m_follow: ref<AIFollowTargetCommand>;
   private let m_hold: ref<AIHoldPositionCommand>;
   private let m_mount: ref<AICommand>;
@@ -113,6 +114,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     }
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_roadsideRide = null;
     this.ReleaseWaitAction(true);
     this.m_epoch += 1;
     this.m_actor = null;
@@ -193,6 +195,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
     if !IsDefined(request.owner as PlayerPuppet) { return; }
+    this.m_roadsideRide = null;
     this.ClearCommitmentReturn();
     if this.m_waitRestorePending {
       this.FailWaitRestore("player detached while a waiting-position restore was pending");
@@ -317,6 +320,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       + "; returning " + (this.m_resumeRequested ? "yes" : "no")
       + "; lease " + (this.m_borrowed ? "held" : "none")
       + "; wait " + (this.m_waitRestorePending ? "pending" : this.m_waitRestoreFailed ? "safe recovery pending" : "none")
+      + "; roadside ride " + (IsDefined(this.m_roadsideRide) ? this.m_roadsideRide.Status() : "none")
       + "; uninstall " + (this.UninstallReady() ? "actor removed" : "actor or native cleanup still present");
   }
 
@@ -1596,6 +1600,37 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_departRetryAt = this.Now() + 5.0;
     return true;
   }
+  public func ObserveRoadsideRide(player: ref<PlayerPuppet>) -> Void {
+    let vehicle = GetMountedVehicle(player);
+    if !IsDefined(this.m_roadsideRide) && !IsDefined(vehicle) { return; }
+
+    let game = this.GetGameInstance();
+    let actor = this.Actor();
+    let now = this.Now();
+    if !IsDefined(this.m_roadsideRide) && (!IsDefined(actor) || !Equals(GetMountedVehicle(actor), vehicle)) { return; }
+    if !this.Enabled() || this.Mode() != 1 || now < this.m_readyAt || this.m_suspended || this.m_resumeRequested
+      || this.m_borrowed || this.m_yielded || this.StoryPending() || PHEActivities.Get(game).Active()
+      || GameInstance.GetQuestsSystem(game).GetFact(n"sq027_panam_lover") <= 0 || PHEPartner.AwaitingTowerReunion(game)
+      || !IsDefined(actor) || !actor.IsAttached() || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)
+      || player.IsDead() || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
+      || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 {
+      this.m_roadsideRide = null;
+      return;
+    }
+
+    if !IsDefined(this.m_roadsideRide) {
+      if !PHERoadsideRide.Occupies(game, player, vehicle) || !PHERoadsideRide.Occupies(game, actor, vehicle) { return; }
+      this.m_roadsideRide = new PHERoadsideRide();
+      this.m_roadsideRide.Start(actor, vehicle, now);
+      return;
+    }
+
+    let workspots = GameInstance.GetWorkspotSystem(game);
+    let exitFinished = !IsDefined(vehicle) && !IsDefined(GetMountedVehicle(actor)) && !this.InScene(actor) && !this.MountBusy(actor)
+      && !workspots.IsActorInWorkspot(player) && !workspots.IsActorInWorkspot(actor);
+    if !this.m_roadsideRide.Observe(game, player, actor, now, exitFinished) { this.m_roadsideRide = null; }
+  }
+
   private func TickVehicle(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
     if !IsDefined(player) || !IsDefined(actor) || !actor.IsAttached() || player.IsDead()
       || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)

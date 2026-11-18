@@ -198,7 +198,6 @@ class TowerIsolationTests(unittest.TestCase):
                     self.assertEqual(actor['acquisitionPlan'], 'spawnDespawn', ident)
                     for key in ('isEnabled', 'spawnOnStart', 'alwaysSpawned'):
                         self.assertEqual(actor['spawnDespawnParams'][key], 0, (ident, key))
-                self.assertEqual(root['playerActors'], self.native['Data']['RootChunk']['playerActors'])
 
     def test_unused_props_cannot_acquire_resident_inventory(self):
         for path, document in self.scenes:

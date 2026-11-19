@@ -898,7 +898,8 @@ public class PHEPartner extends ScriptableSystem {
   private func RoadsideAssetsReady() -> Bool {
     let kinds: array<CName> = [n"roadside_invite", n"roadside_routes", n"roadside_hold", n"roadside_later", n"roadside_after", n"roadside_blocked"];
     for kind in kinds {
-      if ArraySize(this.RoadsideLines(kind)) == 0 { this.ReportRoadsideAssetGap(kind); return false; }
+      let lines = this.RoadsideLines(kind);
+      if ArraySize(lines) == 0 { this.ReportRoadsideAssetGap(kind); return false; }
     }
     return true;
   }

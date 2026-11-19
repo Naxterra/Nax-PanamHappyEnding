@@ -1611,7 +1611,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let game = this.GetGameInstance();
     let now = this.Now();
     if !this.Enabled() || !PHEConfig.Get(game).roadsideMoments || this.Mode() != 1 || now < this.m_readyAt || this.m_suspended || this.m_resumeRequested
-      || this.m_borrowed || this.m_yielded || this.StoryPending() || PHEActivities.Get(game).Active()
+      || this.m_yielded || this.StoryPending() || PHEActivities.Get(game).Active()
       || GameInstance.GetQuestsSystem(game).GetFact(n"sq027_panam_lover") <= 0 || PHEPartner.AwaitingTowerReunion(game)
       || player.IsDead() || player.IsInCombat() {
       this.m_roadsideRide = null;
@@ -1623,11 +1623,17 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.m_roadsideRide = null;
       return;
     }
+    let bindingProbe = this.HasLease(actor.GetEntityID(), n"affection")
+      && PHEAffection.Get(game).BindingProbeOwns(actor.GetEntityID());
+    if this.m_borrowed && !bindingProbe {
+      this.m_roadsideRide = null;
+      return;
+    }
     let actorVehicle = GetMountedVehicle(actor);
     let ridingTogether = IsDefined(vehicle) && Equals(actorVehicle, vehicle);
     if !IsDefined(this.m_roadsideRide) && !ridingTogether { return; }
 
-    let reason = PHECompanion.Get(game).QuietReason(player);
+    let reason = PHECompanion.Get(game).RoadsideObservationReason(player, actor.GetEntityID());
     let paused = ridingTogether && PHECompanion.IsMenuOrPhoneReason(reason);
     if StrLen(reason) > 0 && !paused {
       this.m_roadsideRide = null;
@@ -1642,7 +1648,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     }
 
     let workspots = GameInstance.GetWorkspotSystem(game);
-    let exitFinished = !IsDefined(vehicle) && !IsDefined(actorVehicle) && !this.InScene(actor) && !this.MountBusy(actor)
+    let exitFinished = !bindingProbe && !IsDefined(vehicle) && !IsDefined(actorVehicle) && !this.InScene(actor) && !this.MountBusy(actor)
       && !workspots.IsActorInWorkspot(player) && !workspots.IsActorInWorkspot(actor);
     if !this.m_roadsideRide.Observe(game, player, actor, now, exitFinished, paused) { this.m_roadsideRide = null; }
   }

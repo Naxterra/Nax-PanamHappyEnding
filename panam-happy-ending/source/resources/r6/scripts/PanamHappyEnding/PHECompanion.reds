@@ -391,14 +391,24 @@ public class PHECompanion extends ScriptableSystem {
     return this.QuietReasonFor(player, presentationRequest, presentationReservation, nativeCamp);
   }
 
-  private func QuietReasonFor(player: ref<PlayerPuppet>, presentationRequest: Int32, presentationReservation: EntityID, nativeCamp: EntityID) -> String {
+  // Journey observation may survive our exact binding probe. This does not
+  // permit speech or a new scene, and retains every other quiet/context guard.
+  public func RoadsideObservationReason(player: ref<PlayerPuppet>, id: EntityID) -> String {
+    let none: EntityID;
+    return this.QuietReasonFor(player, 0, none, none, id);
+  }
+
+  private func QuietReasonFor(player: ref<PlayerPuppet>, presentationRequest: Int32, presentationReservation: EntityID, nativeCamp: EntityID, opt bindingObservation: EntityID) -> String {
     let external = this.ExternalActivityReason();
     if StrLen(external) > 0 { return external; }
     let nativeActivity = this.NativePanamActivityReasonFor(player, nativeCamp);
     if StrLen(nativeActivity) > 0 { return nativeActivity; }
     let quests = GameInstance.GetQuestsSystem(this.GetGameInstance());
-    if quests.GetFact(n"phe_affection_request") > 0 || quests.GetFact(n"phe_affection_running") > 0
-      || quests.GetFact(n"phe_affection_return") > 0 {
+    let observingProbe = EntityID.IsDefined(bindingObservation)
+      && PHEAffection.Get(this.GetGameInstance()).BindingProbeOwns(bindingObservation)
+      && PHEStandaloneCompanion.Get(this.GetGameInstance()).HasLease(bindingObservation, n"affection");
+    if !observingProbe && (quests.GetFact(n"phe_affection_request") > 0 || quests.GetFact(n"phe_affection_running") > 0
+      || quests.GetFact(n"phe_affection_return") > 0) {
       return "a moment with Panam is running or returning the companion";
     }
     let presentation = PHEPartnerPresentation.Get(this.GetGameInstance());

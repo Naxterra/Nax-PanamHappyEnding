@@ -1,0 +1,161 @@
+"""Replay the observed post-load ride/probe conflict through shipped methods.
+
+Native ownership, movement and UI still require a game test. These fixtures
+execute the actual observer, ride and quiet guards, rather than accepting an
+invitation or marking the companion check successful on their behalf.
+"""
+from pathlib import Path
+import sys
+from types import SimpleNamespace as NS
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_shared_job_reactions import run
+
+DEPOT = Path(__file__).resolve().parents[2] / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
+OWNER = (DEPOT / 'PHEStandaloneCompanion.reds').read_text(encoding='utf-8-sig')
+RIDE = (DEPOT / 'PHERoadsideRide.reds').read_text(encoding='utf-8-sig')
+AFFECTION = (DEPOT / 'PHEAffection.reds').read_text(encoding='utf-8-sig')
+COMPANION = (DEPOT / 'PHECompanion.reds').read_text(encoding='utf-8-sig')
+
+
+class RoadsideBindingTests(unittest.TestCase):
+    def setUp(self):
+        self.now, self.point, self.speed = 1.0, 0.0, 10.0
+        self.flags = NS(enabled=True, road=True, mode=1, story=False, activity=False,
+                        lover=1, tower=False, combat=False, actorCombat=False,
+                        external='', native='', menu=False, tier=1, lease=False)
+        self.car = NS(GetEntityID=lambda: 1, IsAttached=lambda: True,
+                      GetWorldPosition=lambda: self.point, GetCurrentSpeed=lambda: self.speed)
+        self.player = NS(GetWorldPosition=lambda: self.point, IsDead=lambda: False,
+                         IsInCombat=lambda: self.flags.combat, GetEntityID=lambda: 7)
+        self.actor = NS(GetWorldPosition=lambda: self.point, GetEntityID=lambda: 101,
+                        IsAttached=lambda: True, IsDead=lambda: False)
+        self.current = self.actor
+        self.mounts = [self.car, self.car]
+        self.affection = NS(m_kind=0, m_borrowedID=101, m_phase=0, m_returnPending=False,
+                            GetGameInstance=lambda: 'game')
+        self.owner = NS(m_roadsideRide=None, m_readyAt=0, m_suspended=False,
+                        m_resumeRequested=False, m_borrowed=False, m_yielded=False,
+                        Now=lambda: self.now, GetGameInstance=lambda: 'game',
+                        Enabled=lambda: self.flags.enabled, Mode=lambda: self.flags.mode,
+                        Actor=lambda: self.current, StoryPending=lambda: self.flags.story,
+                        InScene=lambda a: self.affection.m_phase != 0,
+                        MountBusy=lambda a: False)
+        self.owner.HasLease = lambda identity, name: (self.flags.lease and self.owner.m_borrowed
+            and self.current is self.actor and identity == 101 and name == 'affection')
+        self.companion = NS(GetGameInstance=lambda: 'game',
+                            ExternalActivityReason=lambda: self.flags.external,
+                            NativePanamActivityReasonFor=lambda *a: self.flags.native,
+                            PlayerState=lambda p: NS(GetInt=lambda k: self.flags.tier),
+                            InBraindance=lambda: False, InMenu=lambda: self.flags.menu)
+        self.bindings = dict(game='game', player=self.player, EntityID=NS(IsDefined=bool),
+            GetMountedVehicle=lambda puppet: self.mounts[0 if puppet is self.player else 1],
+            PHEConfig=NS(Get=lambda g: NS(roadsideMoments=self.flags.road)),
+            PHEPartner=NS(AwaitingTowerReunion=lambda g: self.flags.tower),
+            PHEActivities=NS(Get=lambda g: NS(Active=lambda: self.flags.activity)),
+            PHEAffection=NS(Get=lambda g: self.affection, Idle=lambda: 0),
+            PHEStandaloneCompanion=NS(Get=lambda g: self.owner),
+            PHEPartnerPresentation=NS(Get=lambda g: NS(IsBusy=lambda: False)),
+            PHECompanion=NS(Get=lambda g: self.companion,
+                IsMenuOrPhoneReason=lambda reason: reason in ('a menu is open', 'phone')),
+            NPCPuppet=NS(IsInCombat=lambda a: self.flags.actorCombat),
+            ScriptedPuppet=NS(IsDefeated=lambda a: False),
+            GameInstance=NS(GetQuestsSystem=lambda g: NS(GetFact=self.fact),
+                GetWorkspotSystem=lambda g: NS(IsActorInWorkspot=lambda p: False)),
+            GetAllBlackboardDefs=lambda: NS(PlayerStateMachine=NS(SceneTier='tier')),
+            Vector4=NS(Distance=lambda a, b: abs(a-b)), AbsF=abs, MaxF=max, StrLen=len, IntToString=str)
+        factory = lambda: self.new_ride()
+        factory.Occupies = lambda g, puppet, car: self.bindings['GetMountedVehicle'](puppet) is car
+        factory.OpenBadlands = lambda *args: True
+        self.bindings['PHERoadsideRide'] = factory
+        for method, args in [('OwnsBorrowedEntity', ('id',)), ('BindingProbeOwns', ('id',))]:
+            setattr(self.affection, method, lambda *v, m=method, a=args:
+                    run(AFFECTION, m, self.affection, self.bindings | dict(zip(a, v))))
+        self.companion.RoadsideObservationReason = lambda p, identity: self.quiet(identity)
+
+    def fact(self, name):
+        if name == 'sq027_panam_lover': return self.flags.lover
+        return int(self.affection.m_phase != 0 or self.affection.m_returnPending)
+
+    def quiet(self, identity=0):
+        return run(COMPANION, 'QuietReasonFor', self.companion, self.bindings | dict(
+            player=self.player, presentationRequest=0, presentationReservation=0,
+            nativeCamp=0, bindingObservation=identity))
+
+    def new_ride(self):
+        ride = NS(m_actor=None, m_vehicle=None, m_distance=0.0, m_movingSeconds=0.0,
+                  m_exitAt=0.0, m_onFootAt=0.0, m_ready=False, m_parked=False, m_wasPaused=False)
+        ride.Start = lambda actor, vehicle, now: run(RIDE, 'Start', ride, self.bindings | dict(
+            actor=actor, vehicle=vehicle, now=now))
+        ride.Observe = lambda game, player, actor, now, exitFinished, paused: run(
+            RIDE, 'Observe', ride, self.bindings | dict(game=game, player=player,
+                actor=actor, now=now, exitFinished=exitFinished, paused=paused))
+        return ride
+
+    def tick(self, now, point=None):
+        self.now = now
+        if point is not None: self.point = point
+        run(OWNER, 'ObserveRoadsideRide', self.owner, self.bindings)
+
+    def drive(self):
+        self.tick(1, 0)
+        for now in range(2, 5): self.tick(now, (now-1)*10)
+        self.speed = 0.0
+        self.mounts = [None, None]
+        self.tick(5)
+        self.assertEqual(self.owner.m_roadsideRide.m_distance, 30.0)
+
+    def probe(self, kind=5, identity=101, lease=True):
+        self.affection.m_kind, self.affection.m_borrowedID = kind, identity
+        self.affection.m_phase = 1
+        self.owner.m_borrowed, self.flags.lease = True, lease
+
+    def test_saved_shared_car_survives_only_its_own_probe_and_waits_for_release(self):
+        self.drive()
+        ride = self.owner.m_roadsideRide
+        self.probe()
+        for now in (6, 7):
+            self.tick(now)
+            self.assertIs(self.owner.m_roadsideRide, ride)
+            self.assertFalse(ride.m_ready)
+        # Ordinary conversation must still see the running scene.
+        self.assertEqual(self.quiet(), 'a moment with Panam is running or returning the companion')
+        self.affection.m_phase, self.affection.m_returnPending = 0, True
+        self.tick(8)
+        self.assertFalse(ride.m_ready)
+        self.affection.m_returnPending = self.owner.m_borrowed = self.flags.lease = False
+        self.tick(9); self.tick(10)
+        self.assertIs(self.owner.m_roadsideRide, ride)
+        self.assertTrue(run(RIDE, 'CanOffer', ride, dict(actor=self.actor, now=self.now)))
+        self.assertEqual(ride.m_distance, 30.0)
+        self.assertEqual(ride.m_exitAt, 5.0)
+
+    def test_foreign_kind_identity_lease_or_actor_cancels_the_ride(self):
+        for kind, identity, lease, replacement in ((4,101,True,False), (5,102,True,False),
+                (5,101,False,False), (5,101,True,True)):
+            with self.subTest(kind=kind, identity=identity, lease=lease, replacement=replacement):
+                self.setUp(); self.drive(); self.probe(kind,identity,lease)
+                if replacement: self.current = NS(**vars(self.actor))
+                self.tick(6)
+                self.assertIsNone(self.owner.m_roadsideRide)
+
+    def test_probe_never_overrides_a_call_native_activity_menu_or_combat(self):
+        for field, value in [('external','phone'), ('native','native quest'), ('menu',True),
+                ('combat',True), ('actorCombat',True), ('story',True), ('activity',True),
+                ('road',False), ('lover',0), ('tower',True), ('tier',3)]:
+            with self.subTest(field=field):
+                self.setUp(); self.drive(); self.probe(); setattr(self.flags,field,value)
+                self.tick(6)
+                self.assertIsNone(self.owner.m_roadsideRide)
+
+    def test_probe_cannot_extend_the_original_stop_deadline(self):
+        self.drive(); self.probe()
+        for now in range(6, 36): self.tick(now)
+        self.assertIsNotNone(self.owner.m_roadsideRide)
+        self.tick(35.01)
+        self.assertIsNone(self.owner.m_roadsideRide)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

@@ -127,6 +127,10 @@ public class PHEAffection extends ScriptableSystem {
 
   public func BindingVerified() -> Bool { return this.m_bindingVerified; }
 
+  public func BindingProbeOwns(id: EntityID) -> Bool {
+    return EntityID.IsDefined(id) && this.m_kind == 5 && this.OwnsBorrowedEntity(id);
+  }
+
   private func AutomaticProbeReady() -> Bool {
     return PHEConfig.Get(this.GetGameInstance()).autoBindingCheck && this.m_probeAttempts < 3 && this.Now() >= this.m_nextProbeAt;
   }

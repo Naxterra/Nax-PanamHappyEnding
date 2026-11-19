@@ -153,6 +153,11 @@ public class PHEVoice extends ScriptableSystem {
     return StrBeginsWith(stringId, "phe_new_");
   }
 
+  public static func RequiresPackLines(stringId: String) -> Bool {
+    // V's original promise answers the optional authored vow, so both share its switch.
+    return PHEVoice.IsPackLine(stringId) || Equals(stringId, "1795123087040704512");
+  }
+
   public static func IsConversation(category: CName) -> Bool {
     let name = NameToString(category);
     return StrBeginsWith(name, "partner_") || StrBeginsWith(name, "epilogue_") || Equals(category, n"commitment");
@@ -237,7 +242,7 @@ public class PHEVoice extends ScriptableSystem {
     let source: ref<GameObject> = this.m_source;
     if !IsDefined(player) || !player.IsAttached() || player.IsDead()
       || !PHEVoice.SpeakerAvailable(game, source) || NotEquals(source.GetEntityID(), this.m_sourceID)
-      || PHEVoice.IsPackLine(this.m_stringId) && !PHEConfig.Get(game).packLines { return "the playback source or line is unavailable"; }
+      || PHEVoice.RequiresPackLines(this.m_stringId) && !PHEConfig.Get(game).packLines { return "the playback source or line is unavailable"; }
     return PHECompanion.Get(game).QuietReason(player, this.m_request);
   }
 
@@ -260,7 +265,7 @@ public class PHEVoice extends ScriptableSystem {
     let kept: array<String>;
     let i: Int32 = 0;
     while i < ArraySize(lines) {
-      if !PHEVoice.IsPackLine(lines[i]) {
+      if !PHEVoice.RequiresPackLines(lines[i]) {
         ArrayPush(kept, lines[i]);
       }
       i += 1;
@@ -287,7 +292,7 @@ public class PHEVoice extends ScriptableSystem {
       PHELog.Trace(game, "voice", reason + " not spoken: no speaker entity.");
       return false;
     }
-    if PHEVoice.IsPackLine(stringId) && !PHEConfig.Get(game).packLines { return false; }
+    if PHEVoice.RequiresPackLines(stringId) && !PHEConfig.Get(game).packLines { return false; }
     // Array results are stored in locals before ArrayFindFirst, ArraySize or indexing touch them.
     // In game, ArrayFindFirst and ArraySize applied straight to the PHEVoiceBank.Ids call saw an
     // empty array, while Category, which callers stored in a local first, worked.

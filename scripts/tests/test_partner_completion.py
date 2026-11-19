@@ -5,6 +5,7 @@ Native stash UI, camp movement and voice remain separate game acceptance checks.
 from pathlib import Path
 from types import SimpleNamespace as NS
 import re
+import json
 import sys
 import unittest
 
@@ -19,6 +20,7 @@ EPILOGUE = (DEPOT / 'PHEEpilogue.reds').read_text(encoding='utf-8-sig')
 STANDALONE = (DEPOT / 'PHEStandaloneCompanion.reds').read_text(encoding='utf-8-sig')
 ACTIVITIES = (DEPOT / 'PHEActivities.reds').read_text(encoding='utf-8-sig')
 PARTNER = (DEPOT / 'PHEPartner.reds').read_text(encoding='utf-8-sig')
+VOICE = (DEPOT / 'PHEVoice.reds').read_text(encoding='utf-8-sig')
 
 
 class StorageData:
@@ -211,6 +213,49 @@ class CampfireTests(unittest.TestCase):
                     self.assertIn('Leave camp', notices[0])
                 if partner:
                     self.assertIn('gameplay is free', states[0])
+
+
+class VoicePackDependencyTests(unittest.TestCase):
+    def fixture(self):
+        config = NS(packLines=True)
+        voice = NS()
+        bindings = dict(PHEVoice=voice, PHEConfig=NS(Get=lambda game: config),
+                        StrBeginsWith=str.startswith, Equals=lambda a, b: a == b,
+                        ArraySize=len, ArrayPush=list.append)
+        voice.IsPackLine = lambda ident: run(VOICE, 'IsPackLine', NS(), dict(bindings, stringId=ident))
+        voice.RequiresPackLines = lambda ident: run(VOICE, 'RequiresPackLines', NS(), dict(bindings, stringId=ident))
+        return config, bindings
+
+    def test_pack_switch_keeps_native_commitment_but_removes_the_optional_vow_and_answer_together(self):
+        config, bindings = self.fixture()
+        selection = json.loads((ROOT / 'panam-happy-ending/source/voice/selection.json').read_text())
+        lines = [row['string_id'] for row in selection['categories']['commitment']]
+        promise, request = '1795123087040704512', 'phe_new_p02'
+        self.assertIn(promise, lines)
+        self.assertIn(request, lines)
+        for enabled in (True, False, True):
+            config.packLines = enabled
+            kept = run(VOICE, 'Usable', NS(), dict(bindings, game='game', lines=lines))
+            self.assertEqual(promise in kept, enabled)
+            self.assertEqual(request in kept, enabled)
+            self.assertEqual(kept, lines if enabled else [s for s in lines if not s.startswith('phe_new_') and s != promise])
+        self.assertFalse(bindings['PHEVoice'].IsPackLine(promise))
+
+    def test_disabling_pack_also_blocks_pending_promise_playback_without_blocking_independent_originals(self):
+        config, bindings = self.fixture()
+        player = NS(IsAttached=lambda: True, IsDead=lambda: False)
+        speaker = NS(GetEntityID=lambda: 42)
+        voice = NS(GetGameInstance=lambda: 'game', m_source=speaker, m_sourceID=42, m_request=7)
+        bindings['PHEVoice'].SpeakerAvailable = lambda *args: True
+        bindings.update(GetPlayer=lambda game: player, IsDefined=lambda x: x is not None,
+                        NotEquals=lambda a, b: a != b,
+                        PHECompanion=NS(Get=lambda game: NS(QuietReason=lambda *args: '')))
+        for enabled in (True, False, True):
+            config.packLines = enabled
+            for ident in ('1795123087040704512', 'phe_new_p02', '1683550880178003968'):
+                voice.m_stringId = ident
+                blocked = run(VOICE, 'PlaybackBlockReason', voice, bindings)
+                self.assertEqual(bool(blocked), not enabled and ident != '1683550880178003968')
 
 
 class EpilogueVoiceTests(unittest.TestCase):

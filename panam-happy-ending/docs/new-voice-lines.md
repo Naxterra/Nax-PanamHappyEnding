@@ -10,7 +10,9 @@ Pack entries carry `release_status`: `approved`, `draft`, `rejected` or `establi
 
 The roadside invitation uses Panam's original "V, do you have a moment?" recording with its matching facial performance. When V postpones the conversation with "Another time," her answer uses the original "Sure" recording and its existing facial performance. Both rejected replacement recordings remain unselected. Three new Panam replies use the accepted voice baseline; their facial timing is rebuilt from the delivered recordings. Eleven established Panam takes also receive contextual delivery and facial-timing repairs: p02, p03, both p17 versions, p20, p30, both p31 versions, p33, p51 and p52. Other established recordings are preserved.
 
-V's questioning "For good" vow is replaced with the original male or female V performance "I promise" (`1795123087040704512`). It confirms Panam's request to stay for good, before her "Then it's settled" reply. The earlier `phe_new_v01` take remains rejected and unselected. The six other established V takes are retained after comparison with his original voice.
+V's questioning "For good" vow is replaced with the original male or female V performance "I promise" (`1795123087040704512`). It confirms Panam's request to stay for good, before her "Then it's settled" reply. The promise shares the request's "Her new lines" switch, including when the switch changes before playback. The earlier `phe_new_v01` take remains rejected and unselected. The six other established V takes are retained after comparison with his original voice.
+
+The four added Mitch call performances also receive delivery and pronunciation repairs using a separate Mitch voice baseline. The correctly spoken name from take 03 is reused in take 06, with no pitch or speed changes. Their facial timing follows the final delivered recordings. The bank retains all six original Mitch performances, and the unromanced or disabled call keeps its original branch. Updated in-game call playback remains to be verified.
 
 | Lines | Where they play |
 | --- | --- |

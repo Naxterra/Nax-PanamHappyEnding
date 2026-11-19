@@ -3,52 +3,52 @@
     "slot": 3,
     "ruid": "16050165473097478984",
     "name": "f_DEBDA475DA36F348",
-    "text": "Listen, Panam's been waiting to hear your voice, V. I'll tell her you're back. She never gave up on you.",
-    "duration": 8.0,
-    "animation_duration": 7.9666667,
-    "audio_duration": 7.960333333333334,
+    "text": "Listen. Panam's been waiting to hear your voice. V, I'll tell her you're back. She never gave up on you.",
+    "duration": 8.033333,
+    "animation_duration": 8,
+    "audio_duration": 8.0,
     "audio_file": "audio/phe_mitch_tower_03.wav",
-    "audio_sha256": "da6d8ac80dbefdd9df10c29012ba84e5c613c0f0a7ba9f8919ad3c450678b37c",
+    "audio_sha256": "76a666ddc8bcadb3e0b014b2dcfa791ffd5602342445bb50eb9fdbb6db22b826",
     "delivery_file": "audio/phe_mitch_tower_03.ogg",
-    "delivery_sha256": "bc70bfea2649c45e78fd0cd849edb215c304ce73963d82a13686d2b5f5f983fb"
+    "delivery_sha256": "7fa5b76e6e38b6a3a28fd84e831a4fcbaf75949935dc61d631e47b5b6ec2d087"
   },
   {
     "slot": 4,
     "ruid": "16050159975539337928",
     "name": "f_DEBD9F75DA36EAC8",
     "text": "Those two years were hard on her. She kept asking when you'd come home. Now she finally gets to hear it from you.",
-    "duration": 8.966667,
-    "animation_duration": 8.9333334,
-    "audio_duration": 8.91725,
+    "duration": 7.0,
+    "animation_duration": 6.9666667,
+    "audio_duration": 6.96,
     "audio_file": "audio/phe_mitch_tower_04.wav",
-    "audio_sha256": "504d95743b116fda593263fc8a056322dcc5c5fc86c8b086f85d3117c912d2db",
+    "audio_sha256": "92ec853b7c1a1e7ab4222b93dbf350b0d3320cbba314df18073a72dd813ac2c1",
     "delivery_file": "audio/phe_mitch_tower_04.ogg",
-    "delivery_sha256": "90f2a213f3116456fc074157a719f355644d61085eb7459a9b6895b2bd7ad0a9"
+    "delivery_sha256": "c63696569456024343610fbfc3362993991c9f2b5957101ecbf88504981d4428"
   },
   {
     "slot": 5,
     "ruid": "16050158876027709720",
     "name": "f_DEBD9E75DA36E918",
     "text": "We didn't know when you'd wake up. Now we do. We'll figure out the rest together, one day at a time.",
-    "duration": 9.3,
-    "animation_duration": 9.26666641,
-    "audio_duration": 9.263208333333333,
+    "duration": 6.766666,
+    "animation_duration": 6.73333311,
+    "audio_duration": 6.72,
     "audio_file": "audio/phe_mitch_tower_05.wav",
-    "audio_sha256": "978614dd06f474b3672f4976a6722f9da7f2a7c47184ae0f5cdf9c98341e1ac3",
+    "audio_sha256": "8d8b8136a1cfbd9713b1f4037534b36d61040ff46dfd94a65c897f9c60e9937a",
     "delivery_file": "audio/phe_mitch_tower_05.ogg",
-    "delivery_sha256": "e45c344732f2c3849b1af5ac5e4e027698f10d3d37a3e3ffbf25b625ffec599f"
+    "delivery_sha256": "fd9569d8770fe4df0af8d6d4ec1ad6310154094789bc3921bc8a4c14517fd15f"
   },
   {
     "slot": 6,
     "ruid": "16050162174562594352",
     "name": "f_DEBDA175DA36EE30",
     "text": "Call her, V. Then come find us. There's still a place for you here, with Panam and the family.",
-    "duration": 8.666667,
-    "animation_duration": 8.63333321,
-    "audio_duration": 8.620375,
+    "duration": 6.233333,
+    "animation_duration": 6.19999981,
+    "audio_duration": 6.19,
     "audio_file": "audio/phe_mitch_tower_06.wav",
-    "audio_sha256": "072db50feb7e46f2c2b89c62eb533608963d61b691944f446050ab78d640132c",
+    "audio_sha256": "885815b7b49e3f8303c971910829b03d7ad37c10df55e2ff004f9e98276e9052",
     "delivery_file": "audio/phe_mitch_tower_06.ogg",
-    "delivery_sha256": "215b9253102a0ef6e1ca851f9cde5669427fdfb5e72b4e86a1dd37b29d781be5"
+    "delivery_sha256": "f24643f917a10b6309d7672024932a41b014467c45a814b09c45783d51bf1230"
   }
 ]

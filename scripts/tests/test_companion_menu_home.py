@@ -162,6 +162,22 @@ class HomeMenuTests(unittest.TestCase):
                 self.assertEqual(events,['consume','hide'])
                 self.assertTrue(self.receiver.m_waitForLookAway)
                 self.assertEqual(self.receiver.m_reopenAt,0.0)
+        # Apply during a brief interruption must retain the seen-page marker.
+        # Otherwise expiry before the rows return could expose Follow again.
+        events.clear()
+        self.receiver.m_actions=[21,22,23]
+        self.receiver.m_roadsidePageSeen=True
+        self.receiver.m_waitForLookAway=False
+        self.receiver.m_reopenAt=0.0
+        bindings['ListenerAction'].GetName=lambda action:'ChoiceApply'
+        bindings['PHEPartner'].Get=lambda game:NS(WaitingForRoadsideChoice=lambda:True)
+        self.assertTrue(run(SOURCE,'Handle',self.receiver,bindings))
+        self.assertEqual(events,['consume','hide'])
+        self.assertTrue(self.receiver.m_roadsidePageSeen)
+        self.assertFalse(self.receiver.m_waitForLookAway)
+        self.assertEqual(self.receiver.m_reopenAt,0.0)
+        self.assertFalse(self.receiver.ChoicePageReady(True,False,[]))
+        self.assertTrue(self.receiver.m_waitForLookAway)
         # The tick path must check the old page before overwriting its identity.
         tick=function_body(SOURCE,'Tick')
         self.assertLess(tick.index('this.ChoicePageReady('),tick.index('this.m_actions = actions;'))

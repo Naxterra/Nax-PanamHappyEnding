@@ -269,9 +269,10 @@ public class PHECompanionMenu extends ScriptableSystem {
     let actionName = ListenerAction.GetName(action);
     if NotEquals(actionName, n"ChoiceApply") && NotEquals(actionName, n"ChoiceScrollUp") && NotEquals(actionName, n"ChoiceScrollDown") { return false; }
     let allowed = this.Actions();
+    let waiting = PHEPartner.Get(this.GetGameInstance()).WaitingForRoadsideChoice();
     // Input may arrive after expiry but before the next menu update.
-    if !this.ChoicePageReady(this.LookingAtCompanion(), PHEPartner.Get(this.GetGameInstance()).WaitingForRoadsideChoice(), allowed) {
-      if Equals(actionName, n"ChoiceApply") {
+    if !this.ChoicePageReady(this.LookingAtCompanion(), waiting, allowed) {
+      if Equals(actionName, n"ChoiceApply") && !waiting {
         PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
         return this.FinishChoice(consumer);
       }

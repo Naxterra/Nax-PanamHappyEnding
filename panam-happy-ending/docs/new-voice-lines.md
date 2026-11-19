@@ -6,13 +6,15 @@ These are the spoken lines the mod needs that do not exist in the game's recordi
 
 The owner delivered all 43 files on 2 November 2026. They live in `source\voice\pack` as OGG files with `pack.json`, and the voice bank build takes them from there. The switch "Her new lines" turns them all off.
 
-Pack entries carry `release_status`: `approved`, `draft`, `rejected` or `established`. Draft, rejected and unspecified takes are excluded from the generated audio manifest, recordings and runtime category table. `established` identifies previously shipped content preserved for compatibility; it is not a new quality approval. The roadside additions are withheld until their replacements pass contextual voice review. Their encounter stays inactive when those required recordings are unavailable.
+Pack entries carry `release_status`: `approved`, `draft`, `rejected` or `established`. Draft, rejected and unspecified takes are excluded from the generated audio manifest, recordings and runtime category table. `established` identifies previously shipped content preserved for compatibility; it is not a new quality approval. Approved replacements use one accepted Panam voice baseline and undergo contextual listening before entering the bank. Acceptance of that baseline does not mean every individual take has been auditioned by the owner.
 
-The roadside invitation uses Panam's original "V, do you have a moment?" recording with its matching facial performance. When V postpones the conversation with "Another time," her answer uses the original "Sure" recording and its existing facial performance. Both rejected replacement recordings are no longer selected. The remaining reply recordings are still withheld, so these original recordings do not enable the encounter on their own.
+The roadside invitation uses Panam's original "V, do you have a moment?" recording with its matching facial performance. When V postpones the conversation with "Another time," her answer uses the original "Sure" recording and its existing facial performance. Both rejected replacement recordings remain unselected. Three new Panam replies use the accepted voice baseline; their facial timing is rebuilt from the delivered recordings. Eleven established Panam takes also receive contextual delivery and facial-timing repairs: p02, p03, both p17 versions, p20, p30, both p31 versions, p33, p51 and p52. Other established recordings are preserved.
+
+V's questioning "For good" vow is replaced with the original male or female V performance "I promise" (`1795123087040704512`). It confirms Panam's request to stay for good, before her "Then it's settled" reply. The earlier `phe_new_v01` take remains rejected and unselected. The six other established V takes are retained after comparison with his original voice.
 
 | Lines | Where they play |
 | --- | --- |
-| p01 to p04, v01, v02 | At the end of the fire conversation, after her recorded lines. |
+| p01 to p04, original V promise, v02 | At the end of the fire conversation, after her recorded lines. |
 | p10 | Married, every other first morning line. |
 | p11, p12, p14 | Married, among her married quiet lines. |
 | p13 | Married, every other night line. |
@@ -29,7 +31,7 @@ The roadside invitation uses Panam's original "V, do you have a moment?" recordi
 | p38, v30 | An accepted nighttime raid-preparation conversation before the marked native scanner activity. |
 | p20 to p22, v20 | A newly completed Tower reunion queues a catch-up with the original visible companion after native release. No pre-scene invisible speaker is used. |
 
-The delivery's own speech check flagged six files for listening: p03 ("Nomad"), p19 (the opening "Mmm"), p32 ("gonk") and V saying "Panam" in v02, v10 and v30.
+Earlier speech recognition flagged p03 ("Nomad"), p19 (the opening "Mmm"), p32 ("gonk") and V saying "Panam" in v02, v10 and v30. Recognition alone does not decide pronunciation or acting; the repaired p03 was heard with "Nomad" pronounced as one word.
 
 ## How to deliver the audio
 
@@ -38,20 +40,20 @@ The delivery's own speech check flagged six files for listening: p03 ("Nomad"), 
 - Where a line names V's gender, deliver both versions with the suffixes `_m` (male V) and `_f` (female V), for example `phe_new_p10_m.wav` and `phe_new_p10_f.wav`. All other lines need one file.
 - Put all files in one folder. The mod's voice build picks them up by id, adds subtitles from this list and plays them like the recorded lines.
 
-## One More Minute recording candidates
+## One More Minute performances
 
-The roadside conversation stays inactive in this build. Its five new Panam takes were rejected for voice quality, and its two new V takes remain drafts; all seven are withheld from runtime audio and dialogue categories. The unused facial candidates remain in the source assets, but replacements need their timing checked again. Approved recordings and native presentation acceptance are still required before enabling the encounter. The optional setting logs a missing performance when an otherwise eligible stop reaches the incomplete bank. V's authored decline uses his original game recording.
+The encounter remains optional and off by default. Its performance selection now combines original Panam and V recordings with three screened Panam replies. V's nostalgia prompt adapts the earlier old-routes question to a broader observation; the following camp-road memory is unchanged. Both V genders use original performances. The original invitation, postponement and final response are preserved. The rejected invitation, postponement and V drafts remain unselected. Updated sound and facial timing still require a bundled in-game presentation check; file validation is not evidence of visible lip synchronization or unclipped hand contact.
 
 | Category | Recording | Speaker | Line |
 | --- | --- | --- | --- |
-| `roadside_invite` | `phe_new_road_p01` | Panam | Finally, some quiet. Got a minute? |
-| `roadside_routes` | `phe_new_road_v01` | Male V | You ever miss the old routes? |
+| `roadside_invite` | Original game take `1683550880178003968` | Panam | V, do you have a moment? |
+| `roadside_routes` | Original game take `1954910804992925696` | V | Sounds like you miss the good ol' days. |
 | `roadside_routes` | `phe_new_road_p02` | Panam | Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet. |
-| `roadside_hold` | `phe_new_road_v02` | Male V | Stay. Give me your hand. |
-| `roadside_hold` | `phe_new_road_p03` | Panam | Yeah. I was hoping you would ask. |
-| `roadside_later` | Original game take `1682444595069349888` | Male V | Another time. |
+| `roadside_hold` | Original game take `1793778635877699588` | V | C'mere. |
+| `roadside_hold` | `phe_new_road_p03` | Panam | Yeah. I was hoping you'd ask. |
+| `roadside_later` | Original game take `1682444595069349888` | V | Another time. |
 | `roadside_later` | Original game take `1729907828588146688` | Panam | Sure. |
-| `roadside_blocked` | `phe_new_road_p05` | Panam | It is all right. We can just stand here a minute. |
+| `roadside_blocked` | `phe_new_road_p05` | Panam | It's all right. We can just stand here a minute. |
 | `roadside_after` | Original game take `4120463431552000000` | Panam | This is nice. |
 
 ## 1. The vow by the fire (end of the epilogue)
@@ -62,7 +64,7 @@ This plays after her recorded fire conversation. Panam is sitting close to V at 
 | --- | --- | --- | --- |
 | phe_new_p01 | Panam | V... I'm not good with words. You know that. So I'll keep it simple. | Quiet, a little nervous, almost laughing at herself. |
 | phe_new_p02 | Panam | Stay. With me, with all of us. Not for a while. For good. | Serious, steady, looking at V. |
-| phe_new_v01 | V | For good. | Calm and certain. |
+| Original game take `1795123087040704512` | V | I promise. | Calm and certain. |
 | phe_new_p03 | Panam | Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us. | Relieved, a smile in her voice. |
 | phe_new_p04 | Panam | I love you, V. | Soft, the first time she says it. |
 | phe_new_v02 | V | I love you too, Panam. | Warm. |

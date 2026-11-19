@@ -269,8 +269,8 @@
         "text": "Stay. With me, with all of us. Not for a while. For good."
       },
       {
-        "string_id": "phe_new_v01",
-        "text": "For good.",
+        "string_id": "1795123087040704512",
+        "text": "I promise.",
         "speaker": "v"
       },
       {
@@ -1540,8 +1540,8 @@
     ],
     "roadside_routes": [
       {
-        "string_id": "phe_new_road_v01",
-        "text": "You ever miss the old routes?",
+        "string_id": "1954910804992925696",
+        "text": "Sounds like you miss the good ol' days.",
         "speaker": "v"
       },
       {
@@ -1551,13 +1551,13 @@
     ],
     "roadside_hold": [
       {
-        "string_id": "phe_new_road_v02",
-        "text": "Stay. Give me your hand.",
+        "string_id": "1793778635877699588",
+        "text": "C'mere.",
         "speaker": "v"
       },
       {
         "string_id": "phe_new_road_p03",
-        "text": "Yeah. I was hoping you would ask."
+        "text": "Yeah. I was hoping you'd ask."
       }
     ],
     "roadside_later": [
@@ -1574,7 +1574,7 @@
     "roadside_blocked": [
       {
         "string_id": "phe_new_road_p05",
-        "text": "It is all right. We can just stand here a minute."
+        "text": "It's all right. We can just stand here a minute."
       }
     ],
     "roadside_after": [

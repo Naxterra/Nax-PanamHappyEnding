@@ -57,6 +57,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "1790833509292888064");
     ArrayPush(values, "1791369425094201348");
     ArrayPush(values, "1793778635877699588");
+    ArrayPush(values, "1795123087040704512");
     ArrayPush(values, "1795153319751708672");
     ArrayPush(values, "1796536125912760324");
     ArrayPush(values, "1796536125946314752");
@@ -174,6 +175,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "1947331508585492480");
     ArrayPush(values, "1947363283357528064");
     ArrayPush(values, "1947364381258543104");
+    ArrayPush(values, "1954910804992925696");
     ArrayPush(values, "1989305535668441088");
     ArrayPush(values, "1995422532343820288");
     ArrayPush(values, "1998343528344317952");
@@ -269,7 +271,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "phe_new_p52");
     ArrayPush(values, "phe_new_p53");
     ArrayPush(values, "phe_new_p54");
-    ArrayPush(values, "phe_new_v01");
+    ArrayPush(values, "phe_new_road_p02");
+    ArrayPush(values, "phe_new_road_p03");
+    ArrayPush(values, "phe_new_road_p05");
     ArrayPush(values, "phe_new_v02");
     ArrayPush(values, "phe_new_v10");
     ArrayPush(values, "phe_new_v20");
@@ -330,6 +334,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "So I just wanna say thank you – for all you've done for me. I'd still be lost if you hadn't set me on the right track.");
     ArrayPush(values, "There's room for improvement.");
     ArrayPush(values, "C'mere.");
+    ArrayPush(values, "I promise.");
     ArrayPush(values, "Nomads say all sorts of shit.");
     ArrayPush(values, "They will regret this.");
     ArrayPush(values, "Let's get them!");
@@ -447,6 +452,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I don't know if I could have done it without you.");
     ArrayPush(values, "Mhmmm.");
     ArrayPush(values, "You know... You know this... this could be us, every day?");
+    ArrayPush(values, "Sounds like you miss the good ol' days.");
     ArrayPush(values, "I know this area, back from the old routes.");
     ArrayPush(values, "Mhmmm...");
     ArrayPush(values, "Great.");
@@ -542,7 +548,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "You're warm. Don't move.");
     ArrayPush(values, "I could get used to waking up like this. Every day.");
     ArrayPush(values, "You talk in your sleep, you know. Said my name. Twice.");
-    ArrayPush(values, "For good.");
+    ArrayPush(values, "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.");
+    ArrayPush(values, "Yeah. I was hoping you'd ask.");
+    ArrayPush(values, "It's all right. We can just stand here a minute.");
     ArrayPush(values, "I love you too, Panam.");
     ArrayPush(values, "Love you, Panam.");
     ArrayPush(values, "Every one of them. They kept me going.");
@@ -603,6 +611,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "So I just wanna say thank you – for all you've done for me. I'd still be lost if you hadn't set me on the right track.");
     ArrayPush(values, "There's room for improvement.");
     ArrayPush(values, "C'mere.");
+    ArrayPush(values, "I promise.");
     ArrayPush(values, "Nomads say all sorts of shit.");
     ArrayPush(values, "They will regret this.");
     ArrayPush(values, "Let's get them!");
@@ -720,6 +729,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I don't know if I could have done it without you.");
     ArrayPush(values, "Mhmmm.");
     ArrayPush(values, "You know... You know this... this could be us, every day?");
+    ArrayPush(values, "Sounds like you miss the good ol' days.");
     ArrayPush(values, "I know this area, back from the old routes.");
     ArrayPush(values, "Mhmmm...");
     ArrayPush(values, "Great.");
@@ -815,7 +825,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "You're warm. Don't move.");
     ArrayPush(values, "I could get used to waking up like this. Every day.");
     ArrayPush(values, "You talk in your sleep, you know. Said my name. Twice.");
-    ArrayPush(values, "For good.");
+    ArrayPush(values, "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.");
+    ArrayPush(values, "Yeah. I was hoping you'd ask.");
+    ArrayPush(values, "It's all right. We can just stand here a minute.");
     ArrayPush(values, "I love you too, Panam.");
     ArrayPush(values, "Love you, Panam.");
     ArrayPush(values, "Every one of them. They kept me going.");
@@ -877,6 +889,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, true);
+    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -993,6 +1006,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, true);
+    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1074,6 +1088,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1149,6 +1165,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1266,6 +1283,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1361,7 +1379,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, true);
@@ -1459,7 +1479,7 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1825549250820960256");
       ArrayPush(values, "phe_new_p01");
       ArrayPush(values, "phe_new_p02");
-      ArrayPush(values, "phe_new_v01");
+      ArrayPush(values, "1795123087040704512");
       ArrayPush(values, "phe_new_p03");
       ArrayPush(values, "phe_new_p04");
       ArrayPush(values, "phe_new_v02");
@@ -1895,14 +1915,19 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1683550880178003968");
     }
     if Equals(name, n"roadside_routes") {
+      ArrayPush(values, "1954910804992925696");
+      ArrayPush(values, "phe_new_road_p02");
     }
     if Equals(name, n"roadside_hold") {
+      ArrayPush(values, "1793778635877699588");
+      ArrayPush(values, "phe_new_road_p03");
     }
     if Equals(name, n"roadside_later") {
       ArrayPush(values, "1682444595069349888");
       ArrayPush(values, "1729907828588146688");
     }
     if Equals(name, n"roadside_blocked") {
+      ArrayPush(values, "phe_new_road_p05");
     }
     if Equals(name, n"roadside_after") {
       ArrayPush(values, "4120463431552000000");

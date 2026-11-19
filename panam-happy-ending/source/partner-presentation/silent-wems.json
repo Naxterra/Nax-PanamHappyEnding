@@ -555,12 +555,12 @@
       "sha256": "cafac3566047780997a4dfe796ad48e4cdf09988b8cb96a7aef3c491c91792aa"
     },
     "panam_f_a4dbd25f51e5e71c.wem": {
-      "samples": 79200,
-      "sha256": "27b241abb94e0b8c0b6401f844ce938a59a32258079e30e23139c8c2ae9bea39"
+      "samples": 112800,
+      "sha256": "af11effbdf7d033684f9d1cf9eb8958ff493cb9149290526037fdda97f5ec0e2"
     },
     "panam_f_a4dbd35f51e5e8d0.wem": {
-      "samples": 124800,
-      "sha256": "0b4aca92745d1c759dfd4854b9d8583f32bad302dbc6bd6de52def5c6f1082de"
+      "samples": 166400,
+      "sha256": "efacd27a0670aca9aca9ae992fc088e9e9c1c3bb8e58437ae2712ee3ffe35663"
     },
     "panam_f_a4dbd45f51e5ea84.wem": {
       "samples": 28001,
@@ -591,8 +591,8 @@
       "sha256": "de171395b01a3515b4aa4612be1360c3eca91d7f5e4f168c6785411b2ad59c94"
     },
     "panam_f_a4df575f51e8fef4.wem": {
-      "samples": 40001,
-      "sha256": "ea37c724eaebfe1eb69dc7459d62830177229a8aabc4f067ae83e19547607659"
+      "samples": 45600,
+      "sha256": "50a324e929b7076ad3e245c4dee0311031a021d0342fb102ceb6d53a876478a3"
     },
     "panam_f_a4df585f51e900a4.wem": {
       "samples": 104001,
@@ -611,24 +611,24 @@
       "sha256": "b8d28bc4278bf37621538d0158d9fb47ca97fb233b0e720df8a1892e360c8890"
     },
     "panam_f_a4e25c5f51eb3d48.wem": {
-      "samples": 68000,
-      "sha256": "122681473d92582224cd4a6ea11db298b7ecc8db4f1ed8140de022929d2d932b"
+      "samples": 70400,
+      "sha256": "c8325d455337e0c36dc0254ff94330ea732b961828ee439f0595da070a577f56"
     },
     "panam_f_a4e25d5f51eb3efc.wem": {
       "samples": 80000,
       "sha256": "3e1229f70bd052259dd58d9af9f4c4c45b31d4c590fbe5de0b0aa1bf6528c2cb"
     },
     "panam_f_a4e5c15f51ee1ec0.wem": {
-      "samples": 48800,
-      "sha256": "4467779e08d1b0dc356cd19d16fcfd8617fa778c4a86d408d8ca3c47d691d30a"
+      "samples": 60800,
+      "sha256": "46ed20afe10d85ff27f62f06133e5b1926aeac9bec51f7c09d6830cbe201996e"
     },
     "panam_f_a4e5c25f51ee2070.wem": {
-      "samples": 59201,
-      "sha256": "f68c2226f8481a64a00aa8cb07e68d15fca102f049abba32244e3b0db2f41958"
+      "samples": 72000,
+      "sha256": "6a560c588ce74b754bd2f7803f61e4c76f1aeef75a45e791509d7be4a293ca4d"
     },
     "panam_f_a4e5c35f51ee2224.wem": {
-      "samples": 46400,
-      "sha256": "c456d1adac4af8a1349658de2016e048d9d54ccb0ed4fa98e580f49016f4689c"
+      "samples": 87200,
+      "sha256": "017cf1cc7e60d8183445ae8dd51a1f3635f786c612c35787b30b7b3f132254af"
     },
     "panam_f_a4e5c45f51ee23d8.wem": {
       "samples": 75200,
@@ -671,12 +671,12 @@
       "sha256": "e205a99867e8036b5fe733140f981e6967a1ce2d9a63abebacbf6f7d00b15558"
     },
     "panam_f_a4eccc5f51f4501c.wem": {
-      "samples": 34400,
-      "sha256": "ed33135423a640ffd364943f69524a415870b08bb7bd7045c3ad7645b1394e4a"
+      "samples": 51200,
+      "sha256": "efc4f67a3b9e807b514ed77da99b86bcc70fbc549f96c7f39055c7bd46866cc7"
     },
     "panam_f_a4eccd5f51f451d0.wem": {
-      "samples": 50400,
-      "sha256": "ec34ebf532814f59e842f2139cc376e4437e716f774e39dbd0b4872f5fe56a05"
+      "samples": 80000,
+      "sha256": "3e1229f70bd052259dd58d9af9f4c4c45b31d4c590fbe5de0b0aa1bf6528c2cb"
     },
     "panam_f_a4ecce5f51f45384.wem": {
       "samples": 63200,
@@ -899,20 +899,20 @@
       "sha256": "fd50e604a18a7b645a971fc35aa9a01754a6d310fe87acc2869c1f234fffcf7b"
     },
     "panam_f_f01697968d64e780.wem": {
-      "samples": 80801,
-      "sha256": "a522803b3c5da2b6d437061ea969b539361924d4e19b1773df8e2bd6a5dc2816"
+      "samples": 80000,
+      "sha256": "3e1229f70bd052259dd58d9af9f4c4c45b31d4c590fbe5de0b0aa1bf6528c2cb"
     },
     "panam_f_f01698968d64e930.wem": {
-      "samples": 319200,
-      "sha256": "6b1f995df9daa1d8b5458f9c2ee0fbbe770508d5cd3858da792f535b17dd83dd"
+      "samples": 204800,
+      "sha256": "0dbbb88a44cc567373e89c30e6d74e21fa11a3ccbefb75e6a20e50b44fa1f865"
     },
     "panam_f_f01699968d64eae4.wem": {
       "samples": 45600,
       "sha256": "50a324e929b7076ad3e245c4dee0311031a021d0342fb102ceb6d53a876478a3"
     },
     "panam_f_f0169d968d64f1b0.wem": {
-      "samples": 106400,
-      "sha256": "6fc8a099fa81f15365823db991bb26b0bf866e4341f733dda9a7a7805d2199be"
+      "samples": 62400,
+      "sha256": "648b356d4a140746a25451ae99733b4f7cb811c0a337911d377a12e58579f292"
     },
     "panam_f_f0169e968d64f364.wem": {
       "samples": 84800,
@@ -1003,12 +1003,12 @@
       "sha256": "2002ae35d5d2378a6e2567897ab4a8b72dfad1557c509ef8db752be2ab63afff"
     },
     "panam_m_a4df575f51e8fef4.wem": {
-      "samples": 44801,
-      "sha256": "84cec09005356f0cbc478d3bbda9b1e0f10594211417a4c1c5dcce99810c8a26"
+      "samples": 51200,
+      "sha256": "efc4f67a3b9e807b514ed77da99b86bcc70fbc549f96c7f39055c7bd46866cc7"
     },
     "panam_m_a4e5c15f51ee1ec0.wem": {
-      "samples": 52801,
-      "sha256": "befbc0f5e91e6d091edebfb67cbacf8112492bdf22633f119da9798411b59d10"
+      "samples": 66401,
+      "sha256": "20ac0815cf3ff85cf241ac13a9e3e7e8132538e1ee5bc85e815057ff32fc76b5"
     },
     "panam_m_bd973ad94aabf350.wem": {
       "samples": 49601,

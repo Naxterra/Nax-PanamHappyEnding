@@ -19,7 +19,7 @@
       "file_f": "phe_new_p02.ogg",
       "file_m": "phe_new_p02.ogg",
       "file_differs_by_v_gender": false,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p03",
@@ -29,7 +29,7 @@
       "file_f": "phe_new_p03.ogg",
       "file_m": "phe_new_p03.ogg",
       "file_differs_by_v_gender": false,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p04",
@@ -119,7 +119,7 @@
       "file_f": "phe_new_p17_f.ogg",
       "file_m": "phe_new_p17_m.ogg",
       "file_differs_by_v_gender": true,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p18",
@@ -149,7 +149,7 @@
       "file_f": "phe_new_p20.ogg",
       "file_m": "phe_new_p20.ogg",
       "file_differs_by_v_gender": false,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p21",
@@ -179,7 +179,7 @@
       "file_f": "phe_new_p30.ogg",
       "file_m": "phe_new_p30.ogg",
       "file_differs_by_v_gender": false,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p31",
@@ -189,7 +189,7 @@
       "file_f": "phe_new_p31_f.ogg",
       "file_m": "phe_new_p31_m.ogg",
       "file_differs_by_v_gender": true,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p32",
@@ -209,7 +209,7 @@
       "file_f": "phe_new_p33.ogg",
       "file_m": "phe_new_p33.ogg",
       "file_differs_by_v_gender": false,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p34",
@@ -299,7 +299,7 @@
       "file_f": "phe_new_p51.ogg",
       "file_m": "phe_new_p51.ogg",
       "file_differs_by_v_gender": false,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p52",
@@ -309,7 +309,7 @@
       "file_f": "phe_new_p52.ogg",
       "file_m": "phe_new_p52.ogg",
       "file_differs_by_v_gender": false,
-      "release_status": "established"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_p53",
@@ -339,7 +339,7 @@
       "file_f": "phe_new_v01.ogg",
       "file_m": "phe_new_v01.ogg",
       "file_differs_by_v_gender": false,
-      "release_status": "established"
+      "release_status": "rejected"
     },
     {
       "string_id": "phe_new_v02",
@@ -419,7 +419,7 @@
       "file_differs_by_v_gender": false,
       "text_f": "You ever miss the old routes?",
       "text_m": "You ever miss the old routes?",
-      "release_status": "draft"
+      "release_status": "rejected"
     },
     {
       "string_id": "phe_new_road_p02",
@@ -429,7 +429,7 @@
       "file_differs_by_v_gender": false,
       "text_f": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.",
       "text_m": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.",
-      "release_status": "rejected"
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_road_v02",
@@ -439,7 +439,7 @@
       "file_differs_by_v_gender": false,
       "text_f": "Stay. Give me your hand.",
       "text_m": "Stay. Give me your hand.",
-      "release_status": "draft"
+      "release_status": "rejected"
     },
     {
       "string_id": "phe_new_road_p03",
@@ -447,9 +447,9 @@
       "file_f": "phe_new_road_p03.ogg",
       "file_m": "phe_new_road_p03.ogg",
       "file_differs_by_v_gender": false,
-      "text_f": "Yeah. I was hoping you would ask.",
-      "text_m": "Yeah. I was hoping you would ask.",
-      "release_status": "rejected"
+      "text_f": "Yeah. I was hoping you'd ask.",
+      "text_m": "Yeah. I was hoping you'd ask.",
+      "release_status": "approved"
     },
     {
       "string_id": "phe_new_road_p04",
@@ -467,9 +467,9 @@
       "file_f": "phe_new_road_p05.ogg",
       "file_m": "phe_new_road_p05.ogg",
       "file_differs_by_v_gender": false,
-      "text_f": "It is all right. We can just stand here a minute.",
-      "text_m": "It is all right. We can just stand here a minute.",
-      "release_status": "rejected"
+      "text_f": "It's all right. We can just stand here a minute.",
+      "text_m": "It's all right. We can just stand here a minute.",
+      "release_status": "approved"
     }
   ]
 }

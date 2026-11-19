@@ -283,7 +283,7 @@
     "string_id": "phe_new_p51",
     "ruid": "11884099326004449744",
     "name": "f_A4ECCD5F51F451D0",
-    "duration": 2.1,
+    "duration": 3.333333,
     "text": "Stay. The camp can wait till morning."
   },
   {
@@ -325,7 +325,7 @@
     "string_id": "phe_new_p52",
     "ruid": "11884098226492821532",
     "name": "f_A4ECCC5F51F4501C",
-    "duration": 1.433333,
+    "duration": 2.133333,
     "text": "You're warm. Don't move."
   },
   {
@@ -417,14 +417,14 @@
     "ruid": "11879319748957562652",
     "name": "f_A4DBD25F51E5E71C",
     "text": "Stay. With me, with all of us. Not for a while. For good.",
-    "duration": 3.3
+    "duration": 4.7
   },
   {
     "string_id": "phe_new_p03",
     "ruid": "11879320848469190864",
     "name": "f_A4DBD35F51E5E8D0",
     "text": "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.",
-    "duration": 5.2
+    "duration": 6.933333
   },
   {
     "string_id": "phe_new_p04",
@@ -599,9 +599,9 @@
     "female_text": "There you are. Missed you, wife.",
     "male_name": "m_A4DF575F51E8FEF4",
     "male_text": "There you are. Missed you, husband.",
-    "female_duration": 1.666667,
-    "duration": 1.866667,
-    "male_duration": 1.866667
+    "female_duration": 1.9,
+    "duration": 2.133333,
+    "male_duration": 2.133333
   },
   {
     "string_id": "1665041112016482304",
@@ -701,8 +701,8 @@
     "ruid": "11881160331422809416",
     "name": "f_A4E25C5F51EB3D48",
     "text": "V? ...You came back. I told them you would.",
-    "female_duration": 2.833333,
-    "duration": 2.833333
+    "female_duration": 2.933333,
+    "duration": 2.933333
   },
   {
     "string_id": "phe_new_p21",
@@ -1597,8 +1597,8 @@
     "ruid": "11882116906539163760",
     "name": "f_A4E5C25F51EE2070",
     "text": "Same as always. You go left, I go loud.",
-    "female_duration": 2.466667,
-    "duration": 2.466667
+    "female_duration": 3.0,
+    "duration": 3.0
   },
   {
     "string_id": "phe_new_p31",
@@ -1609,9 +1609,9 @@
     "female_text": "Nobody touches my wife. Nobody.",
     "male_name": "m_A4E5C15F51EE1EC0",
     "male_text": "Nobody touches my husband. Nobody.",
-    "female_duration": 2.033333,
-    "duration": 2.2,
-    "male_duration": 2.2
+    "female_duration": 2.533333,
+    "duration": 2.766667,
+    "male_duration": 2.766667
   },
   {
     "string_id": "phe_new_p32",
@@ -1626,8 +1626,8 @@
     "ruid": "11882118006050791972",
     "name": "f_A4E5C35F51EE2224",
     "text": "Still breathing? Good. Me too.",
-    "female_duration": 1.933333,
-    "duration": 1.933333
+    "female_duration": 3.633333,
+    "duration": 3.633333
   },
   {
     "string_id": "phe_new_p34",
@@ -1877,14 +1877,14 @@
     "ruid": "17300182790975056176",
     "name": "f_F01698968D64E930",
     "text": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.",
-    "duration": 13.3
+    "duration": 8.533333
   },
   {
     "string_id": "phe_new_road_p03",
     "ruid": "17300181691463427968",
     "name": "f_F01697968D64E780",
-    "text": "Yeah. I was hoping you would ask.",
-    "duration": 3.366667
+    "text": "Yeah. I was hoping you'd ask.",
+    "duration": 3.333333
   },
   {
     "string_id": "phe_new_road_p04",
@@ -1897,7 +1897,7 @@
     "string_id": "phe_new_road_p05",
     "ruid": "17300188288533197232",
     "name": "f_F0169D968D64F1B0",
-    "text": "It is all right. We can just stand here a minute.",
-    "duration": 4.433333
+    "text": "It's all right. We can just stand here a minute.",
+    "duration": 2.6
   }
 ]

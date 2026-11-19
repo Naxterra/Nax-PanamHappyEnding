@@ -42,21 +42,21 @@ Parallel file work may prepare assets and validation for a later milestone. A la
 | Stay and hold hands | A spoken agreement leads to the opted-in same-actor hand-hold on clear ground. The ending line follows the verified return. |
 | Another time | Panam accepts easily. No disapproval or follow-up pressure. A heard invitation consumes its ordinary offer cooldown even when declined. |
 
-**Draft dialogue for audition.**
+**Current performance selection.**
 
-> **Panam** “Finally, some quiet. Got a minute?”
+> **Panam** “V, do you have a moment?”
 >
-> **V** “What do you miss most about the old routes?”
+> **V** “Sounds like you miss the good ol' days.”
 >
-> **Panam** “Knowing where I was headed. Didn't always know where I'd end up. There's a difference.”
+> **Panam** “Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.”
 >
-> **V** “Come here. Give me your hand.”
+> **V** “C'mere.”
 >
 > **Panam** “Yeah. I was hoping you'd ask.”
 >
-> **V** “Another time?”
+> **V** “Another time.”
 >
-> **Panam** “Sure. Road's not going anywhere.”
+> **Panam** “Sure.”
 
 Use an existing recording only if it fits the beat and neighboring takes. New recordings are authored and produced locally after the voice reference review. Closed or aborted opportunities do not grant a quest or relationship reward.
 

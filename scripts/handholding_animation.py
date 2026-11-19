@@ -326,13 +326,19 @@ def author_panam_gaze(model, local, partner_head, time):
     glance_in = smooth(min(1, max(0, (time - 2.2) / .65)))
     glance_out = smooth(min(1, max(0, (4.35 - time) / .65)))
     pitch += (math.radians(-13) - pitch) * glance_in * glance_out
+    gaze_in = smooth(min(1, time / 1.2))
+    gaze_out = smooth(min(1, max(0, (SETTLE_AT - time) / (SETTLE_AT - RELEASE_AT))))
+    turn = yaw * gaze_in * gaze_out
+    tilt = pitch * gaze_in * gaze_out
+    heading = add(scale(forward, math.cos(turn)), scale(right, math.sin(turn)))
+    direction = add(scale(heading, math.cos(tilt)), (0, math.sin(tilt), 0))
+    gaze_rotation = look_rotation(direction)
+    # Let the lower neck follow the chest's lean and roll. The upper joints
+    # gradually straighten to meet the eye line.
     for bone, weight in (('Neck', .35), ('Neck1', .7), ('Head', 1)):
-        turn = yaw * weight
-        tilt = pitch * weight
-        heading = add(scale(forward, math.cos(turn)), scale(right, math.sin(turn)))
-        direction = add(scale(heading, math.cos(tilt)), (0, math.sin(tilt), 0))
         rest_rotation = model.rest_world[model.names[bone]][1]
-        model.set_world(local, bone, rotation=qmul(look_rotation(direction), rest_rotation))
+        rotation = slerp(torso_rotation, gaze_rotation, weight)
+        model.set_world(local, bone, rotation=qmul(rotation, rest_rotation))
 
 def author_camera(model,local,panam_world,panam,player_frame,time):
     w=model.world(local);head=model.point(w,'Head');phead=panam.point(panam_world,'Head')

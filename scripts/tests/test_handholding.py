@@ -124,7 +124,11 @@ class HandHoldingTests(unittest.TestCase):
 
     def test_panam_keeps_her_head_up_and_looks_at_v_during_contact(self):
         head = self.p.names['Head']
+        chest = self.p.names['Spine3']
+        neck = self.p.names['Neck']
         rest_rotation = H.qinv(self.p.rest_world[head][1])
+        chest_rest_inverse = H.qinv(self.p.rest_world[chest][1])
+        neck_rest = H.qmul(chest_rest_inverse, self.p.rest_world[neck][1])
         for i, pose in enumerate(self.pposes):
             time = i / H.FPS
             world = self.p.world(pose)
@@ -132,6 +136,13 @@ class HandHoldingTests(unittest.TestCase):
             facing = H.rotate(H.qmul(rotation, rest_rotation), (0, 0, -1))
             pitch = math.degrees(math.asin(max(-1, min(1, facing[1]))))
             self.assertGreater(pitch, -14, f'Panam bows at {time:g}s')
+            neck_relative = H.qmul(H.qinv(world[chest][1]), world[neck][1])
+            self.assertGreater(abs(H.dot(neck_relative, neck_rest)), math.cos(math.radians(12)), f'Neck bends sharply at {time:g}s')
+            if i == 0 or time >= H.SETTLE_AT:
+                chest_rotation = H.qmul(world[chest][1], chest_rest_inverse)
+                forward = H.rotate(chest_rotation, (0, 0, -1))
+                idle_heading = H.unit((forward[0], 0, forward[2]))
+                self.assertGreater(H.dot(facing, idle_heading), .999, f'Gaze does not settle at {time:g}s')
             if H.CONTACT_START <= time <= H.CONTACT_END:
                 player_head = self.v.point(self.v.world(self.vposes[i]), 'Head')
                 eye_line = H.unit(H.sub(H.in_frame(self.frame, player_head), position))

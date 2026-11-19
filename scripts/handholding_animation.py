@@ -309,6 +309,31 @@ def event_pose(root,clip):
 def relative(a,b):return rotate(qinv(a[1]),sub(b[0],a[0])),qmul(qinv(a[1]),b[1])
 def in_frame(pose,point):return add(pose[0],rotate(pose[1],point))
 
+def author_panam_gaze(model, local, partner_head, time):
+    # Keep the paired arm performance, but replace the mourner's bowed posture
+    # with a glance at their hands and a relaxed eye line toward V.
+    world = model.world(local)
+    torso = model.names['Spine3']
+    torso_rotation = qmul(world[torso][1], qinv(model.rest_world[torso][1]))
+    torso_forward = rotate(torso_rotation, (0, 0, -1))
+    forward = unit((torso_forward[0], 0, torso_forward[2]))
+    right = cross(forward, (0, 1, 0))
+    to_partner = sub(partner_head, model.point(world, 'Head'))
+    yaw = math.atan2(dot(to_partner, right), dot(to_partner, forward))
+    yaw = max(math.radians(-35), min(math.radians(35), yaw))
+    pitch = math.atan2(to_partner[1], math.hypot(to_partner[0], to_partner[2]))
+    pitch = max(math.radians(-8), min(math.radians(10), pitch))
+    glance_in = smooth(min(1, max(0, (time - 2.2) / .65)))
+    glance_out = smooth(min(1, max(0, (4.35 - time) / .65)))
+    pitch += (math.radians(-13) - pitch) * glance_in * glance_out
+    for bone, weight in (('Neck', .35), ('Neck1', .7), ('Head', 1)):
+        turn = yaw * weight
+        tilt = pitch * weight
+        heading = add(scale(forward, math.cos(turn)), scale(right, math.sin(turn)))
+        direction = add(scale(heading, math.cos(tilt)), (0, math.sin(tilt), 0))
+        rest_rotation = model.rest_world[model.names[bone]][1]
+        model.set_world(local, bone, rotation=qmul(look_rotation(direction), rest_rotation))
+
 def author_camera(model,local,panam_world,panam,player_frame,time):
     w=model.world(local);head=model.point(w,'Head');phead=panam.point(panam_world,'Head')
     # Panam is in the shared scene frame. Transform her points back to V's actor frame.
@@ -423,6 +448,7 @@ def build(workspace):
         limit_finger_step(target,v,male[-1] if male else None)
         clear_approach_clothing(target,v,time)
         author_player_controls(target,v,solver)
+        author_panam_gaze(source,a,in_frame(frame,target.point(target.world(v),'Head')),time)
         aw=source.world(a);author_camera(target,v,aw,source,frame,time)
         female.append(a);male.append(v)
     out.mkdir(parents=True,exist_ok=True)

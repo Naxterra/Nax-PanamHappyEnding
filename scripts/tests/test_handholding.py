@@ -122,6 +122,21 @@ class HandHoldingTests(unittest.TestCase):
                     name=side+'Hand'+finger+'1'
                     self.assertLess(H.length(H.sub(self.v.point(v,name),self.source.point(native,name))),.018)
 
+    def test_panam_keeps_her_head_up_and_looks_at_v_during_contact(self):
+        head = self.p.names['Head']
+        rest_rotation = H.qinv(self.p.rest_world[head][1])
+        for i, pose in enumerate(self.pposes):
+            time = i / H.FPS
+            world = self.p.world(pose)
+            position, rotation = world[head]
+            facing = H.rotate(H.qmul(rotation, rest_rotation), (0, 0, -1))
+            pitch = math.degrees(math.asin(max(-1, min(1, facing[1]))))
+            self.assertGreater(pitch, -14, f'Panam bows at {time:g}s')
+            if H.CONTACT_START <= time <= H.CONTACT_END:
+                player_head = self.v.point(self.v.world(self.vposes[i]), 'Head')
+                eye_line = H.unit(H.sub(H.in_frame(self.frame, player_head), position))
+                self.assertGreater(H.dot(facing, eye_line), math.cos(math.radians(18)), f'Panam looks away at {time:g}s')
+
     def test_camera_keeps_face_visible_with_only_a_brief_bounded_glance(self):
         down_frames=0
         for i in range(len(self.vposes)):

@@ -67,6 +67,8 @@ class VoiceLifecycleTests(unittest.TestCase):
         self.bindings['PHEVoice'] = NS(
             SpeakerAvailable=lambda game, source:run(VOICE,'SpeakerAvailable',None,dict(self.bindings,game=game,source=source)),
             IsPackLine=lambda value:value.startswith('phe_new_'))
+        self.bindings['PHEVoice'].RequiresPackLines = lambda value:run(
+            VOICE,'RequiresPackLines',None,dict(self.bindings,stringId=value))
         self.bindings['PHEPartner'] = NS(AwaitingTowerReunion=lambda game:False)
         self.receiver.PlaybackBlockReason = lambda:run(VOICE,'PlaybackBlockReason',self.receiver,self.bindings)
         self.receiver.CancelIfPlaybackBlocked = lambda request:run(

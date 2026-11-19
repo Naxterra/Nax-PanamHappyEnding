@@ -268,13 +268,6 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "phe_new_p52");
     ArrayPush(values, "phe_new_p53");
     ArrayPush(values, "phe_new_p54");
-    ArrayPush(values, "phe_new_road_p01");
-    ArrayPush(values, "phe_new_road_p02");
-    ArrayPush(values, "phe_new_road_p03");
-    ArrayPush(values, "phe_new_road_p04");
-    ArrayPush(values, "phe_new_road_p05");
-    ArrayPush(values, "phe_new_road_v01");
-    ArrayPush(values, "phe_new_road_v02");
     ArrayPush(values, "phe_new_v01");
     ArrayPush(values, "phe_new_v02");
     ArrayPush(values, "phe_new_v10");
@@ -547,13 +540,6 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "You're warm. Don't move.");
     ArrayPush(values, "I could get used to waking up like this. Every day.");
     ArrayPush(values, "You talk in your sleep, you know. Said my name. Twice.");
-    ArrayPush(values, "Finally, some quiet. Got a minute?");
-    ArrayPush(values, "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.");
-    ArrayPush(values, "Yeah. I was hoping you would ask.");
-    ArrayPush(values, "Sure. Road is not going anywhere.");
-    ArrayPush(values, "It is all right. We can just stand here a minute.");
-    ArrayPush(values, "You ever miss the old routes?");
-    ArrayPush(values, "Stay. Give me your hand.");
     ArrayPush(values, "For good.");
     ArrayPush(values, "I love you too, Panam.");
     ArrayPush(values, "Love you, Panam.");
@@ -826,13 +812,6 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "You're warm. Don't move.");
     ArrayPush(values, "I could get used to waking up like this. Every day.");
     ArrayPush(values, "You talk in your sleep, you know. Said my name. Twice.");
-    ArrayPush(values, "Finally, some quiet. Got a minute?");
-    ArrayPush(values, "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.");
-    ArrayPush(values, "Yeah. I was hoping you would ask.");
-    ArrayPush(values, "Sure. Road is not going anywhere.");
-    ArrayPush(values, "It is all right. We can just stand here a minute.");
-    ArrayPush(values, "You ever miss the old routes?");
-    ArrayPush(values, "Stay. Give me your hand.");
     ArrayPush(values, "For good.");
     ArrayPush(values, "I love you too, Panam.");
     ArrayPush(values, "Love you, Panam.");
@@ -1091,13 +1070,6 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1384,13 +1356,6 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, false);
-    ArrayPush(values, true);
-    ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, true);
@@ -1922,22 +1887,15 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "phe_new_p19");
     }
     if Equals(name, n"roadside_invite") {
-      ArrayPush(values, "phe_new_road_p01");
     }
     if Equals(name, n"roadside_routes") {
-      ArrayPush(values, "phe_new_road_v01");
-      ArrayPush(values, "phe_new_road_p02");
     }
     if Equals(name, n"roadside_hold") {
-      ArrayPush(values, "phe_new_road_v02");
-      ArrayPush(values, "phe_new_road_p03");
     }
     if Equals(name, n"roadside_later") {
       ArrayPush(values, "1682444595069349888");
-      ArrayPush(values, "phe_new_road_p04");
     }
     if Equals(name, n"roadside_blocked") {
-      ArrayPush(values, "phe_new_road_p05");
     }
     if Equals(name, n"roadside_after") {
       ArrayPush(values, "4120463431552000000");

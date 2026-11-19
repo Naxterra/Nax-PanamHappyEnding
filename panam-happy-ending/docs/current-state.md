@@ -7,7 +7,7 @@ Snapshot on 19 November 2026. This is the evidence baseline for the [master plan
 | `4b90362` | Installed and published. One isolated game session verified follower combat during a native fixer call, conversation resumption after phone and map interruptions, the original saved Wait position and facing, and both post-job exchanges around save and reload. All installed payload files matched the tested package. |
 | `55e50a1` | Included in `4b90362`. Coast, El Coyote and H10 stash delivery passed save and reload in one session with the outside date and gift providers absent from the test profile. The outdoor Tower kiss passed an earlier focused replay. |
 | `d519400` and `af29cad` | Dialogue updates included in `55e50a1`. Peer review, build validation, compilation against the installed collection and package checks passed. Combined gameplay acceptance is open. |
-| `one-more-minute` branch | Local development. The shared-ride observer, invitation state, three choices and existing hand-holding handoff are implemented. The roadside feature defaults off pending the complete voice and facial assets, listening review and native acceptance. |
+| `one-more-minute` branch | Local development. The shared-ride observer, invitation state, three choices and existing hand-holding handoff are implemented. The roadside feature defaults off. Its new voice takes are withheld from the runtime bank pending acceptable replacements and full native acceptance. |
 
 ## What works and what remains
 

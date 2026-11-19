@@ -70,6 +70,11 @@ def selected_lines(selection: dict, catalog: list, v_catalog: list) -> list:
                     raise SystemExit(f"Selected pack line {string_id} is not in source\\voice\\pack\\pack.json.")
                 if entry.get("speaker", "panam") != pack[string_id]["speaker"]:
                     raise SystemExit(f"Selected pack line {string_id} has the wrong speaker.")
+                release = pack[string_id].get("release_status", "draft")
+                if release not in {"established", "approved", "draft", "rejected"}:
+                    raise SystemExit(f"Pack line {string_id} has an unknown release status: {release}.")
+                if release in {"draft", "rejected"}:
+                    continue
                 if string_id not in seen:
                     seen.add(string_id)
                     lines.append(pack[string_id])
@@ -138,6 +143,13 @@ def command_generate(args) -> int:
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
 
+    # This generator owns its main manifest and phe_vo_* recordings only.
+    # Separate banks, including the credits call, share this flat directory.
+    if args.bank_dir.exists():
+        for existing in args.bank_dir.iterdir():
+            if existing.is_file() and existing.name != "PanamHappyEnding.yaml" and not existing.name.startswith(ENTRY_PREFIX):
+                shutil.copyfile(existing, staging / existing.name)
+
     manifest = ["version: 1.0.0", "voices:"]
     ids, texts_f, texts_m, has_male, by_v = [], [], [], [], []
     for line in sorted(lines, key=lambda item: item["string_id"]):
@@ -204,7 +216,7 @@ def command_generate(args) -> int:
     reds += ["  public static func Category(name: CName) -> array<String> {", "    let values: array<String>;"]
     for category, entries in selection["categories"].items():
         reds.append(f"    if Equals(name, n\"{category}\") {{")
-        reds += [f"      ArrayPush(values, {redscript_string(e['string_id'])});" for e in entries]
+        reds += [f"      ArrayPush(values, {redscript_string(e['string_id'])});" for e in entries if e['string_id'] in ids]
         reds.append("    }")
     reds += ["    return values;", "  }", "}", ""]
     args.reds_out.parent.mkdir(parents=True, exist_ok=True)

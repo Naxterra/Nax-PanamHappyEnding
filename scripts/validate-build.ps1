@@ -458,15 +458,24 @@ $maleFlags = @(Get-BankValues 'HasMaleVRecording')
 $textsF = @(Get-BankValues 'TextsFemaleV')
 $textsM = @(Get-BankValues 'TextsMaleV')
 Assert-True ($ids.Count -gt 0 -and $ids.Count -eq $maleFlags.Count -and $ids.Count -eq $textsF.Count -and $ids.Count -eq $textsM.Count) 'the voice bank table is inconsistent'
-# The generated bank must match the selection exactly, line for line and in order. build.ps1 does
+# The generated bank must match the released selection, line for line and in order. build.ps1 does
 # not rebuild the bank, so a selection edited without running build-voice-bank.ps1 stops here.
+$packDirectory = Join-Path $projectDirectory 'source\voice\pack'
+$packSpec = Get-Content -LiteralPath (Join-Path $packDirectory 'pack.json') -Raw | ConvertFrom-Json
+$packIds = @($packSpec.lines.string_id)
+$packRelease = @{}
+foreach ($line in $packSpec.lines) {
+    $release = if ($line.release_status) { [string]$line.release_status } else { 'draft' }
+    Assert-True ($release -in @('established','approved','draft','rejected')) "the voice pack line $($line.string_id) has an unknown release status"
+    $packRelease[$line.string_id] = $release
+}
 $selectionCategories = (Get-Content -LiteralPath (Join-Path $projectDirectory 'source\voice\selection.json') -Raw | ConvertFrom-Json).categories
 foreach ($property in $selectionCategories.PSObject.Properties) {
     $category = $property.Name
     $block = [regex]::Match($bankTable, "(?s)if Equals\(name, n`"$([regex]::Escape($category))`"\) \{(.*?)\n    \}")
     Assert-True $block.Success "voice category $category has no lines in the bank table"
     $bankIds = @([regex]::Matches($block.Groups[1].Value, 'ArrayPush\(values, "([^"]+)"\)') | ForEach-Object { $_.Groups[1].Value })
-    $selectedIds = @($property.Value | ForEach-Object { $_.string_id })
+    $selectedIds = @($property.Value | Where-Object { $packRelease[$_.string_id] -notin @('draft','rejected') } | ForEach-Object { $_.string_id })
     Assert-True (($bankIds -join ',') -eq ($selectedIds -join ',')) "voice category $category in the bank does not match selection.json. Run scripts\build-voice-bank.ps1."
 }
 $bankCategoryCount = ([regex]::Matches($bankTable, 'if Equals\(name, n"')).Count
@@ -491,9 +500,6 @@ foreach ($testLine in @([regex]::Match($bankTable, ' TestLine\(\) -> String \{ r
 # The owner's voice pack: every pack line in the selection is in pack.json and has its audio in the
 # pack folder and in the bank, gender variants have both takes, and every place that plays lines
 # respects the switch.
-$packDirectory = Join-Path $projectDirectory 'source\voice\pack'
-$packSpec = Get-Content -LiteralPath (Join-Path $packDirectory 'pack.json') -Raw | ConvertFrom-Json
-$packIds = @($packSpec.lines.string_id)
 foreach ($line in $packSpec.lines) {
     foreach ($file in @($line.file_f, $line.file_m) | Select-Object -Unique) {
         Assert-True (Test-Path -LiteralPath (Join-Path $packDirectory $file)) "the voice pack file $file is missing"
@@ -504,7 +510,12 @@ $selectionSpec = Get-Content -LiteralPath (Join-Path $projectDirectory 'source\v
 foreach ($category in $selectionSpec.categories.PSObject.Properties) {
     foreach ($entry in $category.Value | Where-Object { $_.string_id -like 'phe_new_*' }) {
         Assert-True ($packIds -contains $entry.string_id) "the selection uses $($entry.string_id), which is not in the voice pack"
-        Assert-True (Test-Path -LiteralPath (Join-Path $bankDirectory "phe_vo_$($entry.string_id).ogg")) "the bank has no audio for $($entry.string_id)"
+        $hasAudio = Test-Path -LiteralPath (Join-Path $bankDirectory "phe_vo_$($entry.string_id).ogg")
+        if ($packRelease[$entry.string_id] -in @('draft','rejected')) {
+            Assert-True (-not $hasAudio) "the bank still contains withheld audio for $($entry.string_id)"
+        } else {
+            Assert-True $hasAudio "the bank has no audio for $($entry.string_id)"
+        }
     }
 }
 foreach ($user in @('PHECompanion.reds', 'PHEPartner.reds', 'PHEEpilogue.reds')) {
@@ -544,7 +555,7 @@ $kissAsset = Join-Path $sourceArchive 'panam_happy_ending\animations\phe_kiss_pl
 $kissVerified = Join-Path $projectDirectory '_build\kiss-camera\compiled\phe_kiss_player.anims'
 Assert-True ((Test-Path -LiteralPath $kissAsset) -and (Test-Path -LiteralPath $kissVerified)) 'kiss camera animation is missing'
 Assert-True ((Get-FileHash -LiteralPath $kissAsset).Hash -eq (Get-FileHash -LiteralPath $kissVerified).Hash) 'kiss camera animation differs from the verified import'
-foreach ($suite in @('test_companion_recovery.py','test_companion_vehicle_lifecycle.py','test_companion_wait_home.py','test_companion_menu_home.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py','test_home_compatibility.py','test_partner_completion.py','test_dialogue_source_lifecycle.py','test_dialogue_variety.py','test_roadside_binding.py','test_tower_generator_functions.py','test_tower_retry_phase.py','test_tower_arrival_geometry.py','test_tower_approach.py','test_tower_staging.py','test_commitment_reservation.py','test_commitment_controls.py','test_shared_job_reactions.py','test_private_home_lifecycle.py','test_companion_departure.py','test_tower_kiss_gate.py','test_camp_morning_resume.py')) {
+foreach ($suite in @('test_companion_recovery.py','test_companion_vehicle_lifecycle.py','test_companion_wait_home.py','test_companion_menu_home.py','test_affection_recovery.py','test_date_recovery.py','test_feature_controls.py','test_home_compatibility.py','test_partner_completion.py','test_dialogue_source_lifecycle.py','test_dialogue_variety.py','test_roadside_binding.py','test_voice_release_status.py','test_tower_generator_functions.py','test_tower_retry_phase.py','test_tower_arrival_geometry.py','test_tower_approach.py','test_tower_staging.py','test_commitment_reservation.py','test_commitment_controls.py','test_shared_job_reactions.py','test_private_home_lifecycle.py','test_companion_departure.py','test_tower_kiss_gate.py','test_camp_morning_resume.py')) {
     & python -B -I (Join-Path $PSScriptRoot ('tests\' + $suite))
     if ($LASTEXITCODE -ne 0) { throw "Recovery and feature checks failed: $suite" }
 }

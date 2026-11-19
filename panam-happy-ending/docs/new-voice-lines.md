@@ -6,6 +6,8 @@ These are the spoken lines the mod needs that do not exist in the game's recordi
 
 The owner delivered all 43 files on 2 November 2026. They live in `source\voice\pack` as OGG files with `pack.json`, and the voice bank build takes them from there. The switch "Her new lines" turns them all off.
 
+Pack entries carry `release_status`: `approved`, `draft`, `rejected` or `established`. Draft, rejected and unspecified takes are excluded from the generated audio manifest, recordings and runtime category table. `established` identifies previously shipped content preserved for compatibility; it is not a new quality approval. The roadside additions are withheld until their replacements pass contextual voice review. Their encounter stays inactive when those required recordings are unavailable.
+
 | Lines | Where they play |
 | --- | --- |
 | p01 to p04, v01, v02 | At the end of the fire conversation, after her recorded lines. |

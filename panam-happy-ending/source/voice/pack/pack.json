@@ -8,7 +8,8 @@
       "text_m": "V... I'm not good with words. You know that. So I'll keep it simple.",
       "file_f": "phe_new_p01.ogg",
       "file_m": "phe_new_p01.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p02",
@@ -17,7 +18,8 @@
       "text_m": "Stay. With me, with all of us. Not for a while. For good.",
       "file_f": "phe_new_p02.ogg",
       "file_m": "phe_new_p02.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p03",
@@ -26,7 +28,8 @@
       "text_m": "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.",
       "file_f": "phe_new_p03.ogg",
       "file_m": "phe_new_p03.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p04",
@@ -35,7 +38,8 @@
       "text_m": "I love you, V.",
       "file_f": "phe_new_p04.ogg",
       "file_m": "phe_new_p04.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p10",
@@ -44,7 +48,8 @@
       "text_m": "Morning, husband.",
       "file_f": "phe_new_p10_f.ogg",
       "file_m": "phe_new_p10_m.ogg",
-      "file_differs_by_v_gender": true
+      "file_differs_by_v_gender": true,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p11",
@@ -53,7 +58,8 @@
       "text_m": "I love you. Don't let it go to your head.",
       "file_f": "phe_new_p11.ogg",
       "file_m": "phe_new_p11.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p12",
@@ -62,7 +68,8 @@
       "text_m": "Still can't believe you're mine.",
       "file_f": "phe_new_p12.ogg",
       "file_m": "phe_new_p12.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p13",
@@ -71,7 +78,8 @@
       "text_m": "Come home safe tonight. That's all I ask.",
       "file_f": "phe_new_p13.ogg",
       "file_m": "phe_new_p13.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p14",
@@ -80,7 +88,8 @@
       "text_m": "You know what? I'd marry you all over again.",
       "file_f": "phe_new_p14.ogg",
       "file_m": "phe_new_p14.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p15",
@@ -89,7 +98,8 @@
       "text_m": "We're gonna grow old out here. Together. You and me.",
       "file_f": "phe_new_p15.ogg",
       "file_m": "phe_new_p15.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p16",
@@ -98,7 +108,8 @@
       "text_m": "Next time you take a bullet for me, I'll shoot you myself. I love you, idiot.",
       "file_f": "phe_new_p16.ogg",
       "file_m": "phe_new_p16.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p17",
@@ -107,7 +118,8 @@
       "text_m": "There you are. Missed you, husband.",
       "file_f": "phe_new_p17_f.ogg",
       "file_m": "phe_new_p17_m.ogg",
-      "file_differs_by_v_gender": true
+      "file_differs_by_v_gender": true,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p18",
@@ -116,7 +128,8 @@
       "text_m": "This. Just this. Every night.",
       "file_f": "phe_new_p18.ogg",
       "file_m": "phe_new_p18.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p19",
@@ -125,7 +138,8 @@
       "text_m": "Mmm. I love you too.",
       "file_f": "phe_new_p19.ogg",
       "file_m": "phe_new_p19.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p20",
@@ -134,7 +148,8 @@
       "text_m": "V? ...You came back. I told them you would.",
       "file_f": "phe_new_p20.ogg",
       "file_m": "phe_new_p20.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p21",
@@ -143,7 +158,8 @@
       "text_m": "Two years. I wrote to you every week. Did you even read them?",
       "file_f": "phe_new_p21.ogg",
       "file_m": "phe_new_p21.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p22",
@@ -152,7 +168,8 @@
       "text_m": "Come here. You're not going anywhere ever again.",
       "file_f": "phe_new_p22.ogg",
       "file_m": "phe_new_p22.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p30",
@@ -161,7 +178,8 @@
       "text_m": "Same as always. You go left, I go loud.",
       "file_f": "phe_new_p30.ogg",
       "file_m": "phe_new_p30.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p31",
@@ -170,7 +188,8 @@
       "text_m": "Nobody touches my husband. Nobody.",
       "file_f": "phe_new_p31_f.ogg",
       "file_m": "phe_new_p31_m.ogg",
-      "file_differs_by_v_gender": true
+      "file_differs_by_v_gender": true,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p32",
@@ -179,7 +198,8 @@
       "text_m": "Stay close. I'm not losing you to some gonk with a gun.",
       "file_f": "phe_new_p32.ogg",
       "file_m": "phe_new_p32.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p33",
@@ -188,7 +208,8 @@
       "text_m": "Still breathing? Good. Me too.",
       "file_f": "phe_new_p33.ogg",
       "file_m": "phe_new_p33.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p34",
@@ -197,7 +218,8 @@
       "text_m": "Hell of a way to spend a date night.",
       "file_f": "phe_new_p34.ogg",
       "file_m": "phe_new_p34.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p35",
@@ -206,7 +228,8 @@
       "text_m": "Don't you ever scare me like that again.",
       "file_f": "phe_new_p35.ogg",
       "file_m": "phe_new_p35.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p36",
@@ -215,7 +238,8 @@
       "text_m": "Job's done. Let's go home.",
       "file_f": "phe_new_p36.ogg",
       "file_m": "phe_new_p36.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p37",
@@ -224,7 +248,8 @@
       "text_m": "Best partner in the Badlands. And I married you.",
       "file_f": "phe_new_p37.ogg",
       "file_m": "phe_new_p37.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p38",
@@ -233,7 +258,8 @@
       "text_m": "Raid's tonight. Whatever happens out there, we come back together.",
       "file_f": "phe_new_p38.ogg",
       "file_m": "phe_new_p38.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p39",
@@ -242,7 +268,8 @@
       "text_m": "Where to next? Doesn't matter. As long as it's with you.",
       "file_f": "phe_new_p39.ogg",
       "file_m": "phe_new_p39.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p40",
@@ -251,7 +278,8 @@
       "text_m": "Roll the window down. I wanna smell the desert.",
       "file_f": "phe_new_p40.ogg",
       "file_m": "phe_new_p40.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p50",
@@ -260,7 +288,8 @@
       "text_m": "Come here. I've been thinking about this all day.",
       "file_f": "phe_new_p50.ogg",
       "file_m": "phe_new_p50.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p51",
@@ -269,7 +298,8 @@
       "text_m": "Stay. The camp can wait till morning.",
       "file_f": "phe_new_p51.ogg",
       "file_m": "phe_new_p51.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p52",
@@ -278,7 +308,8 @@
       "text_m": "You're warm. Don't move.",
       "file_f": "phe_new_p52.ogg",
       "file_m": "phe_new_p52.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p53",
@@ -287,7 +318,8 @@
       "text_m": "I could get used to waking up like this. Every day.",
       "file_f": "phe_new_p53.ogg",
       "file_m": "phe_new_p53.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_p54",
@@ -296,7 +328,8 @@
       "text_m": "You talk in your sleep, you know. Said my name. Twice.",
       "file_f": "phe_new_p54.ogg",
       "file_m": "phe_new_p54.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_v01",
@@ -305,7 +338,8 @@
       "text_m": "For good.",
       "file_f": "phe_new_v01.ogg",
       "file_m": "phe_new_v01.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_v02",
@@ -314,7 +348,8 @@
       "text_m": "I love you too, Panam.",
       "file_f": "phe_new_v02.ogg",
       "file_m": "phe_new_v02.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_v10",
@@ -323,7 +358,8 @@
       "text_m": "Love you, Panam.",
       "file_f": "phe_new_v10.ogg",
       "file_m": "phe_new_v10.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_v20",
@@ -332,7 +368,8 @@
       "text_m": "Every one of them. They kept me going.",
       "file_f": "phe_new_v20.ogg",
       "file_m": "phe_new_v20.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_v30",
@@ -341,7 +378,8 @@
       "text_m": "Ready when you are, Panam.",
       "file_f": "phe_new_v30.ogg",
       "file_m": "phe_new_v30.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_v50",
@@ -350,7 +388,8 @@
       "text_m": "Wouldn't want to be anywhere else.",
       "file_f": "phe_new_v50.ogg",
       "file_m": "phe_new_v50.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_v51",
@@ -359,7 +398,8 @@
       "text_m": "Good morning, beautiful.",
       "file_f": "phe_new_v51.ogg",
       "file_m": "phe_new_v51.ogg",
-      "file_differs_by_v_gender": false
+      "file_differs_by_v_gender": false,
+      "release_status": "established"
     },
     {
       "string_id": "phe_new_road_p01",
@@ -368,7 +408,8 @@
       "file_m": "phe_new_road_p01.ogg",
       "file_differs_by_v_gender": false,
       "text_f": "Finally, some quiet. Got a minute?",
-      "text_m": "Finally, some quiet. Got a minute?"
+      "text_m": "Finally, some quiet. Got a minute?",
+      "release_status": "rejected"
     },
     {
       "string_id": "phe_new_road_v01",
@@ -377,7 +418,8 @@
       "file_m": "phe_new_road_v01.ogg",
       "file_differs_by_v_gender": false,
       "text_f": "You ever miss the old routes?",
-      "text_m": "You ever miss the old routes?"
+      "text_m": "You ever miss the old routes?",
+      "release_status": "draft"
     },
     {
       "string_id": "phe_new_road_p02",
@@ -386,7 +428,8 @@
       "file_m": "phe_new_road_p02.ogg",
       "file_differs_by_v_gender": false,
       "text_f": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.",
-      "text_m": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet."
+      "text_m": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.",
+      "release_status": "rejected"
     },
     {
       "string_id": "phe_new_road_v02",
@@ -395,7 +438,8 @@
       "file_m": "phe_new_road_v02.ogg",
       "file_differs_by_v_gender": false,
       "text_f": "Stay. Give me your hand.",
-      "text_m": "Stay. Give me your hand."
+      "text_m": "Stay. Give me your hand.",
+      "release_status": "draft"
     },
     {
       "string_id": "phe_new_road_p03",
@@ -404,7 +448,8 @@
       "file_m": "phe_new_road_p03.ogg",
       "file_differs_by_v_gender": false,
       "text_f": "Yeah. I was hoping you would ask.",
-      "text_m": "Yeah. I was hoping you would ask."
+      "text_m": "Yeah. I was hoping you would ask.",
+      "release_status": "rejected"
     },
     {
       "string_id": "phe_new_road_p04",
@@ -413,7 +458,8 @@
       "file_m": "phe_new_road_p04.ogg",
       "file_differs_by_v_gender": false,
       "text_f": "Sure. Road is not going anywhere.",
-      "text_m": "Sure. Road is not going anywhere."
+      "text_m": "Sure. Road is not going anywhere.",
+      "release_status": "rejected"
     },
     {
       "string_id": "phe_new_road_p05",
@@ -422,7 +468,8 @@
       "file_m": "phe_new_road_p05.ogg",
       "file_differs_by_v_gender": false,
       "text_f": "It is all right. We can just stand here a minute.",
-      "text_m": "It is all right. We can just stand here a minute."
+      "text_m": "It is all right. We can just stand here a minute.",
+      "release_status": "rejected"
     }
   ]
 }

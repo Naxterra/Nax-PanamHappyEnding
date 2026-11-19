@@ -11,6 +11,7 @@ from test_shared_job_reactions import run
 
 ROOT=Path(__file__).resolve().parents[2]
 SOURCE=(ROOT/'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/PHECompanionMenu.reds').read_text(encoding='utf-8-sig')
+PARTNER=(ROOT/'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/PHEPartner.reds').read_text(encoding='utf-8-sig')
 
 
 class HomeMenuTests(unittest.TestCase):
@@ -95,24 +96,34 @@ class HomeMenuTests(unittest.TestCase):
     def test_expiry_withdraws_the_page_until_actual_gaze_leaves(self):
         self.receiver.m_actions=[21,22,23]
         self.receiver.m_waitForLookAway=False
-        def ready(looking,actions):
+        self.receiver.m_roadsidePageSeen=False
+        def ready(looking,waiting,actions):
             return run(SOURCE,'ChoicePageReady',self.receiver,dict(
-                looking=looking,actions=actions,ArrayContains=lambda values,value:value in values))
-        self.assertTrue(ready(True,[21,22,23]))
-        self.assertFalse(ready(True,[0,1,2,3]))
+                looking=looking,waiting=waiting,actions=actions,ArrayContains=lambda values,value:value in values))
+        self.assertTrue(ready(True,True,[21,22,23]))
+        # Native UI or unavailable voice may hide rows while the window remains
+        # open. They must neither latch expiry nor substitute Follow.
+        self.assertFalse(ready(True,True,[]))
+        self.assertFalse(self.receiver.m_waitForLookAway)
+        self.assertFalse(ready(True,True,[0,1,2,3]))
+        self.assertFalse(self.receiver.m_waitForLookAway)
+        self.assertTrue(ready(True,True,[21,22,23]))
+        self.assertFalse(ready(True,True,[]))
+        self.assertFalse(ready(True,False,[]))
         self.assertTrue(self.receiver.m_waitForLookAway)
         # Tick has withdrawn its rows. More time, ordinary actions or a native
         # interruption cannot rearm a choice while the same actor remains targeted.
         self.receiver.m_actions=[]
-        self.assertFalse(ready(True,[]))
-        self.assertFalse(ready(True,[0,1,2,3]))
-        self.assertFalse(ready(False,[]))
+        self.assertFalse(ready(True,False,[]))
+        self.assertFalse(ready(True,False,[0,1,2,3]))
+        self.assertFalse(ready(False,False,[]))
         self.assertFalse(self.receiver.m_waitForLookAway)
-        self.assertTrue(ready(True,[0,1,2,3]))
+        self.assertTrue(ready(True,False,[0,1,2,3]))
 
     def test_late_apply_before_tick_is_consumed_without_follow_or_other_dispatch(self):
         self.receiver.m_shown=True
         self.receiver.m_waitForLookAway=False
+        self.receiver.m_roadsidePageSeen=True
         self.receiver.m_actions=[21,22,23]
         self.receiver.m_index=0
         self.receiver.NativeFree=lambda:True
@@ -124,19 +135,33 @@ class HomeMenuTests(unittest.TestCase):
         self.receiver.Hide=lambda:events.append('hide')
         bindings=dict(action=object(),consumer=object(),
             ArrayContains=lambda values,value:value in values,ArrayClear=lambda values:values.clear(),
-            ListenerAction=NS(GetType=lambda action:'pressed'),gameinputActionType=NS(BUTTON_PRESSED='pressed'),
+            ListenerAction=NS(GetType=lambda action:'pressed',GetName=lambda action:'ChoiceApply'),
+            gameinputActionType=NS(BUTTON_PRESSED='pressed'),
+            PHEPartner=NS(Get=lambda game:NS(WaitingForRoadsideChoice=lambda:False)),
             PHECompanionMenu=NS(HubID=lambda:99),
             GetAllBlackboardDefs=lambda:NS(UIInteractions=NS(ActiveChoiceHubID='hub')),
             PHEDeps=NS(Notify=lambda game,text:events.append(text)),
             ListenerActionConsumer=NS(Consume=lambda consumer:events.append('consume')),
             EngineTime=NS(ToFloat=float),GameInstance=NS(GetSimTime=lambda game:100))
-        self.receiver.ChoicePageReady=lambda looking,actions:run(SOURCE,'ChoicePageReady',self.receiver,
-            dict(bindings,looking=looking,actions=actions))
+        self.receiver.ChoicePageReady=lambda looking,waiting,actions:run(SOURCE,'ChoicePageReady',self.receiver,
+            dict(bindings,looking=looking,waiting=waiting,actions=actions))
         self.receiver.FinishChoice=lambda consumer:run(SOURCE,'FinishChoice',self.receiver,dict(bindings,consumer=consumer))
         self.assertTrue(run(SOURCE,'Handle',self.receiver,bindings))
         self.assertEqual(events,['That conversation is unavailable.','consume','hide'])
         self.assertTrue(self.receiver.m_waitForLookAway)
         self.assertEqual(self.receiver.m_actions,[])
+        for name in ('ChoiceScrollUp','ChoiceScrollDown'):
+            with self.subTest(name=name):
+                events.clear()
+                self.receiver.m_actions=[21,22,23]
+                self.receiver.m_roadsidePageSeen=True
+                self.receiver.m_waitForLookAway=False
+                self.receiver.m_reopenAt=0.0
+                bindings['ListenerAction'].GetName=lambda action:name
+                self.assertTrue(run(SOURCE,'Handle',self.receiver,bindings))
+                self.assertEqual(events,['consume','hide'])
+                self.assertTrue(self.receiver.m_waitForLookAway)
+                self.assertEqual(self.receiver.m_reopenAt,0.0)
         # The tick path must check the old page before overwriting its identity.
         tick=function_body(SOURCE,'Tick')
         self.assertLess(tick.index('this.ChoicePageReady('),tick.index('this.m_actions = actions;'))
@@ -146,8 +171,19 @@ class HomeMenuTests(unittest.TestCase):
     def test_ordinary_menu_changes_do_not_require_an_extra_gaze(self):
         self.receiver.m_actions=[0,1,2,3,4,5]
         self.receiver.m_waitForLookAway=False
+        self.receiver.m_roadsidePageSeen=False
         self.assertTrue(run(SOURCE,'ChoicePageReady',self.receiver,dict(
-            looking=True,actions=[0,1,2],ArrayContains=lambda values,value:value in values)))
+            looking=True,waiting=False,actions=[0,1,2],ArrayContains=lambda values,value:value in values)))
+
+    def test_waiting_checks_the_deadline_before_the_partner_tick_clears_its_flag(self):
+        state=NS(m_roadsideChoices=True,m_roadsideUntil=125.0,Now=lambda:125.0)
+        self.assertTrue(run(PARTNER,'WaitingForRoadsideChoice',state,{}))
+        state.Now=lambda:125.001
+        self.assertFalse(run(PARTNER,'WaitingForRoadsideChoice',state,{}))
+        state.Now=lambda:124.999
+        self.assertTrue(run(PARTNER,'WaitingForRoadsideChoice',state,{}))
+        state.m_roadsideChoices=False
+        self.assertFalse(run(PARTNER,'WaitingForRoadsideChoice',state,{}))
 
     def test_foreign_native_hub_interaction_and_loot_keep_priority(self):
         body=function_body(SOURCE,'NativeFree')

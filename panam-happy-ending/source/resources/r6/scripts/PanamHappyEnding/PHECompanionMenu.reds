@@ -13,6 +13,7 @@ public class PHECompanionMenu extends ScriptableSystem {
   private let m_actions: array<Int32>;
   private let m_rows: String;
   private let m_waitForLookAway: Bool;
+  private let m_roadsidePageSeen: Bool;
   public static func Get(game: GameInstance) -> ref<PHECompanionMenu> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHECompanionMenu") as PHECompanionMenu;
   }
@@ -35,6 +36,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     this.m_listener = null;
     this.m_player = null;
     this.m_waitForLookAway = false;
+    this.m_roadsidePageSeen = false;
     ArrayClear(this.m_actions);
     this.Hide();
   }
@@ -78,14 +80,23 @@ public class PHECompanionMenu extends ScriptableSystem {
     let target = GameInstance.GetTargetingSystem(this.GetGameInstance()).GetLookAtObject(player, true, true);
     return IsDefined(target) && Equals(target.GetEntityID(), actor.GetEntityID());
   }
-  private func ChoicePageReady(looking: Bool, actions: array<Int32>) -> Bool {
-    if !looking { this.m_waitForLookAway = false; return false; }
+  private func ChoicePageReady(looking: Bool, waiting: Bool, actions: array<Int32>) -> Bool {
+    if !looking {
+      this.m_waitForLookAway = false;
+      this.m_roadsidePageSeen = false;
+      return false;
+    }
     // An unanswered conversation must not turn its selected first reply into
     // Follow while V is still looking at the same person. Native interruptions
     // do not count as looking away.
-    if ArrayContains(this.m_actions, 21) && !ArrayContains(actions, 21) {
+    let roadside = ArrayContains(actions, 21);
+    if roadside { this.m_roadsidePageSeen = true; }
+    if this.m_roadsidePageSeen && !waiting {
       this.m_waitForLookAway = true;
     }
+    // A temporary lack of usable replies is not the end of the conversation.
+    // Hide it without substituting the ordinary controls or consuming its window.
+    if waiting && !roadside { return false; }
     return !this.m_waitForLookAway;
   }
   public func Tick() -> Void {
@@ -96,7 +107,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     let shown = now >= this.m_reopenAt && this.Focused() && this.NativeFree();
     let actions: array<Int32>;
     if shown { actions = this.Actions(); }
-    if !this.ChoicePageReady(this.LookingAtCompanion(), actions) {
+    if !this.ChoicePageReady(this.LookingAtCompanion(), PHEPartner.Get(this.GetGameInstance()).WaitingForRoadsideChoice(), actions) {
       shown = false;
       ArrayClear(actions);
     }
@@ -255,13 +266,19 @@ public class PHECompanionMenu extends ScriptableSystem {
     // Native navigation clears an unregistered virtual hub before notifying
     // listeners. Retain our local cursor only while its fresh context is ours.
     if active != -1 && active != PHECompanionMenu.HubID() { return false; }
+    let actionName = ListenerAction.GetName(action);
+    if NotEquals(actionName, n"ChoiceApply") && NotEquals(actionName, n"ChoiceScrollUp") && NotEquals(actionName, n"ChoiceScrollDown") { return false; }
     let allowed = this.Actions();
     // Input may arrive after expiry but before the next menu update.
-    if !this.ChoicePageReady(this.LookingAtCompanion(), allowed) {
-      PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
-      return this.FinishChoice(consumer);
+    if !this.ChoicePageReady(this.LookingAtCompanion(), PHEPartner.Get(this.GetGameInstance()).WaitingForRoadsideChoice(), allowed) {
+      if Equals(actionName, n"ChoiceApply") {
+        PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+        return this.FinishChoice(consumer);
+      }
+      ListenerActionConsumer.Consume(consumer);
+      this.Hide();
+      return true;
     }
-    let actionName = ListenerAction.GetName(action);
     if Equals(actionName, n"ChoiceScrollUp") || Equals(actionName, n"ChoiceScrollDown") {
       let count = ArraySize(this.m_actions);
       if count <= 0 { return false; }
@@ -333,6 +350,7 @@ public class PHECompanionMenu extends ScriptableSystem {
   private func FinishChoice(consumer: ListenerActionConsumer) -> Bool {
     ListenerActionConsumer.Consume(consumer);
     this.m_reopenAt = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance())) + 1.0;
+    this.m_roadsidePageSeen = false;
     ArrayClear(this.m_actions);
     this.Hide();
     return true;

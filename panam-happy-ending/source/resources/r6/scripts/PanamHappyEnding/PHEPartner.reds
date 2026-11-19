@@ -875,7 +875,9 @@ public class PHEPartner extends ScriptableSystem {
       && StrLen(PHECompanion.Get(game).QuietReason(player)) == 0;
   }
 
-  public func WaitingForRoadsideChoice() -> Bool { return this.m_roadsideChoices; }
+  public func WaitingForRoadsideChoice() -> Bool {
+    return this.m_roadsideChoices && this.Now() <= this.m_roadsideUntil;
+  }
 
   private func TickRoadside(player: ref<PlayerPuppet>) -> Void {
     let game = this.GetGameInstance();

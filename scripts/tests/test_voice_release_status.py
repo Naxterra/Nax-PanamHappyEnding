@@ -74,6 +74,34 @@ class VoiceReleaseTests(unittest.TestCase):
             self.assertEqual((args.bank_dir/'sentinel').read_bytes(), b'keep')
             self.assertEqual(args.reds_out.read_bytes(), b'keep table')
 
+    def test_original_invitation_does_not_release_unapproved_reply_recordings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pack, _, selection, args = self.fixture(root)
+            ident = '1683550880178003968'
+            native = dict(string_id=ident, file_f=r'base\localization\en-us\vo\panam_native_invite.wem',
+                          file_m=r'base\localization\en-us\vo\panam_native_invite.wem',
+                          file_differs_by_v_gender=False, text_f='V, do you have a moment?',
+                          text_m='V, do you have a moment?')
+            args.catalog.write_text(json.dumps([native]))
+            source = args.ogg_dir / 'panam_native_invite.ogg'
+            source.write_bytes(b'original recording fixture')
+            selection['categories'].update(
+                roadside_invite=[dict(string_id=ident, text=native['text_f'])],
+                roadside_routes=[dict(string_id='phe_new_draft'), dict(string_id='phe_new_bad')])
+            args.selection.write_text(json.dumps(selection))
+            with patch.object(builder, 'PACK_DIR', pack):
+                self.assertEqual(builder.command_generate(args), 0)
+            self.assertEqual((args.bank_dir / ('phe_vo_' + ident + '.ogg')).read_bytes(), source.read_bytes())
+            table = args.reds_out.read_text()
+            invitation = table.split('if Equals(name, n"roadside_invite") {', 1)[1].split('}', 1)[0]
+            replies = table.split('if Equals(name, n"roadside_routes") {', 1)[1].split('}', 1)[0]
+            self.assertIn('"' + ident + '"', invitation)
+            self.assertNotIn('ArrayPush', replies)
+            for blocked in ('phe_new_draft', 'phe_new_bad'):
+                self.assertNotIn(blocked, table)
+                self.assertFalse((args.bank_dir / ('phe_vo_' + blocked + '.ogg')).exists())
+
     def test_rebuild_preserves_the_independent_call_bank_and_removes_stale_owned_audio(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

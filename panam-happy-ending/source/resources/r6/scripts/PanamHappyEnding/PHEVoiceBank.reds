@@ -18,6 +18,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "1670588494712008704");
     ArrayPush(values, "1671892989878333440");
     ArrayPush(values, "1682444595069349888");
+    ArrayPush(values, "1683550880178003968");
     ArrayPush(values, "1683792021651320832");
     ArrayPush(values, "1683802107090169856");
     ArrayPush(values, "1690802419239874560");
@@ -290,6 +291,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Fine. Say it. What do you want?");
     ArrayPush(values, "Thanks for everything. Partner.");
     ArrayPush(values, "Another time.");
+    ArrayPush(values, "V, do you have a moment?");
     ArrayPush(values, "And?");
     ArrayPush(values, "No. But thanks for reminding me.");
     ArrayPush(values, "I'm glad we met, too.");
@@ -562,6 +564,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Fine. Say it. What do you want?");
     ArrayPush(values, "Thanks for everything. Partner.");
     ArrayPush(values, "Another time.");
+    ArrayPush(values, "V, do you have a moment?");
     ArrayPush(values, "And?");
     ArrayPush(values, "No. But thanks for reminding me.");
     ArrayPush(values, "I'm glad we met, too.");
@@ -836,6 +839,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, true);
     ArrayPush(values, false);
@@ -1106,6 +1110,7 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1887,6 +1892,7 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "phe_new_p19");
     }
     if Equals(name, n"roadside_invite") {
+      ArrayPush(values, "1683550880178003968");
     }
     if Equals(name, n"roadside_routes") {
     }

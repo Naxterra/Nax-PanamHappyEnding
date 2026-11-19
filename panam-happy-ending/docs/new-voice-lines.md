@@ -8,6 +8,8 @@ The owner delivered all 43 files on 2 November 2026. They live in `source\voice\
 
 Pack entries carry `release_status`: `approved`, `draft`, `rejected` or `established`. Draft, rejected and unspecified takes are excluded from the generated audio manifest, recordings and runtime category table. `established` identifies previously shipped content preserved for compatibility; it is not a new quality approval. The roadside additions are withheld until their replacements pass contextual voice review. Their encounter stays inactive when those required recordings are unavailable.
 
+The roadside invitation uses Panam's original "V, do you have a moment?" recording with its matching facial performance. The rejected generated invitation is no longer selected. The remaining reply recordings are still withheld, so this original invitation alone does not enable the encounter.
+
 | Lines | Where they play |
 | --- | --- |
 | p01 to p04, v01, v02 | At the end of the fire conversation, after her recorded lines. |

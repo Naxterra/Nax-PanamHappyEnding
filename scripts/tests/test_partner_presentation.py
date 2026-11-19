@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('presentation', ROOT / 'scripts/prepare-partner-presentation.py')
 p = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p)
+voice_spec = importlib.util.spec_from_file_location('presentation_voice_selection', ROOT / 'scripts/build-voice-bank.py')
+voices = importlib.util.module_from_spec(voice_spec)
+voice_spec.loader.exec_module(voices)
 
 
 class PresentationTests(unittest.TestCase):
@@ -54,6 +57,9 @@ class PresentationTests(unittest.TestCase):
 
     def test_faces_cover_all_selected_panam_recordings(self):
         selection = json.loads((ROOT / 'panam-happy-ending/source/voice/selection.json').read_text(encoding='utf-8'))
+        released = {line['string_id'] for line in voices.selected_lines(
+            selection, voices.load(ROOT / 'research/voice/panam_vo_catalog.json'),
+            voices.load(ROOT / 'research/voice/v_vo_catalog.json'))}
         catalog = {x['string_id']: x for x in self.lines}
         bank = ROOT / 'panam-happy-ending/source/resources/r6/audioware/PanamHappyEnding'
         for category in selection['categories']:
@@ -61,6 +67,11 @@ class PresentationTests(unittest.TestCase):
                 if entry.get('speaker') == 'v':
                     continue
                 ident = entry['string_id']
+                if ident not in released:
+                    # Quarantined takes retain authoring metadata, but must not
+                    # become required audio just to validate the facial bank.
+                    self.assertFalse((bank / ('phe_vo_' + ident + '.ogg')).exists())
+                    continue
                 self.assertIn(ident, catalog)
                 # Male V uses the dedicated recording when present. Read its
                 # actual Vorbis sample rate and final granule, independently

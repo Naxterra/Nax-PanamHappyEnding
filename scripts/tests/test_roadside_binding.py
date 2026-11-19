@@ -19,6 +19,7 @@ RIDE = (DEPOT / 'PHERoadsideRide.reds').read_text(encoding='utf-8-sig')
 AFFECTION = (DEPOT / 'PHEAffection.reds').read_text(encoding='utf-8-sig')
 COMPANION = (DEPOT / 'PHECompanion.reds').read_text(encoding='utf-8-sig')
 VOICE = (DEPOT / 'PHEVoice.reds').read_text(encoding='utf-8-sig')
+PARTNER = (DEPOT / 'PHEPartner.reds').read_text(encoding='utf-8-sig')
 
 
 class RoadsideBindingTests(unittest.TestCase):
@@ -26,7 +27,11 @@ class RoadsideBindingTests(unittest.TestCase):
         self.now, self.point, self.speed = 1.0, 0.0, 10.0
         self.flags = NS(enabled=True, road=True, mode=1, story=False, activity=False,
                         lover=1, tower=False, combat=False, actorCombat=False,
-                        external='', native='', menu=False, tier=1, lease=False)
+                        external='', native='', menu=False, tier=1, lease=False,
+                        night=5, male=True, audio=True, assets=True, cold=False, reply=False)
+        self.partner = NS(GetGameInstance=lambda: 'game', m_lastRoadsideNight=0,
+                          CampNight=lambda: self.flags.night, Fact=lambda name:self.flags.lover,
+                          Cold=lambda:self.flags.cold, RoadsideAssetsReady=lambda:self.flags.assets)
         self.car = NS(GetEntityID=lambda: 1, IsAttached=lambda: True,
                       GetWorldPosition=lambda: self.point, GetCurrentSpeed=lambda: self.speed)
         self.player = NS(GetWorldPosition=lambda: self.point, IsDead=lambda: False,
@@ -34,6 +39,7 @@ class RoadsideBindingTests(unittest.TestCase):
         self.actor = NS(GetWorldPosition=lambda: self.point, GetEntityID=lambda: 101,
                         IsAttached=lambda: True, IsDead=lambda: False)
         self.current = self.actor
+        self.partner.HasRoadsideChoices = lambda p,a: self.flags.reply and a is self.actor
         self.mounts = [self.car, self.car]
         self.affection = NS(m_kind=0, m_borrowedID=101, m_phase=0, m_returnPending=False,
                             GetGameInstance=lambda: 'game')
@@ -53,8 +59,10 @@ class RoadsideBindingTests(unittest.TestCase):
                             InBraindance=lambda: False, InMenu=lambda: self.flags.menu)
         self.bindings = dict(game='game', player=self.player, EntityID=NS(IsDefined=bool),
             GetMountedVehicle=lambda puppet: self.mounts[0 if puppet is self.player else 1],
-            PHEConfig=NS(Get=lambda g: NS(roadsideMoments=self.flags.road)),
-            PHEPartner=NS(AwaitingTowerReunion=lambda g: self.flags.tower),
+            PHEConfig=NS(Get=lambda g: NS(roadsideMoments=self.flags.road,
+                companionVoice=True,partnerTalk=True,everydayTalk=True)),
+            PHEPartner=NS(AwaitingTowerReunion=lambda g: self.flags.tower,Get=lambda g:self.partner),
+            PHEVoice=NS(IsMaleV=lambda g:self.flags.male),PHEDeps=NS(HasAudioware=lambda:self.flags.audio),
             PHEActivities=NS(Get=lambda g: NS(Active=lambda: self.flags.activity)),
             PHEAffection=NS(Get=lambda g: self.affection, Idle=lambda: 0),
             PHEStandaloneCompanion=NS(Get=lambda g: self.owner),
@@ -66,7 +74,8 @@ class RoadsideBindingTests(unittest.TestCase):
             GameInstance=NS(GetQuestsSystem=lambda g: NS(GetFact=self.fact),
                 GetWorkspotSystem=lambda g: NS(IsActorInWorkspot=lambda p: False)),
             GetAllBlackboardDefs=lambda: NS(PlayerStateMachine=NS(SceneTier='tier')),
-            Vector4=NS(Distance=lambda a, b: abs(a-b)), AbsF=abs, MaxF=max, StrLen=len, IntToString=str)
+            Vector4=NS(Distance=lambda a, b: abs(a-b)), AbsF=abs, MaxF=max, StrLen=len, IntToString=str,
+            NameToString=str)
         factory = lambda: self.new_ride()
         factory.Occupies = lambda g, puppet, car: self.bindings['GetMountedVehicle'](puppet) is car
         factory.OpenBadlands = lambda *args: True
@@ -75,6 +84,7 @@ class RoadsideBindingTests(unittest.TestCase):
             setattr(self.affection, method, lambda *v, m=method, a=args:
                     run(AFFECTION, m, self.affection, self.bindings | dict(zip(a, v))))
         self.companion.RoadsideObservationReason = lambda p, identity: self.quiet(identity)
+        self.partner.RoadsideOfferReady = lambda: run(PARTNER,'RoadsideOfferReady',self.partner,self.bindings)
 
     def fact(self, name):
         if name == 'sq027_panam_lover': return self.flags.lover
@@ -164,6 +174,8 @@ class RoadsideBindingTests(unittest.TestCase):
         ride.AwaitingInvitation = lambda a, now: run(RIDE, 'AwaitingInvitation', ride, dict(actor=a,now=now))
         self.owner.RoadsideRide = lambda: self.owner.m_roadsideRide
         self.companion.Now = lambda: self.now
+        messages = []
+        self.companion.Blocked = messages.append
         voice = NS()
         voice.IsStationaryFieldPresentation = lambda category: run(VOICE, 'IsStationaryFieldPresentation', voice,
             dict(category=category))
@@ -181,8 +193,39 @@ class RoadsideBindingTests(unittest.TestCase):
                 self.now = now
                 self.assertEqual(run(source,'Admission',self.companion,self.bindings | dict(
                     PHEVoice=voice,panam=actor,category=category)),allowed)
+        self.assertTrue(messages)
         ride.m_exitAt = 0.0
         self.now = 6
+        self.assertTrue(run(source,'Admission',self.companion,self.bindings | dict(
+            PHEVoice=voice,panam=self.actor,category='greeting')))
+        # Hearing the invitation consumes the ride, but its real replies still
+        # outrank a greeting until the separate response window closes.
+        self.owner.m_roadsideRide = None
+        self.flags.reply = True
+        self.assertFalse(run(source,'Admission',self.companion,self.bindings | dict(
+            PHEVoice=voice,panam=self.actor,category='greeting')))
+        self.flags.reply = False
+        self.assertTrue(run(source,'Admission',self.companion,self.bindings | dict(
+            PHEVoice=voice,panam=self.actor,category='greeting')))
+
+    def test_an_unavailable_or_already_heard_offer_does_not_silence_later_rides(self):
+        self.drive()
+        ride = self.owner.m_roadsideRide
+        ride.AwaitingInvitation = lambda a, now: run(RIDE,'AwaitingInvitation',ride,dict(actor=a,now=now))
+        self.owner.RoadsideRide = lambda: ride
+        self.companion.Now = lambda: self.now
+        self.companion.Blocked = lambda message: self.fail('No valid invitation should reserve ambient speech')
+        admission = function_body(COMPANION,'TrySpeak').split('let name:',1)[0]
+        source = 'func Admission() -> Bool {'+admission+'return true;}'
+        voice = NS(IsAmbientPresentation=lambda category:True)
+        for field,value in [('night',0),('male',False),('audio',False),('assets',False),
+                ('cold',True),('lover',0),('road',False)]:
+            with self.subTest(field=field):
+                previous=getattr(self.flags,field);setattr(self.flags,field,value)
+                self.assertTrue(run(source,'Admission',self.companion,self.bindings | dict(
+                    PHEVoice=voice,panam=self.actor,category='greeting')))
+                setattr(self.flags,field,previous)
+        self.partner.m_lastRoadsideNight = self.flags.night
         self.assertTrue(run(source,'Admission',self.companion,self.bindings | dict(
             PHEVoice=voice,panam=self.actor,category='greeting')))
 

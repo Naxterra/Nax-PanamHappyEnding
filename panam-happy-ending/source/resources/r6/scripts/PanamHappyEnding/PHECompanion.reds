@@ -568,7 +568,10 @@ public class PHECompanion extends ScriptableSystem {
   private func TrySpeak(category: CName, switchOn: Bool, cooldown: Float, panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
     if PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) { return false; }
     let ride = PHEStandaloneCompanion.Get(this.GetGameInstance()).RoadsideRide();
-    if IsDefined(ride) && PHEVoice.IsAmbientPresentation(category) && ride.AwaitingInvitation(panam, this.Now()) {
+    let partner = PHEPartner.Get(this.GetGameInstance());
+    if PHEVoice.IsAmbientPresentation(category) && (partner.HasRoadsideChoices(player, panam)
+      || IsDefined(ride) && ride.AwaitingInvitation(panam, this.Now()) && partner.RoadsideOfferReady()) {
+      this.Blocked(NameToString(category) + " waiting: a shared roadside invitation takes priority.");
       return false;
     }
     let name: String = NameToString(category);

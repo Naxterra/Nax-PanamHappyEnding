@@ -879,6 +879,23 @@ public class PHEPartner extends ScriptableSystem {
     return this.m_roadsideChoices && this.Now() <= this.m_roadsideUntil;
   }
 
+  public func RoadsideOfferReady() -> Bool {
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    let night = this.CampNight();
+    return night > 0 && night != this.m_lastRoadsideNight && PHEVoice.IsMaleV(game) && PHEDeps.HasAudioware()
+      && config.roadsideMoments && config.companionVoice && config.partnerTalk && config.everydayTalk
+      && this.Fact(n"sq027_panam_lover") > 0 && !this.Cold() && this.RoadsideAssetsReady();
+  }
+
+  private func RoadsideAssetsReady() -> Bool {
+    let kinds: array<CName> = [n"roadside_invite", n"roadside_routes", n"roadside_hold", n"roadside_later", n"roadside_after", n"roadside_blocked"];
+    for kind in kinds {
+      if ArraySize(this.RoadsideLines(kind)) == 0 { this.ReportRoadsideAssetGap(kind); return false; }
+    }
+    return true;
+  }
+
   private func TickRoadside(player: ref<PlayerPuppet>) -> Void {
     let game = this.GetGameInstance();
     let owner = PHEStandaloneCompanion.Get(game);
@@ -901,8 +918,7 @@ public class PHEPartner extends ScriptableSystem {
     }
     let ride = owner.RoadsideRide();
     let night = this.CampNight();
-    if !IsDefined(ride) || night <= 0 || night == this.m_lastRoadsideNight
-      || !PHEVoice.IsMaleV(game) || !PHEDeps.HasAudioware() || !PHEConfig.Get(game).roadsideMoments { return; }
+    if !IsDefined(ride) || !this.RoadsideOfferReady() { return; }
     let actor = owner.Actor();
     let now = this.Now();
     if !ride.CanOffer(actor, now) || !this.CanStartCasualTalk(player, actor) || !this.ReadyToTalk(actor)
@@ -910,12 +926,6 @@ public class PHEPartner extends ScriptableSystem {
       || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0
       || !ride.StillAtStop(game, player, actor) || PHEEpilogue.Get(game).ReservesCommitmentControls(player) { return; }
     let invite = this.RoadsideLines(n"roadside_invite");
-    if ArraySize(invite) == 0 { this.ReportRoadsideAssetGap(n"roadside_invite"); return; }
-    let kinds: array<CName> = [n"roadside_routes", n"roadside_hold", n"roadside_later", n"roadside_after", n"roadside_blocked"];
-    for kind in kinds {
-      let lines = this.RoadsideLines(kind);
-      if ArraySize(lines) == 0 { this.ReportRoadsideAssetGap(kind); return; }
-    }
     owner.ConsumeRoadsideRide();
     this.m_roadside = ride;
     this.m_roadsideUntil = now + 15.0;

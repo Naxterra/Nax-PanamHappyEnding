@@ -776,6 +776,7 @@ public class PHEActivities extends ScriptableSystem {
     let cursor = partner.ActivityResumeCursor(category, this.m_cursor);
     if cursor < 0 {
       this.Log("the " + NameToString(category) + " dialogue cannot resume from its saved position; retrying without a completion reward.");
+      if this.m_failures >= 2 { this.Hint("This plan ended because its remaining dialogue is unavailable. You can make a new plan with Panam."); }
       this.OnTalkStopped(this.m_sequence);
       return;
     }

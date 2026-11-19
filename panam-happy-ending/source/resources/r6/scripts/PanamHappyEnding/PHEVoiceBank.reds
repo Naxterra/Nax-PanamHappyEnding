@@ -1676,7 +1676,7 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1885320108200185856");
     }
     if Equals(name, n"dir_badlands") {
-      ArrayPush(values, "1935994097876201472");
+      ArrayPush(values, "4136124817464418304");
     }
     if Equals(name, n"dir_city") {
       ArrayPush(values, "1824191804764450816");

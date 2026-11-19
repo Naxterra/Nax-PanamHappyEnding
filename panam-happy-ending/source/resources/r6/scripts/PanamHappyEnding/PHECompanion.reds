@@ -571,7 +571,7 @@ public class PHECompanion extends ScriptableSystem {
     let partner = PHEPartner.Get(this.GetGameInstance());
     if PHEVoice.IsAmbientPresentation(category) && (partner.ReservesRoadsideAmbient(panam)
       || IsDefined(ride) && ride.AwaitingInvitation(panam, this.Now()) && partner.RoadsideOfferReady()) {
-      this.Blocked(NameToString(category) + " waiting: a shared roadside invitation takes priority.");
+      this.Blocked(NameToString(category) + " waiting: a shared roadside exchange takes priority.");
       return false;
     }
     let name: String = NameToString(category);

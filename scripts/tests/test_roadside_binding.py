@@ -58,6 +58,7 @@ class RoadsideBindingTests(unittest.TestCase):
                             PlayerState=lambda p: NS(GetInt=lambda k: self.flags.tier),
                             InBraindance=lambda: False, InMenu=lambda: self.flags.menu)
         self.bindings = dict(game='game', player=self.player, EntityID=NS(IsDefined=bool),
+            GetPlayer=lambda game:self.player,
             GetMountedVehicle=lambda puppet: self.mounts[0 if puppet is self.player else 1],
             PHEConfig=NS(Get=lambda g: NS(roadsideMoments=self.flags.road,
                 companionVoice=True,partnerTalk=True,everydayTalk=True)),
@@ -106,6 +107,8 @@ class RoadsideBindingTests(unittest.TestCase):
             RIDE, 'Observe', ride, self.bindings | dict(game=game, player=player,
                 actor=actor, now=now, exitFinished=exitFinished, paused=paused))
         ride.IsOriginalActor = lambda actor: run(RIDE,'IsOriginalActor',ride,dict(actor=actor))
+        ride.StillAtStop = lambda game,player,actor: run(RIDE,'StillAtStop',ride,self.bindings | dict(
+            game=game,player=player,actor=actor))
         return ride
 
     def tick(self, now, point=None):
@@ -225,6 +228,15 @@ class RoadsideBindingTests(unittest.TestCase):
             self.assertFalse(self.partner.ReservesRoadsideAmbient(object()))
             self.now=30.01
             self.assertFalse(self.partner.ReservesRoadsideAmbient(self.actor))
+        self.now=20.0
+        self.flags.combat=True
+        self.assertFalse(self.partner.ReservesRoadsideAmbient(self.actor))
+        self.flags.combat=False;self.flags.actorCombat=True
+        self.assertFalse(self.partner.ReservesRoadsideAmbient(self.actor))
+        self.flags.actorCombat=False
+        self.car.GetWorldPosition=lambda:30.0
+        self.point=50.0
+        self.assertFalse(self.partner.ReservesRoadsideAmbient(self.actor))
 
     def test_an_unavailable_or_already_heard_offer_does_not_silence_later_rides(self):
         self.drive()

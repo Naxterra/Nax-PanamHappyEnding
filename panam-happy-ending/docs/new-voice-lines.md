@@ -38,7 +38,7 @@ The delivery's own speech check flagged six files for listening: p03 ("Nomad"), 
 
 ## One More Minute recording candidates
 
-The roadside conversation is off by default. Seven additional recordings and five matching Panam facial performances are present for controlled testing. Voice likeness and native presentation acceptance remain pending. The optional setting logs a missing performance if an otherwise eligible shared stop reaches an incomplete bank. V's decline uses his original game recording.
+The roadside conversation stays inactive in this build. Its five new Panam takes were rejected for voice quality, and its two new V takes remain drafts; all seven are withheld from runtime audio and dialogue categories. The unused facial candidates remain in the source assets, but replacements need their timing checked again. Approved recordings and native presentation acceptance are still required before enabling the encounter. The optional setting logs a missing performance when an otherwise eligible stop reaches the incomplete bank. V's authored decline uses his original game recording.
 
 | Category | Recording | Speaker | Line |
 | --- | --- | --- | --- |

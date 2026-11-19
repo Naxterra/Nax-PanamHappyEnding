@@ -55,17 +55,17 @@ class FeatureControlTests(unittest.TestCase):
         for action in (3, 4, 5, 6):
             args = {'allowed':disabled, 'index':action, 'ArrayContains':lambda values, item:item in values}
             self.assertTrue(evaluate(match[1], bindings=args))
-            self.assertFalse(run(blocked, 'RejectStaleChoice', None, args))
+            self.assertIs(run(blocked, 'RejectStaleChoice', None, args), False)
         self.assertLess(match.end(), body.index('provider.QueueAffection'))
 
-    def test_new_defaults_preserve_existing_behaviors_except_experimental_holding(self):
+    def test_experimental_moments_default_off_without_overwriting_saved_preferences(self):
         for name, default in (('handHolding', 'false'), ('autoBindingCheck', 'true'), ('vehicleBoarding', 'true'),
                               ('roadsideMoments', 'false')):
             matches = re.findall(r'public let ' + name + r': Bool = (true|false);', CONFIG)
             self.assertEqual(matches, [default])
         # Changing a class default supplies an unset preference; it must not be
         # followed by a startup assignment that overwrites registered settings.
-        for name in ('handHolding', 'autoBindingCheck', 'vehicleBoarding'):
+        for name in ('handHolding', 'autoBindingCheck', 'vehicleBoarding', 'roadsideMoments'):
             self.assertNotRegex(CONFIG, r'this\.\w+\.' + name + r'\s*=')
         holder = CONFIG[CONFIG.index('public class PHEConfigHolder'):]
         self.assertIn('PHEDeps.RegisterSettings(this.m_config)', holder)

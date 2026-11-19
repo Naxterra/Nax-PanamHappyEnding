@@ -2,6 +2,8 @@
 [CmdletBinding()]
 param()
 
+$ErrorActionPreference = 'Stop'
+
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $projectDirectory = Join-Path $workspaceRoot 'panam-happy-ending'
 $sourceArchive = Join-Path $projectDirectory 'source\archive'
@@ -46,10 +48,9 @@ New-Item -ItemType Directory -Force -Path $validationDirectory | Out-Null
 
 # Silent WEMs are Wwise Vorbis audio, not CR2W containers. Their headers and exact
 # durations are validated by the presentation suite instead of the serializer.
-& $wkit cr2w $sourceArchive --serialize --regex '(?i)^(?!.*\.wem$).+' --outpath $validationDirectory --verbosity Minimal
-if ($LASTEXITCODE -ne 0) {
-    throw 'WolvenKit could not serialize the generated resources for validation.'
-}
+& python -B -I (Join-Path $PSScriptRoot 'tests/test_resource_serialization.py')
+if ($LASTEXITCODE -ne 0) { throw 'Resource serialization regression checks failed.' }
+& (Join-Path $PSScriptRoot 'serialize-resources.ps1') -SourceDirectory $sourceArchive -OutputDirectory $validationDirectory
 
 $scene = Get-Content -LiteralPath (Get-OnlyFile 'tower_reunion.scene.json') -Raw | ConvertFrom-Json -Depth 100
 $root = $scene.Data.RootChunk

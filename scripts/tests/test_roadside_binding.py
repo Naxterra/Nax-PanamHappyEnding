@@ -28,10 +28,11 @@ class RoadsideBindingTests(unittest.TestCase):
         self.flags = NS(enabled=True, road=True, mode=1, story=False, activity=False,
                         lover=1, tower=False, combat=False, actorCombat=False,
                         external='', native='', menu=False, tier=1, lease=False,
-                        night=5, male=True, audio=True, assets=True, cold=False, reply=False)
+                        night=5, male=True, audio=True, assets=True, cold=False)
         self.partner = NS(GetGameInstance=lambda: 'game', m_lastRoadsideNight=0,
                           CampNight=lambda: self.flags.night, Fact=lambda name:self.flags.lover,
-                          Cold=lambda:self.flags.cold, RoadsideAssetsReady=lambda:self.flags.assets)
+                          Cold=lambda:self.flags.cold, RoadsideAssetsReady=lambda:self.flags.assets,
+                          m_roadside=None,m_roadsideUntil=0.0,Now=lambda:self.now)
         self.car = NS(GetEntityID=lambda: 1, IsAttached=lambda: True,
                       GetWorldPosition=lambda: self.point, GetCurrentSpeed=lambda: self.speed)
         self.player = NS(GetWorldPosition=lambda: self.point, IsDead=lambda: False,
@@ -39,7 +40,6 @@ class RoadsideBindingTests(unittest.TestCase):
         self.actor = NS(GetWorldPosition=lambda: self.point, GetEntityID=lambda: 101,
                         IsAttached=lambda: True, IsDead=lambda: False)
         self.current = self.actor
-        self.partner.HasRoadsideChoices = lambda p,a: self.flags.reply and a is self.actor
         self.mounts = [self.car, self.car]
         self.affection = NS(m_kind=0, m_borrowedID=101, m_phase=0, m_returnPending=False,
                             GetGameInstance=lambda: 'game')
@@ -85,6 +85,8 @@ class RoadsideBindingTests(unittest.TestCase):
                     run(AFFECTION, m, self.affection, self.bindings | dict(zip(a, v))))
         self.companion.RoadsideObservationReason = lambda p, identity: self.quiet(identity)
         self.partner.RoadsideOfferReady = lambda: run(PARTNER,'RoadsideOfferReady',self.partner,self.bindings)
+        self.partner.ReservesRoadsideAmbient = lambda actor: run(PARTNER,'ReservesRoadsideAmbient',self.partner,
+            self.bindings | dict(actor=actor))
 
     def fact(self, name):
         if name == 'sq027_panam_lover': return self.flags.lover
@@ -103,6 +105,7 @@ class RoadsideBindingTests(unittest.TestCase):
         ride.Observe = lambda game, player, actor, now, exitFinished, paused: run(
             RIDE, 'Observe', ride, self.bindings | dict(game=game, player=player,
                 actor=actor, now=now, exitFinished=exitFinished, paused=paused))
+        ride.IsOriginalActor = lambda actor: run(RIDE,'IsOriginalActor',ride,dict(actor=actor))
         return ride
 
     def tick(self, now, point=None):
@@ -201,12 +204,27 @@ class RoadsideBindingTests(unittest.TestCase):
         # Hearing the invitation consumes the ride, but its real replies still
         # outrank a greeting until the separate response window closes.
         self.owner.m_roadsideRide = None
-        self.flags.reply = True
+        self.partner.m_roadside,self.partner.m_roadsideUntil = ride,self.now+25.0
         self.assertFalse(run(source,'Admission',self.companion,self.bindings | dict(
             PHEVoice=voice,panam=self.actor,category='greeting')))
-        self.flags.reply = False
+        self.partner.m_roadside = None
         self.assertTrue(run(source,'Admission',self.companion,self.bindings | dict(
             PHEVoice=voice,panam=self.actor,category='greeting')))
+
+    def test_exchange_reservation_covers_reply_deferral_and_post_hold_closing_line(self):
+        self.drive()
+        self.partner.m_roadside = self.owner.m_roadsideRide
+        self.partner.m_roadsideUntil = 30.0
+        # Readiness and gaze can disappear at four metres, or while the
+        # closing line awaits release. None may cede its bounded ambient turn.
+        self.actor.GetWorldPosition = lambda:self.point+4.0
+        for choices, returned in ((True,False),(False,True)):
+            self.partner.m_roadsideChoices,self.partner.m_roadsideReturned=choices,returned
+            self.now=30.0
+            self.assertTrue(self.partner.ReservesRoadsideAmbient(self.actor))
+            self.assertFalse(self.partner.ReservesRoadsideAmbient(object()))
+            self.now=30.01
+            self.assertFalse(self.partner.ReservesRoadsideAmbient(self.actor))
 
     def test_an_unavailable_or_already_heard_offer_does_not_silence_later_rides(self):
         self.drive()

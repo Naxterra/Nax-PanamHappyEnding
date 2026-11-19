@@ -100,6 +100,11 @@ public class PHERoadsideRide extends IScriptable {
       && IsDefined(original) && Equals(original, actor);
   }
 
+  public func IsOriginalActor(actor: ref<ScriptedPuppet>) -> Bool {
+    let original: ref<ScriptedPuppet> = this.m_actor;
+    return IsDefined(original) && Equals(original, actor);
+  }
+
   public func StillAtStop(game: GameInstance, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     let original: ref<ScriptedPuppet> = this.m_actor;
     let vehicle: ref<VehicleObject> = this.m_vehicle;

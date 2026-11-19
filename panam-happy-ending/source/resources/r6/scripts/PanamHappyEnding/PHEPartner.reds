@@ -879,6 +879,13 @@ public class PHEPartner extends ScriptableSystem {
     return this.m_roadsideChoices && this.Now() <= this.m_roadsideUntil;
   }
 
+  // Reserve ambient chatter for the whole bounded exchange, including a
+  // temporarily unavailable reply and the closing line after hand-holding.
+  public func ReservesRoadsideAmbient(actor: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(this.m_roadside) && this.Now() <= this.m_roadsideUntil
+      && this.m_roadside.IsOriginalActor(actor);
+  }
+
   public func RoadsideOfferReady() -> Bool {
     let game = this.GetGameInstance();
     let config = PHEConfig.Get(game);

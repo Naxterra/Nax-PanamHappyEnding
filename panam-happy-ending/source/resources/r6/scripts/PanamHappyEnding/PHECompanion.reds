@@ -569,7 +569,7 @@ public class PHECompanion extends ScriptableSystem {
     if PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) { return false; }
     let ride = PHEStandaloneCompanion.Get(this.GetGameInstance()).RoadsideRide();
     let partner = PHEPartner.Get(this.GetGameInstance());
-    if PHEVoice.IsAmbientPresentation(category) && (partner.HasRoadsideChoices(player, panam)
+    if PHEVoice.IsAmbientPresentation(category) && (partner.ReservesRoadsideAmbient(panam)
       || IsDefined(ride) && ride.AwaitingInvitation(panam, this.Now()) && partner.RoadsideOfferReady()) {
       this.Blocked(NameToString(category) + " waiting: a shared roadside invitation takes priority.");
       return false;

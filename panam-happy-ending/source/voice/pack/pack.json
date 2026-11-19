@@ -1,5 +1,5 @@
 {
-  "about": "The owner's own voice pack for lines the game never recorded (docs/new-voice-lines.md), delivered 2 November 2026. Each line is an OGG in this folder. Lines with a separate take for male and female V have file_differs_by_v_gender set.",
+  "about": "Additional Panam and male V recordings. Delivery status and context are documented in docs/new-voice-lines.md. Lines with separate takes for male and female V have file_differs_by_v_gender set.",
   "lines": [
     {
       "string_id": "phe_new_p01",
@@ -360,6 +360,69 @@
       "file_f": "phe_new_v51.ogg",
       "file_m": "phe_new_v51.ogg",
       "file_differs_by_v_gender": false
+    },
+    {
+      "string_id": "phe_new_road_p01",
+      "speaker": "panam",
+      "file_f": "phe_new_road_p01.ogg",
+      "file_m": "phe_new_road_p01.ogg",
+      "file_differs_by_v_gender": false,
+      "text_f": "Finally, some quiet. Got a minute?",
+      "text_m": "Finally, some quiet. Got a minute?"
+    },
+    {
+      "string_id": "phe_new_road_v01",
+      "speaker": "v",
+      "file_f": "phe_new_road_v01.ogg",
+      "file_m": "phe_new_road_v01.ogg",
+      "file_differs_by_v_gender": false,
+      "text_f": "You ever miss the old routes?",
+      "text_m": "You ever miss the old routes?"
+    },
+    {
+      "string_id": "phe_new_road_p02",
+      "speaker": "panam",
+      "file_f": "phe_new_road_p02.ogg",
+      "file_m": "phe_new_road_p02.ogg",
+      "file_differs_by_v_gender": false,
+      "text_f": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.",
+      "text_m": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet."
+    },
+    {
+      "string_id": "phe_new_road_v02",
+      "speaker": "v",
+      "file_f": "phe_new_road_v02.ogg",
+      "file_m": "phe_new_road_v02.ogg",
+      "file_differs_by_v_gender": false,
+      "text_f": "Stay. Give me your hand.",
+      "text_m": "Stay. Give me your hand."
+    },
+    {
+      "string_id": "phe_new_road_p03",
+      "speaker": "panam",
+      "file_f": "phe_new_road_p03.ogg",
+      "file_m": "phe_new_road_p03.ogg",
+      "file_differs_by_v_gender": false,
+      "text_f": "Yeah. I was hoping you would ask.",
+      "text_m": "Yeah. I was hoping you would ask."
+    },
+    {
+      "string_id": "phe_new_road_p04",
+      "speaker": "panam",
+      "file_f": "phe_new_road_p04.ogg",
+      "file_m": "phe_new_road_p04.ogg",
+      "file_differs_by_v_gender": false,
+      "text_f": "Sure. Road is not going anywhere.",
+      "text_m": "Sure. Road is not going anywhere."
+    },
+    {
+      "string_id": "phe_new_road_p05",
+      "speaker": "panam",
+      "file_f": "phe_new_road_p05.ogg",
+      "file_m": "phe_new_road_p05.ogg",
+      "file_differs_by_v_gender": false,
+      "text_f": "It is all right. We can just stand here a minute.",
+      "text_m": "It is all right. We can just stand here a minute."
     }
   ]
 }

@@ -36,7 +36,7 @@ The delivery's own speech check flagged six files for listening: p03 ("Nomad"), 
 
 ## One More Minute recording candidates
 
-The roadside conversation is off by default. It stays pending until these candidates are reviewed, the voice bank contains every reply, and every Panam take has a matching facial performance. The optional setting logs a missing performance if an otherwise eligible shared stop reaches an incomplete bank.
+The roadside conversation is off by default. Seven additional recordings and five matching Panam facial performances are present for controlled testing. Voice likeness and native presentation acceptance remain pending. The optional setting logs a missing performance if an otherwise eligible shared stop reaches an incomplete bank. V's decline uses his original game recording.
 
 | Category | Recording | Speaker | Line |
 | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ The roadside conversation is off by default. It stays pending until these candid
 | `roadside_routes` | `phe_new_road_p02` | Panam | Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet. |
 | `roadside_hold` | `phe_new_road_v02` | Male V | Stay. Give me your hand. |
 | `roadside_hold` | `phe_new_road_p03` | Panam | Yeah. I was hoping you would ask. |
-| `roadside_later` | `phe_new_road_v03` | Male V | Another time? |
+| `roadside_later` | Original game take `1682444595069349888` | Male V | Another time. |
 | `roadside_later` | `phe_new_road_p04` | Panam | Sure. Road is not going anywhere. |
 | `roadside_blocked` | `phe_new_road_p05` | Panam | It is all right. We can just stand here a minute. |
 | `roadside_after` | Original game take `4120463431552000000` | Panam | This is nice. |

@@ -1864,5 +1864,40 @@
     "text": "I'm a bit bruised, is all. I've endured worse.",
     "female_duration": 3.8,
     "duration": 3.8
+  },
+  {
+    "string_id": "phe_new_road_p01",
+    "ruid": "17300183890486684388",
+    "name": "f_F01699968D64EAE4",
+    "text": "Finally, some quiet. Got a minute?",
+    "duration": 3.7
+  },
+  {
+    "string_id": "phe_new_road_p02",
+    "ruid": "17300182790975056176",
+    "name": "f_F01698968D64E930",
+    "text": "Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet.",
+    "duration": 13.3
+  },
+  {
+    "string_id": "phe_new_road_p03",
+    "ruid": "17300181691463427968",
+    "name": "f_F01697968D64E780",
+    "text": "Yeah. I was hoping you would ask.",
+    "duration": 3.366667
+  },
+  {
+    "string_id": "phe_new_road_p04",
+    "ruid": "17300189388044825444",
+    "name": "f_F0169E968D64F364",
+    "text": "Sure. Road is not going anywhere.",
+    "duration": 3.533333
+  },
+  {
+    "string_id": "phe_new_road_p05",
+    "ruid": "17300188288533197232",
+    "name": "f_F0169D968D64F1B0",
+    "text": "It is all right. We can just stand here a minute.",
+    "duration": 4.433333
   }
 ]

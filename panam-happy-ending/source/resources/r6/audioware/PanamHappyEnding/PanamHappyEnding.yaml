@@ -22,6 +22,10 @@ voices:
     en-us: phe_vo_1670588494712008704.ogg
   phe_vo_1671892989878333440:
     en-us: phe_vo_1671892989878333440.ogg
+  phe_vo_1682444595069349888:
+    en-us: phe_vo_1682444595069349888.ogg
+  phe_vo_1682444595069349888_m:
+    en-us: phe_vo_1682444595069349888_m.ogg
   phe_vo_1683792021651320832:
     en-us: phe_vo_1683792021651320832.ogg
   phe_vo_1683802107090169856:
@@ -634,6 +638,20 @@ voices:
     en-us: phe_vo_phe_new_p53.ogg
   phe_vo_phe_new_p54:
     en-us: phe_vo_phe_new_p54.ogg
+  phe_vo_phe_new_road_p01:
+    en-us: phe_vo_phe_new_road_p01.ogg
+  phe_vo_phe_new_road_p02:
+    en-us: phe_vo_phe_new_road_p02.ogg
+  phe_vo_phe_new_road_p03:
+    en-us: phe_vo_phe_new_road_p03.ogg
+  phe_vo_phe_new_road_p04:
+    en-us: phe_vo_phe_new_road_p04.ogg
+  phe_vo_phe_new_road_p05:
+    en-us: phe_vo_phe_new_road_p05.ogg
+  phe_vo_phe_new_road_v01:
+    en-us: phe_vo_phe_new_road_v01.ogg
+  phe_vo_phe_new_road_v02:
+    en-us: phe_vo_phe_new_road_v02.ogg
   phe_vo_phe_new_v01:
     en-us: phe_vo_phe_new_v01.ogg
   phe_vo_phe_new_v02:

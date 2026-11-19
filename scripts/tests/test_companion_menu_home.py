@@ -33,6 +33,7 @@ class HomeMenuTests(unittest.TestCase):
             EnumInt=lambda v:v,gamePSMCombat=NS(OutOfCombat=2),StrLen=len,
             GameInstance=NS(GetSceneSystem=lambda game:NS(GetScriptInterface=lambda:NS(IsEntityInScene=lambda id:self.flags.scene)),
                 GetTargetingSystem=lambda game:NS(GetLookAtObject=lambda *a:NS(GetEntityID=lambda:self.flags.gaze))))
+        self.receiver.LookingAtCompanion=lambda:run(SOURCE,'LookingAtCompanion',self.receiver,self.bindings)
 
     def focused(self):return run(SOURCE,'Focused',self.receiver,self.bindings)
     def scene_ready(self):return run(SOURCE,'SceneControlsReady',self.receiver,self.bindings)
@@ -79,15 +80,74 @@ class HomeMenuTests(unittest.TestCase):
         events=[]
         self.receiver.Hide=lambda:events.append('hide')
         bindings=dict(consumer=object(),
+            ArrayClear=lambda values:values.clear(),
             PHEDeps=NS(Notify=lambda game,text:events.append(text)),
             ListenerActionConsumer=NS(Consume=lambda consumer:events.append('consume')),
             EngineTime=NS(ToFloat=float), GameInstance=NS(GetSimTime=lambda game: 100))
+        self.receiver.m_actions=[21,22,23]
         self.receiver.FinishChoice=lambda consumer:run(SOURCE,'FinishChoice',self.receiver,dict(bindings,consumer=consumer))
         self.assertFalse(run(source,'RejectStaleChoice',self.receiver,dict(bindings,index=7)))
         self.assertEqual(events,[])
         self.assertTrue(run(source,'RejectStaleChoice',self.receiver,dict(bindings,index=22)))
         self.assertEqual(events,['That conversation is unavailable.','consume','hide'])
         self.assertEqual(self.receiver.m_reopenAt,101.0)
+
+    def test_expiry_withdraws_the_page_until_actual_gaze_leaves(self):
+        self.receiver.m_actions=[21,22,23]
+        self.receiver.m_waitForLookAway=False
+        def ready(looking,actions):
+            return run(SOURCE,'ChoicePageReady',self.receiver,dict(
+                looking=looking,actions=actions,ArrayContains=lambda values,value:value in values))
+        self.assertTrue(ready(True,[21,22,23]))
+        self.assertFalse(ready(True,[0,1,2,3]))
+        self.assertTrue(self.receiver.m_waitForLookAway)
+        # Tick has withdrawn its rows. More time, ordinary actions or a native
+        # interruption cannot rearm a choice while the same actor remains targeted.
+        self.receiver.m_actions=[]
+        self.assertFalse(ready(True,[]))
+        self.assertFalse(ready(True,[0,1,2,3]))
+        self.assertFalse(ready(False,[]))
+        self.assertFalse(self.receiver.m_waitForLookAway)
+        self.assertTrue(ready(True,[0,1,2,3]))
+
+    def test_late_apply_before_tick_is_consumed_without_follow_or_other_dispatch(self):
+        self.receiver.m_shown=True
+        self.receiver.m_waitForLookAway=False
+        self.receiver.m_actions=[21,22,23]
+        self.receiver.m_index=0
+        self.receiver.NativeFree=lambda:True
+        self.receiver.Focused=lambda:True
+        self.receiver.LookingAtCompanion=lambda:True
+        self.receiver.Actions=lambda:[0,1,2,3]
+        self.receiver.Board=lambda:NS(GetInt=lambda key:99)
+        events=[]
+        self.receiver.Hide=lambda:events.append('hide')
+        bindings=dict(action=object(),consumer=object(),
+            ArrayContains=lambda values,value:value in values,ArrayClear=lambda values:values.clear(),
+            ListenerAction=NS(GetType=lambda action:'pressed'),gameinputActionType=NS(BUTTON_PRESSED='pressed'),
+            PHECompanionMenu=NS(HubID=lambda:99),
+            GetAllBlackboardDefs=lambda:NS(UIInteractions=NS(ActiveChoiceHubID='hub')),
+            PHEDeps=NS(Notify=lambda game,text:events.append(text)),
+            ListenerActionConsumer=NS(Consume=lambda consumer:events.append('consume')),
+            EngineTime=NS(ToFloat=float),GameInstance=NS(GetSimTime=lambda game:100))
+        self.receiver.ChoicePageReady=lambda looking,actions:run(SOURCE,'ChoicePageReady',self.receiver,
+            dict(bindings,looking=looking,actions=actions))
+        self.receiver.FinishChoice=lambda consumer:run(SOURCE,'FinishChoice',self.receiver,dict(bindings,consumer=consumer))
+        self.assertTrue(run(SOURCE,'Handle',self.receiver,bindings))
+        self.assertEqual(events,['That conversation is unavailable.','consume','hide'])
+        self.assertTrue(self.receiver.m_waitForLookAway)
+        self.assertEqual(self.receiver.m_actions,[])
+        # The tick path must check the old page before overwriting its identity.
+        tick=function_body(SOURCE,'Tick')
+        self.assertLess(tick.index('this.ChoicePageReady('),tick.index('this.m_actions = actions;'))
+        handle=function_body(SOURCE,'Handle')
+        self.assertLess(handle.index('this.ChoicePageReady('),handle.index('this.m_index = ('))
+
+    def test_ordinary_menu_changes_do_not_require_an_extra_gaze(self):
+        self.receiver.m_actions=[0,1,2,3,4,5]
+        self.receiver.m_waitForLookAway=False
+        self.assertTrue(run(SOURCE,'ChoicePageReady',self.receiver,dict(
+            looking=True,actions=[0,1,2],ArrayContains=lambda values,value:value in values)))
 
     def test_foreign_native_hub_interaction_and_loot_keep_priority(self):
         body=function_body(SOURCE,'NativeFree')

@@ -48,8 +48,9 @@ class FeatureControlTests(unittest.TestCase):
 
     def test_apply_revalidates_current_actions_before_dispatch(self):
         body = function_body(MENU, 'Handle')
-        match = re.search(r'let allowed = this.Actions\(\);\s*if ([^{]+)\{', body)
+        match = re.search(r'if\s+(!ArrayContains\(allowed, index\))\s*\{', body)
         self.assertIsNotNone(match)
+        self.assertIn('let allowed = this.Actions();', body[:match.start()])
         blocked = 'func RejectStaleChoice() -> Bool {' + block_after(body, 'if !ArrayContains(allowed, index)') + '}'
         disabled = [action for action in (3, 4, 5, 6) if offered(action, scenes=False)]
         for action in (3, 4, 5, 6):

@@ -12,6 +12,7 @@ public class PHECompanionMenu extends ScriptableSystem {
   private let m_rowCount: Int32;
   private let m_actions: array<Int32>;
   private let m_rows: String;
+  private let m_waitForLookAway: Bool;
   public static func Get(game: GameInstance) -> ref<PHECompanionMenu> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHECompanionMenu") as PHECompanionMenu;
   }
@@ -33,6 +34,8 @@ public class PHECompanionMenu extends ScriptableSystem {
     }
     this.m_listener = null;
     this.m_player = null;
+    this.m_waitForLookAway = false;
+    ArrayClear(this.m_actions);
     this.Hide();
   }
   private func Hide() -> Void {
@@ -66,8 +69,24 @@ public class PHECompanionMenu extends ScriptableSystem {
     if state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) != 1 && !home
       || state.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat) && !home
       || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(actor.GetEntityID()) { return false; }
+    return this.LookingAtCompanion();
+  }
+  private func LookingAtCompanion() -> Bool {
+    let player = GetPlayer(this.GetGameInstance());
+    let actor = PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor();
+    if !IsDefined(player) || !IsDefined(actor) { return false; }
     let target = GameInstance.GetTargetingSystem(this.GetGameInstance()).GetLookAtObject(player, true, true);
     return IsDefined(target) && Equals(target.GetEntityID(), actor.GetEntityID());
+  }
+  private func ChoicePageReady(looking: Bool, actions: array<Int32>) -> Bool {
+    if !looking { this.m_waitForLookAway = false; return false; }
+    // An unanswered conversation must not turn its selected first reply into
+    // Follow while V is still looking at the same person. Native interruptions
+    // do not count as looking away.
+    if ArrayContains(this.m_actions, 21) && !ArrayContains(actions, 21) {
+      this.m_waitForLookAway = true;
+    }
+    return !this.m_waitForLookAway;
   }
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -77,6 +96,10 @@ public class PHECompanionMenu extends ScriptableSystem {
     let shown = now >= this.m_reopenAt && this.Focused() && this.NativeFree();
     let actions: array<Int32>;
     if shown { actions = this.Actions(); }
+    if !this.ChoicePageReady(this.LookingAtCompanion(), actions) {
+      shown = false;
+      ArrayClear(actions);
+    }
     let rows: String;
     for item in actions { rows += ":" + IntToString(item); }
     let count = ArraySize(actions);
@@ -232,6 +255,12 @@ public class PHECompanionMenu extends ScriptableSystem {
     // Native navigation clears an unregistered virtual hub before notifying
     // listeners. Retain our local cursor only while its fresh context is ours.
     if active != -1 && active != PHECompanionMenu.HubID() { return false; }
+    let allowed = this.Actions();
+    // Input may arrive after expiry but before the next menu update.
+    if !this.ChoicePageReady(this.LookingAtCompanion(), allowed) {
+      PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+      return this.FinishChoice(consumer);
+    }
     let actionName = ListenerAction.GetName(action);
     if Equals(actionName, n"ChoiceScrollUp") || Equals(actionName, n"ChoiceScrollDown") {
       let count = ArraySize(this.m_actions);
@@ -245,7 +274,6 @@ public class PHECompanionMenu extends ScriptableSystem {
     if NotEquals(actionName, n"ChoiceApply") { return false; }
     if this.m_index < 0 || this.m_index >= ArraySize(this.m_actions) { return false; }
     let index = this.m_actions[this.m_index];
-    let allowed = this.Actions();
     if !ArrayContains(allowed, index) {
       if index < 21 || index > 23 { return false; }
       PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
@@ -305,6 +333,7 @@ public class PHECompanionMenu extends ScriptableSystem {
   private func FinishChoice(consumer: ListenerActionConsumer) -> Bool {
     ListenerActionConsumer.Consume(consumer);
     this.m_reopenAt = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance())) + 1.0;
+    ArrayClear(this.m_actions);
     this.Hide();
     return true;
   }

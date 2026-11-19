@@ -45,7 +45,7 @@ class SavedMorningTests(unittest.TestCase):
                            m_talkFulfillsCampMorning=True, m_lineStarted=True, m_lineRequest=51,
                            m_pendingWake=False, m_pendingWakeMinute=0,
                            Today=lambda: 69, Fact=lambda name: 70 if name == 'phe_morning_after_day' else 0,
-                           GetGameInstance=lambda: 'game', Log=lambda text: None)
+                           GetGameInstance=lambda: 'game', Log=lambda text: None, Now=lambda: 100.0)
         self.bindings = dict(ArraySize=len, ArrayClear=lambda values: values.clear(), ArrayPush=lambda values,item:values.append(item),
                              ArrayErase=lambda values, index: values.pop(index), EntityID=lambda: 0,
                              StringToName=lambda text:self.name_of(text),IsNameValid=lambda key:key is not None,StrLen=len,

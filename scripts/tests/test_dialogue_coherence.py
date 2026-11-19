@@ -226,6 +226,33 @@ class ActivityRetryTests(unittest.TestCase):
             with self.subTest(entries=entries), self.assertRaises(SystemExit):
                 builder.resume_anchors(dict(categories=dict(example=entries)), {'a', 'b', 'c'})
 
+    def test_pack_filtered_saved_cursor_retries_three_times_then_cancels_without_speech(self):
+        self.available = {'2025733367125372928'}
+        now = NS(value=100.0)
+        calls = []
+        activity = NS(m_talkActive=False, m_retryAt=0.0, m_cursor=2, m_kind='raid', m_sequence=7,
+            m_failures=0, Now=lambda: now.value, GetGameInstance=lambda: 'game', Active=lambda: True,
+            Log=lambda text: calls.append('log'), Cancel=lambda: calls.append('cancel'))
+        activity.OnTalkStopped = lambda token: run(ACTIVITIES, 'OnTalkStopped', activity, dict(token=token))
+        self.state.StartActivityTalk = lambda *args: self.fail('invalid cursor must not submit speech')
+        env = dict(PHEPartner=NS(Get=lambda game: self.state), category='raid_prepare', actor=object(), NameToString=str)
+        for index in range(3):
+            now.value = 100.0 + index * 31.0
+            run(ACTIVITIES, 'Talk', activity, env)
+            self.assertEqual(activity.m_failures, index + 1)
+            self.assertEqual(activity.m_retryAt, now.value + 30.0)
+            # A normal tick within the cooldown cannot consume another attempt.
+            run(ACTIVITIES, 'Talk', activity, env)
+            self.assertEqual(activity.m_failures, index + 1)
+        self.assertEqual(calls, ['log', 'log', 'log', 'cancel'])
+
+    def test_roadside_subject_is_not_also_a_random_ambient_remark(self):
+        categories = self.categories
+        intro = {row['string_id'] for row in categories['roadside_invite']}
+        ambient = {row['string_id'] for row in categories['dir_badlands']}
+        self.assertTrue(ambient)
+        self.assertFalse(ambient & intro)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

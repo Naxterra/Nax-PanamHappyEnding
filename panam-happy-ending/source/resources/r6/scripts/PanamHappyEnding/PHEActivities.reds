@@ -774,7 +774,11 @@ public class PHEActivities extends ScriptableSystem {
     if this.m_talkActive || this.Now() < this.m_retryAt { return; }
     let partner = PHEPartner.Get(this.GetGameInstance());
     let cursor = partner.ActivityResumeCursor(category, this.m_cursor);
-    if cursor < 0 { return; }
+    if cursor < 0 {
+      this.Log("the " + NameToString(category) + " dialogue cannot resume from its saved position; retrying without a completion reward.");
+      this.OnTalkStopped(this.m_sequence);
+      return;
+    }
     if partner.StartActivityTalk(this.m_kind, actor, category, this.m_sequence, cursor) {
       this.m_cursor = cursor;
       this.m_talkActive = true;

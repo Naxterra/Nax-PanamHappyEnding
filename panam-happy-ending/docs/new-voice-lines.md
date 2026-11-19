@@ -8,7 +8,7 @@ The owner delivered all 43 files on 2 November 2026. They live in `source\voice\
 
 Pack entries carry `release_status`: `approved`, `draft`, `rejected` or `established`. Draft, rejected and unspecified takes are excluded from the generated audio manifest, recordings and runtime category table. `established` identifies previously shipped content preserved for compatibility; it is not a new quality approval. The roadside additions are withheld until their replacements pass contextual voice review. Their encounter stays inactive when those required recordings are unavailable.
 
-The roadside invitation uses Panam's original "V, do you have a moment?" recording with its matching facial performance. The rejected generated invitation is no longer selected. The remaining reply recordings are still withheld, so this original invitation alone does not enable the encounter.
+The roadside invitation uses Panam's original "V, do you have a moment?" recording with its matching facial performance. When V postpones the conversation with "Another time," her answer uses the original "Sure" recording and its existing facial performance. Both rejected replacement recordings are no longer selected. The remaining reply recordings are still withheld, so these original recordings do not enable the encounter on their own.
 
 | Lines | Where they play |
 | --- | --- |
@@ -50,7 +50,7 @@ The roadside conversation stays inactive in this build. Its five new Panam takes
 | `roadside_hold` | `phe_new_road_v02` | Male V | Stay. Give me your hand. |
 | `roadside_hold` | `phe_new_road_p03` | Panam | Yeah. I was hoping you would ask. |
 | `roadside_later` | Original game take `1682444595069349888` | Male V | Another time. |
-| `roadside_later` | `phe_new_road_p04` | Panam | Sure. Road is not going anywhere. |
+| `roadside_later` | Original game take `1729907828588146688` | Panam | Sure. |
 | `roadside_blocked` | `phe_new_road_p05` | Panam | It is all right. We can just stand here a minute. |
 | `roadside_after` | Original game take `4120463431552000000` | Panam | This is nice. |
 

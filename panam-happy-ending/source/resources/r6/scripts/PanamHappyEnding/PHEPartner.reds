@@ -35,6 +35,11 @@ public class PHEPartner extends ScriptableSystem {
   private let m_roadsideUntil: Float;
   private let m_roadsideNight: Int32;
   private let m_roadsideChoices: Bool;
+  private let m_roadsideChoiceSeconds: Float;
+  private let m_roadsideChoiceSample: Float;
+  private let m_roadsideChoiceVisible: Bool;
+  private let m_roadsideChoiceSeen: Bool;
+  private let m_roadsideQuietUntil: Float;
   private let m_roadsideHoldQueued: Bool;
   private let m_roadsideHolding: Bool;
   private let m_roadsideReturned: Bool;
@@ -828,10 +833,15 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func ClearRoadside() -> Void {
+    if this.m_roadsideChoices { this.m_roadsideQuietUntil = this.Now() + 300.0; }
     this.m_roadside = null;
     this.m_roadsideUntil = 0.0;
     this.m_roadsideNight = 0;
     this.m_roadsideChoices = false;
+    this.m_roadsideChoiceSeconds = 0.0;
+    this.m_roadsideChoiceSample = 0.0;
+    this.m_roadsideChoiceVisible = false;
+    this.m_roadsideChoiceSeen = false;
     this.m_roadsideHoldQueued = false;
     this.m_roadsideHolding = false;
     this.m_roadsideReturned = false;
@@ -843,11 +853,12 @@ public class PHEPartner extends ScriptableSystem {
     let lines = PHEVoiceBank.Category(kind);
     let usable = PHEVoice.Usable(this.GetGameInstance(), lines);
     let missing: array<String>;
-    let expected = Equals(kind, n"roadside_routes") || Equals(kind, n"roadside_hold") || Equals(kind, n"roadside_later") ? 2 : 1;
+    let reply = Equals(kind, n"roadside_routes") || Equals(kind, n"roadside_hold") || Equals(kind, n"roadside_later");
+    let expected = reply || Equals(kind, n"roadside_invite") ? 2 : 1;
     if ArraySize(lines) != expected || ArraySize(usable) != expected { return missing; }
     let first = true;
     for line in lines {
-      let byV = expected == 2 && first;
+      let byV = reply && first;
       if NotEquals(PHEVoice.IsVLine(line), byV) || !PHEVoice.HasRecording(this.GetGameInstance(), line)
         || !byV && PHEPartnerPresentationBank.Index(line) <= 0 { return missing; }
       first = false;
@@ -877,6 +888,34 @@ public class PHEPartner extends ScriptableSystem {
 
   public func WaitingForRoadsideChoice() -> Bool {
     return this.m_roadsideChoices && this.Now() <= this.m_roadsideUntil;
+  }
+
+  // Only time with the actual reply page supplied to the native hub spends
+  // the reading window. Looking elsewhere or yielding to another interaction
+  // does not turn an unheard choice into Follow. The separate 90-second stop
+  // deadline still bounds an abandoned exchange.
+  public func ObserveRoadsideChoicePage(visible: Bool) -> Void {
+    if !this.WaitingForRoadsideChoice() { return; }
+    let now = this.Now();
+    let elapsed = now - this.m_roadsideChoiceSample;
+    if visible && this.m_roadsideChoiceVisible && elapsed > 0.0 && elapsed <= 0.5 {
+      this.m_roadsideChoiceSeconds = MaxF(0.0, this.m_roadsideChoiceSeconds - elapsed);
+    }
+    this.m_roadsideChoiceSample = now;
+    this.m_roadsideChoiceVisible = visible;
+    if visible && !this.m_roadsideChoiceSeen {
+      this.m_roadsideChoiceSeen = true;
+      this.m_lastRoadsideNight = this.m_roadsideNight;
+      this.Log("the roadside reply page is available on the original companion.");
+    }
+    if this.m_roadsideChoiceSeconds <= 0.0 {
+      this.Log("the roadside reply window ended without a selection.");
+      this.ClearRoadside();
+    }
+  }
+
+  public func RoadsideAmbientCoolingDown() -> Bool {
+    return this.Now() < this.m_roadsideQuietUntil;
   }
 
   // Reserve ambient chatter for the whole bounded exchange, including a
@@ -934,12 +973,13 @@ public class PHEPartner extends ScriptableSystem {
     let now = this.Now();
     if !ride.CanOffer(actor, now) || !this.CanStartCasualTalk(player, actor) || !this.ReadyToTalk(actor)
       || PHEVoice.Get(game).IsBusy() || PHEMotionSpeech.Moving(player, actor)
+      || !PHECompanionMenu.Get(game).CanOfferConversation()
       || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0
       || !ride.StillAtStop(game, player, actor) || PHEEpilogue.Get(game).ReservesCommitmentControls(player) { return; }
     let invite = this.RoadsideLines(n"roadside_invite");
     owner.ConsumeRoadsideRide();
     this.m_roadside = ride;
-    this.m_roadsideUntil = now + 15.0;
+    this.m_roadsideUntil = now + 25.0;
     this.m_roadsideNight = night;
     this.StartTalk(n"roadside_invite", actor, invite);
   }
@@ -958,6 +998,7 @@ public class PHEPartner extends ScriptableSystem {
     let lines = this.RoadsideLines(kind);
     if ArraySize(lines) == 0 { this.ClearRoadside(); return false; }
     this.m_roadsideChoices = false;
+    this.Log("V selected " + NameToString(kind) + " at the roadside stop.");
     this.m_roadsideUntil = this.Now() + 25.0;
     this.StartTalk(kind, actor, lines);
     return this.IsTalking();
@@ -971,9 +1012,13 @@ public class PHEPartner extends ScriptableSystem {
       return;
     }
     if Equals(kind, n"roadside_invite") {
-      this.m_lastRoadsideNight = this.m_roadsideNight;
       this.m_roadsideChoices = true;
-      this.m_roadsideUntil = this.Now() + 25.0;
+      this.m_roadsideUntil = this.Now() + 90.0;
+      this.m_roadsideChoiceSeconds = 25.0;
+      this.m_roadsideChoiceSample = 0.0;
+      this.m_roadsideChoiceVisible = false;
+      this.m_roadsideChoiceSeen = false;
+      PHEDeps.Notify(game, "Look at Panam to reply.");
     } else if Equals(kind, n"roadside_hold") {
       this.m_roadsideHoldQueued = true;
       this.m_roadsideUntil = this.Now() + 5.0;
@@ -1078,7 +1123,7 @@ public class PHEPartner extends ScriptableSystem {
       // the evening starts cold and V apologises first. That is how they make up.
       let cold: Bool = this.Cold();
       let plan: array<String>;
-      let welcome: array<String> = cold ? PHEVoiceBank.Category(n"cold_greeting") : PHEVoiceBank.Category(n"evening_invite");
+      let welcome: array<String> = cold ? PHEVoiceBank.Category(n"cold_meeting") : PHEVoiceBank.Category(n"evening_invite");
       if ArraySize(welcome) > 0 {
         ArrayPush(plan, welcome[RandRange(0, ArraySize(welcome))]);
       }
@@ -1693,9 +1738,6 @@ public class PHEPartner extends ScriptableSystem {
     // Keep the protected camp-yield checkpoint above this check, but require
     // the original live conversation actor before consuming any other line.
     let roadside = PHEPartner.IsRoadsideTalk(this.m_talkKind);
-    if Equals(this.m_talkKind, n"roadside_invite") && this.m_lineStarted && voice.OutcomeOf(this.m_lineRequest) > 0 {
-      this.m_lastRoadsideNight = this.m_roadsideNight;
-    }
     if !this.TalkActorAvailable() {
       this.DropTalk("the conversation's original Panam left the world");
       return;
@@ -1960,9 +2002,19 @@ public class PHEPartner extends ScriptableSystem {
     this.DropTalk("companion control yielded to a protected native activity", true);
   }
 
+  // Saved activity cursors refer to heard lines. Re-enter a reply together
+  // with its authored prompt, without restarting unrelated completed topics.
+  public func ActivityResumeCursor(category: CName, cursor: Int32) -> Int32 {
+    let all = PHEVoiceBank.Category(category);
+    let lines = PHEVoice.Usable(this.GetGameInstance(), all);
+    if cursor < 0 || cursor >= ArraySize(lines) { return -1; }
+    let anchor = PHEVoiceBank.ResumeFrom(category, lines[cursor]);
+    return ArrayFindFirst(lines, anchor);
+  }
+
   public func StartActivityTalk(kind: CName, panam: ref<ScriptedPuppet>, category: CName, token: Int32, cursor: Int32) -> Bool {
     if token <= 0 || cursor < 0 || this.IsTalking() || this.Cold() || !this.ReadyToTalk(panam)
-      || PHEVoice.Get(this.GetGameInstance()).IsBusy() { return false; }
+      || PHEVoice.Get(this.GetGameInstance()).IsBusy() || this.ActivityResumeCursor(category, cursor) != cursor { return false; }
     let all = PHEVoiceBank.Category(category);
     let lines = PHEVoice.Usable(this.GetGameInstance(), all);
     if cursor >= ArraySize(lines) { return false; }

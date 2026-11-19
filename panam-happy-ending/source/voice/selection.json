@@ -141,24 +141,8 @@
         "text": "I don't know what I would do without you."
       },
       {
-        "string_id": "1896726949961805840",
-        "text": "Oh? And what did you have in mind?"
-      },
-      {
-        "string_id": "1896726949978583044",
-        "text": "Uh, ahem, V..."
-      },
-      {
         "string_id": "4158114185706450944",
         "text": "You have no idea how much I needed that."
-      },
-      {
-        "string_id": "1796536126785175556",
-        "text": "What's gotten into you?"
-      },
-      {
-        "string_id": "1883866768744402944",
-        "text": "Well, watch out, now."
       },
       {
         "string_id": "1913073515275034624",
@@ -297,10 +281,6 @@
         "text": "I don't know what I would do without you."
       },
       {
-        "string_id": "1775177777418670080",
-        "text": "V, I know I can count on you."
-      },
-      {
         "string_id": "2024299983530487808",
         "text": "Someday you will have to tell me how you came to be so damned cocksure about everything."
       },
@@ -345,14 +325,6 @@
       {
         "string_id": "4120463431552000000",
         "text": "This is nice."
-      },
-      {
-        "string_id": "2025733367125372928",
-        "text": "I trust you \u2013 that's all I'll say."
-      },
-      {
-        "string_id": "1775177777418670080",
-        "text": "V, I know I can count on you."
       }
     ],
     "after_fight": [
@@ -431,10 +403,6 @@
       {
         "string_id": "1945981362094338048",
         "text": "Be careful. Please."
-      },
-      {
-        "string_id": "1999491880998006784",
-        "text": "V, relax, everything is OK. How do you feel?"
       }
     ],
     "reunion": [
@@ -445,10 +413,6 @@
       {
         "string_id": "1895260328319660036",
         "text": "V, it's good you're here."
-      },
-      {
-        "string_id": "1790650012083855364",
-        "text": "Heeeey, V! How are things?"
       }
     ],
     "married": [
@@ -461,32 +425,12 @@
         "text": "And to think if it wasn't for you, I'd still be stumblin' my way through Night City..."
       },
       {
-        "string_id": "1883408330260082688",
-        "text": "So you are where you need to be."
-      },
-      {
-        "string_id": "1825409456715460608",
-        "text": "Of course, our new lives will be nothing but pure fucking chaos."
-      },
-      {
-        "string_id": "1947313530640920576",
-        "text": "To happy endings."
-      },
-      {
-        "string_id": "2025733367125372928",
-        "text": "I trust you \u2013 that's all I'll say."
-      },
-      {
         "string_id": "1671892989878333440",
         "text": "Thanks for everything. Partner."
       },
       {
         "string_id": "1913074409953632256",
         "text": "Mmhmm... I couldn't ask for more."
-      },
-      {
-        "string_id": "1775177777418670080",
-        "text": "V, I know I can count on you."
       },
       {
         "string_id": "phe_new_p11",
@@ -509,22 +453,6 @@
       {
         "string_id": "1885379423611146240",
         "text": "You came after all."
-      },
-      {
-        "string_id": "1775100520520028160",
-        "text": "So you plan to visit regularly, is that right?"
-      },
-      {
-        "string_id": "1721528361690836992",
-        "text": "You plan to stay a while?"
-      },
-      {
-        "string_id": "4136691981871419448",
-        "text": "C'mon. Let's get a drink."
-      },
-      {
-        "string_id": "1947364381258543104",
-        "text": "You know... You know this... this could be us, every day?"
       }
     ],
     "job_done": [
@@ -581,10 +509,6 @@
       {
         "string_id": "1721565558993301516",
         "text": "I need a drink, now. C'mon."
-      },
-      {
-        "string_id": "1947304713207279616",
-        "text": "Beer? Lemonade?"
       },
       {
         "string_id": "1785164310250123264",
@@ -927,20 +851,12 @@
       {
         "string_id": "1998343528344317952",
         "text": "Great."
-      },
-      {
-        "string_id": "1683792021651320832",
-        "text": "And?"
       }
     ],
     "cold_greeting": [
       {
-        "string_id": "1670588494712008704",
-        "text": "Fine. Say it. What do you want?"
-      },
-      {
-        "string_id": "1655931913009491968",
-        "text": "Mhm... So what is it you want?"
+        "string_id": "1665041112016482304",
+        "text": "Mhm."
       }
     ],
     "makeup_talk_1": [
@@ -980,10 +896,6 @@
     ],
     "dir_badlands": [
       {
-        "string_id": "1795153319751708672",
-        "text": "Nomads say all sorts of shit."
-      },
-      {
         "string_id": "1989305535668441088",
         "text": "I know this area, back from the old routes."
       }
@@ -1002,8 +914,8 @@
     "dir_storm_drive": [],
     "dir_tease": [
       {
-        "string_id": "1823974981427130368",
-        "text": "You'll not get any tearful confessions out of me."
+        "string_id": "phe_new_p11",
+        "text": "I love you. Don't let it go to your head."
       }
     ],
     "dir_camp": [
@@ -1113,8 +1025,8 @@
     ],
     "married_night": [
       {
-        "string_id": "phe_new_p13",
-        "text": "Come home safe tonight. That's all I ask."
+        "string_id": "phe_new_p18",
+        "text": "This. Just this. Every night."
       }
     ],
     "married_reunion": [
@@ -1312,7 +1224,8 @@
         "speaker": "v"
       },
       {
-        "string_id": "phe_new_p19"
+        "string_id": "phe_new_p19",
+        "resume_from": "phe_new_v10"
       },
       {
         "string_id": "4158114185706450944"
@@ -1330,16 +1243,19 @@
       },
       {
         "string_id": "phe_new_v30",
-        "speaker": "v"
+        "speaker": "v",
+        "resume_from": "phe_new_p38"
       }
     ],
     "quest_arrival": [
       {
-        "string_id": "1775177777418670080"
+        "string_id": "2248159135672737800",
+        "text": "Let's set to work."
       },
       {
         "string_id": "phe_new_v30",
-        "speaker": "v"
+        "speaker": "v",
+        "resume_from": "2248159135672737800"
       }
     ],
     "tower_catchup": [
@@ -1351,7 +1267,8 @@
       },
       {
         "string_id": "phe_new_v20",
-        "speaker": "v"
+        "speaker": "v",
+        "resume_from": "phe_new_p21"
       },
       {
         "string_id": "phe_new_p22"
@@ -1465,6 +1382,86 @@
       {
         "string_id": "1946017931140395008",
         "text": "I'm a bit bruised, is all. I've endured worse."
+      },
+      {
+        "string_id": "1775177777418670080",
+        "text": "V, I know I can count on you."
+      },
+      {
+        "string_id": "1896726949961805840",
+        "text": "Oh? And what did you have in mind?"
+      },
+      {
+        "string_id": "1896726949978583044",
+        "text": "Uh, ahem, V..."
+      },
+      {
+        "string_id": "1796536126785175556",
+        "text": "What's gotten into you?"
+      },
+      {
+        "string_id": "1883866768744402944",
+        "text": "Well, watch out, now."
+      },
+      {
+        "string_id": "1999491880998006784",
+        "text": "V, relax, everything is OK. How do you feel?"
+      },
+      {
+        "string_id": "1790650012083855364",
+        "text": "Heeeey, V! How are things?"
+      },
+      {
+        "string_id": "1683792021651320832",
+        "text": "And?"
+      },
+      {
+        "string_id": "1795153319751708672",
+        "text": "Nomads say all sorts of shit."
+      },
+      {
+        "string_id": "1775100520520028160",
+        "text": "So you plan to visit regularly, is that right?"
+      },
+      {
+        "string_id": "1721528361690836992",
+        "text": "You plan to stay a while?"
+      },
+      {
+        "string_id": "4136691981871419448",
+        "text": "C'mon. Let's get a drink."
+      },
+      {
+        "string_id": "1947364381258543104",
+        "text": "You know... You know this... this could be us, every day?"
+      },
+      {
+        "string_id": "1947304713207279616",
+        "text": "Beer? Lemonade?"
+      },
+      {
+        "string_id": "1883408330260082688",
+        "text": "So you are where you need to be."
+      },
+      {
+        "string_id": "1825409456715460608",
+        "text": "Of course, our new lives will be nothing but pure fucking chaos."
+      },
+      {
+        "string_id": "1947313530640920576",
+        "text": "To happy endings."
+      },
+      {
+        "string_id": "2025733367125372928",
+        "text": "I trust you \u2013 that's all I'll say."
+      },
+      {
+        "string_id": "1823974981427130368",
+        "text": "You'll not get any tearful confessions out of me."
+      },
+      {
+        "string_id": "phe_new_p13",
+        "text": "Come home safe tonight. That's all I ask."
       }
     ],
     "married_combat_end_day": [
@@ -1478,7 +1475,8 @@
       },
       {
         "string_id": "1942880318548209664",
-        "speaker": "v"
+        "speaker": "v",
+        "resume_from": "4120463431552000000"
       }
     ],
     "date_bar_arrival": [
@@ -1487,7 +1485,8 @@
       },
       {
         "string_id": "phe_new_v30",
-        "speaker": "v"
+        "speaker": "v",
+        "resume_from": "4136691981871419448"
       }
     ],
     "date_range_arrival": [
@@ -1508,7 +1507,8 @@
         "speaker": "v"
       },
       {
-        "string_id": "phe_new_p19"
+        "string_id": "phe_new_p19",
+        "resume_from": "phe_new_v10"
       }
     ],
     "private_invite": [
@@ -1517,7 +1517,8 @@
         "speaker": "v"
       },
       {
-        "string_id": "4158112734661816320"
+        "string_id": "4158112734661816320",
+        "resume_from": "1793778635877699588"
       }
     ],
     "private_after": [
@@ -1529,13 +1530,18 @@
         "speaker": "v"
       },
       {
-        "string_id": "phe_new_p19"
+        "string_id": "phe_new_p19",
+        "resume_from": "phe_new_v10"
       }
     ],
     "roadside_invite": [
       {
         "string_id": "1683550880178003968",
         "text": "V, do you have a moment?"
+      },
+      {
+        "string_id": "1989305535668441088",
+        "text": "I know this area, back from the old routes."
       }
     ],
     "roadside_routes": [
@@ -1581,6 +1587,16 @@
       {
         "string_id": "4120463431552000000",
         "text": "This is nice."
+      }
+    ],
+    "cold_meeting": [
+      {
+        "string_id": "1670588494712008704",
+        "text": "Fine. Say it. What do you want?"
+      },
+      {
+        "string_id": "1655931913009491968",
+        "text": "Mhm... So what is it you want?"
       }
     ]
   },

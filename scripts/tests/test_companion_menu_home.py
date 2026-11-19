@@ -16,7 +16,7 @@ PARTNER=(ROOT/'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/P
 
 class HomeMenuTests(unittest.TestCase):
     def setUp(self):
-        self.flags=NS(tier=2,combat=3,home=True,quiet='',gaze=101,scene=False,commitment=False)
+        self.flags=NS(tier=2,combat=3,home=True,quiet='',gaze=101,scene=False,commitment=False,talking=False)
         self.actor=NS(GetEntityID=lambda:101,IsDead=lambda:False,GetWorldPosition=lambda:2)
         self.board=NS(GetInt=lambda key:self.flags.tier if key=='tier' else self.flags.combat)
         self.player=NS(GetEntityID=lambda:1,GetWorldPosition=lambda:0,GetPlayerStateMachineBlackboard=lambda:self.board)
@@ -24,6 +24,7 @@ class HomeMenuTests(unittest.TestCase):
         self.bindings=dict(player=self.player,
             GetPlayer=lambda game:self.player,
             PHEEpilogue=NS(Get=lambda game:NS(ReservesCommitmentControls=lambda player:self.flags.commitment)),
+            PHEPartner=NS(Get=lambda game:NS(IsTalking=lambda:self.flags.talking)),
             PHEStandaloneCompanion=NS(Get=lambda game:NS(Actor=lambda:self.actor,Enabled=lambda:True,Mode=lambda:1)),
             PHEActivities=NS(Get=lambda game:NS(ReservesNativeActor=lambda:False)),
             PHECompanion=NS(Get=lambda game:NS(QuietReason=lambda player:self.flags.quiet,
@@ -46,7 +47,7 @@ class HomeMenuTests(unittest.TestCase):
 
     def test_home_does_not_override_gaze_native_owners_calls_or_commitment(self):
         for key,value in [('home',False),('tier',3),('gaze',102),('scene',True),
-                          ('quiet','native phone or dialogue'),('commitment',True)]:
+                          ('quiet','native phone or dialogue'),('commitment',True),('talking',True)]:
             with self.subTest(key=key,value=value):
                 self.setUp();setattr(self.flags,key,value);self.assertFalse(self.focused())
 

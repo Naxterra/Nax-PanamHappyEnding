@@ -1,0 +1,231 @@
+"""Replay lost-question/menu and chatter interruptions from the shipped guards.
+
+Native rendering, acting and lip synchronization remain game acceptance items.
+"""
+import json
+import importlib.util
+from pathlib import Path
+import sys
+from types import SimpleNamespace as NS
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from redscript_guards import function_body
+from test_shared_job_reactions import run
+
+ROOT = Path(__file__).resolve().parents[2]
+DEPOT = ROOT / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
+PARTNER = (DEPOT / 'PHEPartner.reds').read_text(encoding='utf-8-sig')
+MENU = (DEPOT / 'PHECompanionMenu.reds').read_text(encoding='utf-8-sig')
+COMPANION = (DEPOT / 'PHECompanion.reds').read_text(encoding='utf-8-sig')
+ACTIVITIES = (DEPOT / 'PHEActivities.reds').read_text(encoding='utf-8-sig')
+BANK = (DEPOT / 'PHEVoiceBank.reds').read_text(encoding='utf-8-sig')
+
+
+class ReplyAvailabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 100.0
+        self.state = NS(Now=lambda: self.now, m_roadsideChoices=True, m_roadsideUntil=190.0,
+            m_roadsideChoiceSeconds=25.0, m_roadsideChoiceSample=0.0,
+            m_roadsideChoiceVisible=False, m_roadsideChoiceSeen=False, m_roadsideNight=5,
+            m_lastRoadsideNight=0, m_roadsideQuietUntil=0.0)
+        self.logs = []
+        self.state.Log = self.logs.append
+        self.state.WaitingForRoadsideChoice = lambda: run(PARTNER, 'WaitingForRoadsideChoice', self.state, {})
+        self.state.ClearRoadside = lambda: run(PARTNER, 'ClearRoadside', self.state, {})
+
+    def observe(self, now, visible):
+        self.now = now
+        run(PARTNER, 'ObserveRoadsideChoicePage', self.state, dict(visible=visible, MaxF=max))
+
+    def test_hidden_page_does_not_consume_reply_time_and_long_gaps_are_not_visible_time(self):
+        self.observe(100, False)
+        self.observe(145, False)
+        self.assertEqual(self.state.m_roadsideChoiceSeconds, 25.0)
+        self.observe(145.1, True)
+        self.observe(145.2, True)
+        self.assertAlmostEqual(self.state.m_roadsideChoiceSeconds, 24.9)
+        # A menu, pause or stopped update must not charge its entire absence.
+        self.observe(165, True)
+        self.assertAlmostEqual(self.state.m_roadsideChoiceSeconds, 24.9)
+        self.assertTrue(self.state.WaitingForRoadsideChoice())
+        self.assertEqual(len(self.logs), 1, 'one page receipt per exchange')
+        self.assertEqual(self.state.m_lastRoadsideNight, 5)
+
+    def test_looking_away_and_back_preserves_remaining_time_but_does_not_reset_it(self):
+        self.observe(100, True)
+        self.observe(100.5, True)
+        self.observe(100.6, False)
+        self.observe(120, False)
+        self.observe(120.1, True)
+        self.observe(120.6, True)
+        self.assertAlmostEqual(self.state.m_roadsideChoiceSeconds, 24.0)
+
+    def test_visible_reading_budget_expires_once_without_a_reply_or_reward(self):
+        self.observe(100, True)
+        for index in range(1, 51):
+            self.observe(100 + index * 0.5, True)
+        self.assertFalse(self.state.WaitingForRoadsideChoice())
+        self.assertFalse(self.state.m_roadsideChoices)
+        self.assertEqual(self.state.m_roadsideChoiceSeconds, 0.0)
+        self.assertTrue(run(PARTNER, 'RoadsideAmbientCoolingDown', self.state, {}))
+        self.observe(126, True)
+        self.assertEqual(len(self.logs), 2)
+        self.now = 425.0
+        self.assertFalse(run(PARTNER, 'RoadsideAmbientCoolingDown', self.state, {}))
+
+    def test_unseen_exchange_still_has_a_finite_stop_deadline(self):
+        self.observe(190, False)
+        self.assertTrue(self.state.WaitingForRoadsideChoice())
+        self.observe(190.001, True)
+        self.assertFalse(self.state.WaitingForRoadsideChoice())
+        self.assertEqual(self.state.m_roadsideChoiceSeconds, 25.0)
+        self.assertEqual(self.state.m_lastRoadsideNight, 0, 'an unseen reply page does not spend future rides this night')
+        # The next partner tick removes the expired transient reservation.
+        prefix = function_body(PARTNER, 'TickRoadside').split('let actor = owner.Actor();', 1)[0]
+        self.state.GetGameInstance = lambda: 'game'
+        self.state.m_roadside = object()
+        self.state.m_roadsideHolding = False
+        run('func Expire() {' + prefix + '}}', 'Expire', self.state, dict(
+            PHEStandaloneCompanion=NS(Get=lambda game: object())))
+        self.assertIsNone(self.state.m_roadside)
+
+    def test_invitation_requires_listener_gaze_native_priority_and_reopen_readiness(self):
+        flags = NS(focused=True, free=True)
+        menu = NS(m_listener=object(), m_reopenAt=99.0, m_waitForLookAway=False,
+            Focused=lambda: flags.focused, NativeFree=lambda: flags.free, GetGameInstance=lambda: 'game')
+        env = dict(EngineTime=NS(ToFloat=float), GameInstance=NS(GetSimTime=lambda game: self.now))
+        ready = lambda: run(MENU, 'CanOfferConversation', menu, env)
+        self.assertTrue(ready())
+        for field in ('focused', 'free'):
+            setattr(flags, field, False)
+            self.assertFalse(ready())
+            setattr(flags, field, True)
+        for field, value in (('m_listener', None), ('m_reopenAt', 101.0), ('m_waitForLookAway', True)):
+            old = getattr(menu, field)
+            setattr(menu, field, value)
+            self.assertFalse(ready())
+            setattr(menu, field, old)
+        # Execute the real invitation dispatch tail, not a test-only accept path.
+        admission = 'let ride = owner.RoadsideRide();' + function_body(PARTNER, 'TickRoadside').split('let ride = owner.RoadsideRide();', 1)[1]
+        events = []
+        actor = object()
+        self.state.CampNight = lambda: 5
+        self.state.RoadsideOfferReady = lambda: True
+        self.state.CanStartCasualTalk = lambda *a: True
+        self.state.ReadyToTalk = lambda *a: True
+        self.state.RoadsideLines = lambda *a: ['invitation', 'old routes']
+        self.state.StartTalk = lambda *a: events.append(a)
+        ride = NS(CanOffer=lambda *a: True, StillAtStop=lambda *a: True)
+        owner = NS(RoadsideRide=lambda: ride, Actor=lambda: actor, ConsumeRoadsideRide=lambda: events.append('consume'))
+        env.update(game='game', player=object(), owner=owner, PHECompanionMenu=NS(Get=lambda game: NS(CanOfferConversation=ready)),
+            PHEVoice=NS(Get=lambda game: NS(IsBusy=lambda: False)), PHEMotionSpeech=NS(Moving=lambda *a: False),
+            PHECompanion=NS(Get=lambda game: NS(QuietReason=lambda *a: '')),
+            PHEEpilogue=NS(Get=lambda game: NS(ReservesCommitmentControls=lambda *a: False)), StrLen=len)
+        flags.focused = False
+        run('func Admit() {' + admission + '}', 'Admit', self.state, env)
+        self.assertEqual(events, [])
+        flags.focused = True
+        run('func Admit() {' + admission + '}', 'Admit', self.state, env)
+        self.assertEqual(events, ['consume', ('roadside_invite', actor, ['invitation', 'old routes'])])
+
+
+class ConversationContextTests(unittest.TestCase):
+    def test_ordinary_chatter_cannot_interleave_an_ordered_exchange_or_pending_answer(self):
+        flags = NS(talking=False, waiting=False, cooling=False)
+        partner = NS(IsTalking=lambda: flags.talking, WaitingForRoadsideChoice=lambda: flags.waiting,
+            RoadsideAmbientCoolingDown=lambda: flags.cooling, ReservesRoadsideAmbient=lambda *a: False)
+        body = function_body(COMPANION, 'TrySpeak').split('let name:', 1)[0]
+        env = dict(category='night', panam=object(),
+            PHEPartner=NS(AwaitingTowerReunion=lambda game: False, Get=lambda game: partner),
+            PHEStandaloneCompanion=NS(Get=lambda game: NS(RoadsideRide=lambda: None)),
+            PHEVoice=NS(IsAmbientPresentation=lambda category: category == 'night'), NameToString=str)
+        state = NS(GetGameInstance=lambda: 'game', Blocked=lambda *a: None)
+        allowed = lambda: run('func Admit() {' + body + 'return true;}', 'Admit', state, env)
+        self.assertTrue(allowed())
+        flags.talking = True
+        self.assertFalse(allowed())
+        flags.talking, flags.waiting = False, True
+        self.assertFalse(allowed())
+        flags.waiting, flags.cooling = False, True
+        self.assertFalse(allowed())
+        env['category'] = 'v_hurt'
+        self.assertTrue(allowed(), 'urgent injury reactions retain their separate native guards')
+
+    def test_invitation_introduces_routes_before_both_voiced_reply_branches(self):
+        categories = json.loads((ROOT / 'panam-happy-ending/source/voice/selection.json').read_text())['categories']
+        intro = categories['roadside_invite']
+        self.assertEqual([x['string_id'] for x in intro], ['1683550880178003968', '1989305535668441088'])
+        self.assertTrue(all(x.get('speaker', 'panam') == 'panam' for x in intro))
+        for kind in ('roadside_routes', 'roadside_hold', 'roadside_later'):
+            self.assertEqual([x.get('speaker', 'panam') for x in categories[kind]], ['v', 'panam'])
+        # Random ambient pools cannot use this promise without the job it answers.
+        for category in ('night', 'quiet_moment', 'married'):
+            self.assertNotIn('1775177777418670080', [x['string_id'] for x in categories[category]])
+        self.assertIn('1775177777418670080', [x['string_id'] for x in categories['job_chat_thanks']])
+        self.assertTrue(all('?' not in x.get('text', '') for x in categories['evening_invite']))
+        self.assertTrue(all('drink' not in x.get('text', '').lower() for x in categories['evening_invite']))
+        self.assertTrue(any('What do you want?' in x['text'] for x in categories['cold_meeting']))
+        self.assertFalse(any('?' in x['text'] for x in categories['cold_greeting']))
+
+
+class ActivityRetryTests(unittest.TestCase):
+    def setUp(self):
+        self.categories = json.loads((ROOT / 'panam-happy-ending/source/voice/selection.json').read_text())['categories']
+        self.available = None
+        self.bank = NS(Category=lambda category: [x['string_id'] for x in self.categories[category]])
+        self.bank.ResumeFrom = lambda category, line: run(BANK, 'ResumeFrom', None, dict(category=category, line=line))
+        self.state = NS(GetGameInstance=lambda: 'game')
+        self.env = dict(PHEVoiceBank=self.bank, PHEVoice=NS(Usable=lambda game, lines:
+            [x for x in lines if self.available is None or x in self.available]), ArraySize=len,
+            ArrayFindFirst=lambda lines, line: lines.index(line) if line in lines else -1)
+        self.state.ActivityResumeCursor = lambda category, cursor: run(
+            PARTNER, 'ActivityResumeCursor', self.state, dict(self.env, category=category, cursor=cursor))
+
+    def test_restored_replies_restart_with_their_prompt_without_replaying_unrelated_greetings(self):
+        for category in ('home_evening', 'raid_prepare', 'quest_arrival', 'tower_catchup',
+                         'date_beach_arrival', 'date_bar_arrival', 'date_finish', 'private_invite', 'private_after'):
+            entries = self.categories[category]
+            for cursor, entry in enumerate(entries):
+                expected = next((i for i, x in enumerate(entries) if x['string_id'] == entry.get('resume_from')), cursor)
+                with self.subTest(category=category, cursor=cursor):
+                    self.assertEqual(self.state.ActivityResumeCursor(category, cursor), expected)
+        self.available = {x['string_id'] for x in self.categories['home_evening'] if not x['string_id'].startswith('phe_new_')}
+        self.assertEqual(self.state.ActivityResumeCursor('home_evening', 1), 1)
+        self.assertEqual(self.state.ActivityResumeCursor('home_evening', 3), -1)
+
+    def test_missing_prompt_and_invalid_cursor_cannot_start_a_bare_answer(self):
+        self.available = {'phe_new_p19'}
+        self.assertEqual(self.state.ActivityResumeCursor('date_finish', 0), -1)
+        self.assertEqual(self.state.ActivityResumeCursor('date_finish', -1), -1)
+
+    def test_refused_retry_retains_saved_cursor_then_confirmed_lines_advance_from_the_rewound_position(self):
+        flags = NS(accept=False)
+        activity = NS(m_talkActive=False, m_retryAt=0.0, m_cursor=2, m_kind='home', m_sequence=7,
+            Now=lambda: 100, GetGameInstance=lambda: 'game', Active=lambda: True)
+        self.state.StartActivityTalk = lambda *args: flags.accept
+        env = dict(PHEPartner=NS(Get=lambda game: self.state), category='home_evening', actor=object())
+        run(ACTIVITIES, 'Talk', activity, env)
+        self.assertEqual(activity.m_cursor, 2)
+        flags.accept = True
+        run(ACTIVITIES, 'Talk', activity, env)
+        self.assertTrue(activity.m_talkActive)
+        self.assertEqual(activity.m_cursor, 1)
+        run(ACTIVITIES, 'OnTalkLine', activity, dict(token=8))
+        self.assertEqual(activity.m_cursor, 1, 'foreign callbacks cannot advance a retry')
+        run(ACTIVITIES, 'OnTalkLine', activity, dict(token=7))
+        self.assertEqual(activity.m_cursor, 2)
+
+    def test_generator_rejects_forward_missing_and_nested_reply_anchors(self):
+        spec = importlib.util.spec_from_file_location('voice_builder', ROOT / 'scripts/build-voice-bank.py')
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        for entries in ([dict(string_id='a', resume_from='b'), dict(string_id='b')],
+                        [dict(string_id='a'), dict(string_id='b', resume_from='absent')],
+                        [dict(string_id='a'), dict(string_id='b', resume_from='a'), dict(string_id='c', resume_from='b')]):
+            with self.subTest(entries=entries), self.assertRaises(SystemExit):
+                builder.resume_anchors(dict(categories=dict(example=entries)), {'a', 'b', 'c'})
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

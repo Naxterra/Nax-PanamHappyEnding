@@ -772,7 +772,13 @@ public class PHEActivities extends ScriptableSystem {
   }
   private func Talk(category: CName, actor: ref<ScriptedPuppet>) -> Void {
     if this.m_talkActive || this.Now() < this.m_retryAt { return; }
-    this.m_talkActive = PHEPartner.Get(this.GetGameInstance()).StartActivityTalk(this.m_kind, actor, category, this.m_sequence, this.m_cursor);
+    let partner = PHEPartner.Get(this.GetGameInstance());
+    let cursor = partner.ActivityResumeCursor(category, this.m_cursor);
+    if cursor < 0 { return; }
+    if partner.StartActivityTalk(this.m_kind, actor, category, this.m_sequence, cursor) {
+      this.m_cursor = cursor;
+      this.m_talkActive = true;
+    }
   }
   public func TalkContext(token: Int32, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !this.Active() || token != this.m_sequence || !IsDefined(player) || !IsDefined(actor)

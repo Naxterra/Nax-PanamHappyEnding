@@ -44,11 +44,12 @@ Earlier speech recognition flagged p03 ("Nomad"), p19 (the opening "Mmm"), p32 (
 
 ## One More Minute performances
 
-The encounter remains optional and off by default. Its performance selection now combines original Panam and V recordings with three screened Panam replies. V's nostalgia prompt adapts the earlier old-routes question to a broader observation; the following camp-road memory is unchanged. Both V genders use original performances. The original invitation, postponement and final response are preserved. The rejected invitation, postponement and V drafts remain unselected. Updated sound and facial timing still require a bundled in-game presentation check; file validation is not evidence of visible lip synchronization or unclipped hand contact.
+The encounter remains optional and off by default. Its performance selection combines original Panam and V recordings with three screened Panam replies. After asking for a moment, Panam mentions the old routes before V's nostalgia reply. Both V genders use original performances. The original invitation, postponement and final response are preserved. The rejected invitation, postponement and V drafts remain unselected. Updated sound, facial timing and reply availability still require a bundled in-game presentation check; file validation is not evidence of visible lip synchronization or unclipped hand contact.
 
 | Category | Recording | Speaker | Line |
 | --- | --- | --- | --- |
 | `roadside_invite` | Original game take `1683550880178003968` | Panam | V, do you have a moment? |
+| `roadside_invite` | Original game take `1989305535668441088` | Panam | I know this area, back from the old routes. |
 | `roadside_routes` | Original game take `1954910804992925696` | V | Sounds like you miss the good ol' days. |
 | `roadside_routes` | `phe_new_road_p02` | Panam | Sometimes. Used to take the long way back to camp. Told them I was checking the road. Some nights I just wanted a little quiet. |
 | `roadside_hold` | Original game take `1793778635877699588` | V | C'mere. |
@@ -80,7 +81,7 @@ Short lines for the moments the mod already uses (morning, reunion, after a figh
 | phe_new_p10_m / phe_new_p10_f | Panam | Morning, husband. / Morning, wife. | First time together in the morning | Sleepy, teasing, warm. |
 | phe_new_p11 | Panam | I love you. Don't let it go to your head. | Quiet moment | Light teasing. |
 | phe_new_p12 | Panam | Still can't believe you're mine. | Quiet moment | Half to herself. |
-| phe_new_p13 | Panam | Come home safe tonight. That's all I ask. | Night | Gentle, a little worried. |
+| phe_new_p13 | Panam | Come home safe tonight. That's all I ask. | Retained for a departure context; excluded from generic nights together | Gentle, a little worried. |
 | phe_new_p14 | Panam | You know what? I'd marry you all over again. | Quiet moment or evening | Fond. |
 | phe_new_p15 | Panam | We're gonna grow old out here. Together. You and me. | Evening by the fire | Content, looking ahead. |
 | phe_new_p16 | Panam | Next time you take a bullet for me, I'll shoot you myself. I love you, idiot. | After a fight | Angry relief that turns tender. |

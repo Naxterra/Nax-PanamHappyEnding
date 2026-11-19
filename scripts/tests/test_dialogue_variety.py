@@ -459,7 +459,7 @@ class RoadsideRideTests(unittest.TestCase):
         bindings = {"PHEStandaloneCompanion": NS(Get=lambda game: owner)}
         for identity, completed in [(7, True), (7, False), (8, True)]:
             with self.subTest(identity=identity, completed=completed):
-                state = NS(m_roadsideHolding=True, m_roadsideReturned=False, m_roadsideUntil=45.0,
+                state = NS(m_roadsideHolding=True, m_roadsideReturned=False, m_roadsideUntil=45.0, m_roadsideChoices=False,
                            GetGameInstance=lambda: "game", IsTalking=lambda: False, Now=lambda: 81.0)
                 state.ClearRoadside = lambda: run(PARTNER, "ClearRoadside", state, {})
                 run(PARTNER, "OnRoadsideHoldReturn", state, bindings | {"id": identity, "completed": completed})

@@ -39,7 +39,7 @@ class SavedMorningTests(unittest.TestCase):
         self.name_of = name_of
         self.closed, self.dropped, self.finished = [], [], []
         self.actor = Actor(101)
-        self.receiver = NS(m_campMorningDay=0, m_campMorningActor=0, m_campMorningPlan=[],
+        self.receiver = NS(m_campMorningDay=0, m_campMorningActor=0, m_campMorningPlan=[], m_roadsideChoices=False,
                            m_campMorningCursor=0, m_campMorningPack=False, m_campMorningProvider=False, m_morningDrops=0,
                            m_talk=[], m_talkDay=70, m_talkActor=101, m_talkSpeaker=self.actor,
                            m_talkFulfillsCampMorning=True, m_lineStarted=True, m_lineRequest=51,

@@ -113,6 +113,7 @@ def command_files(args) -> int:
 def command_generate(args) -> int:
     selection = load(args.selection)
     lines = selected_lines(selection, load(args.catalog), load(args.v_catalog))
+    anchors = resume_anchors(selection, {line['string_id'] for line in lines})
 
     # Resolve every audio file before anything is written, so a failed run leaves the bank as it was.
     sources = {}
@@ -218,7 +219,11 @@ def command_generate(args) -> int:
         reds.append(f"    if Equals(name, n\"{category}\") {{")
         reds += [f"      ArrayPush(values, {redscript_string(e['string_id'])});" for e in entries if e['string_id'] in ids]
         reds.append("    }")
-    reds += ["    return values;", "  }", "}", ""]
+    reds += ["    return values;", "  }", "",
+             "  public static func ResumeFrom(category: CName, line: String) -> String {"]
+    for category, line, anchor in anchors:
+        reds.append(f'    if Equals(category, n"{category}") && Equals(line, {redscript_string(line)}) {{ return {redscript_string(anchor)}; }}')
+    reds += ["    return line;", "  }", "}", ""]
     args.reds_out.parent.mkdir(parents=True, exist_ok=True)
     args.reds_out.write_text("\n".join(reds), encoding="utf-8")
 
@@ -226,6 +231,27 @@ def command_generate(args) -> int:
     print(f"Voice bank written: {len(ids)} lines, {variants} with a male V recording, "
           f"{len(ids) + variants} audio files.")
     return 0
+
+
+def resume_anchors(selection: dict, known: set) -> list:
+    """Validate authored prompt/reply groups before touching the existing bank."""
+    anchors = []
+    for category, entries in selection['categories'].items():
+        ids = [entry['string_id'] for entry in entries]
+        for index, entry in enumerate(entries):
+            anchor = entry.get('resume_from')
+            if anchor is None:
+                continue
+            line = entry['string_id']
+            if ids.count(anchor) != 1 or anchor not in ids[:index]:
+                raise SystemExit(f'{category}/{line} resume anchor must name an earlier unique line.')
+            if entries[ids.index(anchor)].get('resume_from') is not None:
+                raise SystemExit(f'{category}/{line} resume anchor is itself a reply.')
+            if line in known:
+                if anchor not in known:
+                    raise SystemExit(f'{category}/{line} resume anchor has no released recording.')
+                anchors.append((category, line, anchor))
+    return anchors
 
 
 def main() -> int:

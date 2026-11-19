@@ -56,6 +56,7 @@ public class PHECompanionMenu extends ScriptableSystem {
   public func Focused() -> Bool {
     let player = GetPlayer(this.GetGameInstance());
     if PHEEpilogue.Get(this.GetGameInstance()).ReservesCommitmentControls(player) { return false; }
+    if PHEPartner.Get(this.GetGameInstance()).IsTalking() { return false; }
     let provider = PHEStandaloneCompanion.Get(this.GetGameInstance());
     let actor = provider.Actor();
     if !provider.Enabled() || !IsDefined(player) || !IsDefined(actor) || provider.Mode() == 3
@@ -79,6 +80,13 @@ public class PHECompanionMenu extends ScriptableSystem {
     if !IsDefined(player) || !IsDefined(actor) { return false; }
     let target = GameInstance.GetTargetingSystem(this.GetGameInstance()).GetLookAtObject(player, true, true);
     return IsDefined(target) && Equals(target.GetEntityID(), actor.GetEntityID());
+  }
+  // Use the same gaze, ownership and native-interaction guards as the reply
+  // menu before Panam asks a question. No camera turn or foreign hub takeover.
+  public func CanOfferConversation() -> Bool {
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+    return IsDefined(this.m_listener) && now >= this.m_reopenAt && !this.m_waitForLookAway
+      && this.Focused() && this.NativeFree();
   }
   private func ChoicePageReady(looking: Bool, waiting: Bool, actions: array<Int32>) -> Bool {
     if !looking {
@@ -131,6 +139,8 @@ public class PHECompanionMenu extends ScriptableSystem {
       bb.SetInt(GetAllBlackboardDefs().UIInteractions.SelectedIndex, 0, true);
     }
     this.m_shown = shown;
+    PHEPartner.Get(this.GetGameInstance()).ObserveRoadsideChoicePage(shown && ArrayContains(actions, 21)
+      && bb.GetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID) == PHECompanionMenu.HubID());
     if !changed { return; }
     bb.SetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs,
       bb.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs), true);

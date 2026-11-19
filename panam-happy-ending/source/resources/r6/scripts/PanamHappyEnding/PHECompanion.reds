@@ -569,9 +569,10 @@ public class PHECompanion extends ScriptableSystem {
     if PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) { return false; }
     let ride = PHEStandaloneCompanion.Get(this.GetGameInstance()).RoadsideRide();
     let partner = PHEPartner.Get(this.GetGameInstance());
-    if PHEVoice.IsAmbientPresentation(category) && (partner.ReservesRoadsideAmbient(panam)
+    if PHEVoice.IsAmbientPresentation(category) && (partner.IsTalking() || partner.WaitingForRoadsideChoice()
+      || partner.RoadsideAmbientCoolingDown() || partner.ReservesRoadsideAmbient(panam)
       || IsDefined(ride) && ride.AwaitingInvitation(panam, this.Now()) && partner.RoadsideOfferReady()) {
-      this.Blocked(NameToString(category) + " waiting: a shared roadside exchange takes priority.");
+      this.Blocked(NameToString(category) + " waiting: a partner conversation takes priority.");
       return false;
     }
     let name: String = NameToString(category);

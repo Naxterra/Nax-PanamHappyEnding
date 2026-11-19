@@ -1442,11 +1442,7 @@ public abstract class PHEVoiceBank {
     }
     if Equals(name, n"affection") {
       ArrayPush(values, "1817194727429951488");
-      ArrayPush(values, "1896726949961805840");
-      ArrayPush(values, "1896726949978583044");
       ArrayPush(values, "4158114185706450944");
-      ArrayPush(values, "1796536126785175556");
-      ArrayPush(values, "1883866768744402944");
       ArrayPush(values, "1913073515275034624");
       ArrayPush(values, "1935997050112569344");
       ArrayPush(values, "1896726950263795736");
@@ -1487,7 +1483,6 @@ public abstract class PHEVoiceBank {
     if Equals(name, n"quiet_moment") {
       ArrayPush(values, "4120463431552000000");
       ArrayPush(values, "1817194727429951488");
-      ArrayPush(values, "1775177777418670080");
       ArrayPush(values, "2024299983530487808");
       ArrayPush(values, "phe_new_p11");
       ArrayPush(values, "phe_new_p12");
@@ -1504,8 +1499,6 @@ public abstract class PHEVoiceBank {
     }
     if Equals(name, n"night") {
       ArrayPush(values, "4120463431552000000");
-      ArrayPush(values, "2025733367125372928");
-      ArrayPush(values, "1775177777418670080");
     }
     if Equals(name, n"after_fight") {
       ArrayPush(values, "1690802615466192896");
@@ -1531,23 +1524,16 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1729744888853557304");
       ArrayPush(values, "1804024147639930880");
       ArrayPush(values, "1945981362094338048");
-      ArrayPush(values, "1999491880998006784");
     }
     if Equals(name, n"reunion") {
       ArrayPush(values, "1877815825158238208");
       ArrayPush(values, "1895260328319660036");
-      ArrayPush(values, "1790650012083855364");
     }
     if Equals(name, n"married") {
       ArrayPush(values, "1790833509292888064");
       ArrayPush(values, "1790833304711516160");
-      ArrayPush(values, "1883408330260082688");
-      ArrayPush(values, "1825409456715460608");
-      ArrayPush(values, "1947313530640920576");
-      ArrayPush(values, "2025733367125372928");
       ArrayPush(values, "1671892989878333440");
       ArrayPush(values, "1913074409953632256");
-      ArrayPush(values, "1775177777418670080");
       ArrayPush(values, "phe_new_p11");
       ArrayPush(values, "phe_new_p12");
       ArrayPush(values, "phe_new_p14");
@@ -1555,10 +1541,6 @@ public abstract class PHEVoiceBank {
     if Equals(name, n"evening_invite") {
       ArrayPush(values, "1896726950230241280");
       ArrayPush(values, "1885379423611146240");
-      ArrayPush(values, "1775100520520028160");
-      ArrayPush(values, "1721528361690836992");
-      ArrayPush(values, "4136691981871419448");
-      ArrayPush(values, "1947364381258543104");
     }
     if Equals(name, n"job_done") {
       ArrayPush(values, "1374858925541838848");
@@ -1576,7 +1558,6 @@ public abstract class PHEVoiceBank {
     }
     if Equals(name, n"celebrate") {
       ArrayPush(values, "1721565558993301516");
-      ArrayPush(values, "1947304713207279616");
       ArrayPush(values, "1785164310250123264");
       ArrayPush(values, "4089864457732546560");
       ArrayPush(values, "4136691981871419432");
@@ -1677,11 +1658,9 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1692215973608288256");
       ArrayPush(values, "1729907828588146688");
       ArrayPush(values, "1998343528344317952");
-      ArrayPush(values, "1683792021651320832");
     }
     if Equals(name, n"cold_greeting") {
-      ArrayPush(values, "1670588494712008704");
-      ArrayPush(values, "1655931913009491968");
+      ArrayPush(values, "1665041112016482304");
     }
     if Equals(name, n"makeup_talk_1") {
       ArrayPush(values, "1885215143611879424");
@@ -1697,7 +1676,6 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1885320108200185856");
     }
     if Equals(name, n"dir_badlands") {
-      ArrayPush(values, "1795153319751708672");
       ArrayPush(values, "1989305535668441088");
     }
     if Equals(name, n"dir_city") {
@@ -1709,7 +1687,7 @@ public abstract class PHEVoiceBank {
     if Equals(name, n"dir_storm_drive") {
     }
     if Equals(name, n"dir_tease") {
-      ArrayPush(values, "1823974981427130368");
+      ArrayPush(values, "phe_new_p11");
     }
     if Equals(name, n"dir_camp") {
       ArrayPush(values, "4136124817464418304");
@@ -1752,7 +1730,7 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "phe_new_p10");
     }
     if Equals(name, n"married_night") {
-      ArrayPush(values, "phe_new_p13");
+      ArrayPush(values, "phe_new_p18");
     }
     if Equals(name, n"married_reunion") {
       ArrayPush(values, "phe_new_p17");
@@ -1844,7 +1822,7 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "phe_new_v30");
     }
     if Equals(name, n"quest_arrival") {
-      ArrayPush(values, "1775177777418670080");
+      ArrayPush(values, "2248159135672737800");
       ArrayPush(values, "phe_new_v30");
     }
     if Equals(name, n"tower_catchup") {
@@ -1881,6 +1859,26 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1752977084250714112");
       ArrayPush(values, "1892264079254167552");
       ArrayPush(values, "1946017931140395008");
+      ArrayPush(values, "1775177777418670080");
+      ArrayPush(values, "1896726949961805840");
+      ArrayPush(values, "1896726949978583044");
+      ArrayPush(values, "1796536126785175556");
+      ArrayPush(values, "1883866768744402944");
+      ArrayPush(values, "1999491880998006784");
+      ArrayPush(values, "1790650012083855364");
+      ArrayPush(values, "1683792021651320832");
+      ArrayPush(values, "1795153319751708672");
+      ArrayPush(values, "1775100520520028160");
+      ArrayPush(values, "1721528361690836992");
+      ArrayPush(values, "4136691981871419448");
+      ArrayPush(values, "1947364381258543104");
+      ArrayPush(values, "1947304713207279616");
+      ArrayPush(values, "1883408330260082688");
+      ArrayPush(values, "1825409456715460608");
+      ArrayPush(values, "1947313530640920576");
+      ArrayPush(values, "2025733367125372928");
+      ArrayPush(values, "1823974981427130368");
+      ArrayPush(values, "phe_new_p13");
     }
     if Equals(name, n"married_combat_end_day") {
       ArrayPush(values, "phe_new_p33");
@@ -1913,6 +1911,7 @@ public abstract class PHEVoiceBank {
     }
     if Equals(name, n"roadside_invite") {
       ArrayPush(values, "1683550880178003968");
+      ArrayPush(values, "1989305535668441088");
     }
     if Equals(name, n"roadside_routes") {
       ArrayPush(values, "1954910804992925696");
@@ -1932,6 +1931,23 @@ public abstract class PHEVoiceBank {
     if Equals(name, n"roadside_after") {
       ArrayPush(values, "4120463431552000000");
     }
+    if Equals(name, n"cold_meeting") {
+      ArrayPush(values, "1670588494712008704");
+      ArrayPush(values, "1655931913009491968");
+    }
     return values;
+  }
+
+  public static func ResumeFrom(category: CName, line: String) -> String {
+    if Equals(category, n"home_evening") && Equals(line, "phe_new_p19") { return "phe_new_v10"; }
+    if Equals(category, n"raid_prepare") && Equals(line, "phe_new_v30") { return "phe_new_p38"; }
+    if Equals(category, n"quest_arrival") && Equals(line, "phe_new_v30") { return "2248159135672737800"; }
+    if Equals(category, n"tower_catchup") && Equals(line, "phe_new_v20") { return "phe_new_p21"; }
+    if Equals(category, n"date_beach_arrival") && Equals(line, "1942880318548209664") { return "4120463431552000000"; }
+    if Equals(category, n"date_bar_arrival") && Equals(line, "phe_new_v30") { return "4136691981871419448"; }
+    if Equals(category, n"date_finish") && Equals(line, "phe_new_p19") { return "phe_new_v10"; }
+    if Equals(category, n"private_invite") && Equals(line, "4158112734661816320") { return "1793778635877699588"; }
+    if Equals(category, n"private_after") && Equals(line, "phe_new_p19") { return "phe_new_v10"; }
+    return line;
   }
 }

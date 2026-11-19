@@ -567,6 +567,10 @@ public class PHECompanion extends ScriptableSystem {
   // Tries to speak a line of the category. Logs every reason for staying silent.
   private func TrySpeak(category: CName, switchOn: Bool, cooldown: Float, panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
     if PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) { return false; }
+    let ride = PHEStandaloneCompanion.Get(this.GetGameInstance()).RoadsideRide();
+    if IsDefined(ride) && PHEVoice.IsAmbientPresentation(category) && ride.AwaitingInvitation(panam, this.Now()) {
+      return false;
+    }
     let name: String = NameToString(category);
     let config: ref<PHEConfig> = PHEConfig.Get(this.GetGameInstance());
     if !config.companionVoice || !switchOn {

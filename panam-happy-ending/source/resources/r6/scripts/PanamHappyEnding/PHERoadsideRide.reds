@@ -94,6 +94,12 @@ public class PHERoadsideRide extends IScriptable {
     return this.m_ready && IsDefined(original) && Equals(original, actor) && now - this.m_exitAt <= 30.0;
   }
 
+  public func AwaitingInvitation(actor: ref<ScriptedPuppet>, now: Float) -> Bool {
+    let original: ref<ScriptedPuppet> = this.m_actor;
+    return this.m_exitAt > 0.0 && now >= this.m_exitAt && now - this.m_exitAt <= 30.0
+      && IsDefined(original) && Equals(original, actor);
+  }
+
   public func StillAtStop(game: GameInstance, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     let original: ref<ScriptedPuppet> = this.m_actor;
     let vehicle: ref<VehicleObject> = this.m_vehicle;

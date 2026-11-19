@@ -11,12 +11,14 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_shared_job_reactions import run
+from redscript_guards import function_body
 
 DEPOT = Path(__file__).resolve().parents[2] / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
 OWNER = (DEPOT / 'PHEStandaloneCompanion.reds').read_text(encoding='utf-8-sig')
 RIDE = (DEPOT / 'PHERoadsideRide.reds').read_text(encoding='utf-8-sig')
 AFFECTION = (DEPOT / 'PHEAffection.reds').read_text(encoding='utf-8-sig')
 COMPANION = (DEPOT / 'PHECompanion.reds').read_text(encoding='utf-8-sig')
+VOICE = (DEPOT / 'PHEVoice.reds').read_text(encoding='utf-8-sig')
 
 
 class RoadsideBindingTests(unittest.TestCase):
@@ -155,6 +157,34 @@ class RoadsideBindingTests(unittest.TestCase):
         self.assertIsNotNone(self.owner.m_roadsideRide)
         self.tick(35.01)
         self.assertIsNone(self.owner.m_roadsideRide)
+
+    def test_only_ordinary_ambient_speech_waits_for_the_same_shared_stop(self):
+        self.drive()
+        ride = self.owner.m_roadsideRide
+        ride.AwaitingInvitation = lambda a, now: run(RIDE, 'AwaitingInvitation', ride, dict(actor=a,now=now))
+        self.owner.RoadsideRide = lambda: self.owner.m_roadsideRide
+        self.companion.Now = lambda: self.now
+        voice = NS()
+        voice.IsStationaryFieldPresentation = lambda category: run(VOICE, 'IsStationaryFieldPresentation', voice,
+            dict(category=category))
+        voice.IsAmbientPresentation = lambda category: run(VOICE, 'IsAmbientPresentation', voice,
+            dict(PHEVoice=voice,category=category))
+        # Execute the real entry guards before any recording is selected.
+        admission = function_body(COMPANION, 'TrySpeak').split('let name:',1)[0]
+        source = 'func Admission() -> Bool {' + admission + 'return true;}'
+        for now, actor, category, allowed in ((6,self.actor,'greeting',False),
+                (6,self.actor,'night',False), (6,self.actor,'dir_badlands',False),
+                (6,self.actor,'v_hurt',True), (6,self.actor,'worried',True),
+                (6,self.actor,'after_fight',True), (6,object(),'greeting',True),
+                (35.01,self.actor,'greeting',True)):
+            with self.subTest(now=now,category=category,actor=actor):
+                self.now = now
+                self.assertEqual(run(source,'Admission',self.companion,self.bindings | dict(
+                    PHEVoice=voice,panam=actor,category=category)),allowed)
+        ride.m_exitAt = 0.0
+        self.now = 6
+        self.assertTrue(run(source,'Admission',self.companion,self.bindings | dict(
+            PHEVoice=voice,panam=self.actor,category='greeting')))
 
 
 if __name__ == '__main__':

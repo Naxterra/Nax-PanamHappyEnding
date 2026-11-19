@@ -6,7 +6,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from redscript_guards import evaluate, function_body, guards_for
+from redscript_guards import block_after, evaluate, function_body, guards_for
+from test_shared_job_reactions import run
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / 'panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding'
@@ -47,16 +48,19 @@ class FeatureControlTests(unittest.TestCase):
 
     def test_apply_revalidates_current_actions_before_dispatch(self):
         body = function_body(MENU, 'Handle')
-        match = re.search(r'let allowed = this.Actions\(\);\s*if ([^{]+)\{ return false; \}', body)
+        match = re.search(r'let allowed = this.Actions\(\);\s*if ([^{]+)\{', body)
         self.assertIsNotNone(match)
+        blocked = 'func RejectStaleChoice() -> Bool {' + block_after(body, 'if !ArrayContains(allowed, index)') + '}'
         disabled = [action for action in (3, 4, 5, 6) if offered(action, scenes=False)]
         for action in (3, 4, 5, 6):
-            self.assertTrue(evaluate(match[1], bindings={'allowed':disabled, 'index':action,
-                                                      'ArrayContains':lambda values, item:item in values}))
+            args = {'allowed':disabled, 'index':action, 'ArrayContains':lambda values, item:item in values}
+            self.assertTrue(evaluate(match[1], bindings=args))
+            self.assertFalse(run(blocked, 'RejectStaleChoice', None, args))
         self.assertLess(match.end(), body.index('provider.QueueAffection'))
 
     def test_new_defaults_preserve_existing_behaviors_except_experimental_holding(self):
-        for name, default in (('handHolding', 'false'), ('autoBindingCheck', 'true'), ('vehicleBoarding', 'true')):
+        for name, default in (('handHolding', 'false'), ('autoBindingCheck', 'true'), ('vehicleBoarding', 'true'),
+                              ('roadsideMoments', 'false')):
             matches = re.findall(r'public let ' + name + r': Bool = (true|false);', CONFIG)
             self.assertEqual(matches, [default])
         # Changing a class default supplies an unset preference; it must not be

@@ -469,27 +469,48 @@ class EngineVector(V):
 
 
 class H10BedAisleTests(unittest.TestCase):
-    def test_ambient_home_greeting_waits_behind_the_shared_wake_and_respects_sight(self):
+    def test_voluntary_home_lines_leave_a_pending_wake_clear_and_respect_sight(self):
         player = NS(GetGame=lambda: "game")
         actor = object()
-        pending = True
+        pending, home, ready = True, True, True
         block_reason = "standing view blocked"
-        queried = []
+        queried, traces, delays = [], [], []
         partner = NS(HasPendingSharedWake=lambda: pending)
+        ambient = ("morning", "night", "greeting", "married", "quiet_moment", "stealth_start")
 
         def room_reason(listener, speaker):
             queried.append((listener, speaker))
             return block_reason
 
+        controller = NS(m_giftLine="gift_toast", CooldownReady=lambda key: ready,
+                        SetCooldown=lambda *args: delays.append(args), Blocked=traces.append)
         bindings = dict(player=player, actor=actor, partner=partner, StrLen=len,
+                        PHEActivities=NS(AtHome=lambda *args: home),
+                        PHEVoice=NS(IsAmbientPresentation=lambda category: category in ambient),
                         PHEHomeArea=NS(Get=lambda game: NS(WakeRoomBlockReason=room_reason)))
-        self.assertFalse(run(COMPANION, "CanGreetInWakeRoom", None, bindings))
+
+        def held(category):
+            return run(COMPANION, "HoldsHomeAmbient", controller, dict(bindings, category=category))
+
+        for category in ("morning", "greeting", "quiet_moment", "married", "gift", "gift_toast", "affection"):
+            self.assertTrue(held(category), category)
+        self.assertFalse(held("v_hurt"))
+        self.assertFalse(held("stealth_start"))
         self.assertEqual(queried, [])
+        self.assertIn("shared morning", traces[-1])
         pending = False
-        self.assertFalse(run(COMPANION, "CanGreetInWakeRoom", None, bindings))
+        self.assertTrue(held("morning"))
         self.assertEqual(queried, [(player, actor)])
+        self.assertIn("standing view blocked", traces[-1])
+        self.assertEqual(delays, [("h10_ambient_sight", 2.0)])
+        ready = False
+        self.assertTrue(held("gift"))
+        self.assertEqual(len(queried), 1)
+        home = False
+        self.assertFalse(held("morning"))
+        home, ready = True, True
         block_reason = ""
-        self.assertTrue(run(COMPANION, "CanGreetInWakeRoom", None, bindings))
+        self.assertFalse(held("morning"))
 
     def test_short_distance_through_a_wall_is_not_a_shared_morning(self):
         # A wall can split the native outline internally. Both exact positions

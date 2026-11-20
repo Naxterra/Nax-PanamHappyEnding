@@ -564,9 +564,21 @@ public class PHECompanion extends ScriptableSystem {
     }
   }
 
-  private static func CanGreetInWakeRoom(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, partner: ref<PHEPartner>) -> Bool {
-    return IsDefined(actor) && !partner.HasPendingSharedWake()
-      && StrLen(PHEHomeArea.Get(player.GetGame()).WakeRoomBlockReason(player, actor)) == 0;
+  private func HoldsHomeAmbient(category: CName, player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>,
+    partner: ref<PHEPartner>) -> Bool {
+    let voluntary = Equals(category, n"gift") || Equals(category, n"affection") || Equals(category, this.m_giftLine)
+      || PHEVoice.IsAmbientPresentation(category) && NotEquals(category, n"stealth_start");
+    if !voluntary || !IsDefined(actor) || !PHEActivities.AtHome(player) { return false; }
+    if IsDefined(partner) && partner.HasPendingSharedWake() {
+      this.Blocked("H10 companion dialogue waiting for the shared morning.");
+      return true;
+    }
+    if !this.CooldownReady(n"h10_ambient_sight") { return true; }
+    let reason = PHEHomeArea.Get(player.GetGame()).WakeRoomBlockReason(player, actor);
+    if StrLen(reason) == 0 { return false; }
+    this.SetCooldown(n"h10_ambient_sight", 2.0);
+    this.Blocked("H10 companion dialogue waiting: " + reason + ".");
+    return true;
   }
 
   // Tries to speak a line of the category. Logs every reason for staying silent.
@@ -609,8 +621,7 @@ public class PHECompanion extends ScriptableSystem {
       this.Blocked(name + " skipped: she is still speaking.");
       return false;
     }
-    if Equals(category, n"morning") && PHEActivities.AtHome(player)
-      && !PHECompanion.CanGreetInWakeRoom(player, panam, partner) { return false; }
+    if this.HoldsHomeAmbient(category, player, panam, partner) { return false; }
     if voice.WantsAmbientPresentation(category, player, panam) && !voice.AmbientPresentationReady(player, panam) {
       this.Blocked(name + " waiting: V and Panam need a quiet stationary moment.");
       return false;
@@ -1063,6 +1074,7 @@ public class PHECompanion extends ScriptableSystem {
       // A short recorded exchange with V's reply when the partner system is free, otherwise one
       // of her single affection lines.
       if !this.m_affectionSaid && now - this.m_sharingSince > 2.0 && this.CooldownReady(n"affection") {
+        if IsDefined(partner) && this.HoldsHomeAmbient(n"affection", player, panam, partner) { return; }
         if IsDefined(partner) && partner.StartAffection(panam) {
           this.m_affectionSaid = true;
           this.SetCooldown(n"affection", 60.0);

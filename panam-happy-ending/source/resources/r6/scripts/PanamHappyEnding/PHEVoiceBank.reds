@@ -247,6 +247,21 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "phe_new_coffee_v01");
     ArrayPush(values, "phe_new_coffee_v02");
     ArrayPush(values, "phe_new_coffee_v03");
+    ArrayPush(values, "phe_new_job_fight_first_p");
+    ArrayPush(values, "phe_new_job_fight_first_v");
+    ArrayPush(values, "phe_new_job_fight_open");
+    ArrayPush(values, "phe_new_job_fight_second_p");
+    ArrayPush(values, "phe_new_job_fight_second_v");
+    ArrayPush(values, "phe_new_job_hurt_first_p");
+    ArrayPush(values, "phe_new_job_hurt_first_v");
+    ArrayPush(values, "phe_new_job_hurt_open");
+    ArrayPush(values, "phe_new_job_hurt_second_p");
+    ArrayPush(values, "phe_new_job_hurt_second_v");
+    ArrayPush(values, "phe_new_job_quiet_first_p");
+    ArrayPush(values, "phe_new_job_quiet_first_v");
+    ArrayPush(values, "phe_new_job_quiet_open");
+    ArrayPush(values, "phe_new_job_quiet_second_p");
+    ArrayPush(values, "phe_new_job_quiet_second_v");
     ArrayPush(values, "phe_new_p01");
     ArrayPush(values, "phe_new_p02");
     ArrayPush(values, "phe_new_p03");
@@ -533,6 +548,21 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Let's stay. No calls. No jobs.");
     ArrayPush(values, "What would you be doing if I wasn't here?");
     ArrayPush(values, "Let's go. I want to beat the traffic for once.");
+    ArrayPush(values, "All right. Stay where I can see you. I'll call it when we move.");
+    ArrayPush(values, "I'll follow your lead.");
+    ArrayPush(values, "That got messy. We should talk about who takes point next time.");
+    ArrayPush(values, "Yeah. Next time we stop long enough to agree on a way out.");
+    ArrayPush(values, "We both rushed it.");
+    ArrayPush(values, "Take it. I'll keep watch till you're ready.");
+    ArrayPush(values, "I'm good. Just need a breath.");
+    ArrayPush(values, "Hey. Look at me a second. You good?");
+    ArrayPush(values, "I saw. Tell me sooner next time, okay?");
+    ArrayPush(values, "That was too close.");
+    ArrayPush(values, "Deal. I'll show you what I look for on the way in.");
+    ArrayPush(values, "You take the next one.");
+    ArrayPush(values, "That went smoother than I thought. Do you want to pick the approach next time?");
+    ArrayPush(values, "Maybe. We can still take a minute and look before the next one.");
+    ArrayPush(values, "Think we just got lucky.");
     ArrayPush(values, "V... I'm not good with words. You know that. So I'll keep it simple.");
     ArrayPush(values, "Stay. With me, with all of us. Not for a while. For good.");
     ArrayPush(values, "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.");
@@ -819,6 +849,21 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "Let's stay. No calls. No jobs.");
     ArrayPush(values, "What would you be doing if I wasn't here?");
     ArrayPush(values, "Let's go. I want to beat the traffic for once.");
+    ArrayPush(values, "All right. Stay where I can see you. I'll call it when we move.");
+    ArrayPush(values, "I'll follow your lead.");
+    ArrayPush(values, "That got messy. We should talk about who takes point next time.");
+    ArrayPush(values, "Yeah. Next time we stop long enough to agree on a way out.");
+    ArrayPush(values, "We both rushed it.");
+    ArrayPush(values, "Take it. I'll keep watch till you're ready.");
+    ArrayPush(values, "I'm good. Just need a breath.");
+    ArrayPush(values, "Hey. Look at me a second. You good?");
+    ArrayPush(values, "I saw. Tell me sooner next time, okay?");
+    ArrayPush(values, "That was too close.");
+    ArrayPush(values, "Deal. I'll show you what I look for on the way in.");
+    ArrayPush(values, "You take the next one.");
+    ArrayPush(values, "That went smoother than I thought. Do you want to pick the approach next time?");
+    ArrayPush(values, "Maybe. We can still take a minute and look before the next one.");
+    ArrayPush(values, "Think we just got lucky.");
     ArrayPush(values, "V... I'm not good with words. You know that. So I'll keep it simple.");
     ArrayPush(values, "Stay. With me, with all of us. Not for a while. For good.");
     ArrayPush(values, "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.");
@@ -1094,6 +1139,21 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1390,6 +1450,21 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1999,6 +2074,39 @@ public abstract class PHEVoiceBank {
     }
     if Equals(name, n"before_we_go_destination") {
       ArrayPush(values, "phe_new_coffee_p05");
+    }
+    if Equals(name, n"job_quiet_open") {
+      ArrayPush(values, "phe_new_job_quiet_open");
+    }
+    if Equals(name, n"job_quiet_first") {
+      ArrayPush(values, "phe_new_job_quiet_first_v");
+      ArrayPush(values, "phe_new_job_quiet_first_p");
+    }
+    if Equals(name, n"job_quiet_second") {
+      ArrayPush(values, "phe_new_job_quiet_second_v");
+      ArrayPush(values, "phe_new_job_quiet_second_p");
+    }
+    if Equals(name, n"job_fight_open") {
+      ArrayPush(values, "phe_new_job_fight_open");
+    }
+    if Equals(name, n"job_fight_first") {
+      ArrayPush(values, "phe_new_job_fight_first_v");
+      ArrayPush(values, "phe_new_job_fight_first_p");
+    }
+    if Equals(name, n"job_fight_second") {
+      ArrayPush(values, "phe_new_job_fight_second_v");
+      ArrayPush(values, "phe_new_job_fight_second_p");
+    }
+    if Equals(name, n"job_hurt_open") {
+      ArrayPush(values, "phe_new_job_hurt_open");
+    }
+    if Equals(name, n"job_hurt_first") {
+      ArrayPush(values, "phe_new_job_hurt_first_v");
+      ArrayPush(values, "phe_new_job_hurt_first_p");
+    }
+    if Equals(name, n"job_hurt_second") {
+      ArrayPush(values, "phe_new_job_hurt_second_v");
+      ArrayPush(values, "phe_new_job_hurt_second_p");
     }
     return values;
   }

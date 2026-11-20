@@ -1,5 +1,12 @@
 module PanamHappyEnding
 
+public enum PHEJobTalkContext {
+  Unknown = 0,
+  Quiet = 1,
+  Fight = 2,
+  Hurt = 3
+}
+
 public class PHEJobWitness extends IScriptable {
   public let hash: Uint32;
   public let actor: EntityID;
@@ -11,6 +18,39 @@ public class PHEJobWitness extends IScriptable {
   public let poi: Bool;
   public let poiVariant: Int32;
   public let poiPhase: Int32;
+  public let talkSeenAt: Float;
+  public let talkSeconds: Float;
+  public let talkHealth: Float;
+  public let talkCombat: Bool;
+  public let talkHurt: Bool;
+
+  public func ResetTalk() -> Void {
+    this.talkSeenAt = 0.0;
+    this.talkSeconds = 0.0;
+    this.talkHealth = 0.0;
+    this.talkCombat = false;
+    this.talkHurt = false;
+  }
+
+  public func ObserveTalk(now: Float, combat: Bool, health: Float) -> Void {
+    let elapsed = now - this.talkSeenAt;
+    let continuous = this.talkSeenAt > 0.0 && elapsed > 0.0 && elapsed <= 3.5;
+    if !continuous { this.talkSeconds = 0.0; }
+    if continuous {
+      this.talkSeconds += elapsed;
+      if combat && health > 0.0 && health <= 35.0 && this.talkHealth >= 50.0 { this.talkHurt = true; }
+    }
+    this.talkCombat = this.talkCombat || combat;
+    this.talkSeenAt = now;
+    this.talkHealth = health;
+  }
+
+  public func TalkContext() -> PHEJobTalkContext {
+    if this.talkHurt { return PHEJobTalkContext.Hurt; }
+    if this.talkCombat { return PHEJobTalkContext.Fight; }
+    if !this.combat && this.talkSeconds >= 5.0 { return PHEJobTalkContext.Quiet; }
+    return PHEJobTalkContext.Unknown;
+  }
 }
 
 public class PHEJobCompletion extends IScriptable {
@@ -18,6 +58,7 @@ public class PHEJobCompletion extends IScriptable {
   public let hash: Uint32;
   public let actor: EntityID;
   public let category: CName;
+  public let talkContext: PHEJobTalkContext;
 }
 
 // Read-only journal observation. Only this mod's reward receipts are written.
@@ -35,6 +76,8 @@ public class PHEJobs extends ScriptableSystem {
   private let m_scanMapEntries: Int32;
   private let m_scanPoiCandidates: Int32;
   private let m_scanSavedQueries: Int32;
+  private let m_talkCandidate: wref<PHEJobWitness>;
+  private let m_talkAmbiguous: Bool;
 
   public final static func Get(game: GameInstance) -> ref<PHEJobs> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEJobs") as PHEJobs;
@@ -193,6 +236,7 @@ public class PHEJobs extends ScriptableSystem {
             completed.hash = seen.hash;
             completed.actor = seen.actor;
             completed.category = n"partner_job_ncpd";
+            completed.talkContext = seen.TalkContext();
             facts.SetFact(PHEJobs.Receipt(seen.hash), 1);
             ArrayPush(this.m_completed, completed);
             PHEActivities.Get(game).OnSharedJob(seen.hash, seen.actor);
@@ -280,6 +324,8 @@ public class PHEJobs extends ScriptableSystem {
     this.m_scanChildCalls = 0;
     this.m_scanMapEntries = 0;
     this.m_scanPoiCandidates = 0;
+    this.m_talkCandidate = null;
+    this.m_talkAmbiguous = false;
     if this.m_traceScan { PHELog.Trace(game, "jobs", "starting the first active-job scan."); }
     let journal = GameInstance.GetJournalManager(game);
     // Distance filtering can omit a markerless exit/call objective. Refresh
@@ -301,12 +347,18 @@ public class PHEJobs extends ScriptableSystem {
     if this.m_traceScan { PHELog.Trace(game, "jobs", "received " + IntToString(ArraySize(entries)) + " active entries."); }
     let board = player.GetPlayerStateMachineBlackboard();
     let combat: Bool = IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat);
+    let nearby = Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 12.0;
     for entry in entries {
-      this.ObserveQuest(entry as JournalQuest, journal, player, panam, now, combat);
+      this.ObserveQuest(entry as JournalQuest, journal, player, panam, now, combat, nearby);
     }
     this.ObserveTrackedStory(journal, player, panam, now, combat);
     let pois = this.NearbyScannerPois(player);
-    for poi in pois { this.ObservePoi(poi, journal, player, panam, now, combat); }
+    for poi in pois { this.ObservePoi(poi, journal, player, panam, now, combat, nearby); }
+    if IsDefined(this.m_talkCandidate) && !this.m_talkAmbiguous {
+      let health = GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(
+        Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
+      this.m_talkCandidate.ObserveTalk(now, combat, health);
+    }
     if this.m_traceScan {
       PHELog.Trace(game, "jobs", "the first active-job scan finished: " + IntToString(this.m_scanNodes)
         + " nodes, " + IntToString(this.m_scanPositionCalls) + " position queries, " + IntToString(this.m_scanDistanceCalls)
@@ -316,7 +368,7 @@ public class PHEJobs extends ScriptableSystem {
     }
   }
 
-  private func ObserveQuest(job: ref<JournalQuest>, journal: ref<JournalManager>, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool) -> Void {
+  private func ObserveQuest(job: ref<JournalQuest>, journal: ref<JournalManager>, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool, nearby: Bool) -> Void {
     if this.m_traceScan && IsDefined(job) { PHELog.Trace(this.GetGameInstance(), "jobs", "classifying " + job.GetId() + "."); }
     if !IsNameValid(PHEJobs.Category(job)) { return; }
     if NotEquals(journal.GetEntryState(job), gameJournalEntryState.Active) { return; }
@@ -325,7 +377,7 @@ public class PHEJobs extends ScriptableSystem {
     this.m_distanceBudget = 32;
     let distance = this.ObjectiveDistance(journal, job, player.GetWorldPosition(), 0);
     if distance < 0.0 || distance > 80.0 { return; }
-    this.RecordWitness(hash, player, panam, now, combat, false, -1, -1);
+    this.RecordWitness(hash, player, panam, now, combat, false, -1, -1, nearby && distance <= 28.0);
   }
   private func ObserveTrackedStory(journal: ref<JournalManager>, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool) -> Void {
     if !PHEConfig.Get(this.GetGameInstance()).questCommentary { return; }
@@ -349,11 +401,11 @@ public class PHEJobs extends ScriptableSystem {
     this.RecordWitness(Cast<Uint32>(journal.GetEntryHash(tracked)), player, panam, now, combat, false, -1, -1);
   }
 
-  private func ObservePoi(poi: ref<PointOfInterestMappin>, journal: ref<JournalManager>, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool) -> Void {
+  private func ObservePoi(poi: ref<PointOfInterestMappin>, journal: ref<JournalManager>, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool, nearby: Bool) -> Void {
     let linked = journal.GetEntry(poi.GetJournalQuestPathHash()) as JournalQuest;
     if IsNameValid(PHEJobs.Category(linked)) {
       // A linked eligible quest owns its receipt and callback, never both paths.
-      this.ObserveQuest(linked, journal, player, panam, now, combat);
+      this.ObserveQuest(linked, journal, player, panam, now, combat, nearby);
       return;
     }
     let hash = poi.GetJournalPathHash();
@@ -368,10 +420,11 @@ public class PHEJobs extends ScriptableSystem {
     if !GameInstance.GetMappinSystem(this.GetGameInstance()).GetPointOfInterestMappinSavedState(hash, phase, variant, active)
       || Cast<Int32>(phase) != EnumInt(poi.GetPhase()) || Cast<Int32>(variant) != EnumInt(poi.GetVariant())
       || Cast<Int32>(phase) == EnumInt(gamedataMappinPhase.CompletedPhase) { return; }
-    this.RecordWitness(hash, player, panam, now, combat, true, Cast<Int32>(variant), Cast<Int32>(phase));
+    let closeToSite = Vector4.Distance(poi.GetWorldPosition(), player.GetWorldPosition()) <= 28.0;
+    this.RecordWitness(hash, player, panam, now, combat, true, Cast<Int32>(variant), Cast<Int32>(phase), nearby && closeToSite);
   }
 
-  private func RecordWitness(hash: Uint32, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool, poi: Bool, variant: Int32, phase: Int32) -> Void {
+  private func RecordWitness(hash: Uint32, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool, poi: Bool, variant: Int32, phase: Int32, opt talkCandidate: Bool) -> Void {
     let seen = this.Witness(hash);
     let earnedBefore = IsDefined(seen) && Equals(seen.actor, panam.GetEntityID()) && now - seen.seenAt <= 4.0
       && (seen.seconds >= 6.0 || seen.combat);
@@ -385,6 +438,7 @@ public class PHEJobs extends ScriptableSystem {
       seen.actor = panam.GetEntityID();
       seen.seconds = 0.0;
       seen.combat = false;
+      seen.ResetTalk();
     } else {
       seen.seconds += MinF(now - seen.seenAt, 2.5);
     }
@@ -395,6 +449,15 @@ public class PHEJobs extends ScriptableSystem {
     seen.poi = poi;
     seen.poiVariant = variant;
     seen.poiPhase = phase;
+    if talkCandidate {
+      if !IsDefined(this.m_talkCandidate) {
+        this.m_talkCandidate = seen;
+      } else if this.m_talkCandidate.hash != hash {
+        // One fight can happen within range of multiple locations. None of
+        // those locations can claim the same sample as unique evidence.
+        this.m_talkAmbiguous = true;
+      }
+    }
     if !combat && !seen.combat && seen.seconds >= 6.0 {
       PHEActivities.Get(this.GetGameInstance()).ObserveArrival(hash, seen.actor, seen.site);
     }
@@ -405,7 +468,7 @@ public class PHEJobs extends ScriptableSystem {
   }
 
   // Eligibility is frozen at success. Arriving after the job grants no credit.
-  public func Complete(job: ref<JournalQuest>, hash: Uint32, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>) -> CName {
+  public func Complete(job: ref<JournalQuest>, hash: Uint32, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, out context: PHEJobTalkContext) -> CName {
     let game = this.GetGameInstance();
     let category = PHEJobs.Category(job);
     let facts = GameInstance.GetQuestsSystem(game);
@@ -418,6 +481,7 @@ public class PHEJobs extends ScriptableSystem {
     if !this.Eligible(seen, player, panam, this.Now()) { return n""; }
     if Equals(category, n"partner_job_story") && facts.GetFact(n"sq025_deep_done") <= 0 { return n""; }
     facts.SetFact(PHEJobs.Receipt(hash), 1);
+    context = seen.TalkContext();
     PHELog.Info(game, "jobs", "shared completion " + job.GetId() + ", type " + ToString(job.GetType())
       + ", actor " + EntityID.ToDebugString(seen.actor) + ", observed " + FloatToStringPrec(seen.seconds, 1) + " s, V combat observed " + (seen.combat ? "yes" : "no") + ".");
     return category;

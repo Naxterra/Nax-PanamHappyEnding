@@ -594,6 +594,36 @@ voices:
     en-us: phe_vo_phe_new_coffee_v02.ogg
   phe_vo_phe_new_coffee_v03:
     en-us: phe_vo_phe_new_coffee_v03.ogg
+  phe_vo_phe_new_job_fight_first_p:
+    en-us: phe_vo_phe_new_job_fight_first_p.ogg
+  phe_vo_phe_new_job_fight_first_v:
+    en-us: phe_vo_phe_new_job_fight_first_v.ogg
+  phe_vo_phe_new_job_fight_open:
+    en-us: phe_vo_phe_new_job_fight_open.ogg
+  phe_vo_phe_new_job_fight_second_p:
+    en-us: phe_vo_phe_new_job_fight_second_p.ogg
+  phe_vo_phe_new_job_fight_second_v:
+    en-us: phe_vo_phe_new_job_fight_second_v.ogg
+  phe_vo_phe_new_job_hurt_first_p:
+    en-us: phe_vo_phe_new_job_hurt_first_p.ogg
+  phe_vo_phe_new_job_hurt_first_v:
+    en-us: phe_vo_phe_new_job_hurt_first_v.ogg
+  phe_vo_phe_new_job_hurt_open:
+    en-us: phe_vo_phe_new_job_hurt_open.ogg
+  phe_vo_phe_new_job_hurt_second_p:
+    en-us: phe_vo_phe_new_job_hurt_second_p.ogg
+  phe_vo_phe_new_job_hurt_second_v:
+    en-us: phe_vo_phe_new_job_hurt_second_v.ogg
+  phe_vo_phe_new_job_quiet_first_p:
+    en-us: phe_vo_phe_new_job_quiet_first_p.ogg
+  phe_vo_phe_new_job_quiet_first_v:
+    en-us: phe_vo_phe_new_job_quiet_first_v.ogg
+  phe_vo_phe_new_job_quiet_open:
+    en-us: phe_vo_phe_new_job_quiet_open.ogg
+  phe_vo_phe_new_job_quiet_second_p:
+    en-us: phe_vo_phe_new_job_quiet_second_p.ogg
+  phe_vo_phe_new_job_quiet_second_v:
+    en-us: phe_vo_phe_new_job_quiet_second_v.ogg
   phe_vo_phe_new_p01:
     en-us: phe_vo_phe_new_p01.ogg
   phe_vo_phe_new_p02:

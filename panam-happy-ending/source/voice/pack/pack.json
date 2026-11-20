@@ -560,6 +560,156 @@
       "file_m": "phe_new_coffee_p05.ogg",
       "file_differs_by_v_gender": false,
       "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_quiet_open",
+      "speaker": "panam",
+      "text_f": "That went smoother than I thought. Do you want to pick the approach next time?",
+      "text_m": "That went smoother than I thought. Do you want to pick the approach next time?",
+      "file_f": "phe_new_job_quiet_open.ogg",
+      "file_m": "phe_new_job_quiet_open.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_quiet_first_v",
+      "speaker": "v",
+      "text_f": "You take the next one.",
+      "text_m": "You take the next one.",
+      "file_f": "phe_new_job_quiet_first_v.ogg",
+      "file_m": "phe_new_job_quiet_first_v.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_quiet_first_p",
+      "speaker": "panam",
+      "text_f": "Deal. I'll show you what I look for on the way in.",
+      "text_m": "Deal. I'll show you what I look for on the way in.",
+      "file_f": "phe_new_job_quiet_first_p.ogg",
+      "file_m": "phe_new_job_quiet_first_p.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_quiet_second_v",
+      "speaker": "v",
+      "text_f": "Think we just got lucky.",
+      "text_m": "Think we just got lucky.",
+      "file_f": "phe_new_job_quiet_second_v.ogg",
+      "file_m": "phe_new_job_quiet_second_v.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_quiet_second_p",
+      "speaker": "panam",
+      "text_f": "Maybe. We can still take a minute and look before the next one.",
+      "text_m": "Maybe. We can still take a minute and look before the next one.",
+      "file_f": "phe_new_job_quiet_second_p.ogg",
+      "file_m": "phe_new_job_quiet_second_p.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_fight_open",
+      "speaker": "panam",
+      "text_f": "That got messy. We should talk about who takes point next time.",
+      "text_m": "That got messy. We should talk about who takes point next time.",
+      "file_f": "phe_new_job_fight_open.ogg",
+      "file_m": "phe_new_job_fight_open.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_fight_first_v",
+      "speaker": "v",
+      "text_f": "I'll follow your lead.",
+      "text_m": "I'll follow your lead.",
+      "file_f": "phe_new_job_fight_first_v.ogg",
+      "file_m": "phe_new_job_fight_first_v.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_fight_first_p",
+      "speaker": "panam",
+      "text_f": "All right. Stay where I can see you. I'll call it when we move.",
+      "text_m": "All right. Stay where I can see you. I'll call it when we move.",
+      "file_f": "phe_new_job_fight_first_p.ogg",
+      "file_m": "phe_new_job_fight_first_p.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_fight_second_v",
+      "speaker": "v",
+      "text_f": "We both rushed it.",
+      "text_m": "We both rushed it.",
+      "file_f": "phe_new_job_fight_second_v.ogg",
+      "file_m": "phe_new_job_fight_second_v.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_fight_second_p",
+      "speaker": "panam",
+      "text_f": "Yeah. Next time we stop long enough to agree on a way out.",
+      "text_m": "Yeah. Next time we stop long enough to agree on a way out.",
+      "file_f": "phe_new_job_fight_second_p.ogg",
+      "file_m": "phe_new_job_fight_second_p.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_hurt_open",
+      "speaker": "panam",
+      "text_f": "Hey. Look at me a second. You good?",
+      "text_m": "Hey. Look at me a second. You good?",
+      "file_f": "phe_new_job_hurt_open.ogg",
+      "file_m": "phe_new_job_hurt_open.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_hurt_first_v",
+      "speaker": "v",
+      "text_f": "I'm good. Just need a breath.",
+      "text_m": "I'm good. Just need a breath.",
+      "file_f": "phe_new_job_hurt_first_v.ogg",
+      "file_m": "phe_new_job_hurt_first_v.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_hurt_first_p",
+      "speaker": "panam",
+      "text_f": "Take it. I'll keep watch till you're ready.",
+      "text_m": "Take it. I'll keep watch till you're ready.",
+      "file_f": "phe_new_job_hurt_first_p.ogg",
+      "file_m": "phe_new_job_hurt_first_p.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_hurt_second_v",
+      "speaker": "v",
+      "text_f": "That was too close.",
+      "text_m": "That was too close.",
+      "file_f": "phe_new_job_hurt_second_v.ogg",
+      "file_m": "phe_new_job_hurt_second_v.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_job_hurt_second_p",
+      "speaker": "panam",
+      "text_f": "I saw. Tell me sooner next time, okay?",
+      "text_m": "I saw. Tell me sooner next time, okay?",
+      "file_f": "phe_new_job_hurt_second_p.ogg",
+      "file_m": "phe_new_job_hurt_second_p.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
     }
   ]
 }

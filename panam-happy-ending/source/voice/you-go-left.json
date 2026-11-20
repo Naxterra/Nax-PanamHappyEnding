@@ -1,0 +1,97 @@
+{
+  "categories": {
+    "job_quiet_open": [
+      {
+        "string_id": "phe_new_job_quiet_open",
+        "speaker": "panam",
+        "text": "That went smoother than I thought. Do you want to pick the approach next time?"
+      }
+    ],
+    "job_quiet_first": [
+      {
+        "string_id": "phe_new_job_quiet_first_v",
+        "speaker": "v",
+        "text": "You take the next one."
+      },
+      {
+        "string_id": "phe_new_job_quiet_first_p",
+        "speaker": "panam",
+        "text": "Deal. I'll show you what I look for on the way in."
+      }
+    ],
+    "job_quiet_second": [
+      {
+        "string_id": "phe_new_job_quiet_second_v",
+        "speaker": "v",
+        "text": "Think we just got lucky."
+      },
+      {
+        "string_id": "phe_new_job_quiet_second_p",
+        "speaker": "panam",
+        "text": "Maybe. We can still take a minute and look before the next one."
+      }
+    ],
+    "job_fight_open": [
+      {
+        "string_id": "phe_new_job_fight_open",
+        "speaker": "panam",
+        "text": "That got messy. We should talk about who takes point next time."
+      }
+    ],
+    "job_fight_first": [
+      {
+        "string_id": "phe_new_job_fight_first_v",
+        "speaker": "v",
+        "text": "I'll follow your lead."
+      },
+      {
+        "string_id": "phe_new_job_fight_first_p",
+        "speaker": "panam",
+        "text": "All right. Stay where I can see you. I'll call it when we move."
+      }
+    ],
+    "job_fight_second": [
+      {
+        "string_id": "phe_new_job_fight_second_v",
+        "speaker": "v",
+        "text": "We both rushed it."
+      },
+      {
+        "string_id": "phe_new_job_fight_second_p",
+        "speaker": "panam",
+        "text": "Yeah. Next time we stop long enough to agree on a way out."
+      }
+    ],
+    "job_hurt_open": [
+      {
+        "string_id": "phe_new_job_hurt_open",
+        "speaker": "panam",
+        "text": "Hey. Look at me a second. You good?"
+      }
+    ],
+    "job_hurt_first": [
+      {
+        "string_id": "phe_new_job_hurt_first_v",
+        "speaker": "v",
+        "text": "I'm good. Just need a breath."
+      },
+      {
+        "string_id": "phe_new_job_hurt_first_p",
+        "speaker": "panam",
+        "text": "Take it. I'll keep watch till you're ready."
+      }
+    ],
+    "job_hurt_second": [
+      {
+        "string_id": "phe_new_job_hurt_second_v",
+        "speaker": "v",
+        "text": "That was too close."
+      },
+      {
+        "string_id": "phe_new_job_hurt_second_p",
+        "speaker": "panam",
+        "text": "I saw. Tell me sooner next time, okay?"
+      }
+    ]
+  }
+}

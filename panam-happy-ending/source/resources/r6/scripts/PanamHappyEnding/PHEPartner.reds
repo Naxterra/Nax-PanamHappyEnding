@@ -57,6 +57,12 @@ public class PHEPartner extends ScriptableSystem {
   private persistent let m_jobTalkSequence: Int32;
   private persistent let m_jobTalkActor: EntityID;
   private persistent let m_jobTalkMinute: Int32;
+  private persistent let m_jobTalkContext: PHEJobTalkContext;
+  private persistent let m_jobTalkPhase: Int32;
+  private persistent let m_jobTalkCursor: Int32;
+  private persistent let m_jobTalkFailures: Int32;
+  private let m_playingJobScene: Int32;
+  private let m_jobTalkRetryAt: Float;
   private persistent let m_lastDiscussedJob: Int32;
   private persistent let m_lastJobTopic: CName;
   private persistent let m_lastJobTopicMinute: Int32;
@@ -298,9 +304,10 @@ public class PHEPartner extends ScriptableSystem {
     if !IsDefined(player) || !IsDefined(panam) || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 25.0 {
       return false;
     }
-    let category = PHEJobs.Get(game).Complete(quest, hash, player, panam);
+    let context: PHEJobTalkContext;
+    let category = PHEJobs.Get(game).Complete(quest, hash, player, panam, context);
     if !IsNameValid(category) { return false; }
-    this.RecordSharedJob(quest.GetId(), category, panam, panam.GetEntityID());
+    this.RecordSharedJob(quest.GetId(), category, panam, panam.GetEntityID(), context);
     return true;
   }
 
@@ -362,20 +369,29 @@ public class PHEPartner extends ScriptableSystem {
     return false;
   }
 
-  private func RecordSharedJob(id: String, category: CName, speaker: ref<ScriptedPuppet>, actor: EntityID) -> Void {
+  private func RecordSharedJob(id: String, category: CName, speaker: ref<ScriptedPuppet>, actor: EntityID,
+    context: PHEJobTalkContext) -> Void {
     let game = this.GetGameInstance();
     let jobs: Int32 = this.Fact(n"phe_jobs_together") + 1;
     this.SetFactValue(n"phe_jobs_together", jobs);
+    let tailored = false;
     if Equals(category, n"partner_job_gig") || Equals(category, n"partner_job_ncpd") {
       let owner = PHEStandaloneCompanion.Get(game);
       if IsDefined(speaker) && Equals(owner.Actor(), speaker) && Equals(speaker.GetEntityID(), actor) {
         this.m_jobTalkSequence = jobs;
         this.m_jobTalkActor = actor;
         this.m_jobTalkMinute = this.GameMinute();
+        this.m_jobTalkContext = context;
+        this.m_jobTalkPhase = 0;
+        this.m_jobTalkCursor = 0;
+        this.m_jobTalkFailures = 0;
+        this.m_jobTalkRetryAt = 0.0;
+        tailored = this.JobSceneReady();
       }
     }
     this.CancelJobReaction(this.m_jobReaction, true);
-    this.m_jobReaction = this.NewJobReaction(category, speaker, actor, this.Now() + 120.0);
+    this.m_jobReaction = null;
+    if !tailored { this.m_jobReaction = this.NewJobReaction(category, speaker, actor, this.Now() + 120.0); }
     if jobs % 3 == 0 {
       this.CancelJobReaction(this.m_celebrateReaction, true);
       this.m_celebrateReaction = this.NewJobReaction(n"celebrate", speaker, actor, this.Now() + 150.0);
@@ -383,6 +399,7 @@ public class PHEPartner extends ScriptableSystem {
       this.m_celebrateInvited = false;
     }
     this.Log("V and Panam finished " + id + " together (" + IntToString(jobs) + " jobs together).");
+    if tailored { this.Log("The shared job conversation is ready for " + id + " with context " + ToString(context) + "."); }
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
     if IsDefined(relationship) {
       relationship.OnJobTogether();
@@ -471,6 +488,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_affectionTalkNextAt = 0.0;
     this.m_affectionTalkUntil = 0.0;
     this.m_jobReaction = null;
+    this.m_playingJobScene = 0;
+    this.m_jobTalkRetryAt = 0.0;
     this.m_celebrateReaction = null;
     this.m_celebrateAt = 0.0;
     this.m_celebrateInvited = false;
@@ -541,7 +560,7 @@ public class PHEPartner extends ScriptableSystem {
         PHEActivities.Get(game).OnSharedJob(job.hash, job.actor);
         if config.partnerJobs {
           let speaker = GameInstance.FindEntityByID(game, job.actor) as ScriptedPuppet;
-          this.RecordSharedJob(job.id, job.category, speaker, job.actor);
+          this.RecordSharedJob(job.id, job.category, speaker, job.actor, job.talkContext);
         }
       }
     }
@@ -566,6 +585,7 @@ public class PHEPartner extends ScriptableSystem {
     }
     this.TickAfterAffection(player);
     if !this.IsTalking() { this.TickRoadside(player); }
+    if !this.IsTalking() && config.partnerJobs { this.TickJobConversation(player); }
   }
 
   // The next text goes out once she has been apart from V for 20 minutes, between 09:00 and 22:00,
@@ -779,16 +799,149 @@ public class PHEPartner extends ScriptableSystem {
     return Equals(topic, n"job_chat_thanks") || Equals(topic, n"job_chat_tease");
   }
 
-  private func HasRecentSharedJob(panam: ref<ScriptedPuppet>, topic: CName) -> Bool {
+  private func RecentJobReceipt(panam: ref<ScriptedPuppet>) -> Bool {
     if !IsDefined(panam) || !PHEConfig.Get(this.GetGameInstance()).partnerJobs
       || IsDefined(this.m_jobReaction) || this.m_jobTalkSequence <= this.m_lastDiscussedJob
       || this.m_jobTalkSequence != this.Fact(n"phe_jobs_together")
       || NotEquals(panam.GetEntityID(), this.m_jobTalkActor) { return false; }
-    let now = this.GameMinute();
-    let jobAge = now - this.m_jobTalkMinute;
-    let topicAge = now - this.m_lastJobTopicMinute;
-    return jobAge >= 0 && jobAge < 60
-      && (NotEquals(topic, this.m_lastJobTopic) || topicAge < 0 || topicAge >= 120);
+    let jobAge = this.GameMinute() - this.m_jobTalkMinute;
+    return jobAge >= 0 && jobAge < 60;
+  }
+
+  private func HasRecentSharedJob(panam: ref<ScriptedPuppet>, topic: CName) -> Bool {
+    if !this.RecentJobReceipt(panam) || this.m_jobTalkPhase != 0 || this.JobSceneReady() { return false; }
+    let topicAge = this.GameMinute() - this.m_lastJobTopicMinute;
+    return NotEquals(topic, this.m_lastJobTopic) || topicAge < 0 || topicAge >= 120;
+  }
+
+  private static func JobSceneCategory(context: PHEJobTalkContext, phase: Int32) -> CName {
+    let prefix: String;
+    switch context {
+      case PHEJobTalkContext.Quiet: prefix = "job_quiet"; break;
+      case PHEJobTalkContext.Fight: prefix = "job_fight"; break;
+      case PHEJobTalkContext.Hurt: prefix = "job_hurt"; break;
+      default: return n"";
+    }
+    switch phase {
+      case 0: return StringToName(prefix + "_open");
+      case 2: return StringToName(prefix + "_first");
+      case 3: return StringToName(prefix + "_second");
+    }
+    return n"";
+  }
+
+  private func JobSceneLines(phase: Int32) -> array<String> {
+    return PHEVoiceBank.Category(PHEPartner.JobSceneCategory(this.m_jobTalkContext, phase));
+  }
+
+  private func JobSceneRoleReady(phase: Int32) -> Bool {
+    let game = this.GetGameInstance();
+    let lines = this.JobSceneLines(phase);
+    let count = phase == 0 ? 1 : 2;
+    if ArraySize(lines) != count || ArraySize(PHEVoice.Usable(game, lines)) != count { return false; }
+    let index = 0;
+    for line in lines {
+      let byV = phase != 0 && index == 0;
+      if NotEquals(byV, PHEVoice.IsVLine(line)) || !PHEVoice.HasRecording(game, line)
+        || !byV && PHEPartnerPresentationBank.Index(line) <= 0 { return false; }
+      index += 1;
+    }
+    return true;
+  }
+
+  private func JobSceneReady() -> Bool {
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    return NotEquals(this.m_jobTalkContext, PHEJobTalkContext.Unknown) && this.m_jobTalkFailures < 2
+      && config.companionVoice && config.partnerTalk && config.everydayTalk && config.partnerPresentation
+      && config.packLines && PHEVoice.IsMaleV(game)
+      && this.JobSceneRoleReady(0) && this.JobSceneRoleReady(2) && this.JobSceneRoleReady(3);
+  }
+
+  public func WaitingForJobReply() -> Bool {
+    if this.m_jobTalkPhase != 1 { return false; }
+    let actor = PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor();
+    return this.RecentJobReceipt(actor) && this.JobSceneReady();
+  }
+
+  public func CanChooseJobReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    return this.WaitingForJobReply() && this.CanStartCasualTalk(player, actor)
+      && this.ReadyToTalk(actor) && !PHEVoice.Get(this.GetGameInstance()).IsBusy()
+      && !this.WaitingForRoadsideChoice() && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0;
+  }
+
+  public func JobChoiceLabel(first: Bool) -> String {
+    let lines = this.JobSceneLines(first ? 2 : 3);
+    if ArraySize(lines) != 2 { return ""; }
+    let ids = PHEVoiceBank.Ids();
+    let texts = PHEVoiceBank.TextsMaleV();
+    let index = ArrayFindFirst(ids, lines[0]);
+    return index >= 0 && index < ArraySize(texts) ? texts[index] : "";
+  }
+
+  public func ChooseJobReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, first: Bool) -> Bool {
+    if !this.CanChooseJobReply(player, actor) || !PHECompanionMenu.Get(this.GetGameInstance()).CanOfferConversation() { return false; }
+    this.m_jobTalkPhase = 3;
+    if first { this.m_jobTalkPhase = 2; }
+    this.m_jobTalkCursor = 0;
+    this.m_jobTalkRetryAt = 0.0;
+    this.Log("V chose reply " + IntToString(this.m_jobTalkPhase - 1) + " for shared job " + IntToString(this.m_jobTalkSequence) + ".");
+    return true;
+  }
+
+  private func TickJobConversation(player: ref<PlayerPuppet>) -> Void {
+    if this.m_jobTalkSequence <= this.m_lastDiscussedJob || this.m_jobTalkPhase == 1
+      || this.Now() < this.m_jobTalkRetryAt || this.WaitingForRoadsideChoice() { return; }
+    let game = this.GetGameInstance();
+    let actor = PHEStandaloneCompanion.Get(game).Actor();
+    if !this.RecentJobReceipt(actor) || !this.CanStartCasualTalk(player, actor)
+      || PHEVoice.Get(game).IsBusy() || !this.ReadyToTalk(actor) || !this.JobSceneReady()
+      || !PHECompanionMenu.Get(game).CanOfferConversation() { return; }
+    let lines = this.JobSceneLines(this.m_jobTalkPhase);
+    if this.m_jobTalkCursor < 0 || this.m_jobTalkCursor >= ArraySize(lines) { return; }
+    let index = 0;
+    while index < this.m_jobTalkCursor {
+      ArrayErase(lines, 0);
+      index += 1;
+    }
+    this.StartTalk(n"casual_chat", actor, lines);
+    this.m_playingJobScene = this.m_jobTalkSequence;
+  }
+
+  private func JobScenePlayingContext(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    let companion = PHECompanion.Get(game);
+    return this.m_playingJobScene == this.m_jobTalkSequence && this.RecentJobReceipt(actor)
+      && config.companionVoice && config.partnerTalk && config.everydayTalk && config.partnerPresentation && config.packLines
+      && this.CasualTalkPair(player, actor) && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 6.0
+      && !this.Cold() && !PHEActivities.Get(game).Active() && this.OutOfCombat(player) && !NPCPuppet.IsInCombat(actor)
+      && StrLen(companion.QuietReason(player, this.m_lineStarted ? this.m_lineRequest : 0)) == 0;
+  }
+
+  private func CheckpointJobSceneLine() -> Bool {
+    if this.m_playingJobScene <= 0 { return true; }
+    let lines = this.JobSceneLines(this.m_jobTalkPhase);
+    let cursor = this.m_jobTalkCursor;
+    if this.m_playingJobScene != this.m_jobTalkSequence || NotEquals(this.m_jobTalkActor, this.m_talkActor)
+      || cursor < 0 || cursor >= ArraySize(lines) || ArraySize(this.m_talk) == 0
+      || NotEquals(lines[cursor], this.m_talk[0]) { return false; }
+    this.m_jobTalkCursor += 1;
+    return true;
+  }
+
+  private func PauseJobScene(voice: ref<PHEVoice>) -> Void {
+    // A finished line can be confirmed before the next partner tick. Keep
+    // that checkpoint even when a call or vehicle has taken over in between.
+    if this.m_lineStarted && !voice.IsBusy() && voice.OutcomeOf(this.m_lineRequest) > 0 && this.CheckpointJobSceneLine() {
+      this.m_lineStarted = false;
+      ArrayErase(this.m_talk, 0);
+      if ArraySize(this.m_talk) == 0 {
+        this.FinishTalk();
+        return;
+      }
+    }
+    this.DropTalk("the job conversation paused for the current activity", true);
   }
 
   public func CanDiscussTopic(player: ref<PlayerPuppet>, topic: CName, opt panam: ref<ScriptedPuppet>) -> Bool {
@@ -1556,6 +1709,12 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkFulfillsCampMorning = false;
     let kind: CName = this.m_talkKind;
     let talkDay = this.m_talkDay;
+    let jobScene = this.m_playingJobScene > 0;
+    if jobScene && this.m_playingJobScene == this.m_jobTalkSequence {
+      if !nativeYield { this.m_jobTalkFailures += 1; }
+      this.m_jobTalkRetryAt = this.Now() + 3.0;
+    }
+    this.m_playingJobScene = 0;
     if PHEPartner.IsRoadsideTalk(kind) { this.ClearRoadside(); }
     this.m_talkCampTopic = n"";
     this.m_talkCampNight = 0;
@@ -1563,7 +1722,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkJobTopic = n"";
     PHELog.Warn(this.GetGameInstance(), "partner", "the " + NameToString(kind) + " conversation stopped early: " + reason + ".");
     if this.m_lineStarted {
-      PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_lineRequest);
+      PHEVoice.Get(this.GetGameInstance()).Cancel(this.m_lineRequest, jobScene && nativeYield);
     }
     ArrayClear(this.m_talk);
     this.m_talkKind = n"";
@@ -1614,6 +1773,18 @@ public class PHEPartner extends ScriptableSystem {
     let talkDay = this.m_talkDay;
     let raidToken = this.m_talkRaidToken == this.m_eveningRaidToken ? this.m_talkRaidToken : 0;
     let talkActor = this.m_talkActor;
+    if this.m_playingJobScene > 0 && this.m_playingJobScene == this.m_jobTalkSequence {
+      if this.m_jobTalkPhase == 0 {
+        this.m_jobTalkPhase = 1;
+        this.m_jobTalkCursor = 0;
+        this.Log("Panam offered two replies about shared job " + IntToString(this.m_jobTalkSequence) + ".");
+      } else {
+        this.m_lastDiscussedJob = this.m_jobTalkSequence;
+        this.Log("Panam and V finished the debrief about shared job " + IntToString(this.m_jobTalkSequence) + ".");
+      }
+      this.m_jobTalkFailures = 0;
+    }
+    this.m_playingJobScene = 0;
     if Equals(this.m_talkCampTopic, n"camp_stars") { this.m_starsHeardNight = this.m_talkCampNight; }
     if Equals(this.m_talkCampTopic, n"camp_trains") { this.m_trainsHeardNight = this.m_talkCampNight; }
     if Equals(kind, n"casual_chat") && this.m_talkCampNight > 0 { this.m_lastCasualChatNight = this.m_talkCampNight; }
@@ -1720,6 +1891,10 @@ public class PHEPartner extends ScriptableSystem {
     }
     let original: ref<ScriptedPuppet> = this.m_talkSpeaker;
     let preemption = PHECompanion.Get(this.GetGameInstance());
+    if this.m_playingJobScene > 0 && !this.JobScenePlayingContext(player, original) {
+      this.PauseJobScene(voice);
+      return;
+    }
     if this.m_talkFulfillsCampMorning && this.m_talkDay == this.m_campMorningDay
       && (PHEStandaloneCompanion.Get(this.GetGameInstance()).DefersPartnerTalk(this.m_campMorningActor)
         || StrLen(preemption.ExternalActivityReason()) > 0 || StrLen(preemption.NativePanamActivityReason(player)) > 0
@@ -1779,7 +1954,7 @@ public class PHEPartner extends ScriptableSystem {
         this.DropTalk("a line did not play to its end");
         return;
       }
-      if !this.CheckpointCampMorningLine() {
+      if !this.CheckpointCampMorningLine() || !this.CheckpointJobSceneLine() {
         this.DropTalk("the saved camp morning line no longer matches its original plan");
         return;
       }

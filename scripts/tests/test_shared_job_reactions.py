@@ -130,6 +130,7 @@ class JobQueueTests(unittest.TestCase):
         self.receiver.Now = lambda: self.now
         self.receiver.GetGameInstance = lambda: 'game'
         self.receiver.GameMinute = lambda: 500
+        self.receiver.JobSceneReady = lambda: False
         self.receiver.Fact = lambda name: self.facts.get(name, 0)
         self.receiver.SetFactValue = lambda name, value: self.facts.__setitem__(name, value)
         self.receiver.Log = lambda text: None
@@ -144,7 +145,7 @@ class JobQueueTests(unittest.TestCase):
             ScriptedPuppet=NS(IsDefeated=lambda actor: actor.defeated),
             PHERelationship=NS(Get=lambda game: NS(OnJobTogether=self.reward)),
             PHESharedJobReaction=lambda: NS(speaker=None, actor=0, category='', until=0.0, retryAt=0.0, request=0),
-            IntToString=str)
+            IntToString=str, ToString=str)
         for name, arguments in {
             'NewJobReaction': ('category', 'speaker', 'actor', 'until'),
             'CancelJobReaction': ('reaction', 'unconfirmedOnly'),
@@ -170,7 +171,8 @@ class JobQueueTests(unittest.TestCase):
 
     def record(self):
         return run(PARTNER, 'RecordSharedJob', self.receiver,
-                   dict(self.bindings, id='earned_job', category='partner_job_ncpd', speaker=self.actor, actor=101))
+                   dict(self.bindings, id='earned_job', category='partner_job_ncpd', speaker=self.actor, actor=101,
+                        context='Unknown'))
 
     def tick(self, with_v=True):
         return run(PARTNER, 'TickJobs', self.receiver, dict(self.bindings, withV=with_v))
@@ -337,7 +339,8 @@ class JobQueueTests(unittest.TestCase):
         self.current = self.resolved = replacement
         self.now = 101.0
         run(PARTNER, 'RecordSharedJob', self.receiver,
-            dict(self.bindings, id='next_earned_job', category='partner_job_ncpd', speaker=replacement, actor=202))
+            dict(self.bindings, id='next_earned_job', category='partner_job_ncpd', speaker=replacement, actor=202,
+                 context='Unknown'))
         self.assertIs(self.receiver.m_celebrateReaction, original_celebration)
         self.assertIs(original_celebration.speaker, self.actor)
         self.tick()
@@ -356,10 +359,10 @@ class JobQueueTests(unittest.TestCase):
             self.assertRegex(PARTNER, r'private let ' + field + r':')
             self.assertNotRegex(PARTNER, r'persistent let ' + field)
         callback = function_body(PARTNER, 'OnJournalStateChanged')
-        self.assertIn('this.RecordSharedJob(quest.GetId(), category, panam, panam.GetEntityID());', callback)
+        self.assertIn('this.RecordSharedJob(quest.GetId(), category, panam, panam.GetEntityID(), context);', callback)
         tick = function_body(PARTNER, 'Tick')
         self.assertIn('GameInstance.FindEntityByID(game, job.actor)', tick)
-        self.assertIn('this.RecordSharedJob(job.id, job.category, speaker, job.actor);', tick)
+        self.assertIn('this.RecordSharedJob(job.id, job.category, speaker, job.actor, job.talkContext);', tick)
         for method in ('DebugState', 'JobReactionState'):
             self.assertNotRegex(function_body(PARTNER, method), r'SetFact|Cancel\(|CreateEntity|Teleport|this\.\w+\s*=(?!=)')
 

@@ -105,6 +105,7 @@ class CampConversationTests(unittest.TestCase):
             Cold=lambda: self.flags.cold, m_talkingAboutJob=0, m_talkJobTopic="",
             m_talkCampTopic="", m_talkCampNight=0,
             m_jobReaction=None, m_jobTalkSequence=6, m_jobTalkActor=144, m_jobTalkMinute=295, m_lastDiscussedJob=0,
+            m_jobTalkPhase=0, JobSceneReady=lambda: False,
             m_lastJobTopic="", m_lastJobTopicMinute=0, GameMinute=lambda: self.minute,
             IsTalking=lambda: self.flags.talking, OutOfCombat=lambda player: not self.flags.combat,
             CasualTalkPair=lambda player, actor: player is self.player and actor is self.actor,
@@ -139,6 +140,8 @@ class CampConversationTests(unittest.TestCase):
         self.state.CanDiscussTopic = lambda player, topic, panam: self.offered(topic, player=player, panam=panam)
         self.state.HasRecentSharedJob = lambda panam, topic: run(
             PARTNER, "HasRecentSharedJob", self.state, self.bindings | {"panam": panam, "topic": topic})
+        self.state.RecentJobReceipt = lambda panam: run(
+            PARTNER, "RecentJobReceipt", self.state, self.bindings | {"panam": panam})
 
     def start_talk(self, kind, actor, lines):
         self.started.append((kind, actor, lines))
@@ -293,7 +296,7 @@ class CampConversationTests(unittest.TestCase):
         source = function_body(PARTNER, "RecordSharedJob").split("this.CancelJobReaction", 1)[0]
         self.state.SetFactValue = lambda key, value: setattr(self, "jobs", value)
         env = self.bindings | {
-            "category": "partner_job_gig", "speaker": self.actor, "actor": 144,
+            "category": "partner_job_gig", "speaker": self.actor, "actor": 144, "context": "Unknown",
             "PHEStandaloneCompanion": NS(Get=lambda game: NS(Actor=lambda: self.actor)),
         }
         run("func Capture() {" + source + "}", "Capture", self.state, env)

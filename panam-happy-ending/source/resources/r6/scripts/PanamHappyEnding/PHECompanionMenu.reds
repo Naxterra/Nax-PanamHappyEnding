@@ -97,7 +97,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     // An unanswered conversation must not turn its selected first reply into
     // Follow while V is still looking at the same person. Native interruptions
     // do not count as looking away.
-    let replies = ArrayContains(actions, 21) || ArrayContains(actions, 24);
+    let replies = ArrayContains(actions, 21) || ArrayContains(actions, 24) || ArrayContains(actions, 26);
     if replies { this.m_replyPageSeen = true; }
     if this.m_replyPageSeen && !waiting {
       this.m_waitForLookAway = true;
@@ -109,7 +109,8 @@ public class PHECompanionMenu extends ScriptableSystem {
   }
   private func WaitingForReply() -> Bool {
     let game = this.GetGameInstance();
-    return PHEPartner.Get(game).WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice();
+    let partner = PHEPartner.Get(game);
+    return partner.WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice() || partner.WaitingForJobReply();
   }
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -185,15 +186,21 @@ public class PHECompanionMenu extends ScriptableSystem {
     let sceneGameplay = this.SceneControlsReady(player);
     let activities = PHEActivities.Get(this.GetGameInstance());
     let config = PHEConfig.Get(this.GetGameInstance());
+    let partner = PHEPartner.Get(this.GetGameInstance());
+    let companion = PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor();
     if activities.WaitingForBeforeWeGoChoice() {
-      if sceneGameplay && activities.CanChooseBeforeWeGo(player, PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor()) {
+      if sceneGameplay && activities.CanChooseBeforeWeGo(player, companion) {
         return [24, 25];
       }
       return [];
     }
-    if sceneGameplay && PHEPartner.Get(this.GetGameInstance()).HasRoadsideChoices(player, PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor()) {
+    if sceneGameplay && partner.HasRoadsideChoices(player, companion) {
       if config.sceneAffection && config.handHolding { return [21, 22, 23]; }
       return [21, 23];
+    }
+    if partner.WaitingForJobReply() {
+      if sceneGameplay && partner.CanChooseJobReply(player, companion) { return [26, 27]; }
+      return [];
     }
     if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
       if config.sceneAffection && sceneGameplay {
@@ -215,8 +222,6 @@ public class PHECompanionMenu extends ScriptableSystem {
     if sceneGameplay && activities.CanConfirmPrivate() { ArrayPush(actions, 15); }
     if PHEEndingBridge.Get(this.GetGameInstance()).CanContinue() { ArrayPush(actions, 16); }
     if sceneGameplay {
-      let companion = PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor();
-      let partner = PHEPartner.Get(this.GetGameInstance());
       if partner.CanStartCasualTalk(player, companion) {
         if partner.CanDiscussTopic(player, n"camp_stars") { ArrayPush(actions, 17); }
         if partner.CanDiscussTopic(player, n"camp_trains") { ArrayPush(actions, 18); }
@@ -249,6 +254,8 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 20: return "Well, well, not bad.";
       case 24: return "Stay a little longer";
       case 25: return "Head out together";
+      case 26: return PHEPartner.Get(this.GetGameInstance()).JobChoiceLabel(true);
+      case 27: return PHEPartner.Get(this.GetGameInstance()).JobChoiceLabel(false);
       case 21: return "Tell me about the old routes";
       case 22: return "Stay and hold hands";
       case 23: return "Another time";
@@ -362,6 +369,13 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 25:
         if !PHEActivities.Get(this.GetGameInstance()).ChooseBeforeWeGo(
           GetPlayer(this.GetGameInstance()), provider.Actor(), index == 24) {
+          PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+        }
+        break;
+      case 26:
+      case 27:
+        if !PHEPartner.Get(this.GetGameInstance()).ChooseJobReply(
+          GetPlayer(this.GetGameInstance()), provider.Actor(), index == 26) {
           PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
         }
         break;

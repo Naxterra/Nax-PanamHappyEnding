@@ -1941,5 +1941,68 @@
     "name": "f_DC3EA6BC3304387C",
     "text": "In Night City? Good luck. Lead the way.",
     "duration": 2.566667
+  },
+  {
+    "string_id": "phe_new_job_quiet_open",
+    "ruid": "13940580062520374092",
+    "name": "f_C176E3B4DD6B734C",
+    "text": "That went smoother than I thought. Do you want to pick the approach next time?",
+    "duration": 3.933333
+  },
+  {
+    "string_id": "phe_new_job_quiet_first_p",
+    "ruid": "17214679739539028680",
+    "name": "f_EEE6D4040D567AC8",
+    "text": "Deal. I'll show you what I look for on the way in.",
+    "duration": 2.9
+  },
+  {
+    "string_id": "phe_new_job_quiet_second_p",
+    "ruid": "11461703865446102708",
+    "name": "f_9F1026F05CA2F6B4",
+    "text": "Maybe. We can still take a minute and look before the next one.",
+    "duration": 3.3
+  },
+  {
+    "string_id": "phe_new_job_fight_open",
+    "ruid": "6131977948258017168",
+    "name": "f_5519297490729F90",
+    "text": "That got messy. We should talk about who takes point next time.",
+    "duration": 3.4
+  },
+  {
+    "string_id": "phe_new_job_fight_first_p",
+    "ruid": "6740721134408423876",
+    "name": "f_5D8BDA286A61D9C4",
+    "text": "All right. Stay where I can see you. I'll call it when we move.",
+    "duration": 3.366667
+  },
+  {
+    "string_id": "phe_new_job_fight_second_p",
+    "ruid": "13101804126322109208",
+    "name": "f_B5D2F56FC22D2B18",
+    "text": "Yeah. Next time we stop long enough to agree on a way out.",
+    "duration": 3.566667
+  },
+  {
+    "string_id": "phe_new_job_hurt_open",
+    "ruid": "11498775863697528084",
+    "name": "f_9F93DBB99386D514",
+    "text": "Hey. Look at me a second. You good?",
+    "duration": 2.233333
+  },
+  {
+    "string_id": "phe_new_job_hurt_first_p",
+    "ruid": "18398281257645074800",
+    "name": "f_FF53D35357A96970",
+    "text": "Take it. I'll keep watch till you're ready.",
+    "duration": 2.433333
+  },
+  {
+    "string_id": "phe_new_job_hurt_second_p",
+    "ruid": "7516712927564872212",
+    "name": "f_6850BA9516173A14",
+    "text": "I saw. Tell me sooner next time, okay?",
+    "duration": 2.8
   }
 ]

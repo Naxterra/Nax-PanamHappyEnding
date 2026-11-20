@@ -664,7 +664,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   public func StartDoorLead(actor: ref<ScriptedPuppet>, destination: Vector4) -> Bool {
     let id = actor.GetEntityID();
     if !this.CanLeadToDoor(actor) || !this.Borrow(id, n"before_we_go") { return false; }
-    this.m_depart = this.RequestWalk(actor, destination);
+    this.m_depart = this.RequestWalk(actor, destination, true);
     if !IsDefined(this.m_depart) {
       this.Release(id, n"before_we_go");
       return false;
@@ -1592,7 +1592,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     }
     this.YieldDiagnostic("No safe native walk-out path was found; the bounded retry preserves the visible actor.");
   }
-  private func RequestWalk(actor: ref<ScriptedPuppet>, destination: Vector4) -> ref<AIMoveToCommand> {
+  private func RequestWalk(actor: ref<ScriptedPuppet>, destination: Vector4, opt skipStopAnimation: Bool) -> ref<AIMoveToCommand> {
     let world: WorldPosition;
     WorldPosition.SetVector4(world, destination);
     let move = new AIMoveToCommand();
@@ -1604,8 +1604,10 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     move.ignoreInCombat = false;
     move.removeAfterCombat = true;
     move.useStart = true;
-    move.useStop = true;
-    return actor.GetAIControllerComponent().SendCommand(move) ? move : null;
+    // With the native stop animation, the H10 walk stalled three metres early.
+    move.useStop = !skipStopAnimation;
+    if !actor.GetAIControllerComponent().SendCommand(move) { return null; }
+    return move;
   }
   private func ResetWalkOut() -> Void {
     this.m_departRetryAt = 0.0;

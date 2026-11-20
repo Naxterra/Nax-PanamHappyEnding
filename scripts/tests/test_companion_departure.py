@@ -119,6 +119,28 @@ class DepartureTests(unittest.TestCase):
         self.assertNotIn('DisableEntity', body)
         self.assertNotIn('Teleport', body)
 
+    def test_only_the_h10_door_walk_disables_the_native_stop_animation(self):
+        sent = []
+        controller = NS(SendCommand=lambda command: sent.append(command) or True)
+        actor = NS(GetEntityID=lambda: 42, GetAIControllerComponent=lambda: controller)
+        destination = V(3, 1)
+        self.receiver.CanLeadToDoor = lambda speaker: speaker is actor
+        self.receiver.Borrow = lambda actor_id, owner: actor_id == 42 and owner == 'before_we_go'
+
+        def request_walk(speaker, target, skip_stop=False):
+            return run(SOURCE, 'RequestWalk', self.receiver, dict(
+                actor=speaker, destination=target, skipStopAnimation=skip_stop,
+                WorldPosition=NS(SetVector4=lambda world, point: self.assertIs(point, destination)),
+                AIPositionSpec=NS(SetWorldPosition=lambda _target, _world: None),
+                AIMoveToCommand=lambda: NS(movementTarget=object()), moveMovementType=NS(Walk='walk')))
+
+        self.receiver.RequestWalk = request_walk
+        self.assertTrue(run(SOURCE, 'StartDoorLead', self.receiver, dict(actor=actor, destination=destination)))
+        self.assertTrue(request_walk(actor, destination).useStop)
+        self.assertEqual([command.useStop for command in sent], [False, True])
+        self.assertTrue(all(command.finishWhenDestinationReached and not command.ignoreNavigation for command in sent))
+        self.assertIs(self.receiver.m_depart, sent[0])
+
     def test_diagnostics_are_current_but_logs_are_change_only_and_throttled(self):
         self.receiver.YieldDiagnostic('camera still sees actor')
         self.receiver.YieldDiagnostic('camera still sees actor')

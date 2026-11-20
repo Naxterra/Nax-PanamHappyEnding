@@ -81,7 +81,8 @@ class DepartureTests(unittest.TestCase):
         self.assertEqual(self.receiver.m_departAttempts, 1)
 
     def test_active_command_owns_its_deadline_but_terminal_or_timed_out_command_retries(self):
-        body = block_after(function_body(SOURCE, 'WalkOutForActivity'), 'if IsDefined(this.m_depart)')
+        queued = function_body(SOURCE, 'WalkOutForActivity').split('this.RequestWalk(', 1)[0]
+        body = block_after(queued, 'if IsDefined(this.m_depart)')
         for state, now, cancelled in [('enqueued', 119.99, False), ('executing', 119.99, False),
                                      ('executing', 120.0, True), ('completed', 105.0, True), ('failed', 105.0, True)]:
             with self.subTest(state=state, now=now):
@@ -103,10 +104,12 @@ class DepartureTests(unittest.TestCase):
 
     def test_command_deadline_is_committed_only_after_native_acceptance(self):
         body = function_body(SOURCE, 'WalkOutForActivity')
-        accepted = block_after(body, 'if ai.SendCommand(move)')
+        request = 'this.m_depart = this.RequestWalk(actor, point.point);'
+        accepted = block_after(body.split(request, 1)[1], 'if IsDefined(this.m_depart)')
         command = object()
+        self.receiver.m_depart = command
         self.receiver.State = lambda text: None
-        run(snippet(accepted), 'ActualBranch', self.receiver, dict(self.bindings, move=command))
+        run(snippet(accepted), 'ActualBranch', self.receiver, self.bindings)
         self.assertIs(self.receiver.m_depart, command)
         self.assertEqual(self.receiver.m_departDeadline, 120.0)
         positive_deadlines = re.findall(r'this\.m_departDeadline\s*=\s*this.Now\(\)\s*\+\s*20.0;', body)

@@ -222,9 +222,12 @@ class CompanionRecoveryTests(unittest.TestCase):
         self.assertIn('n"Static"', arrival)
         self.assertIn('n"Vehicle"', arrival)
         for fragment in ('CalculatePathForCharacter', 'path.CalculateLength() <= 24.0',
-                         'this.BehindCamera(point.point)', 'move.ignoreNavigation = false;',
-                         'move.ignoreInCombat = false;', 'move.movementType = moveMovementType.Walk;'):
+                         'this.BehindCamera(point.point)', 'this.RequestWalk(actor, point.point)'):
             self.assertIn(fragment, departure)
+        move = self.body('RequestWalk')
+        for fragment in ('move.ignoreNavigation = false;', 'move.ignoreInCombat = false;',
+                         'move.movementType = moveMovementType.Walk;', '.SendCommand(move)'):
+            self.assertIn(fragment, move)
         self.assertNotIn('Teleport', departure)
         self.assertNotIn('DisableEntity', departure)
         self.assertGreater(float(returned(self.body('ResidentRadius'))), 12.0)

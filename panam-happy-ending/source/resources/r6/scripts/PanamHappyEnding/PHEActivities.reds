@@ -16,7 +16,8 @@ public enum PHEBeforeWeGoPhase {
   FollowV = 64,
   LeadIntro = 65,
   LeadWalk = 66,
-  LeadArrival = 67
+  LeadArrival = 67,
+  LeadRecover = 68
 }
 
 public class PHEActivities extends ScriptableSystem {
@@ -81,6 +82,8 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_beforeWeGoWalkStarted: Bool;
   private let m_beforeWeGoWalkUntil: Float;
   private let m_beforeWeGoWalkRetryAt: Float;
+  private let m_beforeWeGoWalkAttempts: Int32;
+  private let m_beforeWeGoMeetUntil: Float;
 
   public static func Get(game: GameInstance) -> ref<PHEActivities> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEActivities") as PHEActivities;
@@ -137,10 +140,10 @@ public class PHEActivities extends ScriptableSystem {
     let room = PHEHomeArea.Get(player.GetGame());
     return IsDefined(room) && room.Contains(player);
   }
-  private func Ready(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+  private func Ready(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, opt allowMoving: Bool) -> Bool {
     return PHEPartner.IsPartner(this.GetGameInstance()) && IsDefined(player) && IsDefined(actor)
       && !PHERelationship.Get(this.GetGameInstance()).IsCold() && !player.IsInCombat() && !NPCPuppet.IsInCombat(actor)
-      && PHEVoice.AmbientStill(player, actor) && PHEVoice.AvailablePanam(this.GetGameInstance(), actor)
+      && (allowMoving || PHEVoice.AmbientStill(player, actor)) && PHEVoice.AvailablePanam(this.GetGameInstance(), actor)
       && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 6.0
       && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0
       && (!PHEConfig.Get(this.GetGameInstance()).partnerPresentation || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(actor));
@@ -681,42 +684,52 @@ public class PHEActivities extends ScriptableSystem {
   private func BeforeWeGoDeparture() -> Bool {
     return this.m_phase >= EnumInt(PHEBeforeWeGoPhase.FollowV);
   }
+  private func BeforeWeGoFollowV() -> Bool {
+    return this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV) || this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadRecover);
+  }
+  private func GiveUpDoorLead() -> Void {
+    this.m_phase = EnumInt(PHEBeforeWeGoPhase.LeadRecover);
+    PHEStandaloneCompanion.Get(this.GetGameInstance()).StopDoorLead(this.m_actor);
+    this.Entry(n"before_we_go", "door", gameJournalEntryState.Inactive);
+    this.Entry(n"before_we_go", "fallback", gameJournalEntryState.Active);
+    this.Hint("Take the lead. Panam will follow you.");
+    this.Log("Before We Go returned the door walk to ordinary Follow.");
+  }
   private func TickBeforeWeGoWalk(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
     let now = this.Now();
-    if this.m_beforeWeGoWalkUntil <= 0.0 { this.m_beforeWeGoWalkUntil = now + 35.0; }
-    if now >= this.m_beforeWeGoWalkUntil {
-      this.Cancel();
-      this.Hint("Panam will follow you from here.");
-      return;
-    }
     let game = this.GetGameInstance();
     let owner = PHEStandaloneCompanion.Get(game);
-    let atDoor = this.m_beforeWeGoWalkStarted && Vector4.Distance(actor.GetWorldPosition(), this.m_position) <= 0.9;
-    if owner.HasLease(this.m_actor, n"before_we_go") {
-      if !owner.DoorLeadCanContinue(actor) {
-        owner.StopDoorLead(this.m_actor);
-        this.m_beforeWeGoWalkRetryAt = now + 1.5;
-        return;
-      }
-      if !atDoor {
-        if now >= this.m_beforeWeGoWalkRetryAt && !owner.DoorLeadMoving(actor) {
-          owner.StopDoorLead(this.m_actor);
-          this.m_beforeWeGoWalkRetryAt = now + 1.5;
-        }
-        return;
-      }
+    let leased = owner.HasLease(this.m_actor, n"before_we_go");
+    let atDoor = this.m_beforeWeGoWalkStarted && Vector4.Distance(actor.GetWorldPosition(), this.m_position) <= 1.1;
+    if leased && !owner.DoorLeadCanContinue(actor) {
+      owner.StopDoorLead(this.m_actor);
+      this.m_beforeWeGoWalkRetryAt = now + 1.5;
+      return;
     }
     if atDoor {
-      if (owner.DoorLeadCanContinue(actor) || owner.CanLeadToDoor(actor))
-        && Vector4.Distance(player.GetWorldPosition(), this.m_position) <= 2.8 {
+      if this.m_beforeWeGoMeetUntil <= 0.0 { this.m_beforeWeGoMeetUntil = now + 60.0; }
+      if Vector4.Distance(player.GetWorldPosition(), this.m_position) <= 2.8 && (leased || owner.CanLeadToDoor(actor)) {
         this.m_phase = EnumInt(PHEBeforeWeGoPhase.LeadArrival);
         owner.StopDoorLead(this.m_actor);
         this.Log("Before We Go: the original companion reached the H10 door and V joined her.");
+        return;
+      }
+      if now >= this.m_beforeWeGoMeetUntil { this.GiveUpDoorLead(); }
+      return;
+    }
+    if this.m_beforeWeGoWalkUntil <= 0.0 { this.m_beforeWeGoWalkUntil = now + 24.0; }
+    if now >= this.m_beforeWeGoWalkUntil { this.GiveUpDoorLead(); return; }
+    if leased {
+      if now >= this.m_beforeWeGoWalkRetryAt && !owner.DoorLeadMoving(actor) {
+        owner.StopDoorLead(this.m_actor);
+        this.m_beforeWeGoWalkRetryAt = now + 1.5;
       }
       return;
     }
     if now < this.m_beforeWeGoWalkRetryAt || !owner.CanLeadToDoor(actor) || PHEVoice.Get(game).IsBusy()
       || PHEPartner.Get(game).IsTalking() { return; }
+    if this.m_beforeWeGoWalkAttempts >= 2 { this.GiveUpDoorLead(); return; }
+    this.m_beforeWeGoWalkAttempts += 1;
     this.m_beforeWeGoWalkRetryAt = now + 1.5;
     if PHEHomeArea.Get(game).CanWalkToDoorTarget(player, actor, this.m_position)
       && owner.StartDoorLead(actor, this.m_position) {
@@ -759,14 +772,17 @@ public class PHEActivities extends ScriptableSystem {
       this.TickBeforeWeGoWalk(player, actor);
       return;
     }
-    if this.m_talkActive || this.Now() < this.m_retryAt || !this.Ready(player, actor) { return; }
+    if this.m_talkActive || this.Now() < this.m_retryAt || !this.Ready(player, actor, this.BeforeWeGoFollowV()) { return; }
     let category: CName;
     let count: Int32;
     if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Opening) { category = n"before_we_go_open"; count = 1; }
     else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Quiet) { category = n"before_we_go_quiet"; count = 4; }
     else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV) { category = n"before_we_go_follow_v"; count = 2; }
     else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadIntro) { category = n"before_we_go_lead"; count = 2; }
-    else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadArrival) { category = n"before_we_go_arrival"; count = 1; }
+    else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadArrival) || this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadRecover) {
+      // Giving V the next destination also works when he takes the lead.
+      category = n"before_we_go_arrival"; count = 1;
+    }
     if count <= 0 { return; }
     if this.BeforeWeGoAudio(category, count) { this.Talk(category, actor); }
     else { this.Cancel(); }
@@ -801,6 +817,8 @@ public class PHEActivities extends ScriptableSystem {
       this.m_beforeWeGoWalkStarted = false;
       this.m_beforeWeGoWalkUntil = 0.0;
       this.m_beforeWeGoWalkRetryAt = 0.0;
+      this.m_beforeWeGoWalkAttempts = 0;
+      this.m_beforeWeGoMeetUntil = 0.0;
       PHEStandaloneCompanion.Get(this.GetGameInstance()).StopDoorLead(this.m_actor);
     }
     this.ClearPin();
@@ -954,7 +972,7 @@ public class PHEActivities extends ScriptableSystem {
       } else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Quiet) {
         this.m_phase = EnumInt(PHEBeforeWeGoPhase.Settle);
         this.m_beforeWeGoSettleUntil = this.Now() + 3.0;
-      } else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV) {
+      } else if this.BeforeWeGoFollowV() {
         this.FinishBeforeWeGo("fallback");
       } else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadIntro) {
         this.m_phase = EnumInt(PHEBeforeWeGoPhase.LeadWalk);
@@ -1189,6 +1207,8 @@ public class PHEActivities extends ScriptableSystem {
     this.m_beforeWeGoSettleUntil = 0.0;
     this.m_beforeWeGoWalkUntil = 0.0;
     this.m_beforeWeGoWalkRetryAt = 0.0;
+    this.m_beforeWeGoWalkAttempts = 0;
+    this.m_beforeWeGoMeetUntil = 0.0;
     this.m_unavailableSince = 0.0;
     // Restored consent cannot start another private scene. A genuinely completed
     // return may resume its closing exchange; an interrupted moment asks again.

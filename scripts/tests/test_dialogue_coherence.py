@@ -317,8 +317,9 @@ class BeforeWeGoTests(unittest.TestCase):
         phase = NS(LeadWalk=66, LeadArrival=67)
         state = NS(m_actor=42, m_phase=phase.LeadWalk, m_position=0.0,
                    m_beforeWeGoWalkUntil=0.0, m_beforeWeGoWalkRetryAt=0.0, m_beforeWeGoWalkStarted=False,
+                   m_beforeWeGoWalkAttempts=0, m_beforeWeGoMeetUntil=0.0,
                    Now=lambda: clock.now, GetGameInstance=lambda: 'game', Log=events.append,
-                   Cancel=lambda: events.append('cancelled'), Hint=events.append)
+                   GiveUpDoorLead=lambda: events.append('fallback'))
         lease = NS(held=False, safe=True)
         def start_walk(panam, target):
             self.assertIs(panam, actor)
@@ -353,7 +354,9 @@ class BeforeWeGoTests(unittest.TestCase):
         lease.safe = True
         tick()
         self.assertTrue(lease.held)
-        actor.position = 0.5
+        actor.position = 1.05
+        tick()
+        clock.now = 135.0
         tick()
         self.assertTrue(lease.held, 'Panam waits at the door for V')
         self.assertEqual(state.m_phase, phase.LeadWalk)
@@ -361,7 +364,15 @@ class BeforeWeGoTests(unittest.TestCase):
         tick()
         self.assertFalse(lease.held)
         self.assertEqual(state.m_phase, phase.LeadArrival)
-        self.assertNotIn('cancelled', events)
+        self.assertNotIn('fallback', events)
+
+        state.m_phase = phase.LeadWalk
+        state.m_beforeWeGoWalkUntil = 0.0
+        state.m_beforeWeGoWalkRetryAt = 0.0
+        state.m_beforeWeGoWalkAttempts = 2
+        actor.position = 4.0
+        tick()
+        self.assertEqual(events[-1], 'fallback')
 
     def test_only_departure_for_the_original_actor_can_keep_talking_at_the_exit(self):
         phase = NS(Quiet=62, FollowV=64, LeadWalk=66)

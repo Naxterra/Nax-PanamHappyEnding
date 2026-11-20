@@ -55,7 +55,10 @@ class HomeCompatibilityTests(unittest.TestCase):
         self.assertIn('this.m_token.IsLoaded()', room)
         self.assertIn('setup.GetGlobalNodeID()', room)
         self.assertIn('matches != 1', room)
-        check = function_body(area, 'Contains')
+        contains = function_body(area, 'Contains')
+        self.assertIn('this.RoomBoundary(player, points, height)', contains)
+        self.assertIn('PHEHomeArea.ContainsPolygon(player.GetWorldPosition(), points, height)', contains)
+        check = function_body(area, 'RoomBoundary')
         self.assertIn('CreateNodeRef("#mq000_tr_vs_apartment")', check)
         self.assertIn('GameInstance.GetNodeTransform(player.GetGame(), reference, transform)', check)
         self.assertIn('this.m_outline.points', check)
@@ -65,7 +68,7 @@ class HomeCompatibilityTests(unittest.TestCase):
             self.assertNotIn(mutation, area)
 
     def test_home_room_rejects_missing_instance_loading_and_invalid_geometry(self):
-        body = function_body(source('PHEHomeArea.reds'), 'Contains')
+        body = function_body(source('PHEHomeArea.reds'), 'RoomBoundary')
         guards = [path[0] for path in guards_for(body, 'return false;')]
         for changes, rejected in [({}, False), ({'attached':False}, True),
                 ({'transform':False}, True), ({'resource':False}, True),

@@ -330,7 +330,7 @@ class HomeCompatibilityTests(unittest.TestCase):
                 (True,True,True,False,True), (True,True,True,True,True)]:
             receiver=NS(ForeignPanamNear=lambda p,r:close if r<=12 else nearby,ResidentRadius=lambda:80.0,
                         ForeignPanamDialogueNear=lambda *a:dialogue)
-            self.assertEqual(evaluate(foreign,receiver,dict(player=object(),conversation=conversation,commitment=False,morning=False)),expected)
+            self.assertEqual(evaluate(foreign,receiver,dict(player=object(),conversation=conversation,commitment=False,gathering=False)),expected)
         busy=binding_expression(body,'busy')
         for story,reserved,external,tier,home,expected in [
                 (False,False,'',1,False,False),(False,False,'',2,True,False),

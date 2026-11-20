@@ -185,11 +185,14 @@ class CommitmentReservationTests(unittest.TestCase):
     def test_distant_reservation_never_overrides_close_actor_dialogue_or_other_busy_priority(self):
         body=function_body(self.provider,'YieldToActivity')
         condition=binding_expression(body,'foreign')
-        for commitment,close,dialogue,expected in [(False,False,False,True),(True,False,False,False),
-                                                   (True,True,False,True),(True,False,True,True)]:
+        for commitment,gathering,close,dialogue,expected in [
+                (False,False,False,False,True), (True,False,False,False,False),
+                (True,False,True,False,True), (True,False,False,True,True),
+                (False,True,False,False,False), (False,True,True,False,True),
+                (False,True,False,True,True)]:
             receiver=NS(ForeignPanamNear=lambda p,r:close if r<=12 else True,ResidentRadius=lambda:80,
                         ForeignPanamDialogueNear=lambda *a:dialogue)
-            self.assertEqual(evaluate(condition,receiver,{'player':Actor(1),'conversation':False,'commitment':commitment,'morning':False}),expected)
+            self.assertEqual(evaluate(condition,receiver,{'player':Actor(1),'conversation':False,'commitment':commitment,'gathering':gathering}),expected)
         busy=binding_expression(body,'busy')
         self.assertNotIn('commitment',busy,'phone, date, story and scene priority remain independent')
         for method in ('Spawn','NativeCampReturnBlocked','FinishNativeCampReturn'):

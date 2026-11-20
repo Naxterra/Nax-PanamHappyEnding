@@ -205,7 +205,7 @@ class DepartureTests(unittest.TestCase):
         for close, dialogue in [(True, False), (False, True), (True, True), (False, False)]:
             receiver = NS(ResidentRadius=lambda: 80.0, ForeignPanamNear=lambda player, radius: close if radius == 12.0 else True,
                           ForeignPanamDialogueNear=lambda player, radius: dialogue)
-            self.assertEqual(evaluate(foreign, receiver, dict(player=object(), conversation=True, commitment=False)), close or dialogue)
+            self.assertEqual(evaluate(foreign, receiver, dict(player=object(), conversation=True, commitment=False, gathering=False)), close or dialogue)
 
 
 if __name__ == '__main__':

@@ -755,8 +755,10 @@ public class PHEActivities extends ScriptableSystem {
           }
           this.m_beforeWeGoWalkFailures += 1;
           this.m_beforeWeGoWalkRetryAt = now + 1.5;
+          this.Log("Before We Go: the companion controller refused the replanned door walk.");
           return;
         }
+        this.Log("Before We Go: the approach became blocked before the door walk could replan.");
       }
       let stallLimit = 4.0;
       if owner.DoorLeadMoving(actor) { stallLimit = 6.0; }
@@ -779,7 +781,8 @@ public class PHEActivities extends ScriptableSystem {
       this.m_beforeWeGoWalkReplanned = false;
       this.m_beforeWeGoBestDoorDistance = doorDistance;
       this.m_beforeWeGoWalkProgressAt = now;
-      this.Log("Before We Go started the original companion's native walk to the H10 door.");
+      this.Log("Before We Go started the original companion's native walk "
+        + FloatToStringPrec(doorDistance, 2) + " m from the H10 door.");
       return;
     }
     this.m_beforeWeGoWalkFailures += 1;

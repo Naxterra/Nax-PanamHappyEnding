@@ -268,6 +268,8 @@ class SavedMorningTests(unittest.TestCase):
                 PHEConfig=NS(Get=lambda game:NS(partnerEvenings=f['enabled'],packLines=True)),
                 PHEPartner=NS(IsPartner=lambda game:True,MeetingPosition=lambda:2),
                 GameInstance=NS(GetDynamicEntitySystem=lambda:registry))
+            receiver.HasRegisteredCampCompanion = lambda actor: run(
+                PARTNER, 'HasRegisteredCampCompanion', receiver, bindings | dict(actor=actor))
             before=(receiver.m_campMorningDay,receiver.m_campMorningActor,list(receiver.m_campMorningPlan),receiver.m_campMorningCursor)
             with self.subTest(changes=changes):
                 self.assertEqual(run(PARTNER,'CampMorningReturnReady',receiver,bindings),expected)
@@ -347,18 +349,27 @@ class ExactYieldProofTests(unittest.TestCase):
                                   ({"invite": 7}, False), ({"token": 0}, False), ({"pending": False}, False),
                                   ({"raids": False}, False), ({"evenings": False}, False),
                                   ({"romanced": False}, False), ({"combat": True}, False),
-                                  ({"dead": True}, False), ({"player": False}, False)]:
+                                  ({"dead": True}, False), ({"player": False}, False), ({"morning": 6}, False),
+                                  ({"actor": 0}, False), ({"actor": 202}, False), ({"ids": [101, 202]}, False),
+                                  ({"ready": False}, False), ({"managed": False}, False)]:
             with self.subTest(changes=changes):
                 f = dict(range=5.0, night=6, invite=6, token=2, pending=True, raids=True, evenings=True,
-                         romanced=True, combat=False, dead=False, player=True) | changes
+                         romanced=True, combat=False, dead=False, player=True, morning=0,
+                         actor=101, ids=[101], ready=True, managed=True) | changes
                 player = NS(IsDead=lambda: f["dead"], IsInCombat=lambda: f["combat"],
                             GetWorldPosition=lambda: f["range"]) if f["player"] else None
                 partner = NS(GetGameInstance=lambda: "game", m_eveningRaidToken=f["token"],
-                             CampNight=lambda: f["night"], Fact=lambda name: f["invite"])
-                bindings = dict(player=player, Vector4=NS(Distance=lambda a, b: abs(a - b)),
+                             CampNight=lambda: f["night"], Fact=lambda name: f["morning"]
+                             if name == "phe_morning_after_day" else f["invite"])
+                registry = NS(IsReady=lambda: f["ready"], GetTaggedIDs=lambda tag: f["ids"],
+                              IsManaged=lambda identity: f["managed"])
+                bindings = dict(player=player, actor=f["actor"], EntityID=NS(IsDefined=bool), ArraySize=len,
+                                GameInstance=NS(GetDynamicEntitySystem=lambda: registry), Vector4=NS(Distance=lambda a, b: abs(a - b)),
                                 PHEPartner=NS(IsPartner=lambda game: f["romanced"], MeetingPosition=lambda: 0.0),
                                 PHEConfig=NS(Get=lambda game: NS(sharedRaids=f["raids"], partnerEvenings=f["evenings"])),
                                 PHEActivities=NS(Get=lambda game: NS(RaidCelebrationPending=lambda token: f["pending"] and token == 2)))
+                partner.HasRegisteredCampCompanion = lambda actor: run(
+                    PARTNER, "HasRegisteredCampCompanion", partner, bindings | dict(actor=actor))
                 self.assertEqual(run(PARTNER, "RaidCelebrationGatheringReady", partner, bindings), expected)
 
     def test_only_exact_owned_registration_can_defer_partner_failure(self):
@@ -402,7 +413,7 @@ class ExactYieldProofTests(unittest.TestCase):
             bindings=dict(player=object(),PHEVoice=NS(Get=lambda game:NS(IsBusy=lambda:f['voice'])),
                 PHEActivities=NS(Get=lambda game:NS(ReservesNativeActor=lambda:f['reserved'])),
                 PHEPartner=NS(Get=lambda game:NS(CampMorningReturnReady=lambda player,id:f['checkpoint'] and id==101,
-                                                RaidCelebrationGatheringReady=lambda player:f['raid']),
+                                                RaidCelebrationGatheringReady=lambda player,id:f['raid'] and id==101),
                               NativeCampPanam=lambda game:resident),
                 GameInstance=NS(GetCameraSystem=lambda game:NS(IsInCameraFrustum=lambda *args:f['visible'])))
             receiver.CampGatheringReady = lambda player, identity: run(

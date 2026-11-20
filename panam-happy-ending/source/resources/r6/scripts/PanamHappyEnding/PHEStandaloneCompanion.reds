@@ -1718,7 +1718,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   // Callers prove the live owned actor or the exact suspended registration before gathering.
   private func CampGatheringReady(player: ref<PlayerPuppet>, id: EntityID) -> Bool {
     let partner = PHEPartner.Get(this.GetGameInstance());
-    return partner.CampMorningReturnReady(player, id) || partner.RaidCelebrationGatheringReady(player);
+    return partner.CampMorningReturnReady(player, id) || partner.RaidCelebrationGatheringReady(player, id);
   }
 
   private func KeepsCampGatheringActor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {

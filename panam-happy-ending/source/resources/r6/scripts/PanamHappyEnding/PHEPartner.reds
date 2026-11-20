@@ -2179,15 +2179,16 @@ public class PHEPartner extends ScriptableSystem {
 
   // The exact saved appointment bounds normal provider gathering/resume.
   // Native ownership and offscreen placement remain the provider's checks.
-  public func RaidCelebrationGatheringReady(player: ref<PlayerPuppet>) -> Bool {
-    if !IsDefined(player) || player.IsDead() || player.IsInCombat() { return false; }
+  public func RaidCelebrationGatheringReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
+    if !IsDefined(player) || !EntityID.IsDefined(actor) || player.IsDead() || player.IsInCombat() { return false; }
     let game = this.GetGameInstance();
     let config = PHEConfig.Get(game);
     let night = this.CampNight();
     return config.sharedRaids && config.partnerEvenings && PHEPartner.IsPartner(game)
-      && night > 0 && this.Fact(n"phe_evening_invite_day") == night
+      && this.Fact(n"phe_morning_after_day") <= 0 && night > 0 && this.Fact(n"phe_evening_invite_day") == night
       && PHEActivities.Get(game).RaidCelebrationPending(this.m_eveningRaidToken)
-      && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0;
+      && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0
+      && this.HasRegisteredCampCompanion(actor);
   }
 
   public func CampMorningReturnReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
@@ -2207,6 +2208,10 @@ public class PHEPartner extends ScriptableSystem {
     // quiet seconds that select a conversation. No plan, actor or completion
     // is created here, and a saved plan can never fall back to this admission.
     if this.m_campMorningDay != 0 || this.m_campMorningCursor != 0 || ArraySize(this.m_campMorningPlan) != 0 { return false; }
+    return this.HasRegisteredCampCompanion(actor);
+  }
+
+  private func HasRegisteredCampCompanion(actor: EntityID) -> Bool {
     let entities = GameInstance.GetDynamicEntitySystem();
     if !IsDefined(entities) || !entities.IsReady() { return false; }
     let ids = entities.GetTaggedIDs(n"phe_owned_companion");

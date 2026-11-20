@@ -152,7 +152,9 @@ class JobReplyTests(unittest.TestCase):
         self.state.m_talkingAboutJob = 0
         self.state.DropTalk = lambda reason: self.state.Cut.append(reason)
         self.state.PauseJobScene = lambda voice: self.state.Cut.append("saved checkpoint")
-        self.state.JobScenePlayingContext = lambda player, actor: not self.state.JobConversationBlocked(player)
+        playback = PARTNER.replace("this.m_lineStarted ? this.m_lineRequest : 0", "line_request")
+        self.state.JobScenePlayingContext = lambda player, actor: run(
+            playback, "JobScenePlayingContext", self.state, self.bindings | dict(player=player, actor=actor, line_request=10))
         bindings = self.bindings | dict(player=self.player, original=self.actor,
                                         config=self.bindings["PHEConfig"].Get("game"), voice=object())
         self.assertTrue(run(path, "BeforeLine", self.state, bindings))
@@ -160,8 +162,12 @@ class JobReplyTests(unittest.TestCase):
         self.position = 40.0
         self.assertIsNone(run(path, "BeforeLine", self.state, bindings))
         self.assertEqual(self.state.Cut, ["saved checkpoint"])
-        self.state.m_playingJobScene = 0
         self.position = 100.0
+        self.state.OutOfCombat = lambda player: False
+        self.assertIsNone(run(path, "BeforeLine", self.state, bindings))
+        self.assertEqual(self.state.Cut, ["saved checkpoint", "saved checkpoint"])
+        self.state.OutOfCombat = lambda player: True
+        self.state.m_playingJobScene = 0
         self.assertIsNone(run(path, "BeforeLine", self.state, bindings))
         self.assertEqual(self.state.Cut[-1], "the optional conversation lost its context")
 

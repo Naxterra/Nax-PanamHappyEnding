@@ -17,12 +17,17 @@ PREPARE = (
     + "}"
 )
 ACTIVITIES = (DEPOT / "PHEActivities.reds").read_text(encoding="utf-8-sig")
-# The fixture supplies the typed backdrop and the destination that the engine
-# would provide through the navigation call's out parameter.
+# The fixture supplies the destination that the engine would provide through
+# the navigation call's out parameter.
 BED = (
     (DEPOT / "PHEBedSleep.reds").read_text(encoding="utf-8-sig")
-    .replace(" as inkRectangle;", ";")
     .replace("let target: Vector4;", "let target = checkedTarget;")
+)
+HOME = (DEPOT / "PHEHomeArea.reds").read_text(encoding="utf-8-sig")
+BED_AISLE = (
+    "func ReadBedWakeOrigin() -> Bool {"
+    + function_body(HOME, "ReadBedWakeOrigin").replace("return true;", "return origin;")
+    + "}"
 )
 PLAN = NS(Normal="normal", Retry="retry", Ready="ready", FloorUnresolved="floor")
 STATUS = NS(STATUS_BOUND="bound", STATUS_READY="ready", STATUS_PROGRESS="progress",
@@ -251,6 +256,7 @@ class H10BedCoverTests(unittest.TestCase):
                         m_waitRestorePending=False, m_waitRestoreFailed=False, m_waitAction=None,
                         m_hold="bed hold")
         self.background = self.widget(0.99)
+        self.background.IsA = lambda name: name == "inkRectangleWidget"
         self.background.GetAnchor = lambda: "fill"
         self.background.GetMargin = lambda: NS(left=0.0, right=0.0, top=0.0, bottom=0.0)
         self.root = self.widget(1.0)
@@ -355,6 +361,7 @@ class H10BedCoverTests(unittest.TestCase):
         invalid_states = (
             (self.background, "IsVisible", lambda: False),
             (self.background, "GetOpacity", lambda: 0.50),
+            (self.background, "IsA", lambda name: name == "inkRectangle"),
             (self.root, "GetOpacity", lambda: 0.50),
             (self.observation, "fromBed", False),
             (self.observation, "committed", False),
@@ -416,6 +423,49 @@ class H10BedCoverTests(unittest.TestCase):
         self.close()
         self.assertEqual(self.diagnostics, ["H10 sleep: original companion 91 was unavailable at popup close."])
         self.assertEqual(self.commands[-1], ("move", self.actor, self.target))
+
+
+class H10BedAisleTests(unittest.TestCase):
+    def test_sleeping_pose_uses_only_the_nearby_validated_standing_aisle(self):
+        aisle = V()
+        floor_point = V(0, 0, 0.135)
+        lying_in_bed = V(0.36, 1.32, 0.40)
+        bed_transform = object()
+        player = NS(GetGame=lambda: "game", GetEntityID=lambda: 11, GetWorldPosition=lambda: lying_in_bed)
+        transform_loaded = True
+        ground = NS(status="OK", point=floor_point)
+
+        def resolve_marker(game, marker, output):
+            self.assertEqual(marker, ("#mq000_01_sm_apartment", 11))
+            return transform_loaded
+
+        def transform_point(transform, point):
+            self.assertAlmostEqual(point.x, -3.77453)
+            self.assertAlmostEqual(point.y, -2.79919)
+            return aisle
+
+        def find_floor(desired, distance, character):
+            self.assertIs(desired, aisle)
+            self.assertIs(character, player)
+            return ground
+
+        class EngineVector(V):
+            Distance = staticmethod(V.distance)
+
+        bindings = dict(player=player, navigation=NS(FindPointInSphereForCharacter=find_floor),
+                        GameInstance=NS(GetNodeTransform=resolve_marker), Transform=NS(TransformPoint=transform_point),
+                        ResolveNodeRefWithEntityID=lambda ref, entity: (ref, entity), CreateNodeRef=str,
+                        Vector4=EngineVector, worldNavigationRequestStatus=NS(OK="OK"))
+
+        self.assertIs(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings), floor_point)
+        ground.point = V(0, 0, 0.5)
+        self.assertFalse(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings))
+        ground.point = floor_point
+        player.GetWorldPosition = lambda: V(0, 3, 0)
+        self.assertFalse(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings))
+        player.GetWorldPosition = lambda: lying_in_bed
+        transform_loaded = False
+        self.assertFalse(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings))
 
 
 if __name__ == "__main__":

@@ -96,8 +96,10 @@ private func PHEHasSleepScreenCover() -> Bool {
   // Immersive Timeskip can hide it while leaving the wheel and input live.
   let root = this.GetRootCompoundWidget();
   if !IsDefined(root) || !root.IsVisible() || root.GetOpacity() < 1.0 || root.GetTintColor().Alpha < 1.0 { return false; }
-  let background = root.GetWidget(n"bk") as inkRectangle;
-  if !IsDefined(background) || !background.IsVisible() || background.GetOpacity() < 0.99
+  let background = root.GetWidget(n"bk");
+  // The cooked native widget identifies itself as inkRectangleWidget at runtime.
+  if !IsDefined(background) || !background.IsA(n"inkRectangleWidget")
+    || !background.IsVisible() || background.GetOpacity() < 0.99
     || background.GetTintColor().Alpha < 1.0 || NotEquals(background.GetAnchor(), inkEAnchor.Fill) { return false; }
   let margin = background.GetMargin();
   return margin.left == 0.0 && margin.right == 0.0 && margin.top == 0.0 && margin.bottom == 0.0;

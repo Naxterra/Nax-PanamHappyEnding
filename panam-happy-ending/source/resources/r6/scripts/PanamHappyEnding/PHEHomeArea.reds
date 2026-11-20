@@ -143,6 +143,17 @@ public class PHEHomeArea extends ScriptableSystem {
     return this.RoomBoundary(player, points, height) && PHEHomeArea.ContainsPolygon(player.GetWorldPosition(), points, height);
   }
 
+  public func CanUseNativeFollowCatchup(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let position = player.GetWorldPosition();
+    let source = actor.GetWorldPosition();
+    if Vector4.Distance(source, position) > 6.0 || AbsF(source.Z - position.Z) > 0.40 { return true; }
+    let room: array<Vector4>;
+    let height: Float;
+    let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
+    return !this.RoomBoundary(player, room, height) || !PHEHomeArea.ContainsPolygon(position, room, height)
+      || !PHEHomeArea.ContainsPolygon(source + foot, room, height);
+  }
+
   // The base q001 wake-up scene drives this exact apartment door.
   private static func ReadDoor(player: ref<PlayerPuppet>, out door: Transform) -> Bool {
     if !IsDefined(player) || !player.IsAttached() { return false; }
@@ -267,8 +278,15 @@ public class PHEHomeArea extends ScriptableSystem {
       let ground = navigation.FindPointInSphereForCharacter(source, 0.35, actor);
       if separation > 6.0 || AbsF(source.Z - aisle.point.Z) > 0.40
         || !PHEHomeArea.ContainsPolygon(source + foot, room, height)
-        || NotEquals(ground.status, worldNavigationRequestStatus.OK) || Vector4.Distance(ground.point, source) > 0.15
-        || this.RoomPath(game, navigation, actor, ground.point, aisle.point, room, height, true) { return false; }
+        || NotEquals(ground.status, worldNavigationRequestStatus.OK) || Vector4.Distance(ground.point, source) > 0.15 { return false; }
+      // A traversable native route may go outside the room or take a detour.
+      // Reject an island recovery if any full route reaches V's walking floor.
+      let route = navigation.CalculatePathForCharacter(ground.point, aisle.point, 0.4, actor);
+      if IsDefined(route) {
+        let steps = route.path;
+        let count = ArraySize(steps);
+        if count > 0 && Vector4.Distance(steps[count - 1], aisle.point) <= 0.50 { return false; }
+      }
     }
 
     let direction = Transform.GetPosition(door) - aisle.point;

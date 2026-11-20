@@ -52,6 +52,7 @@ class H10WakePlacementTests(unittest.TestCase):
         self.request = self.can_borrow = self.context = self.clear = self.setup = True
         self.plan = PLAN.Ready
         self.follow_landing = False
+        self.at_home = True
         self.reserved = False
         self.mode = 1
         self.status = STATUS.STATUS_READY
@@ -79,14 +80,14 @@ class H10WakePlacementTests(unittest.TestCase):
                              Borrow=self.borrow, HasLease=self.has_lease, Release=self.release)
         self.controller.ClearHomeWakeAction = lambda: self.invoke("ClearHomeWakeAction")
         self.controller.DropHomeWakeLease = lambda: self.invoke("DropHomeWakeLease")
-        self.controller.FinishHomeWakePlacement = lambda original, placed: self.invoke(
-            "FinishHomeWakePlacement", original=original, placed=placed)
+        self.controller.FinishHomeWakePlacement = lambda original, placed, preempted=False: self.invoke(
+            "FinishHomeWakePlacement", original=original, placed=placed, preempted=preempted)
         room = NS(FindWakePlacement=lambda *args: self.plan, FindFollowLanding=lambda *args: self.follow_landing)
         self.bindings = dict(
             PHEHomeArea=NS(Get=lambda game: room, WakePointClear=lambda *args: self.clear,
                            FollowLandingClear=lambda *args: self.clear),
             PHEActivities=NS(Get=lambda game: NS(ReservesNativeActor=lambda: self.reserved),
-                             AtHome=lambda player: True),
+                             AtHome=lambda player: self.at_home),
             PHEHomeWakePlacement=PLAN, gameEActionStatus=STATUS, checkedTarget=V(0, 0),
             ActionTeleportScriptProxy=lambda: self.probe,
             Vector4=NS(Normalize=V.normalize, Distance=V.distance),
@@ -143,7 +144,7 @@ class H10WakePlacementTests(unittest.TestCase):
         self.tick()
         self.assertFalse(self.controller.m_borrowed)
         self.assertIsNone(self.controller.m_homeWakeAction)
-        self.assertIn("reached the connected room floor", self.events[-1][1])
+        self.assertIn("root matched the checked landing point", self.events[-1][1])
 
     def test_h10_follow_does_not_count_a_completed_action_on_the_wrong_floor(self):
         self.follow_landing = True
@@ -162,7 +163,82 @@ class H10WakePlacementTests(unittest.TestCase):
         self.tick()
         self.assertIn(("stop",), self.events)
         self.assertFalse(self.controller.m_borrowed)
+        self.assertEqual(self.controller.m_homeFollowAttempts, 0)
         self.assertFalse(any(event[0] == "release" for event in self.events))
+
+    def test_leaving_h10_restores_placement_budget_for_the_next_visit(self):
+        self.controller.m_homeFollowAttempts = 3
+        self.follow_landing = True
+        self.assertFalse(self.start_follow())
+        self.now += 2.0
+        self.at_home = False
+        self.assertFalse(self.start_follow())
+        self.assertEqual(self.controller.m_homeFollowAttempts, 0)
+        self.now += 2.0
+        self.at_home = True
+        self.assertTrue(self.start_follow())
+
+    def test_native_catchup_survives_hallway_and_other_floors(self):
+        player_position = EngineVector()
+        actor_position = EngineVector(4, 0)
+        player = NS(GetWorldPosition=lambda: player_position)
+        actor = NS(GetWorldPosition=lambda: actor_position)
+        home = NS(RoomBoundary=lambda *args: True)
+        bindings = dict(player=player, actor=actor, Vector4=EngineVector, AbsF=abs,
+                        PHEHomeArea=NS(ContainsPolygon=lambda point, room, height: -4 < point.x < 5))
+        native = lambda: run(HOME, "CanUseNativeFollowCatchup", home, bindings)
+
+        self.assertFalse(native(), "same floor, both inside")
+        actor_position = EngineVector(5.1, 0)
+        self.assertTrue(native(), "companion just outside")
+        actor_position = EngineVector(11, 0)
+        self.assertTrue(native(), "companion in the elevator lobby")
+        actor_position = EngineVector(4, 0, 0.9)
+        self.assertTrue(native(), "companion on another floor")
+        actor_position = EngineVector(4, 0)
+        player_position = EngineVector(-4.1, 0)
+        self.assertTrue(native(), "player outside")
+        player_position = EngineVector()
+        self.assertFalse(native(), "back inside")
+
+    def test_existing_follow_is_resent_only_when_its_native_catchup_policy_changes(self):
+        source = "func ApplyFollow() -> Void {" + function_body(OWNER, "ApplyRole")
+        source = source.replace("mode == 1 ? this.m_follow : this.m_hold", "this.m_follow")
+        source = source.split("      this.m_follow = follow;", 1)[0] + "this.m_follow = follow; }}"
+        may_catch_up = True
+        submitted = []
+        ai = NS(GetCommandState=lambda command: "executing",
+                SendCommand=lambda command: (submitted.append(command.teleport), True)[1])
+        actor = NS(GetAIControllerComponent=lambda: ai, IsDead=lambda: False)
+        player = NS(IsDead=lambda: False, IsInCombat=lambda: False,
+                    GetPlayerStateMachineBlackboard=lambda: NS(GetInt=lambda key: 1))
+        receiver = NS(Actor=lambda: actor, GetGameInstance=lambda: "game", m_borrowed=False,
+                      InScene=lambda obj: False, ScenePending=lambda: False, StoryPending=lambda: False,
+                      MountBusy=lambda obj: False, Mode=lambda: 1, m_yielded=False,
+                      m_roleMode=1, m_follow=NS(teleport=True), StopCommands=lambda obj: None)
+        state_keys = NS(SceneTier=1, Combat=2)
+        bindings = dict(
+            GetPlayer=lambda game: player, GetMountedVehicle=lambda obj: None,
+            PHEActivities=NS(Get=lambda game: NS(ReservesNativeActor=lambda: False)),
+            ScriptedPuppet=NS(IsDefeated=lambda obj: False), NPCPuppet=NS(IsInCombat=lambda obj: False),
+            GetAllBlackboardDefs=lambda: NS(PlayerStateMachine=state_keys),
+            PHEHomeArea=NS(Get=lambda game: NS(CanUseNativeFollowCatchup=lambda *args: may_catch_up)),
+            AICommandState=NS(Enqueued="enqueued", Executing="executing"),
+            EnumInt=lambda value: value, gamePSMCombat=NS(OutOfCombat=1),
+            PHEFollowerRole=lambda: NS(Initialize=lambda player: None),
+            AIHumanComponent=NS(SetCurrentRole=lambda actor, role: None),
+            AIFollowTargetCommand=NS, moveMovementType=NS(Walk=1),
+        )
+
+        run(source, "ApplyFollow", receiver, bindings)
+        self.assertEqual(submitted, [])
+        may_catch_up = False
+        run(source, "ApplyFollow", receiver, bindings)
+        run(source, "ApplyFollow", receiver, bindings)
+        self.assertEqual(submitted, [False])
+        may_catch_up = True
+        run(source, "ApplyFollow", receiver, bindings)
+        self.assertEqual(submitted, [False, True])
 
     def test_only_the_exact_recorded_bed_wake_is_eligible(self):
         state = NS(m_nativeMorningArmed=False, m_kind="home", m_phase=4, m_sleepActor=91,

@@ -874,7 +874,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_borrowActor = null;
   }
 
-  private func FinishHomeWakePlacement(original: ref<ScriptedPuppet>, placed: Bool) -> Void {
+  private func FinishHomeWakePlacement(original: ref<ScriptedPuppet>, placed: Bool, opt preempted: Bool) -> Void {
     let followPlacement = this.m_homeFollowPlacement;
     this.ClearHomeWakeAction();
     if followPlacement {
@@ -882,7 +882,11 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       let result = "H10 Follow: the native action ended without confirming arrival.";
       if placed {
         this.m_homeFollowAttempts = 0;
-        result = "H10 Follow: the original companion reached the connected room floor; restoring Follow.";
+        result = "H10 Follow: the original companion's root matched the checked landing point.";
+      }
+      if preempted {
+        this.m_homeFollowAttempts = this.m_homeFollowAttempts - 1;
+        result = "H10 Follow: the pending arrival was cancelled when its context changed.";
       }
       PHELog.Info(this.GetGameInstance(), "companion placement", result);
       return;
@@ -905,7 +909,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
         || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor())
       || !this.m_homeFollowPlacement && !this.HasH10WakeRequest(original.GetEntityID(), this.m_homeWakeMinute)
       || !this.H10WakeContext(player, original) {
-      this.FinishHomeWakePlacement(original, false);
+      this.FinishHomeWakePlacement(original, false, true);
       return;
     }
     let state = this.m_homeWakeAction.GetStatus();
@@ -914,10 +918,13 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       return;
     }
     if Equals(state, gameEActionStatus.STATUS_FAILURE) || Equals(state, gameEActionStatus.STATUS_INVALID)
-      || this.Now() >= this.m_homeWakeDeadline
-      || this.m_homeFollowPlacement && !PHEHomeArea.FollowLandingClear(player, original, this.m_homeWakeTarget)
-      || !this.m_homeFollowPlacement && !PHEHomeArea.WakePointClear(player, original, this.m_homeWakeTarget) {
+      || this.Now() >= this.m_homeWakeDeadline {
       this.FinishHomeWakePlacement(original, false);
+      return;
+    }
+    if this.m_homeFollowPlacement && !PHEHomeArea.FollowLandingClear(player, original, this.m_homeWakeTarget)
+      || !this.m_homeFollowPlacement && !PHEHomeArea.WakePointClear(player, original, this.m_homeWakeTarget) {
+      this.FinishHomeWakePlacement(original, false, true);
     }
   }
 
@@ -1100,7 +1107,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let mode = this.Mode();
     if mode != 1 && mode != 2 { return; }
     if this.m_yielded { return; }
-    let allowNativeCatchup = mode == 1 && !PHEActivities.AtHome(player);
+    let allowNativeCatchup = mode == 1 && PHEHomeArea.Get(this.GetGameInstance()).CanUseNativeFollowCatchup(player, actor);
     if this.m_roleMode == mode {
       let command: ref<AICommand> = mode == 1 ? this.m_follow : this.m_hold;
       if IsDefined(command) {
@@ -1124,8 +1131,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       follow.stopWhenDestinationReached = false;
       follow.movementType = moveMovementType.Walk;
       follow.matchSpeed = true;
-      // Native catch-up can land on an isolated navigation island in H10.
-      // H10's placement action checks the landing against V's walking floor.
+      // Preserve distant and cross-floor Follow. Once both actors are inside
+      // H10 on the same floor, only the checked action can correct an island.
       follow.teleport = allowNativeCatchup;
       follow.ignoreInCombat = true;
       follow.removeAfterCombat = false;

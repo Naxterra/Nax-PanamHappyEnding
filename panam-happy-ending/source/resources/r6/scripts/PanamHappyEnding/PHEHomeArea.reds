@@ -2,6 +2,12 @@ module PanamHappyEnding
 
 // Read the installed native H10 room shape. Prevention's district can remain
 // stale after loading inside the apartment; it is not a room-membership test.
+public enum PHEHomeWakePlacement {
+  Normal = 0,
+  Retry = 1,
+  Ready = 2
+}
+
 public class PHEHomeArea extends ScriptableSystem {
   private let m_token: ref<ResourceToken>;
   private let m_setup: ref<WorldNodeSetupWrapper>;
@@ -187,9 +193,13 @@ public class PHEHomeArea extends ScriptableSystem {
   private func DoorLeadPath(game: GameInstance, navigation: ref<AINavigationSystem>, actor: ref<ScriptedPuppet>,
     target: Vector4, room: array<Vector4>, height: Float) -> Bool {
     let start = actor.GetWorldPosition();
+    return Vector4.Distance(start, target) >= 1.1 && this.RoomPath(game, navigation, actor, start, target, room, height);
+  }
+
+  private func RoomPath(game: GameInstance, navigation: ref<AINavigationSystem>, actor: ref<ScriptedPuppet>,
+    start: Vector4, target: Vector4, room: array<Vector4>, height: Float, opt ignoreVehicles: Bool) -> Bool {
     let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
-    if AbsF(target.Z - start.Z) > 0.40 || Vector4.Distance(start, target) < 1.1
-      || !PHEHomeArea.ContainsPolygon(start + foot, room, height)
+    if AbsF(target.Z - start.Z) > 0.40 || !PHEHomeArea.ContainsPolygon(start + foot, room, height)
       || !PHEHomeArea.ContainsPolygon(target + foot, room, height) { return false; }
     let path = navigation.CalculatePathForCharacter(start, target, 0.4, actor);
     if !IsDefined(path) { return false; }
@@ -200,10 +210,108 @@ public class PHEHomeArea extends ScriptableSystem {
     let previous = start;
     for step in steps {
       if AbsF(step.Z - target.Z) > 0.40 || !PHEHomeArea.ContainsPolygon(step + foot, room, height)
-        || !PHETowerArrival.ApproachLegIsClear(game, previous, step) { return false; }
+        || !ignoreVehicles && !PHETowerArrival.ApproachLegIsClear(game, previous, step) { return false; }
       previous = step;
     }
-    return PHETowerArrival.ApproachLegIsClear(game, previous, target);
+    return ignoreVehicles || PHETowerArrival.ApproachLegIsClear(game, previous, target);
+  }
+
+  public func FindWakePlacement(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4) -> PHEHomeWakePlacement {
+    let game = player.GetGame();
+    let navigation = GameInstance.GetAINavigationSystem(game);
+    let playerPosition = player.GetWorldPosition();
+    let start = actor.GetWorldPosition();
+    let room: array<Vector4>;
+    let height: Float;
+    let door: Transform;
+    let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
+    if Vector4.Distance(start, playerPosition) <= 2.5 || Vector4.Distance(start, playerPosition) > 6.0
+      || AbsF(start.Z - playerPosition.Z) > 0.40 { return PHEHomeWakePlacement.Normal; }
+    if !IsDefined(navigation) || !this.RoomBoundary(player, room, height)
+      || !PHEHomeArea.ReadDoor(player, door) { return PHEHomeWakePlacement.Retry; }
+    if !PHEHomeArea.ContainsPolygon(start + foot, room, height)
+      || !PHEHomeArea.ContainsPolygon(playerPosition + foot, room, height) { return PHEHomeWakePlacement.Normal; }
+    let ground = navigation.FindPointInSphereForCharacter(start, 0.35, actor);
+    if NotEquals(ground.status, worldNavigationRequestStatus.OK)
+      || Vector4.Distance(start, ground.point) > 0.15 { return PHEHomeWakePlacement.Retry; }
+
+    let doorPoints: array<Vector4>;
+    let doorOffsets: array<Float> = [-1.6, -2.0, -2.5];
+    for offset in doorOffsets {
+      let desired = Transform.TransformPoint(door, new Vector4(0.0, offset, 0.0, 1.0));
+      desired.Z = start.Z;
+      let point = navigation.FindPointInSphereForCharacter(desired, 0.35, actor);
+      if Equals(point.status, worldNavigationRequestStatus.OK)
+        && Vector4.Distance(desired, point.point) <= 0.35 && PHEHomeArea.ContainsPolygon(point.point + foot, room, height) {
+        if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
+        ArrayPush(doorPoints, point.point);
+      }
+    }
+    if ArraySize(doorPoints) == 0 { return PHEHomeWakePlacement.Retry; }
+
+    let direction = Transform.GetPosition(door) - playerPosition;
+    direction.Z = 0.0;
+    if Vector4.Length(direction) <= 4.5 { return PHEHomeWakePlacement.Normal; }
+    let forward = Vector4.Normalize(direction);
+    let right = new Vector4(forward.Y, -forward.X, 0.0, 0.0);
+    let distances: array<Float> = [3.0, 4.0];
+    let sides: array<Float> = [0.0, 1.25, -1.25];
+    let available: Bool;
+    for distance in distances {
+      for side in sides {
+        let desired = playerPosition + forward * distance + right * side;
+        desired.Z = start.Z;
+        let point = navigation.FindPointInSphereForCharacter(desired, 0.35, actor);
+        if Equals(point.status, worldNavigationRequestStatus.OK)
+          && Vector4.Distance(desired, point.point) <= 0.35 && Vector4.Distance(start, point.point) >= 1.5
+          && PHEHomeArea.ContainsPolygon(point.point + foot, room, height) {
+          // A connected actor can use ordinary Follow. Select a recovery point
+          // only on a route that actually reaches the same floor by the door.
+          if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
+          if !available && PHEHomeArea.WakePointClear(player, actor, point.point) {
+            for doorPoint in doorPoints {
+              if this.RoomPath(game, navigation, actor, point.point, doorPoint, room, height) {
+                available = true;
+                target = point.point;
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+    return available ? PHEHomeWakePlacement.Ready : PHEHomeWakePlacement.Retry;
+  }
+
+  public static func WakePointClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, point: Vector4) -> Bool {
+    let game = player.GetGame();
+    let position = player.GetWorldPosition();
+    let camera = GameInstance.GetCameraSystem(game);
+    let spatial = GameInstance.GetSpatialQueriesSystem(game);
+    let view: Transform;
+    if !IsDefined(camera) || !IsDefined(spatial) || !camera.GetActiveCameraWorldTransform(view)
+      || camera.IsInCameraFrustum(actor, 2.0, 0.8) || AbsF(position.Z - point.Z) > 0.40
+      || Vector4.Distance(position, point) < 2.3 || Vector4.Distance(position, point) > 4.8 { return false; }
+    let head = position + new Vector4(0.0, 0.0, 1.50, 0.0);
+    let center = point + new Vector4(0.0, 0.0, 1.0, 0.0);
+    let eye = Transform.GetPosition(view);
+    let offset = center - eye;
+    if Vector4.Distance(head, eye) > 1.4 || Vector4.Length(offset) < 2.0
+      || Vector4.Dot(Vector4.Normalize(offset), camera.GetActiveCameraForward()) >= -0.10 { return false; }
+    let dimensions = new Vector4(0.38, 0.38, 0.84, 0.0);
+    let top = point + new Vector4(0.0, 0.0, 0.24, 0.0);
+    let bottom = point - new Vector4(0.0, 0.0, 0.26, 0.0);
+    let trace: TraceResult;
+    if !spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", trace) || !TraceResult.IsValid(trace)
+      || spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", trace)
+      || spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", trace) { return false; }
+    let otherHead = point + new Vector4(0.0, 0.0, 1.50, 0.0);
+    if spatial.SyncRaycastByCollisionGroup(head, otherHead, n"Static", trace) { return false; }
+    for other in player.GetNPCsAroundObject(6.0) {
+      if IsDefined(other) && NotEquals(other, actor)
+        && Vector4.Distance(other.GetWorldPosition(), point) < 0.90 { return false; }
+    }
+    return true;
   }
 
   private cb func OnDetach() -> Void {

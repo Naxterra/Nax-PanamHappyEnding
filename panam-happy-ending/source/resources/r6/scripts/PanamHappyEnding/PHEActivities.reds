@@ -587,6 +587,11 @@ public class PHEActivities extends ScriptableSystem {
     this.EndJournal(true);
     this.Clear();
   }
+  public func HasH10BedWake(day: Int32, actor: EntityID) -> Bool {
+    return day > 0 && EntityID.IsDefined(actor) && !this.m_nativeMorningArmed
+      && (Equals(this.m_kind, n"home") && this.m_phase == 4 && day == this.m_wakeDay && Equals(actor, this.m_sleepActor)
+        || day == this.m_beforeWeGoBedDay && Equals(actor, this.m_beforeWeGoBedActor));
+  }
   public func ArmBeforeWeGo(day: Int32, actor: EntityID) -> Void {
     if day != this.Today() + 1 || this.Hour() >= 12 || day != this.m_beforeWeGoBedDay
       || NotEquals(actor, this.m_beforeWeGoBedActor) || this.Fact(n"phe_before_we_go_done") > 0 { return; }

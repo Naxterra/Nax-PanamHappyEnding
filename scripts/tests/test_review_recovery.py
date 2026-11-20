@@ -159,18 +159,24 @@ class ReviewRecoveryTests(unittest.TestCase):
         player = NS(GetWorldPosition=lambda: 0)
         starts = []
         receiver = NS(m_wakeTogether=True, m_talk=[], m_wakeAtMinute=69*1440+480,
-            m_wakeUntil=200, m_wakeSpeaker=actor, OutOfCombat=lambda player: True,
+            m_wakeUntil=200, m_wakeSpeaker=actor, m_pendingWakeActor=101, OutOfCombat=lambda player: True,
             GetGameInstance=lambda: 'game', GameMinute=lambda: 69*1440+480, Hour=lambda: 8,
             Today=lambda: 69, Cold=lambda: False, MorningCompleted=lambda day: False,
             Now=lambda: 100, ReadyToTalk=lambda actor: True, Fact=lambda key: 70,
             MorningPlan=lambda count: ['p1'], StartTalk=lambda *args: starts.append(args))
+        owner = NS(PrepareH10Wake=lambda *args: True)
         bindings = dict(player=player, ArraySize=len, StrLen=len,
             PHECompanion=NS(Get=lambda game: NS(QuietReason=lambda player: '')),
+            PHEStandaloneCompanion=NS(Get=lambda game: owner),
             PHEPartner=NS(MeetingPosition=lambda: 0), Vector4=NS(Distance=lambda a,b: abs(a-b)))
         # This fixture fixes the already-earned wake day/hour. The scalar
         # harness does not implement REDscript integer division/modulo.
         wake_source = PARTNER.replace('(this.m_wakeAtMinute % 1440) / 60', '8')
         wake_source = wake_source.replace('this.m_wakeAtMinute / 1440', '69')
+        run(wake_source, 'TickWake', receiver, bindings)
+        self.assertEqual(starts, [], 'placement must settle before the first morning line')
+        self.assertTrue(receiver.m_wakeTogether)
+        owner.PrepareH10Wake = lambda *args: False
         run(wake_source, 'TickWake', receiver, bindings)
         self.assertEqual(len(starts), 1)
         self.assertTrue(receiver.m_wakeTogether)

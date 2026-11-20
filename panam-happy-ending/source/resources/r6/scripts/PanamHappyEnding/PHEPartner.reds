@@ -2046,7 +2046,8 @@ public class PHEPartner extends ScriptableSystem {
       this.DropTalk("the original roadside stop is no longer available");
       return;
     }
-    if Equals(this.m_talkKind, n"casual_chat") && (!this.CasualTalkPair(player, original)
+    // Post-job scenes already passed their checkpoint-aware playback guard above.
+    if this.m_playingJobScene <= 0 && Equals(this.m_talkKind, n"casual_chat") && (!this.CasualTalkPair(player, original)
       || this.Cold() || !config.partnerTalk || !config.everydayTalk || !config.companionVoice
       || this.m_talkingAboutJob > 0 && !config.partnerJobs
       || PHEActivities.Get(this.GetGameInstance()).Active() || !this.OutOfCombat(player)
@@ -2178,6 +2179,17 @@ public class PHEPartner extends ScriptableSystem {
 
   // The exact saved appointment bounds normal provider gathering/resume.
   // Native ownership and offscreen placement remain the provider's checks.
+  public func RaidCelebrationGatheringReady(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) || player.IsDead() || player.IsInCombat() { return false; }
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    let night = this.CampNight();
+    return config.sharedRaids && config.partnerEvenings && PHEPartner.IsPartner(game)
+      && night > 0 && this.Fact(n"phe_evening_invite_day") == night
+      && PHEActivities.Get(game).RaidCelebrationPending(this.m_eveningRaidToken)
+      && Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 5.0;
+  }
+
   public func CampMorningReturnReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
     let config = PHEConfig.Get(this.GetGameInstance());
     let day = this.Today() + 1;

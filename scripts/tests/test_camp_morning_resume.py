@@ -342,6 +342,25 @@ class SavedMorningTests(unittest.TestCase):
 
 
 class ExactYieldProofTests(unittest.TestCase):
+    def test_raid_admission_requires_the_matching_pending_invite_at_the_quiet_spot(self):
+        for changes, expected in [({}, True), ({"range": 5.01}, False), ({"night": 0}, False),
+                                  ({"invite": 7}, False), ({"token": 0}, False), ({"pending": False}, False),
+                                  ({"raids": False}, False), ({"evenings": False}, False),
+                                  ({"romanced": False}, False), ({"combat": True}, False),
+                                  ({"dead": True}, False), ({"player": False}, False)]:
+            with self.subTest(changes=changes):
+                f = dict(range=5.0, night=6, invite=6, token=2, pending=True, raids=True, evenings=True,
+                         romanced=True, combat=False, dead=False, player=True) | changes
+                player = NS(IsDead=lambda: f["dead"], IsInCombat=lambda: f["combat"],
+                            GetWorldPosition=lambda: f["range"]) if f["player"] else None
+                partner = NS(GetGameInstance=lambda: "game", m_eveningRaidToken=f["token"],
+                             CampNight=lambda: f["night"], Fact=lambda name: f["invite"])
+                bindings = dict(player=player, Vector4=NS(Distance=lambda a, b: abs(a - b)),
+                                PHEPartner=NS(IsPartner=lambda game: f["romanced"], MeetingPosition=lambda: 0.0),
+                                PHEConfig=NS(Get=lambda game: NS(sharedRaids=f["raids"], partnerEvenings=f["evenings"])),
+                                PHEActivities=NS(Get=lambda game: NS(RaidCelebrationPending=lambda token: f["pending"] and token == 2)))
+                self.assertEqual(run(PARTNER, "RaidCelebrationGatheringReady", partner, bindings), expected)
+
     def test_only_exact_owned_registration_can_defer_partner_failure(self):
         for changes, expected in [({}, True), ({'enabled': False}, False), ({'mode': 3}, False),
                 ({'yielded': False}, False), ({'id': 202}, False), ({'ids': [202]}, False),
@@ -360,16 +379,19 @@ class ExactYieldProofTests(unittest.TestCase):
         for mutation in ('EnableEntity', 'DisableEntity', 'SetFact', 'CreateEntity', 'Borrow(', 'Release('):
             self.assertNotIn(mutation, body)
 
-    def test_saved_morning_resume_keeps_native_priority_follow_intent_and_fresh_visibility(self):
+    def test_camp_resume_keeps_native_priority_follow_intent_and_fresh_visibility(self):
         for changes, expected in [({}, True), ({'mode': 2}, False), ({'suspended': False}, False),
                 ({'requested': True}, False), ({'borrowed': True}, False), ({'wait': True}, False),
                 ({'issued': True}, False), ({'failed': True}, False), ({'action': object()}, False),
                 ({'scene': True}, False), ({'story': True}, False), ({'voice': True}, False),
                 ({'reserved': True}, False), ({'checkpoint': False}, False), ({'idle': False}, False),
+                ({'checkpoint': False, 'raid': True}, True),
+                ({'checkpoint': False, 'raid': True, 'idle': False}, False),
+                ({'checkpoint': False, 'raid': True, 'visible': True}, False),
                 ({'visible': True}, False), ({'resident': False}, False), ({'enabled': False}, False)]:
             f = dict(mode=1,suspended=True,requested=False,borrowed=False,wait=False,issued=False,failed=False,
                      action=None,scene=False,story=False,voice=False,reserved=False,checkpoint=True,idle=True,
-                     visible=False,resident=True,enabled=True)
+                     visible=False,resident=True,enabled=True,raid=False)
             f.update(changes)
             receiver = NS(Enabled=lambda:f['enabled'],Mode=lambda:f['mode'],m_suspended=f['suspended'],
                 m_resumeRequested=f['requested'],m_borrowed=f['borrowed'],m_waitRestorePending=f['wait'],
@@ -379,14 +401,17 @@ class ExactYieldProofTests(unittest.TestCase):
             resident=object() if f['resident'] else None
             bindings=dict(player=object(),PHEVoice=NS(Get=lambda game:NS(IsBusy=lambda:f['voice'])),
                 PHEActivities=NS(Get=lambda game:NS(ReservesNativeActor=lambda:f['reserved'])),
-                PHEPartner=NS(Get=lambda game:NS(CampMorningReturnReady=lambda player,id:f['checkpoint'] and id==101),
+                PHEPartner=NS(Get=lambda game:NS(CampMorningReturnReady=lambda player,id:f['checkpoint'] and id==101,
+                                                RaidCelebrationGatheringReady=lambda player:f['raid']),
                               NativeCampPanam=lambda game:resident),
                 GameInstance=NS(GetCameraSystem=lambda game:NS(IsInCameraFrustum=lambda *args:f['visible'])))
+            receiver.CampGatheringReady = lambda player, identity: run(
+                PROVIDER, 'CampGatheringReady', receiver, bindings | dict(player=player, id=identity))
             with self.subTest(changes=changes):
-                self.assertEqual(run(PROVIDER,'ResumesCampMorningActor',receiver,bindings),expected)
+                self.assertEqual(run(PROVIDER,'ResumesCampGatheringActor',receiver,bindings),expected)
         process=function_body(PROVIDER,'ProcessSuspension')
-        self.assertIn('let morning = this.ResumesCampMorningActor(player);',process)
-        self.assertIn('this.ForeignPanamNear(player, this.ResidentRadius()) && !commitment && !morning',process)
+        self.assertIn('let gathering = this.ResumesCampGatheringActor(player);',process)
+        self.assertIn('this.ForeignPanamNear(player, this.ResidentRadius()) && !commitment && !gathering',process)
         self.assertLess(process.index('if !this.Free(player)'),process.index('entities.EnableEntity(this.m_suspendedID)'))
         self.assertLess(process.index('!this.BehindCamera(this.m_nativeAnchor)'),process.index('entities.EnableEntity(this.m_suspendedID)'))
         for guard in ('ArraySize(ids) != 1','!entities.IsManaged(this.m_suspendedID)',
@@ -394,7 +419,7 @@ class ExactYieldProofTests(unittest.TestCase):
             self.assertIn(guard,process)
 
     def test_gathering_does_not_keep_two_visible_identities_or_interrupt_an_accepted_talk(self):
-        body=function_body(PROVIDER,'KeepsCampMorningActor')
+        body=function_body(PROVIDER,'KeepsCampGatheringActor')
         visibility=body[body.rindex('return ')+7:].strip().rstrip(';')
         for accepted,own_visible,resident_visible,expected in [(False,True,True,False),(True,True,True,True),
                 (False,False,True,True),(False,True,False,True),(False,False,False,True)]:

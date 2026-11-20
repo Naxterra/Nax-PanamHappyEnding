@@ -5,6 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from redscript_guards import function_body
 from test_shared_job_reactions import DEPOT, PARTNER, run
 
 
@@ -140,6 +141,29 @@ class JobReplyTests(unittest.TestCase):
         self.state.m_jobTalkPhase = 1
         self.state.GameMinute = lambda: 260
         self.assertFalse(self.choose())
+
+    def test_speak_tick_does_not_route_a_valid_job_into_the_generic_active_plan_drop(self):
+        speak = function_body(PARTNER, "SpeakTalk")
+        job_guard = speak[speak.index("if this.m_playingJobScene > 0"):speak.index("if this.m_talkFulfillsCampMorning && this.m_talkDay")]
+        generic_guard = speak[speak.index("// Post-job scenes"):speak.index("    if !this.OutOfCombat(player)")]
+        path = "func BeforeLine() -> Bool {" + job_guard + generic_guard + "return true;}"
+        self.plan.m_phase, self.plan.m_kind = 12, "raid"
+        self.state.m_talkKind = "casual_chat"
+        self.state.m_talkingAboutJob = 0
+        self.state.DropTalk = lambda reason: self.state.Cut.append(reason)
+        self.state.PauseJobScene = lambda voice: self.state.Cut.append("saved checkpoint")
+        self.state.JobScenePlayingContext = lambda player, actor: not self.state.JobConversationBlocked(player)
+        bindings = self.bindings | dict(player=self.player, original=self.actor,
+                                        config=self.bindings["PHEConfig"].Get("game"), voice=object())
+        self.assertTrue(run(path, "BeforeLine", self.state, bindings))
+        self.assertEqual(self.state.Cut, [])
+        self.position = 40.0
+        self.assertIsNone(run(path, "BeforeLine", self.state, bindings))
+        self.assertEqual(self.state.Cut, ["saved checkpoint"])
+        self.state.m_playingJobScene = 0
+        self.position = 100.0
+        self.assertIsNone(run(path, "BeforeLine", self.state, bindings))
+        self.assertEqual(self.state.Cut[-1], "the optional conversation lost its context")
 
     def test_defer_keeps_the_receipt_without_starting_a_reply_or_marking_it_heard(self):
         self.state.CanChooseJobReply = lambda player, actor: False

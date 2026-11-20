@@ -492,6 +492,9 @@ public class PHEActivities extends ScriptableSystem {
     this.ClearPin();
     this.Entry(n"raid", "job", gameJournalEntryState.Succeeded);
     this.Entry(n"raid", "celebrate", gameJournalEntryState.Active);
+    if this.Fact(n"phe_morning_after_day") > 0 {
+      this.Hint("Raid complete. Panam will invite you to celebrate after the pending camp morning.");
+    }
     this.TickRaidCelebration();
     this.Log("the planned native raid completed with the original companion's qualified participation.");
   }

@@ -1606,12 +1606,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), this.m_suspendedID))
       || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(this.m_suspendedID) { return true; }
     let commitment = this.ResumesCommitmentActor(player);
-    let morning = this.ResumesCampMorningActor(player);
+    let gathering = this.ResumesCampGatheringActor(player);
     if this.StoryPending() || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor() {
       this.YieldDiagnostic("Resume waits for the protected native story or outside activity to release.");
       this.ClearCommitmentReturn(); return true;
     }
-    if this.ForeignPanamNear(player, this.ResidentRadius()) && !commitment && !morning {
+    if this.ForeignPanamNear(player, this.ResidentRadius()) && !commitment && !gathering {
       this.YieldDiagnostic("Resume waits for the nearby native or foreign Panam; no exact gathering exception is ready.");
       this.ClearCommitmentReturn(); return true;
     }
@@ -1654,9 +1654,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let conversation = PHEPartner.Get(this.GetGameInstance()).ReservesConversationActor(actor)
       && this.OnlyIdleCampResidentNear(player, this.ResidentRadius());
     let commitment = this.KeepsCommitmentActor(player, actor);
-    let morning = this.KeepsCampMorningActor(player, actor);
+    let gathering = this.KeepsCampGatheringActor(player, actor);
     let foreign = this.ForeignPanamNear(player, this.ResidentRadius())
-      && ((!conversation && !commitment && !morning) || this.ForeignPanamNear(player, 12.0)
+      && ((!conversation && !commitment && !gathering) || this.ForeignPanamNear(player, 12.0)
         || this.ForeignPanamDialogueNear(player, this.ResidentRadius()));
     if foreign { busy = true; }
     if busy {
@@ -1715,7 +1715,13 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if near { this.ClearCommitmentReturn(); }
     return true;
   }
-  private func KeepsCampMorningActor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+  // Callers prove the live owned actor or the exact suspended registration before gathering.
+  private func CampGatheringReady(player: ref<PlayerPuppet>, id: EntityID) -> Bool {
+    let partner = PHEPartner.Get(this.GetGameInstance());
+    return partner.CampMorningReturnReady(player, id) || partner.RaidCelebrationGatheringReady(player);
+  }
+
+  private func KeepsCampGatheringActor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !IsDefined(actor) || !this.Enabled() || this.Mode() != 1 || !this.Owns(actor.GetEntityID())
       || this.m_borrowed || this.m_suspended || this.m_resumeRequested
       || this.m_waitRestorePending || this.m_waitRestoreIssued || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
@@ -1725,7 +1731,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || IsDefined(GetMountedVehicle(actor)) || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor)
       || !this.Free(player) || !this.OnlyIdleCampResidentNear(player, this.ResidentRadius()) { return false; }
     let partner = PHEPartner.Get(this.GetGameInstance());
-    if !partner.CampMorningReturnReady(player, actor.GetEntityID()) { return false; }
+    if !this.CampGatheringReady(player, actor.GetEntityID()) { return false; }
     // Admission of a new gathering cannot deliberately keep both identities
     // in frame. An accepted conversation is not cut off by a camera pan.
     let resident = PHEPartner.NativeCampPanam(this.GetGameInstance());
@@ -1733,12 +1739,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return IsDefined(resident) && (partner.ReservesConversationActor(actor)
       || !camera.IsInCameraFrustum(actor, 2.0, 0.8) || !camera.IsInCameraFrustum(resident, 2.0, 0.8));
   }
-  private func ResumesCampMorningActor(player: ref<PlayerPuppet>) -> Bool {
+  private func ResumesCampGatheringActor(player: ref<PlayerPuppet>) -> Bool {
     if !this.Enabled() || this.Mode() != 1 || !this.m_suspended || this.m_resumeRequested || this.m_borrowed
       || this.m_waitRestorePending || this.m_waitRestoreIssued || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
       || this.ScenePending() || this.StoryPending() || PHEVoice.Get(this.GetGameInstance()).IsBusy()
       || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor()
-      || !PHEPartner.Get(this.GetGameInstance()).CampMorningReturnReady(player, this.m_suspendedID)
+      || !this.CampGatheringReady(player, this.m_suspendedID)
       || !this.OnlyIdleCampResidentNear(player, this.ResidentRadius()) { return false; }
     let resident = PHEPartner.NativeCampPanam(this.GetGameInstance());
     return IsDefined(resident) && !GameInstance.GetCameraSystem(this.GetGameInstance()).IsInCameraFrustum(resident, 2.0, 0.8);

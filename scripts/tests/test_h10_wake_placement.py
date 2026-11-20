@@ -24,7 +24,7 @@ STATUS = NS(STATUS_BOUND="bound", STATUS_READY="ready", STATUS_PROGRESS="progres
 class H10WakePlacementTests(unittest.TestCase):
     def setUp(self):
         self.now = 20.0
-        self.can_borrow = self.context = self.clear = self.setup = True
+        self.request = self.can_borrow = self.context = self.clear = self.setup = True
         self.plan = PLAN.Ready
         self.status = STATUS.STATUS_READY
         self.position = V(0, 0)
@@ -42,6 +42,7 @@ class H10WakePlacementTests(unittest.TestCase):
                              m_homeWakeTarget=V(), m_homeWakeDeadline=0.0,
                              m_borrowActor=None, m_borrowOwner="", m_borrowed=False,
                              Actor=lambda: self.current, Now=lambda: self.now, GetGameInstance=lambda: "game",
+                             HasH10WakeRequest=lambda *args: self.request,
                              H10WakeContext=lambda *args: self.context,
                              CanBorrow=lambda *args: self.can_borrow,
                              Borrow=self.borrow, HasLease=self.has_lease, Release=self.release)
@@ -58,7 +59,8 @@ class H10WakePlacementTests(unittest.TestCase):
             Quaternion=NS(BuildFromDirectionVector=lambda value: value,
                           ToEulerAngles=lambda orientation: NS(Yaw=90.0)),
             EntityID=NS(ToDebugString=str, IsDefined=bool),
-            PHELog=NS(Info=lambda game, label, message: self.events.append(("log", message))))
+            PHELog=NS(Info=lambda game, label, message: self.events.append(("log", message)),
+                      Trace=lambda *args: None))
 
     def borrow(self, identity, owner):
         if not self.has_lease(identity, owner):
@@ -104,15 +106,28 @@ class H10WakePlacementTests(unittest.TestCase):
         self.assertFalse(matches(7, 91))
         self.assertFalse(matches(6, 91))
 
-    def test_unready_or_connected_actor_keeps_original_flow(self):
-        self.can_borrow = False
+    def test_unrelated_or_connected_actor_keeps_original_flow(self):
+        self.request = False
         self.assertFalse(self.prepare())
         self.assertEqual(self.events, [])
-        self.can_borrow = True
+        self.request = True
         self.plan = PLAN.Normal
         self.assertFalse(self.prepare())
         self.plan = PLAN.Ready
         self.assertFalse(self.prepare())
+        self.assertEqual(self.events, [])
+
+    def test_one_tick_of_unavailability_does_not_start_the_morning_too_early(self):
+        self.context = False
+        self.assertTrue(self.prepare())
+        self.assertEqual(self.events, [])
+        self.context = True
+        self.assertTrue(self.prepare())
+        self.assertEqual(self.events[:2], [("bind", self.actor), ("launch",)])
+
+    def test_persistent_actor_unavailability_keeps_the_morning_after_the_third_check(self):
+        self.can_borrow = False
+        self.assertEqual([self.prepare() for _ in range(4)], [True, True, False, False])
         self.assertEqual(self.events, [])
 
     def test_geometry_retry_is_bounded_and_preserves_the_morning(self):

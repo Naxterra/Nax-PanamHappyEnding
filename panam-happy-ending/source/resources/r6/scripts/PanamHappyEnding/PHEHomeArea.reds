@@ -233,7 +233,10 @@ public class PHEHomeArea extends ScriptableSystem {
       || !PHEHomeArea.ContainsPolygon(playerPosition + foot, room, height) { return PHEHomeWakePlacement.Normal; }
     let ground = navigation.FindPointInSphereForCharacter(start, 0.35, actor);
     if NotEquals(ground.status, worldNavigationRequestStatus.OK)
-      || Vector4.Distance(start, ground.point) > 0.15 { return PHEHomeWakePlacement.Retry; }
+      || Vector4.Distance(start, ground.point) > 0.15 {
+      PHELog.Trace(game, "companion placement", "H10 wake: the original actor's root did not resolve to its own navigation floor.");
+      return PHEHomeWakePlacement.Retry;
+    }
 
     let doorPoints: array<Vector4>;
     let doorOffsets: array<Float> = [-1.6, -2.0, -2.5];

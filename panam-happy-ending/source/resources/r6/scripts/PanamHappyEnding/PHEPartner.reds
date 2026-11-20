@@ -84,6 +84,7 @@ public class PHEPartner extends ScriptableSystem {
   private persistent let m_pendingWakeActor: EntityID;
   private persistent let m_pendingWakeMinute: Int32;
   private let m_wakeUntil: Float;
+  private let m_h10WakeLookTicks: Int32;
   private let m_h10WakeBlockedLogged: Bool;
   private let m_wakeAtMinute: Int32;
   private let m_affectionTalkUntil: Float;
@@ -497,6 +498,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_wakeSpeaker = null;
     this.m_h10WakeBlockedLogged = false;
     this.m_wakeUntil = 0.0;
+    this.m_h10WakeLookTicks = 0;
     this.m_apartSince = 0.0;
     this.m_wasWithV = false;
     this.m_closeTicks = 0;
@@ -1429,7 +1431,7 @@ public class PHEPartner extends ScriptableSystem {
       this.Log("V slept " + IntToString(hours) + " h in a bed without Panam nearby.");
       return;
     }
-    this.RecordSharedSleep(panam, hours * 60, this.GameMinute() + hours * 60, false);
+    this.RecordSharedSleep(panam, hours * 60, this.GameMinute() + hours * 60, false, true);
   }
 
   public func BedSleepCompanion(player: ref<PlayerPuppet>) -> ref<ScriptedPuppet> {
@@ -1463,20 +1465,34 @@ public class PHEPartner extends ScriptableSystem {
     let current = this.BedSleepCompanion(player);
     if minutes == 0 || !IsDefined(recorded) || !IsDefined(current)
       || NotEquals(current, recorded) || NotEquals(current.GetEntityID(), recorded.GetEntityID()) { return false; }
-    this.RecordSharedSleep(recorded, minutes, this.GameMinute(), true);
+    let game = this.GetGameInstance();
+    let owner = PHEStandaloneCompanion.Get(game);
+    let sharedNight = true;
+    if Equals(owner.Actor(), recorded) && (PHEHomeArea.NearNativeBed(player) || PHEActivities.AtHome(player)) {
+      sharedNight = PHEHomeArea.Get(game).SharesBedFloor(player, recorded);
+    }
+    this.RecordSharedSleep(recorded, minutes, this.GameMinute(), true, sharedNight);
     return true;
   }
 
-  private func RecordSharedSleep(panam: ref<ScriptedPuppet>, minutes: Int32, wakeAt: Int32, nativeBed: Bool) -> Void {
+  private func RecordSharedSleep(panam: ref<ScriptedPuppet>, minutes: Int32, wakeAt: Int32, nativeBed: Bool, sharedNight: Bool) -> Void {
     let game = this.GetGameInstance();
     if nativeBed { PHEActivities.Get(game).OnBedSleep(GetPlayer(game), panam, wakeAt); }
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
     let cold: Bool = IsDefined(relationship) && relationship.IsCold();
-    this.Log((nativeBed ? "native bed sleep confirmed: " : "simulated bed sleep: ")
-      + "V slept " + IntToString(minutes / 60) + " h " + IntToString(minutes % 60) + " min next to Panam"
-      + (cold ? ", but she is still cold, so there is no morning talk." : "."));
+    let prefix = "native bed sleep confirmed: ";
+    if !nativeBed { prefix = "simulated bed sleep: "; }
+    let message = prefix + "V slept " + IntToString(minutes / 60) + " h " + IntToString(minutes % 60) + " min";
+    if sharedNight {
+      message += " next to Panam";
+      if cold { message += ", but she is still cold, so there is no morning talk"; }
+    }
+    if !sharedNight {
+      message += ". Shared-night credit requires Panam on the connected H10 floor";
+    }
+    this.Log(message + ".");
     let wakeDay = wakeAt / 1440 + 1;
-    if IsDefined(relationship) && this.Fact(n"phe_shared_sleep_reward_day") < wakeDay {
+    if sharedNight && IsDefined(relationship) && this.Fact(n"phe_shared_sleep_reward_day") < wakeDay {
       this.SetFactValue(n"phe_shared_sleep_reward_day", wakeDay);
       relationship.OnSleptTogether();
     }
@@ -1489,6 +1505,7 @@ public class PHEPartner extends ScriptableSystem {
       this.m_h10WakeBlockedLogged = false;
       this.m_wakeAtMinute = wakeAt;
       this.m_wakeUntil = 0.0;
+      this.m_h10WakeLookTicks = 0;
     }
   }
 
@@ -1500,6 +1517,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_wakeSpeaker = null;
     this.m_h10WakeBlockedLogged = false;
     this.m_wakeUntil = 0.0;
+    this.m_h10WakeLookTicks = 0;
   }
 
   private func AbandonWake(day: Int32) -> Void {
@@ -1513,6 +1531,25 @@ public class PHEPartner extends ScriptableSystem {
 
   public func CompletedSharedMorningToday() -> Bool {
     return this.MorningCompleted(this.Today());
+  }
+
+  private func WaitForH10WakeLook(panam: ref<ScriptedPuppet>) -> Bool {
+    // TickWake runs once per companion tick, roughly once per second.
+    // Only an eligible wake can consume this short presentation grace.
+    if this.m_h10WakeLookTicks >= 7 { return false; }
+    let camera = GameInstance.GetCameraSystem(this.GetGameInstance());
+    let view: Transform;
+    if !IsDefined(camera) || !camera.GetActiveCameraWorldTransform(view) { return false; }
+    let head = panam.GetWorldPosition();
+    head.Z += 1.50;
+    let offset = head - Transform.GetPosition(view);
+    if Vector4.Length(offset) <= 0.10
+      || Vector4.Dot(Vector4.Normalize(offset), camera.GetActiveCameraForward()) > 0.65 { return false; }
+    if this.m_h10WakeLookTicks == 0 {
+      PHELog.Trace(this.GetGameInstance(), "sleep", "H10 morning: waiting briefly for V to look toward Panam.");
+    }
+    this.m_h10WakeLookTicks += 1;
+    return true;
   }
 
   // After a night together, she starts a morning conversation once the skip is over, the menu
@@ -1571,6 +1608,8 @@ public class PHEPartner extends ScriptableSystem {
         }
         return;
       }
+      if Equals(panam.GetEntityID(), this.m_pendingWakeActor) && Equals(owner.Actor(), panam)
+        && this.WaitForH10WakeLook(panam) { return; }
     }
     let mornings: Int32 = this.Fact(n"phe_mornings_together");
     let pending: Int32 = this.Fact(n"phe_morning_after_day");

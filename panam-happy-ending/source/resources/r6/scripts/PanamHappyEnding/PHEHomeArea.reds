@@ -218,21 +218,33 @@ public class PHEHomeArea extends ScriptableSystem {
     return ignoreVehicles || PHETowerArrival.ApproachLegIsClear(game, previous, target);
   }
 
+  private static func ReadBedAisle(player: ref<PlayerPuppet>, out aisle: Vector4) -> Bool {
+    let apartment: Transform;
+    let reference = ResolveNodeRefWithEntityID(CreateNodeRef("#mq000_01_sm_apartment"), player.GetEntityID());
+    if !GameInstance.GetNodeTransform(player.GetGame(), reference, apartment) { return false; }
+    aisle = Transform.TransformPoint(apartment, new Vector4(-3.77453, -2.79919, 0.0, 1.0));
+    return true;
+  }
+
+  public static func NearNativeBed(player: ref<PlayerPuppet>) -> Bool {
+    let aisle: Vector4;
+    return IsDefined(player) && PHEHomeArea.ReadBedAisle(player, aisle)
+      && Vector4.Distance(aisle, player.GetWorldPosition()) <= 2.0;
+  }
+
   private static func ReadBedWakeOrigin(player: ref<PlayerPuppet>, navigation: ref<AINavigationSystem>, out origin: Vector4) -> Bool {
     let game = player.GetGame();
     if !IsDefined(navigation) {
       PHELog.Trace(game, "companion placement", "H10 sleep: navigation system unavailable.");
       return false;
     }
-    let apartment: Transform;
-    let reference = ResolveNodeRefWithEntityID(CreateNodeRef("#mq000_01_sm_apartment"), player.GetEntityID());
-    if !GameInstance.GetNodeTransform(game, reference, apartment) {
+    let aisle: Vector4;
+    if !PHEHomeArea.ReadBedAisle(player, aisle) {
       PHELog.Trace(game, "companion placement", "H10 sleep: the apartment marker is unavailable.");
       return false;
     }
     // This is the H10 aisle beside the native bed, in apartment-local space.
     // V's root is raised and inside the bed while the sleep screen is open.
-    let aisle = Transform.TransformPoint(apartment, new Vector4(-3.77453, -2.79919, 0.0, 1.0));
     if Vector4.Distance(aisle, player.GetWorldPosition()) > 2.0 {
       PHELog.Trace(game, "companion placement", "H10 sleep: V is outside the expected native bed area.");
       return false;
@@ -244,6 +256,20 @@ public class PHEHomeArea extends ScriptableSystem {
     }
     origin = ground.point;
     return true;
+  }
+
+  public func SharesBedFloor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(actor) || !actor.IsAttached() { return false; }
+    let game = player.GetGame();
+    let navigation = GameInstance.GetAINavigationSystem(game);
+    let aisle: Vector4;
+    let room: array<Vector4>;
+    let height: Float;
+    if !PHEHomeArea.ReadBedWakeOrigin(player, navigation, aisle) || !this.RoomBoundary(player, room, height) { return false; }
+    let position = actor.GetWorldPosition();
+    let ground = navigation.FindPointInSphereForCharacter(position, 0.35, actor);
+    return Equals(ground.status, worldNavigationRequestStatus.OK) && Vector4.Distance(position, ground.point) <= 0.25
+      && this.RoomPath(game, navigation, actor, ground.point, aisle, room, height, true);
   }
 
   public func FindFollowLanding(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4) -> Bool {

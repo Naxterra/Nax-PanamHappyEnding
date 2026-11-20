@@ -164,9 +164,11 @@ class ReviewRecoveryTests(unittest.TestCase):
             Today=lambda: 69, Cold=lambda: False, MorningCompleted=lambda day: False,
             Now=lambda: 100, ReadyToTalk=lambda actor: True, Fact=lambda key: 70,
             MorningPlan=lambda count: ['p1'], StartTalk=lambda *args: starts.append(args))
-        owner = NS(PrepareH10Wake=lambda *args: True)
+        owner = NS(PrepareH10Wake=lambda *args: True, Actor=lambda: actor)
         in_h10, can_see, home_wake = True, False, False
         receiver.m_h10WakeBlockedLogged = False
+        waiting_for_look = False
+        receiver.WaitForH10WakeLook = lambda panam: waiting_for_look
         traces = []
         bindings = dict(player=player, ArraySize=len, StrLen=len,
             PHECompanion=NS(Get=lambda game: NS(QuietReason=lambda player: '')),
@@ -189,6 +191,10 @@ class ReviewRecoveryTests(unittest.TestCase):
         self.assertTrue(receiver.m_wakeTogether)
         self.assertEqual(receiver.m_wakeUntil, 200)
         can_see = True
+        waiting_for_look = True
+        run(wake_source, 'TickWake', receiver, bindings)
+        self.assertEqual(starts, [], 'the first line waits while the original H10 speaker is off to the side')
+        waiting_for_look = False
         run(wake_source, 'TickWake', receiver, bindings)
         self.assertEqual(len(starts), 1)
         can_see = False

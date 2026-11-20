@@ -6,7 +6,7 @@ import unittest
 
 from redscript_guards import function_body
 from test_companion_departure import V
-from test_shared_job_reactions import DEPOT, run
+from test_shared_job_reactions import DEPOT, PARTNER, run
 
 OWNER = (DEPOT / "PHEStandaloneCompanion.reds").read_text(encoding="utf-8-sig")
 # The source runner has no by-reference out arguments. Supply the checked
@@ -32,7 +32,8 @@ BED = (
 HOME = (DEPOT / "PHEHomeArea.reds").read_text(encoding="utf-8-sig")
 BED_AISLE = (
     "func ReadBedWakeOrigin() -> Bool {"
-    + function_body(HOME, "ReadBedWakeOrigin").replace("return true;", "return origin;")
+    + function_body(HOME, "ReadBedWakeOrigin").replace("let aisle: Vector4;", "let aisle = knownAisle;")
+    .replace("return true;", "return origin;")
     + "}"
 )
 # Exercise the planner's early decisions before it enters native geometry and path queries.
@@ -581,6 +582,10 @@ class EngineVector(V):
     def Z(self):
         return self.z
 
+    @Z.setter
+    def Z(self, value):
+        self.z = value
+
     @property
     def W(self):
         return self.w
@@ -811,11 +816,13 @@ class H10BedAisleTests(unittest.TestCase):
             self.assertIs(character, player)
             return ground
 
-        bindings = dict(player=player, navigation=NS(FindPointInSphereForCharacter=find_floor),
+        read_aisle = "func ReadBedAisle() -> Bool {" + function_body(HOME, "ReadBedAisle") + "}"
+        bindings = dict(player=player, navigation=NS(FindPointInSphereForCharacter=find_floor), knownAisle=aisle,
                         GameInstance=NS(GetNodeTransform=resolve_marker), Transform=NS(TransformPoint=transform_point),
                         ResolveNodeRefWithEntityID=lambda ref, entity: (ref, entity), CreateNodeRef=str,
                         Vector4=EngineVector, worldNavigationRequestStatus=NS(OK="OK"),
                         PHELog=NS(Trace=lambda game, label, message: None))
+        bindings["PHEHomeArea"] = NS(ReadBedAisle=lambda *args: run(read_aisle, "ReadBedAisle", None, bindings))
 
         self.assertIs(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings), floor_point)
         self.assertFalse(run(BED_AISLE, "ReadBedWakeOrigin", None, dict(bindings, navigation=None)))
@@ -827,6 +834,120 @@ class H10BedAisleTests(unittest.TestCase):
         player.GetWorldPosition = lambda: lying_in_bed
         transform_loaded = False
         self.assertFalse(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings))
+
+    def test_night_credit_requires_the_original_h10_actors_room_route_once_per_day(self):
+        player, original = object(), NS(GetEntityID=lambda: 91)
+        resident = NS(GetEntityID=lambda: 92)
+        near_bed, in_home, connected = True, False, False
+        observed = original
+        credited, settled = [], []
+        facts = {}
+        floor = NS(SharesBedFloor=lambda *args: connected)
+        activities = NS(OnBedSleep=lambda *args: settled.append(args))
+        relationship = NS(IsCold=lambda: False, OnSleptTogether=lambda: credited.append(True))
+        receiver = NS(GetGameInstance=lambda: "game", BedSleepCompanion=lambda player: observed,
+                      GameMinute=lambda: 7 * 1440 + 410, Fact=lambda name: facts.get(name, 0),
+                      SetFactValue=lambda name, value: facts.update({name: value}),
+                      MorningCompleted=lambda day: False, Log=lambda message: None)
+        bindings = dict(
+            player=player, elapsed=7200.0, PHEPartner=NS(SharedBedSleepMinutes=lambda elapsed: 120),
+            PHEStandaloneCompanion=NS(Get=lambda game: NS(Actor=lambda: original)),
+            PHEHomeArea=NS(NearNativeBed=lambda player: near_bed, Get=lambda game: floor),
+            PHEActivities=NS(AtHome=lambda player: in_home, Get=lambda game: activities),
+            PHERelationship=NS(Get=lambda game: relationship), GetPlayer=lambda game: player,
+            IntToString=str,
+        )
+        # The runner has no REDscript integer modulo or division. The fixture
+        # always sleeps 120 minutes, ending on calendar day seven.
+        record_source = (PARTNER.replace("IntToString(minutes / 60)", '"2"')
+                         .replace("IntToString(minutes % 60)", '"0"').replace("wakeAt / 1440", "7"))
+        receiver.RecordSharedSleep = lambda panam, minutes, wake_at, native_bed, shared_night: run(
+            record_source, "RecordSharedSleep", receiver, dict(bindings, panam=panam, minutes=minutes,
+                                                        wakeAt=wake_at, nativeBed=native_bed, sharedNight=shared_night))
+
+        def sleep(actor):
+            return run(PARTNER, "CompleteBedSleep", receiver, dict(bindings, recorded=actor))
+
+        self.assertTrue(sleep(original))
+        self.assertEqual(credited, [], "known native H10 bed with unavailable room does not grant credit")
+        self.assertTrue(receiver.m_pendingWake)
+        self.assertIs(receiver.m_wakeSpeaker, original)
+        self.assertEqual(len(settled), 1)
+        connected = True
+        self.assertTrue(sleep(original))
+        self.assertTrue(sleep(original))
+        self.assertEqual(len(credited), 1, "the reachable original companion earns one daily credit")
+        self.assertEqual(facts["phe_shared_sleep_reward_day"], 8)
+        connected = False
+        in_home, near_bed = True, False
+        self.assertFalse(sleep(resident), "a replacement cannot inherit the original bed observation")
+        facts.clear()
+        observed = resident
+        self.assertTrue(sleep(resident))
+        self.assertEqual(len(credited), 2, "a separately observed native resident keeps existing credit")
+        facts.clear()
+        observed = original
+        in_home = False
+        self.assertTrue(sleep(original))
+        self.assertEqual(len(credited), 3, "other beds keep their existing credit")
+
+    def test_bed_credit_checks_the_actors_floor_path_to_the_validated_aisle(self):
+        source = "func SharesBedFloor() -> Bool {"
+        source += function_body(HOME, "SharesBedFloor").replace("let aisle: Vector4;", "let aisle = knownAisle;")
+        source += "}"
+        aisle, root = EngineVector(), EngineVector(2, 0)
+        ground = NS(status="OK", point=EngineVector(2, 0, 0.135))
+        aisle_valid, route_found = True, True
+        visited = []
+        actor = NS(IsAttached=lambda: True, GetWorldPosition=lambda: root)
+        reader = NS(RoomBoundary=lambda *args: True)
+        player = NS(GetGame=lambda: "game")
+        nav = NS(FindPointInSphereForCharacter=lambda *args: ground)
+        reader.RoomPath = lambda game, nav, actor, start, target, room, height, ignore_vehicles: (
+            visited.append((start, target)), route_found)[1]
+        bindings = dict(actor=actor, player=player, knownAisle=aisle,
+                        GameInstance=NS(GetAINavigationSystem=lambda game: nav),
+                        PHEHomeArea=NS(ReadBedWakeOrigin=lambda *args: aisle_valid),
+                        worldNavigationRequestStatus=NS(OK="OK"), Vector4=EngineVector)
+
+        def verified():
+            return run(source, "SharesBedFloor", reader, bindings)
+
+        self.assertTrue(verified())
+        self.assertEqual(visited, [(ground.point, aisle)])
+        route_found = False
+        self.assertFalse(verified())
+        ground.point = EngineVector(2, 0, 1.0)
+        self.assertFalse(verified())
+        self.assertEqual(len(visited), 2, "a distant snapped floor never reaches the route query")
+        aisle_valid = False
+        self.assertFalse(verified())
+
+    def test_original_h10_morning_waits_for_facing_or_seven_eligible_samples(self):
+        receiver = NS(GetGameInstance=lambda: "game", m_h10WakeLookTicks=0)
+        forward = V(-1, 0)
+        ready = True
+        traces = []
+        camera = NS(GetActiveCameraWorldTransform=lambda view: ready, GetActiveCameraForward=lambda: forward)
+        bindings = dict(panam=NS(GetWorldPosition=lambda: EngineVector(2, 0)),
+                        GameInstance=NS(GetCameraSystem=lambda game: camera),
+                        Transform=NS(GetPosition=lambda view: V(0, 0, 1.5)),
+                        Vector4=NS(Length=V.length, Normalize=V.normalize, Dot=V.dot),
+                        PHELog=NS(Trace=lambda *args: traces.append(args[-1])))
+
+        def wait():
+            return run(PARTNER, "WaitForH10WakeLook", receiver, bindings)
+
+        self.assertTrue(wait())
+        forward = V(1, 0)
+        self.assertFalse(wait(), "turning toward Panam releases the first line immediately")
+        forward = V(-1, 0)
+        self.assertEqual([wait() for _ in range(6)], [True] * 6)
+        self.assertFalse(wait(), "continued free gameplay eventually releases the first line")
+        self.assertEqual(len(traces), 1)
+        receiver.m_h10WakeLookTicks = 0
+        ready = False
+        self.assertFalse(wait(), "an unavailable camera leaves delivery to the existing wake path")
 
     def test_missing_navigation_does_not_delay_a_nearby_awake_companion(self):
         log = []

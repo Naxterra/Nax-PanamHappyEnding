@@ -570,6 +570,7 @@ public class PHECompanion extends ScriptableSystem {
       || PHEVoice.IsAmbientPresentation(category) && NotEquals(category, n"stealth_start");
     if !voluntary || !IsDefined(actor) || !PHEActivities.AtHome(player) { return false; }
     if IsDefined(partner) && partner.HasPendingSharedWake() {
+      if Equals(category, n"greeting") || Equals(category, n"reunion") { this.m_greetPending = false; }
       this.Blocked("H10 companion dialogue waiting for the shared morning.");
       return true;
     }
@@ -582,7 +583,8 @@ public class PHECompanion extends ScriptableSystem {
   }
 
   // Tries to speak a line of the category. Logs every reason for staying silent.
-  private func TrySpeak(category: CName, switchOn: Bool, cooldown: Float, panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+  private func TrySpeak(category: CName, switchOn: Bool, cooldown: Float, panam: ref<ScriptedPuppet>,
+    player: ref<PlayerPuppet>, opt homeSightChecked: Bool) -> Bool {
     if PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) { return false; }
     let ride = PHEStandaloneCompanion.Get(this.GetGameInstance()).RoadsideRide();
     let partner = PHEPartner.Get(this.GetGameInstance());
@@ -621,7 +623,7 @@ public class PHECompanion extends ScriptableSystem {
       this.Blocked(name + " skipped: she is still speaking.");
       return false;
     }
-    if this.HoldsHomeAmbient(category, player, panam, partner) { return false; }
+    if !homeSightChecked && this.HoldsHomeAmbient(category, player, panam, partner) { return false; }
     if voice.WantsAmbientPresentation(category, player, panam) && !voice.AmbientPresentationReady(player, panam) {
       this.Blocked(name + " waiting: V and Panam need a quiet stationary moment.");
       return false;
@@ -1074,11 +1076,11 @@ public class PHECompanion extends ScriptableSystem {
       // A short recorded exchange with V's reply when the partner system is free, otherwise one
       // of her single affection lines.
       if !this.m_affectionSaid && now - this.m_sharingSince > 2.0 && this.CooldownReady(n"affection") {
-        if IsDefined(partner) && this.HoldsHomeAmbient(n"affection", player, panam, partner) { return; }
+        if this.HoldsHomeAmbient(n"affection", player, panam, partner) { return; }
         if IsDefined(partner) && partner.StartAffection(panam) {
           this.m_affectionSaid = true;
           this.SetCooldown(n"affection", 60.0);
-        } else if this.TrySpeak(n"affection", true, 60.0, panam, player) {
+        } else if this.TrySpeak(n"affection", true, 60.0, panam, player, true) {
           this.m_affectionSaid = true;
         }
       }
@@ -1127,7 +1129,10 @@ public class PHECompanion extends ScriptableSystem {
       return;
     }
     if hour >= 6 && hour < 10 && this.m_morningDay != day + 1 {
-      if this.TrySpeak(n"morning", true, 60.0, panam, player) {
+      if IsDefined(partner) && partner.CompletedSharedMorningToday() {
+        this.m_morningDay = day + 1;
+      }
+      if this.m_morningDay != day + 1 && this.TrySpeak(n"morning", true, 60.0, panam, player) {
         this.m_morningDay = day + 1;
         return;
       }

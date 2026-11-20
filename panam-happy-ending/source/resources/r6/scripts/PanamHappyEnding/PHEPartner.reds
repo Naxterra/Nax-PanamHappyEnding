@@ -1511,6 +1511,10 @@ public class PHEPartner extends ScriptableSystem {
     return this.m_pendingWake;
   }
 
+  public func CompletedSharedMorningToday() -> Bool {
+    return this.MorningCompleted(this.Today());
+  }
+
   // After a night together, she starts a morning conversation once the skip is over, the menu
   // and the bed scene have closed and V is free, if it is morning (05:00 to noon). She waits up to
   // two minutes of free gameplay; a native activity cannot consume the grace.

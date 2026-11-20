@@ -482,7 +482,7 @@ class H10BedAisleTests(unittest.TestCase):
             queried.append((listener, speaker))
             return block_reason
 
-        controller = NS(m_giftLine="gift_toast", CooldownReady=lambda key: ready,
+        controller = NS(m_giftLine="gift_toast", m_greetPending=True, CooldownReady=lambda key: ready,
                         SetCooldown=lambda *args: delays.append(args), Blocked=traces.append)
         bindings = dict(player=player, actor=actor, partner=partner, StrLen=len,
                         PHEActivities=NS(AtHome=lambda *args: home),
@@ -498,6 +498,7 @@ class H10BedAisleTests(unittest.TestCase):
         self.assertFalse(held("stealth_start"))
         self.assertEqual(queried, [])
         self.assertIn("shared morning", traces[-1])
+        self.assertFalse(controller.m_greetPending, "a stale arrival greeting cannot follow the shared morning")
         pending = False
         self.assertTrue(held("morning"))
         self.assertEqual(queried, [(player, actor)])
@@ -511,6 +512,24 @@ class H10BedAisleTests(unittest.TestCase):
         home, ready = True, True
         block_reason = ""
         self.assertFalse(held("morning"))
+
+    def test_completed_shared_morning_replaces_the_ambient_morning_even_after_reload(self):
+        tick = function_body(COMPANION, "TickPartnerTalk")
+        branch = tick[tick.index("if hour >= 6 && hour < 10"):tick.index("// The night runs")]
+        source = "func MorningTick() -> Void {" + branch + "}"
+        played = []
+        completed = True
+        partner = NS(CompletedSharedMorningToday=lambda: completed)
+        controller = NS(m_morningDay=0, TrySpeak=lambda *args: (played.append(args), True)[1])
+        args = dict(hour=8, day=70, panam=object(), player=object(), partner=partner)
+        run(source, "MorningTick", controller, args)
+        self.assertEqual(controller.m_morningDay, 71)
+        self.assertEqual(played, [])
+        controller.m_morningDay = 0
+        completed = False
+        run(source, "MorningTick", controller, args)
+        self.assertEqual(controller.m_morningDay, 71)
+        self.assertEqual(len(played), 1)
 
     def test_short_distance_through_a_wall_is_not_a_shared_morning(self):
         # A wall can split the native outline internally. Both exact positions

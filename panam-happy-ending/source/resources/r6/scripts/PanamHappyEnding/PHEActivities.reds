@@ -144,9 +144,10 @@ public class PHEActivities extends ScriptableSystem {
     return PHEPartner.IsPartner(this.GetGameInstance()) && IsDefined(player) && IsDefined(actor)
       && !PHERelationship.Get(this.GetGameInstance()).IsCold() && !player.IsInCombat() && !NPCPuppet.IsInCombat(actor)
       && (allowMoving || PHEVoice.AmbientStill(player, actor)) && PHEVoice.AvailablePanam(this.GetGameInstance(), actor)
-      && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 6.0
+      && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= (allowMoving ? 10.0 : 6.0)
       && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0
-      && (!PHEConfig.Get(this.GetGameInstance()).partnerPresentation || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(actor));
+      && (allowMoving || !PHEConfig.Get(this.GetGameInstance()).partnerPresentation
+        || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(actor));
   }
   private func Begin(kind: CName, phase: Int32, actor: ref<ScriptedPuppet>) -> Void {
     this.m_kind = kind;

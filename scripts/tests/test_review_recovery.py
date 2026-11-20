@@ -149,8 +149,10 @@ class ReviewRecoveryTests(unittest.TestCase):
             receiver = NS(GetGameInstance=lambda: 'game')
             bindings = dict(panam=Actor(101), PHEVoice=NS(AvailablePanam=lambda game,actor: True),
                 PHEStandaloneCompanion=NS(Get=lambda game: NS(DefersPartnerTalk=lambda ident: yielded)),
-                PHEConfig=NS(Get=lambda game: NS(partnerPresentation=False)))
-            self.assertEqual(run(PARTNER, 'ReadyToTalk', receiver, bindings), not yielded)
+                PHEConfig=NS(Get=lambda game: NS(partnerPresentation=True)),
+                PHEPartnerPresentation=NS(Get=lambda game: NS(Supports=lambda actor: False)))
+            self.assertFalse(run(PARTNER, 'ReadyToTalk', receiver, dict(bindings, keepFollowing=False)))
+            self.assertEqual(run(PARTNER, 'ReadyToTalk', receiver, dict(bindings, keepFollowing=True)), not yielded)
 
     def test_refused_wake_start_does_not_consume_pending_wake(self):
         actor = Actor(101); actor.GetWorldPosition = lambda: 0
@@ -202,7 +204,7 @@ class ReviewRecoveryTests(unittest.TestCase):
                 # The fixture uses male V. The harness does not parse ternaries.
                 voice_source = VOICE.replace('maleV ? textsMaleV[index] : textsFemaleV[index]', 'textsMaleV[index]')
                 result = run(voice_source, 'Say', case.receiver,
-                    dict(case.bindings, speaker=case.player, stringId='v1', category='partner_morning'))
+                    dict(case.bindings, speaker=case.player, stringId='v1', category='partner_morning', keepFollowing=False))
                 self.assertEqual(result, expected)
                 self.assertEqual(len(case.scheduled), int(expected))
                 self.assertEqual(case.outcomes, {} if expected else {43: -1})

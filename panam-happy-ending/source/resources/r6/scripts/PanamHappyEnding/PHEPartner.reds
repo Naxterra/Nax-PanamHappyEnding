@@ -1799,17 +1799,16 @@ public class PHEPartner extends ScriptableSystem {
       this.DropTalk("Panam is no longer there");
       return;
     }
+    let keepFollowing = PHEActivities.Get(this.GetGameInstance()).BeforeWeGoFollowV(this.m_activityToken);
     if Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 10.0
       || GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(panam.GetEntityID())
-      || !this.ReadyToTalk(panam) {
+      || !this.ReadyToTalk(panam, keepFollowing) {
       this.WaitForTalkContext("the conversation's Panam remained unavailable for a minute");
       return;
     }
     this.m_talkAwaySince = 0.0;
     let line: String = this.m_talk[0];
     let speaker: ref<GameObject> = PHEVoice.IsVLine(line) ? player : panam;
-    let keepFollowing = this.m_activityToken > 0
-      && PHEActivities.Get(this.GetGameInstance()).BeforeWeGoFollowV(this.m_activityToken);
     if voice.Say(speaker, line, StringToName("partner_" + NameToString(this.m_talkKind)), keepFollowing) {
       this.m_lineStarted = true;
       this.m_lineRequest = voice.CurrentRequest();
@@ -1821,10 +1820,10 @@ public class PHEPartner extends ScriptableSystem {
     }
   }
 
-  private func ReadyToTalk(panam: ref<ScriptedPuppet>) -> Bool {
+  private func ReadyToTalk(panam: ref<ScriptedPuppet>, opt keepFollowing: Bool) -> Bool {
     return PHEVoice.AvailablePanam(this.GetGameInstance(), panam)
       && !PHEStandaloneCompanion.Get(this.GetGameInstance()).DefersPartnerTalk(panam.GetEntityID())
-      && (!PHEConfig.Get(this.GetGameInstance()).partnerPresentation
+      && (keepFollowing || !PHEConfig.Get(this.GetGameInstance()).partnerPresentation
         || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(panam));
   }
 
@@ -2020,7 +2019,8 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   public func StartActivityTalk(kind: CName, panam: ref<ScriptedPuppet>, category: CName, token: Int32, cursor: Int32) -> Bool {
-    if token <= 0 || cursor < 0 || this.IsTalking() || this.Cold() || !this.ReadyToTalk(panam)
+    let keepFollowing = PHEActivities.Get(this.GetGameInstance()).BeforeWeGoFollowV(token);
+    if token <= 0 || cursor < 0 || this.IsTalking() || this.Cold() || !this.ReadyToTalk(panam, keepFollowing)
       || PHEVoice.Get(this.GetGameInstance()).IsBusy() || this.ActivityResumeCursor(category, cursor) != cursor { return false; }
     let all = PHEVoiceBank.Category(category);
     let lines = PHEVoice.Usable(this.GetGameInstance(), all);

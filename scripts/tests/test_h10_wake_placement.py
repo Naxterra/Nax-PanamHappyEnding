@@ -271,14 +271,15 @@ class H10BedCoverTests(unittest.TestCase):
         self.root.GetWidget = lambda name: self.background if name == "bk" else None
 
         self.observation = NS(fromBed=True, prepared=True, committed=True, consumed=False, placementTried=False,
-                              placementSubmitted=False, placementTarget=None,
+                              coverRefusalLogged=False, placementSubmitted=False, placementTarget=None,
                               playerID=11, actorID=91, actor=self.actor, beforeSim=15.0, beforeTime=100.0)
         self.popup = NS(m_pheBedSleep=self.observation, m_gameInstance="game", m_player=self.player,
                         m_inputEnabled=False, GetRootCompoundWidget=lambda: self.root,
                         m_timeSystem=NS(GetGameTimeStamp=lambda: 100.0 + self.elapsed))
         self.popup.PHEConfirmedBedSleep = lambda observation, player: run(
             BED, "PHEConfirmedBedSleep", self.popup, dict(self.bindings, observation=observation, player=player))
-        self.popup.PHEHasSleepScreenCover = lambda: run(BED, "PHEHasSleepScreenCover", self.popup, self.bindings)
+        self.traces = []
+        self.popup.PHESleepScreenCoverIssue = lambda: run(BED, "PHESleepScreenCoverIssue", self.popup, self.bindings)
         self.owner.CanControlH10SleepActor = lambda player, actor: run(
             OWNER, "CanControlH10SleepActor", self.owner, dict(self.bindings, player=player, actor=actor))
         self.owner.StageH10WakeUnderSleepScreen = lambda player, actor, target: run(
@@ -315,7 +316,7 @@ class H10BedCoverTests(unittest.TestCase):
             Quaternion=NS(BuildFromDirectionVector=lambda direction: direction,
                           ToEulerAngles=lambda rotation: rotation),
             PHELog=NS(Info=lambda game, label, message: self.diagnostics.append(message),
-                      Trace=lambda game, label, message: None),
+                      Trace=lambda game, label, message: self.traces.append(message)),
         )
 
     @staticmethod
@@ -408,6 +409,17 @@ class H10BedCoverTests(unittest.TestCase):
                 self.observation.placementTried = False
                 self.assertEqual(self.commands, [])
 
+    def test_hidden_screen_traces_once_and_the_next_covered_callback_can_place(self):
+        self.elapsed = 178.0 * 60.0
+        self.background.IsVisible = lambda: False
+        self.progress()
+        self.progress()
+        self.assertEqual(self.traces, ["H10 sleep cover: the native background is unavailable or hidden."])
+        self.assertEqual(self.commands, [])
+        self.background.IsVisible = lambda: True
+        self.progress()
+        self.assertEqual(self.commands[-1], ("move", self.actor, self.target))
+
     def test_dispatch_alone_does_not_confirm_placement(self):
         self.elapsed = 178.0 * 60.0
         self.arrives = False
@@ -474,14 +486,17 @@ class H10BedAisleTests(unittest.TestCase):
             ContainsPolygon=inside_room,
             HasStandingSight=lambda system, listener, speaker: run(
                 HOME, "HasStandingSight", None, dict(bindings, spatial=system, listener=listener, speaker=speaker)))
-        self.assertFalse(run(HOME, "CanSpeakInWakeRoom", home, bindings))
+        def reason():
+            return run(HOME, "WakeRoomBlockReason", home, bindings)
+
+        self.assertIn("standing view", reason())
         self.assertEqual(len(feet), 2)
         hit_wall = False
-        self.assertTrue(run(HOME, "CanSpeakInWakeRoom", home, bindings))
+        self.assertEqual(reason(), "")
         inside = False
-        self.assertFalse(run(HOME, "CanSpeakInWakeRoom", home, bindings))
+        self.assertIn("inside H10", reason())
         home.RoomBoundary = lambda *args: False
-        self.assertFalse(run(HOME, "CanSpeakInWakeRoom", home, bindings))
+        self.assertIn("room is unavailable", reason())
 
     def test_sleeping_pose_uses_only_the_nearby_validated_standing_aisle(self):
         aisle = V()

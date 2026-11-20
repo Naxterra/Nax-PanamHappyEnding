@@ -84,6 +84,7 @@ public class PHEPartner extends ScriptableSystem {
   private persistent let m_pendingWakeActor: EntityID;
   private persistent let m_pendingWakeMinute: Int32;
   private let m_wakeUntil: Float;
+  private let m_h10WakeBlockedLogged: Bool;
   private let m_wakeAtMinute: Int32;
   private let m_affectionTalkUntil: Float;
   private let m_affectionTalkNextAt: Float;
@@ -494,6 +495,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_wakeTogether = this.m_pendingWake;
     this.m_wakeAtMinute = this.m_pendingWakeMinute;
     this.m_wakeSpeaker = null;
+    this.m_h10WakeBlockedLogged = false;
     this.m_wakeUntil = 0.0;
     this.m_apartSince = 0.0;
     this.m_wasWithV = false;
@@ -1484,6 +1486,7 @@ public class PHEPartner extends ScriptableSystem {
       this.m_pendingWakeMinute = wakeAt;
       this.m_wakeTogether = true;
       this.m_wakeSpeaker = panam;
+      this.m_h10WakeBlockedLogged = false;
       this.m_wakeAtMinute = wakeAt;
       this.m_wakeUntil = 0.0;
     }
@@ -1495,6 +1498,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_pendingWakeMinute = 0;
     this.m_wakeTogether = false;
     this.m_wakeSpeaker = null;
+    this.m_h10WakeBlockedLogged = false;
     this.m_wakeUntil = 0.0;
   }
 
@@ -1549,10 +1553,16 @@ public class PHEPartner extends ScriptableSystem {
     }
     let game = this.GetGameInstance();
     let homeWake = PHEActivities.Get(game).HasH10BedWake(this.Today() + 1, this.m_pendingWakeActor);
-    if (homeWake || PHEActivities.AtHome(player)) && !PHEHomeArea.Get(game).CanSpeakInWakeRoom(player, panam) {
-      // A nearby actor behind the H10 wall can still report available to talk.
-      // Keep the existing wake window open while Follow or recovery settles.
-      return;
+    if homeWake || PHEActivities.AtHome(player) {
+      let blocked = PHEHomeArea.Get(game).WakeRoomBlockReason(player, panam);
+      if StrLen(blocked) > 0 {
+        // Keep the wake pending while Follow or recovery settles.
+        if !this.m_h10WakeBlockedLogged {
+          this.m_h10WakeBlockedLogged = true;
+          PHELog.Trace(game, "sleep", "H10 morning dialogue waiting: " + blocked + ".");
+        }
+        return;
+      }
     }
     let mornings: Int32 = this.Fact(n"phe_mornings_together");
     let pending: Int32 = this.Fact(n"phe_morning_after_day");

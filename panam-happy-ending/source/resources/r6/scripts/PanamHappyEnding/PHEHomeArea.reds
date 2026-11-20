@@ -317,24 +317,29 @@ public class PHEHomeArea extends ScriptableSystem {
           && Vector4.Distance(desired, point.point) <= 0.35 && Vector4.Distance(start, point.point) >= 1.5
           && PHEHomeArea.ContainsPolygon(point.point + foot, room, height) {
           if underSleepScreen {
-            if !PHEHomeArea.WakePointFits(player, actor, playerPosition, point.point) { continue; }
-            clearCount += 1;
-            // Require a route to the aisle before treating this candidate as connected to V.
-            if !this.RoomPath(game, navigation, actor, point.point, playerPosition, room, height) { continue; }
-            if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
-            if !available {
-              available = true;
-              target = point.point;
+            if PHEHomeArea.WakePointFits(player, actor, playerPosition, point.point) {
+              clearCount += 1;
+              // Require a route to the aisle before treating this candidate as connected to V.
+              if this.RoomPath(game, navigation, actor, point.point, playerPosition, room, height) {
+                if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) {
+                  return PHEHomeWakePlacement.Normal;
+                }
+                if !available {
+                  available = true;
+                  target = point.point;
+                }
+              }
             }
-            continue;
-          }
-          if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
-          if available || !PHEHomeArea.WakePointClear(player, actor, point.point) { continue; }
-          for doorPoint in doorPoints {
-            if this.RoomPath(game, navigation, actor, point.point, doorPoint, room, height) {
-              available = true;
-              target = point.point;
-              break;
+          } else {
+            if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
+            if !available && PHEHomeArea.WakePointClear(player, actor, point.point) {
+              for doorPoint in doorPoints {
+                if this.RoomPath(game, navigation, actor, point.point, doorPoint, room, height) {
+                  available = true;
+                  target = point.point;
+                  break;
+                }
+              }
             }
           }
         }
@@ -391,17 +396,20 @@ public class PHEHomeArea extends ScriptableSystem {
     return IsDefined(spatial) && !spatial.SyncRaycastByCollisionGroup(listener + head, speaker + head, n"Static", trace);
   }
 
-  public func CanSpeakInWakeRoom(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+  public func WakeRoomBlockReason(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> String {
     let room: array<Vector4>;
     let height: Float;
-    if !this.RoomBoundary(player, room, height) { return false; }
+    if !this.RoomBoundary(player, room, height) { return "the H10 room is unavailable"; }
     let listener = player.GetWorldPosition();
     let speaker = actor.GetWorldPosition();
     let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
-    return AbsF(listener.Z - speaker.Z) <= 0.6
-      && PHEHomeArea.ContainsPolygon(listener + foot, room, height)
-      && PHEHomeArea.ContainsPolygon(speaker + foot, room, height)
-      && PHEHomeArea.HasStandingSight(GameInstance.GetSpatialQueriesSystem(player.GetGame()), listener, speaker);
+    if !PHEHomeArea.ContainsPolygon(listener + foot, room, height)
+      || !PHEHomeArea.ContainsPolygon(speaker + foot, room, height) { return "V and Panam are not both inside H10"; }
+    if AbsF(listener.Z - speaker.Z) > 0.6 { return "V and Panam are on different levels"; }
+    let spatial = GameInstance.GetSpatialQueriesSystem(player.GetGame());
+    if !IsDefined(spatial) { return "the room collision query is unavailable"; }
+    if !PHEHomeArea.HasStandingSight(spatial, listener, speaker) { return "the standing view between V and Panam is blocked"; }
+    return "";
   }
 
   private cb func OnDetach() -> Void {

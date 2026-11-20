@@ -381,8 +381,31 @@ class BeforeWeGoTests(unittest.TestCase):
         state.m_phase = phase.LeadWalk
         state.m_beforeWeGoWalkUntil = 0.0
         state.m_beforeWeGoWalkRetryAt = 0.0
-        state.m_beforeWeGoWalkFailures = 2
+        state.m_beforeWeGoWalkStarted = False
+        state.m_beforeWeGoMeetUntil = 0.0
         actor.position = 4.0
+        lease.native_active = False
+        tick()
+        self.assertTrue(lease.held)
+        clock.now += 3.9
+        tick()
+        self.assertTrue(lease.held)
+        clock.now += 0.2
+        tick()
+        self.assertFalse(lease.held)
+        self.assertEqual(state.m_beforeWeGoWalkFailures, 1)
+        clock.now += 1.5
+        lease.native_active = True
+        tick()
+        self.assertTrue(lease.held)
+        clock.now += 5.9
+        tick()
+        self.assertTrue(lease.held)
+        clock.now += 0.2
+        tick()
+        self.assertFalse(lease.held)
+        self.assertEqual(state.m_beforeWeGoWalkFailures, 2)
+        clock.now += 1.5
         tick()
         self.assertEqual(events[-1], 'fallback')
 

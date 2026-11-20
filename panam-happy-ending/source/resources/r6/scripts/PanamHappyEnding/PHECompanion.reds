@@ -570,7 +570,6 @@ public class PHECompanion extends ScriptableSystem {
       || PHEVoice.IsAmbientPresentation(category) && NotEquals(category, n"stealth_start");
     if !voluntary || !IsDefined(actor) || !PHEActivities.AtHome(player) { return false; }
     if IsDefined(partner) && partner.HasPendingSharedWake() {
-      if Equals(category, n"greeting") || Equals(category, n"reunion") { this.m_greetPending = false; }
       this.Blocked("H10 companion dialogue waiting for the shared morning.");
       return true;
     }
@@ -811,6 +810,12 @@ public class PHECompanion extends ScriptableSystem {
     PHEVoice.Get(game).ObserveAmbientContext(player, panam);
     let partner: ref<PHEPartner> = PHEPartner.Get(game);
     if IsDefined(partner) {
+      // Clear a stale arrival greeting before the shared wake can complete
+      // and clear its pending flag in the partner tick.
+      if this.m_greetPending && (partner.HasPendingSharedWake()
+        || this.m_tickCount < 30 && partner.CompletedSharedMorningToday()) && PHEActivities.AtHome(player) {
+        this.m_greetPending = false;
+      }
       partner.Tick(player, withV);
     }
     PHEActivities.Get(game).Tick(player);

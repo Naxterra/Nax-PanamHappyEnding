@@ -482,7 +482,7 @@ class H10BedAisleTests(unittest.TestCase):
             queried.append((listener, speaker))
             return block_reason
 
-        controller = NS(m_giftLine="gift_toast", m_greetPending=True, CooldownReady=lambda key: ready,
+        controller = NS(m_giftLine="gift_toast", CooldownReady=lambda key: ready,
                         SetCooldown=lambda *args: delays.append(args), Blocked=traces.append)
         bindings = dict(player=player, actor=actor, partner=partner, StrLen=len,
                         PHEActivities=NS(AtHome=lambda *args: home),
@@ -498,7 +498,6 @@ class H10BedAisleTests(unittest.TestCase):
         self.assertFalse(held("stealth_start"))
         self.assertEqual(queried, [])
         self.assertIn("shared morning", traces[-1])
-        self.assertFalse(controller.m_greetPending, "a stale arrival greeting cannot follow the shared morning")
         pending = False
         self.assertTrue(held("morning"))
         self.assertEqual(queried, [(player, actor)])
@@ -512,6 +511,37 @@ class H10BedAisleTests(unittest.TestCase):
         home, ready = True, True
         block_reason = ""
         self.assertFalse(held("morning"))
+
+    def test_arrival_greeting_is_cleared_before_the_shared_wake_can_finish_in_the_same_tick(self):
+        anchor = "let partner: ref<PHEPartner> = PHEPartner.Get(game);"
+        tick = COMPANION.split(anchor + "\n    if IsDefined(partner) {", 1)[1]
+        branch = "if IsDefined(partner) {" + tick.split("PHEActivities.Get(game).Tick(player);", 1)[0]
+        source = "func ArrivalTick() -> Void {" + branch + "}"
+        controller = NS(m_greetPending=True, m_tickCount=250)
+        pending, completed, home = True, False, True
+        greeting_during_partner_tick = []
+
+        def finish_wake(*args):
+            nonlocal pending
+            greeting_during_partner_tick.append(controller.m_greetPending)
+            pending = False
+
+        partner = NS(HasPendingSharedWake=lambda: pending, CompletedSharedMorningToday=lambda: completed,
+                     Tick=finish_wake)
+        bindings = dict(player=object(), withV=True, partner=partner,
+                        PHEActivities=NS(AtHome=lambda *args: home))
+        run(source, "ArrivalTick", controller, bindings)
+        self.assertEqual(greeting_during_partner_tick, [False])
+
+        controller.m_greetPending, controller.m_tickCount, completed = True, 1, True
+        run(source, "ArrivalTick", controller, bindings)
+        self.assertFalse(controller.m_greetPending, "reloading a completed H10 morning is not a fresh arrival")
+        controller.m_greetPending, controller.m_tickCount = True, 250
+        run(source, "ArrivalTick", controller, bindings)
+        self.assertTrue(controller.m_greetPending, "a later real reunion remains eligible")
+        controller.m_tickCount, home = 1, False
+        run(source, "ArrivalTick", controller, bindings)
+        self.assertTrue(controller.m_greetPending, "arrival greetings outside H10 retain their existing behavior")
 
     def test_completed_shared_morning_replaces_the_ambient_morning_even_after_reload(self):
         tick = function_body(COMPANION, "TickPartnerTalk")

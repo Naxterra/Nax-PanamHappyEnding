@@ -82,6 +82,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private let m_homeWakeAction: ref<ActionTeleportScriptProxy>;
   private let m_homeWakeMinute: Int32;
   private let m_homeWakeChecks: Int32;
+  private let m_homeWakeWaitUntil: Float;
   private let m_homeWakeTarget: Vector4;
   private let m_homeWakeDeadline: Float;
 
@@ -122,6 +123,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.ClearHomeWakeAction();
     this.m_homeWakeMinute = 0;
     this.m_homeWakeChecks = 0;
+    this.m_homeWakeWaitUntil = 0.0;
     this.m_roadsideRide = null;
     this.ReleaseWaitAction(true);
     this.m_epoch += 1;
@@ -672,13 +674,13 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.ApplyRole();
     return true;
   }
-  private func HasH10WakeRequest(actor: ref<ScriptedPuppet>, wakeMinute: Int32) -> Bool {
+  private func HasH10WakeRequest(expected: EntityID, wakeMinute: Int32) -> Bool {
     let game = this.GetGameInstance();
     let config = PHEConfig.Get(game);
+    if !this.Enabled() || this.Mode() != 1 || !config.homeNights || !config.partnerTalk
+      || !PHEActivities.Get(game).HasH10BedWake(wakeMinute / 1440 + 1, expected) { return false; }
     let current = this.Actor();
-    return this.Enabled() && this.Mode() == 1 && config.homeNights && config.partnerTalk && IsDefined(actor)
-      && (!IsDefined(current) || Equals(current, actor))
-      && PHEActivities.Get(game).HasH10BedWake(wakeMinute / 1440 + 1, actor.GetEntityID());
+    return !IsDefined(current) || Equals(current.GetEntityID(), expected);
   }
 
   private func H10WakeContext(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
@@ -695,32 +697,39 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
 
   // Returns true only while this wake should hold its first spoken line.
-  public func PrepareH10Wake(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, wakeMinute: Int32) -> Bool {
-    let id = actor.GetEntityID();
-    if IsDefined(this.m_homeWakeAction) { return this.HasLease(id, n"h10_wake"); }
+  public func PrepareH10Wake(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, expected: EntityID, wakeMinute: Int32) -> Bool {
+    if IsDefined(this.m_homeWakeAction) { return this.HasLease(expected, n"h10_wake"); }
     if wakeMinute != this.m_homeWakeMinute {
       this.m_homeWakeMinute = wakeMinute;
       this.m_homeWakeChecks = 0;
+      this.m_homeWakeWaitUntil = 0.0;
     }
-    if this.m_homeWakeChecks >= 3 || !this.HasH10WakeRequest(actor, wakeMinute) { return false; }
-    this.m_homeWakeChecks += 1;
-    if !this.H10WakeContext(player, actor) || !this.CanBorrow(id, n"h10_wake") {
-      if this.m_homeWakeChecks == 3 {
-        PHELog.Trace(this.GetGameInstance(), "companion placement", "H10 wake: the original companion did not become available for safe placement.");
-      }
-      return this.m_homeWakeChecks < 3;
+    if this.m_homeWakeChecks >= 3 || !this.HasH10WakeRequest(expected, wakeMinute) { return false; }
+    let game = this.GetGameInstance();
+    if !IsDefined(actor) || NotEquals(actor, this.Actor()) || NotEquals(actor.GetEntityID(), expected)
+      || !this.H10WakeContext(player, actor) || !this.CanBorrow(expected, n"h10_wake") {
+      let now = this.Now();
+      if this.m_homeWakeWaitUntil <= 0.0 { this.m_homeWakeWaitUntil = now + 10.0; }
+      if now < this.m_homeWakeWaitUntil { return true; }
+      this.m_homeWakeChecks = 3;
+      PHELog.Info(game, "companion placement", "H10 wake: the original companion did not become available for safe placement.");
+      return false;
     }
 
     let target: Vector4;
-    let plan = PHEHomeArea.Get(this.GetGameInstance()).FindWakePlacement(player, actor, target);
-    if Equals(plan, PHEHomeWakePlacement.Retry) {
-      if this.m_homeWakeChecks == 3 {
-        PHELog.Trace(this.GetGameInstance(), "companion placement", "H10 wake: no safe off-camera recovery point was confirmed.");
+    let plan = PHEHomeArea.Get(game).FindWakePlacement(player, actor, target);
+    this.m_homeWakeChecks += 1;
+    if Equals(plan, PHEHomeWakePlacement.Retry) || Equals(plan, PHEHomeWakePlacement.FloorUnresolved) {
+      if this.m_homeWakeChecks < 3 { return true; }
+      let reason = "H10 wake: no safe off-camera recovery point was confirmed.";
+      if Equals(plan, PHEHomeWakePlacement.FloorUnresolved) {
+        reason = "H10 wake: the original companion's root did not resolve to its own navigation floor.";
       }
-      return this.m_homeWakeChecks < 3;
+      PHELog.Info(game, "companion placement", reason);
+      return false;
     }
     this.m_homeWakeChecks = 3;
-    if NotEquals(plan, PHEHomeWakePlacement.Ready) || !this.Borrow(id, n"h10_wake") { return false; }
+    if NotEquals(plan, PHEHomeWakePlacement.Ready) || !this.Borrow(expected, n"h10_wake") { return false; }
 
     let facing = player.GetWorldPosition() - target;
     facing.Z = 0.0;
@@ -736,7 +745,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_homeWakeTarget = target;
     this.m_homeWakeDeadline = this.Now() + 4.0;
     action.Launch();
-    PHELog.Info(this.GetGameInstance(), "companion placement", "H10 wake: queued one off-camera native recovery for " + EntityID.ToDebugString(id) + ".");
+    PHELog.Info(game, "companion placement", "H10 wake: queued one off-camera native recovery for " + EntityID.ToDebugString(expected) + ".");
     return true;
   }
 
@@ -773,7 +782,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if !IsDefined(this.m_homeWakeAction) { return; }
     let original: ref<ScriptedPuppet> = this.m_borrowActor;
     if !IsDefined(original) || !this.HasLease(original.GetEntityID(), n"h10_wake")
-      || !this.HasH10WakeRequest(original, this.m_homeWakeMinute) || !this.H10WakeContext(player, original) {
+      || !this.HasH10WakeRequest(original.GetEntityID(), this.m_homeWakeMinute) || !this.H10WakeContext(player, original) {
       this.FinishHomeWakePlacement(original, false);
       return;
     }

@@ -16,7 +16,7 @@ PREPARE = (
     + "}"
 )
 ACTIVITIES = (DEPOT / "PHEActivities.reds").read_text(encoding="utf-8-sig")
-PLAN = NS(Normal="normal", Retry="retry", Ready="ready")
+PLAN = NS(Normal="normal", Retry="retry", Ready="ready", FloorUnresolved="floor")
 STATUS = NS(STATUS_BOUND="bound", STATUS_READY="ready", STATUS_PROGRESS="progress",
             STATUS_COMPLETE="complete", STATUS_FAILURE="failure", STATUS_INVALID="invalid")
 
@@ -39,7 +39,7 @@ class H10WakePlacementTests(unittest.TestCase):
                         Stop=lambda: self.events.append(("stop",)),
                         GetStatus=lambda: self.status)
         self.controller = NS(m_homeWakeAction=None, m_homeWakeMinute=0, m_homeWakeChecks=0,
-                             m_homeWakeTarget=V(), m_homeWakeDeadline=0.0,
+                             m_homeWakeTarget=V(), m_homeWakeDeadline=0.0, m_homeWakeWaitUntil=0.0,
                              m_borrowActor=None, m_borrowOwner="", m_borrowed=False,
                              Actor=lambda: self.current, Now=lambda: self.now, GetGameInstance=lambda: "game",
                              HasH10WakeRequest=lambda *args: self.request,
@@ -59,8 +59,7 @@ class H10WakePlacementTests(unittest.TestCase):
             Quaternion=NS(BuildFromDirectionVector=lambda value: value,
                           ToEulerAngles=lambda orientation: NS(Yaw=90.0)),
             EntityID=NS(ToDebugString=str, IsDefined=bool),
-            PHELog=NS(Info=lambda game, label, message: self.events.append(("log", message)),
-                      Trace=lambda *args: None))
+            PHELog=NS(Info=lambda game, label, message: self.events.append(("log", message))))
 
     def borrow(self, identity, owner):
         if not self.has_lease(identity, owner):
@@ -87,7 +86,7 @@ class H10WakePlacementTests(unittest.TestCase):
         return run(source, method, self.controller, dict(self.bindings, **kwargs))
 
     def prepare(self, minute=360):
-        return self.invoke("PrepareH10Wake", player=self.player, actor=self.actor, wakeMinute=minute)
+        return self.invoke("PrepareH10Wake", player=self.player, actor=self.current, expected=91, wakeMinute=minute)
 
     def tick(self):
         self.invoke("ServiceHomeWakePlacement", player=self.player)
@@ -117,26 +116,45 @@ class H10WakePlacementTests(unittest.TestCase):
         self.assertFalse(self.prepare())
         self.assertEqual(self.events, [])
 
-    def test_one_tick_of_unavailability_does_not_start_the_morning_too_early(self):
-        self.context = False
-        self.assertTrue(self.prepare())
+    def test_context_wait_does_not_spend_three_independent_placement_checks(self):
+        self.current = None
+        for _ in range(4):
+            self.assertTrue(self.prepare())
+            self.now += 1.0
         self.assertEqual(self.events, [])
-        self.context = True
+        self.current = self.actor
+        self.plan = PLAN.Retry
+        self.assertTrue(self.prepare())
+        self.now += 1.0
+        self.assertTrue(self.prepare())
+        self.now += 1.0
+        self.plan = PLAN.Ready
         self.assertTrue(self.prepare())
         self.assertEqual(self.events[:2], [("bind", self.actor), ("launch",)])
 
-    def test_persistent_actor_unavailability_keeps_the_morning_after_the_third_check(self):
+    def test_persistent_actor_unavailability_keeps_the_morning_after_the_timeout(self):
         self.can_borrow = False
-        self.assertEqual([self.prepare() for _ in range(4)], [True, True, False, False])
-        self.assertEqual(self.events, [])
+        self.assertTrue(self.prepare())
+        self.now += 9.9
+        self.assertTrue(self.prepare())
+        self.now += 0.1
+        self.assertFalse(self.prepare())
+        self.assertIn("did not become available", self.events[0][1])
+        self.can_borrow = True
+        self.assertFalse(self.prepare())
+        self.assertEqual(len(self.events), 1)
 
     def test_geometry_retry_is_bounded_and_preserves_the_morning(self):
-        self.plan = PLAN.Retry
-        self.assertEqual([self.prepare() for _ in range(5)], [True, True, False, False, False])
-        self.assertEqual(self.events, [])
-        self.plan = PLAN.Ready
-        self.assertTrue(self.prepare(minute=1800))
-        self.assertEqual(self.events[:2], [("bind", self.actor), ("launch",)])
+        for plan, diagnostic in ((PLAN.Retry, "no safe off-camera"), (PLAN.FloorUnresolved, "navigation floor")):
+            with self.subTest(plan=plan):
+                self.setUp()
+                self.plan = plan
+                self.assertEqual([self.prepare() for _ in range(5)], [True, True, False, False, False])
+                self.assertEqual(len(self.events), 1)
+                self.assertIn(diagnostic, self.events[0][1])
+                self.plan = PLAN.Ready
+                self.assertTrue(self.prepare(minute=1800))
+                self.assertEqual(self.events[1:3], [("bind", self.actor), ("launch",)])
 
     def test_visible_or_preempted_movement_stops_and_returns_the_same_actor(self):
         for field in ("clear", "context"):

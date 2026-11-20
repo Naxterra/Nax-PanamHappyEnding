@@ -1530,8 +1530,7 @@ public class PHEPartner extends ScriptableSystem {
       panam = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_pendingWakeActor) as ScriptedPuppet;
     }
     let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
-    if IsDefined(panam) && Equals(panam.GetEntityID(), this.m_pendingWakeActor)
-      && owner.PrepareH10Wake(player, panam, this.m_wakeAtMinute) { return; }
+    if owner.PrepareH10Wake(player, panam, this.m_pendingWakeActor, this.m_wakeAtMinute) { return; }
     if !IsDefined(panam) || panam.IsDead() || !this.ReadyToTalk(panam)
       || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 6.0 {
       // Native sleep ownership can end with the resident remaining in her own

@@ -336,18 +336,28 @@ public class PHEHomeArea extends ScriptableSystem {
       for y in sides {
         for z in heights {
           let corner = target + new Vector4(x, y, z, 0.0);
-          let inFront = Vector4.Dot(corner - eye, forward) > 0.10;
-          behind = behind && Vector4.Dot(corner - eye, forward) < -0.10;
-          let projected = camera.ProjectPoint(corner);
-          left = left && inFront && projected.X < -1.15;
-          right = right && inFront && projected.X > 1.15;
-          above = above && inFront && projected.Y > 1.15;
-          below = below && inFront && projected.Y < -1.15;
+          let depth = Vector4.Dot(corner - eye, forward);
+          behind = behind && depth < -0.10;
+          let projected = camera.ProjectPoint(PHEHomeArea.ProjectionPoint(corner, forward, depth));
+          let valid = projected.W > 0.0 && projected.Z > 0.0;
+          left = left && valid && projected.X < -1.15;
+          right = right && valid && projected.X > 1.15;
+          above = above && valid && projected.Y > 1.15;
+          below = below && valid && projected.Y < -1.15;
         }
       }
     }
     if !behind && !left && !right && !above && !below { return "the landing box was not fully outside the camera view"; }
     return PHEHomeArea.WakePointBlockReason(player, actor, position, target);
+  }
+
+  private static func ProjectionPoint(corner: Vector4, forward: Vector4, depth: Float) -> Vector4 {
+    // A corner behind the near plane has no valid projection. Advancing it
+    // along the camera axis keeps its lateral coordinates and brings its
+    // projection closer to the center. If every corner is still beyond the
+    // same edge after that conservative shift, the box cannot enter the view.
+    let shift = MaxF(0.5 - depth, 0.0);
+    return new Vector4(corner.X + forward.X * shift, corner.Y + forward.Y * shift, corner.Z + forward.Z * shift, corner.W);
   }
 
   public func FindWakePlacement(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4,
@@ -485,15 +495,19 @@ public class PHEHomeArea extends ScriptableSystem {
     if AbsF(position.Z - point.Z) > 0.40 { return "the two standing heights differed by more than 0.40 m"; }
     let separation = Vector4.Distance(position, point);
     if separation < 2.3 || separation > 4.8 { return "the landing point was out of standing range"; }
-    let center = point + new Vector4(0.0, 0.0, 1.0, 0.0);
+    let center = new Vector4(point.X, point.Y, point.Z + 1.0, point.W);
     let dimensions = new Vector4(0.38, 0.38, 0.84, 0.0);
     let top = point + new Vector4(0.0, 0.0, 0.24, 0.0);
     let bottom = point - new Vector4(0.0, 0.0, 0.26, 0.0);
-    let trace: TraceResult;
-    if !spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", trace) { return "the floor ray missed"; }
-    if !TraceResult.IsValid(trace) { return "the reported floor hit was invalid"; }
-    if spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", trace) { return "a solid overlapped the standing box"; }
-    if spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", trace) { return "a vehicle overlapped the standing box"; }
+    let floorHit: TraceResult;
+    if !spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", floorHit) { return "the floor ray missed"; }
+    if !TraceResult.IsValid(floorHit) { return "the reported floor hit was invalid"; }
+    // The same target returned no overlap through the isolated native query.
+    // Give each collision group its own output, independent of the floor hit.
+    let solidHit: TraceResult;
+    if spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", solidHit) { return "a solid overlapped the standing box"; }
+    let vehicleHit: TraceResult;
+    if spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", vehicleHit) { return "a vehicle overlapped the standing box"; }
     if !PHEHomeArea.HasStandingSight(spatial, position, point) { return "standing sight was blocked"; }
     for other in player.GetNPCsAroundObject(6.0) {
       if IsDefined(other) && NotEquals(other, actor)

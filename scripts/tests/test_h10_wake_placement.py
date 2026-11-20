@@ -570,27 +570,54 @@ class EngineVector(V):
     Distance = staticmethod(V.distance)
 
     @property
+    def X(self):
+        return self.x
+
+    @property
+    def Y(self):
+        return self.y
+
+    @property
     def Z(self):
         return self.z
+
+    @property
+    def W(self):
+        return self.w
 
 
 class H10BedAisleTests(unittest.TestCase):
     def test_clearance_reports_which_native_check_rejected_the_landing(self):
         body = function_body(HOME, "WakePointBlockReason").split("    for other in ", 1)[0]
+        for result in ("floorHit", "solidHit", "vehicleHit"):
+            body = body.replace(f"let {result}: TraceResult;", f"let {result} = newTrace();")
         source = 'func Clearance() -> String {' + body + 'return ""; }'
         player = NS(GetGame=lambda: "game")
         point = EngineVector(-1380.35596, 1273.58032, 123.20001, 1)
         listener = EngineVector(-1377.41431, 1274.16931, 123.064896, 1)
         ray, trace_valid, sight = True, True, True
         hits = set()
-        spatial = NS(SyncRaycastByCollisionGroup=lambda *args: ray,
-                     Overlap=lambda dimensions, center, rotation, group, result: group in hits)
+        results = []
+
+        def raycast(top, bottom, group, result):
+            results.append(result)
+            return ray
+
+        def overlap(dimensions, center, rotation, group, result):
+            self.assertEqual((center.X, center.Y, center.W), (point.X, point.Y, 1.0))
+            self.assertAlmostEqual(center.Z, point.Z + 1.0)
+            self.assertTrue(all(result is not other for other in results))
+            results.append(result)
+            return group in hits
+
+        spatial = NS(SyncRaycastByCollisionGroup=raycast, Overlap=overlap)
         bindings = dict(player=player, point=point, position=listener, TraceResult=NS(IsValid=lambda hit: trace_valid),
                         GameInstance=NS(GetSpatialQueriesSystem=lambda game: spatial),
                         PHEHomeArea=NS(HasStandingSight=lambda *args: sight),
-                        Vector4=EngineVector, EulerAngles=object, AbsF=abs)
+                        Vector4=EngineVector, EulerAngles=object, AbsF=abs, newTrace=NS)
 
         def reason():
+            results.clear()
             return run(source, "Clearance", None, bindings)
 
         self.assertEqual(reason(), "")
@@ -607,6 +634,29 @@ class H10BedAisleTests(unittest.TestCase):
         hits.clear()
         sight = False
         self.assertEqual(reason(), "standing sight was blocked")
+
+    def test_lateral_h10_landing_remains_outside_view_across_the_camera_plane(self):
+        eye = EngineVector(-1377.413208, 1274.168701, 124.662117)
+        forward = EngineVector(0.0602886, -0.9981781, -0.0024189)
+        right = V.normalize(V(forward.Y, -forward.X))
+        foot = EngineVector(-1380.35596, 1273.58032, 123.20001, 1)
+        original_depths, projected_x = [], []
+        for x in (-0.5, 0.5):
+            for y in (-0.5, 0.5):
+                for z in (0.0, 1.90):
+                    corner = EngineVector(foot.X + x, foot.Y + y, foot.Z + z, 1)
+                    depth = V.dot(corner - eye, forward)
+                    original_depths.append(depth)
+                    sample = run(HOME, "ProjectionPoint", None, dict(
+                        corner=corner, forward=forward, depth=depth, Vector4=EngineVector, MaxF=max))
+                    shifted_depth = V.dot(sample - eye, forward)
+                    self.assertEqual(sample.W, 1)
+                    self.assertAlmostEqual(V.dot(sample - eye, right), V.dot(corner - eye, right))
+                    self.assertGreaterEqual(shifted_depth, 0.499)
+                    projected_x.append(0.875 * V.dot(sample - eye, right) / shifted_depth)
+        self.assertLess(min(original_depths), 0.0)
+        self.assertGreater(max(original_depths), 0.50)
+        self.assertGreater(min(projected_x), 1.15)
 
     def test_voluntary_home_lines_leave_a_pending_wake_clear_and_respect_sight(self):
         player = NS(GetGame=lambda: "game")

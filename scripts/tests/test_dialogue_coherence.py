@@ -310,7 +310,8 @@ class BeforeWeGoTests(unittest.TestCase):
     def test_queued_walk_cannot_finish_until_the_original_actor_and_v_reach_the_door(self):
         clock = NS(now=100.0)
         player = NS(position=7.0)
-        actor = NS(position=6.0)
+        actor = NS(position=6.0, velocity=0.0)
+        actor.GetVelocity = lambda: actor.velocity
         player.GetWorldPosition = lambda: player.position
         actor.GetWorldPosition = lambda: actor.position
         events = []
@@ -319,15 +320,18 @@ class BeforeWeGoTests(unittest.TestCase):
                    m_beforeWeGoWalkUntil=0.0, m_beforeWeGoWalkRetryAt=0.0, m_beforeWeGoWalkStarted=False,
                    m_beforeWeGoWalkFailures=0, m_beforeWeGoMeetUntil=0.0,
                    m_beforeWeGoWalkProgressAt=0.0, m_beforeWeGoBestDoorDistance=0.0,
-                   m_beforeWeGoWalkPaused=False,
+                   m_beforeWeGoWalkPaused=False, m_beforeWeGoWalkReplanned=False,
+                   m_beforeWeGoWalkStartDistance=0.0,
                    Now=lambda: clock.now, GetGameInstance=lambda: 'game', Log=events.append,
                    GiveUpDoorLead=lambda: events.append('fallback'))
         lease = NS(held=False, safe=True, native_active=True, may_release=True)
+        route = NS(clear=True, accepted=True, starts=0)
         def start_walk(panam, target):
             self.assertIs(panam, actor)
             self.assertEqual(target, 0.0)
-            lease.held = True
-            return True
+            route.starts += 1
+            lease.held = route.accepted
+            return route.accepted
         def stop_walk(actor_id):
             self.assertEqual(actor_id, 42)
             if not lease.may_release:
@@ -341,9 +345,10 @@ class BeforeWeGoTests(unittest.TestCase):
             PHEStandaloneCompanion=NS(Get=lambda game: owner),
             PHEVoice=NS(Get=lambda game: NS(IsBusy=lambda: False)),
             PHEPartner=NS(Get=lambda game: NS(IsTalking=lambda: False)),
-            PHEHomeArea=NS(Get=lambda game: NS(CanWalkToDoorTarget=lambda *args: True)),
+            PHEHomeArea=NS(Get=lambda game: NS(CanWalkToDoorTarget=lambda *args: route.clear)),
             PHEBeforeWeGoPhase=phase, EnumInt=int, FloatToStringPrec=lambda dist, precision: str(dist),
-            Vector4=NS(Distance=lambda first, second: abs(first - second)), player=player, actor=actor)
+            Vector4=NS(Distance=lambda first, second: abs(first - second), Length2D=abs),
+            player=player, actor=actor)
         def tick():
             run(ACTIVITIES, 'TickBeforeWeGoWalk', state, globals_for_tick)
         tick()
@@ -418,6 +423,41 @@ class BeforeWeGoTests(unittest.TestCase):
         clock.now += 1.5
         tick()
         self.assertEqual(events[-1], 'fallback')
+
+        for clear, accepted in ((True, True), (False, True), (True, False)):
+            with self.subTest(route_still_clear=clear, replacement_accepted=accepted):
+                state.m_beforeWeGoWalkUntil = 0.0
+                state.m_beforeWeGoWalkRetryAt = 0.0
+                state.m_beforeWeGoWalkStarted = False
+                state.m_beforeWeGoWalkFailures = 0
+                player.position, actor.position, actor.velocity = 7.8, 6.2, 0.0
+                lease.held = False
+                route.clear = route.accepted = True
+                starts = route.starts
+                tick()
+                self.assertEqual(route.starts, starts + 1)
+                deadline = state.m_beforeWeGoWalkUntil
+                clock.now += 1.0
+                actor.position, actor.velocity = 5.0, 1.1
+                tick()
+                self.assertEqual(route.starts, starts + 1, 'wait for sufficient physical progress')
+                clock.now += 0.4
+                actor.position, actor.velocity = 4.8, 0.4
+                tick()
+                self.assertEqual(route.starts, starts + 1, 'wait for live locomotion')
+                clock.now += 0.4
+                actor.position, actor.velocity = 4.5, 1.2
+                route.clear, route.accepted = clear, accepted
+                tick()
+                self.assertTrue(state.m_beforeWeGoWalkReplanned)
+                self.assertEqual(route.starts, starts + (2 if clear else 1))
+                self.assertEqual(state.m_beforeWeGoWalkFailures, int(clear and not accepted))
+                self.assertEqual(lease.held, not clear or accepted)
+                self.assertEqual(state.m_beforeWeGoWalkUntil, deadline)
+                clock.now += 0.5
+                actor.position = 3.0
+                tick()
+                self.assertEqual(route.starts, starts + (2 if clear else 1), 'never resubmit again mid-walk')
 
     def test_only_departure_for_the_original_actor_can_keep_talking_at_the_exit(self):
         phase = NS(Quiet=62, FollowV=64, LeadWalk=66)

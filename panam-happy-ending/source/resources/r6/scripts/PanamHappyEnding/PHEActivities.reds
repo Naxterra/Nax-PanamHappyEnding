@@ -84,6 +84,8 @@ public class PHEActivities extends ScriptableSystem {
   private let m_beforeWeGoWalkRetryAt: Float;
   private let m_beforeWeGoWalkFailures: Int32;
   private let m_beforeWeGoWalkProgressAt: Float;
+  private let m_beforeWeGoWalkStartDistance: Float;
+  private let m_beforeWeGoWalkReplanned: Bool;
   private let m_beforeWeGoBestDoorDistance: Float;
   private let m_beforeWeGoMeetUntil: Float;
   private let m_beforeWeGoWalkPaused: Bool;
@@ -737,6 +739,25 @@ public class PHEActivities extends ScriptableSystem {
         this.m_beforeWeGoBestDoorDistance = doorDistance;
         this.m_beforeWeGoWalkProgressAt = now;
       }
+      // Replan from her moving position once she is clear of the starting pose.
+      // The first H10 walk can stop on the approach despite a valid full path.
+      if !this.m_beforeWeGoWalkReplanned && doorDistance > 2.8
+        && this.m_beforeWeGoWalkStartDistance - doorDistance >= 1.3
+        && Vector4.Length2D(actor.GetVelocity()) >= 0.7 {
+        this.m_beforeWeGoWalkReplanned = true;
+        if PHEHomeArea.Get(game).CanWalkToDoorTarget(player, actor, this.m_position) {
+          owner.StopDoorLead(this.m_actor);
+          if owner.StartDoorLead(actor, this.m_position) {
+            this.m_beforeWeGoBestDoorDistance = doorDistance;
+            this.m_beforeWeGoWalkProgressAt = now;
+            this.Log("Before We Go replanned the original companion's walk from the H10 approach.");
+            return;
+          }
+          this.m_beforeWeGoWalkFailures += 1;
+          this.m_beforeWeGoWalkRetryAt = now + 1.5;
+          return;
+        }
+      }
       let stallLimit = 4.0;
       if owner.DoorLeadMoving(actor) { stallLimit = 6.0; }
       if now - this.m_beforeWeGoWalkProgressAt >= stallLimit {
@@ -754,6 +775,8 @@ public class PHEActivities extends ScriptableSystem {
     let routeAvailable = PHEHomeArea.Get(game).CanWalkToDoorTarget(player, actor, this.m_position);
     if routeAvailable && owner.StartDoorLead(actor, this.m_position) {
       this.m_beforeWeGoWalkStarted = true;
+      this.m_beforeWeGoWalkStartDistance = doorDistance;
+      this.m_beforeWeGoWalkReplanned = false;
       this.m_beforeWeGoBestDoorDistance = doorDistance;
       this.m_beforeWeGoWalkProgressAt = now;
       this.Log("Before We Go started the original companion's native walk to the H10 door.");

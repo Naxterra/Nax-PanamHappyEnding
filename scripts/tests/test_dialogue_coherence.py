@@ -318,9 +318,10 @@ class BeforeWeGoTests(unittest.TestCase):
         state = NS(m_actor=42, m_phase=phase.LeadWalk, m_position=0.0,
                    m_beforeWeGoWalkUntil=0.0, m_beforeWeGoWalkRetryAt=0.0, m_beforeWeGoWalkStarted=False,
                    m_beforeWeGoWalkFailures=0, m_beforeWeGoMeetUntil=0.0,
+                   m_beforeWeGoWalkProgressAt=0.0, m_beforeWeGoBestDoorDistance=0.0,
                    Now=lambda: clock.now, GetGameInstance=lambda: 'game', Log=events.append,
                    GiveUpDoorLead=lambda: events.append('fallback'))
-        lease = NS(held=False, safe=True)
+        lease = NS(held=False, safe=True, native_active=True)
         def start_walk(panam, target):
             self.assertIs(panam, actor)
             self.assertEqual(target, 0.0)
@@ -331,14 +332,14 @@ class BeforeWeGoTests(unittest.TestCase):
             lease.held = False
             events.append('released')
         owner = NS(HasLease=lambda *args: lease.held, DoorLeadCanContinue=lambda a: lease.safe,
-                   CanLeadToDoor=lambda a: lease.safe, DoorLeadMoving=lambda a: True,
+                   CanLeadToDoor=lambda a: lease.safe, DoorLeadMoving=lambda a: lease.native_active,
                    StartDoorLead=start_walk, StopDoorLead=stop_walk)
         globals_for_tick = dict(
             PHEStandaloneCompanion=NS(Get=lambda game: owner),
             PHEVoice=NS(Get=lambda game: NS(IsBusy=lambda: False)),
             PHEPartner=NS(Get=lambda game: NS(IsTalking=lambda: False)),
             PHEHomeArea=NS(Get=lambda game: NS(CanWalkToDoorTarget=lambda *args: True)),
-            PHEBeforeWeGoPhase=phase, EnumInt=int,
+            PHEBeforeWeGoPhase=phase, EnumInt=int, FloatToStringPrec=lambda dist, precision: str(dist),
             Vector4=NS(Distance=lambda first, second: abs(first - second)), player=player, actor=actor)
         def tick():
             run(ACTIVITIES, 'TickBeforeWeGoWalk', state, globals_for_tick)
@@ -346,6 +347,16 @@ class BeforeWeGoTests(unittest.TestCase):
         self.assertTrue(lease.held)
         self.assertEqual(state.m_phase, phase.LeadWalk)
         clock.now += 2.0
+        lease.native_active = False
+        actor.position = 4.5
+        tick()
+        self.assertTrue(lease.held, 'the native state ended while Panam was physically advancing')
+        self.assertEqual(state.m_beforeWeGoWalkFailures, 0)
+        clock.now += 2.5
+        actor.position = 2.4
+        tick()
+        self.assertTrue(lease.held)
+        self.assertEqual(state.m_beforeWeGoWalkFailures, 0)
         lease.safe = False
         tick()
         self.assertFalse(lease.held)

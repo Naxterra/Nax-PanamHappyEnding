@@ -83,6 +83,8 @@ public class PHEActivities extends ScriptableSystem {
   private let m_beforeWeGoWalkUntil: Float;
   private let m_beforeWeGoWalkRetryAt: Float;
   private let m_beforeWeGoWalkFailures: Int32;
+  private let m_beforeWeGoWalkProgressAt: Float;
+  private let m_beforeWeGoBestDoorDistance: Float;
   private let m_beforeWeGoMeetUntil: Float;
 
   public static func Get(game: GameInstance) -> ref<PHEActivities> {
@@ -702,7 +704,8 @@ public class PHEActivities extends ScriptableSystem {
     let game = this.GetGameInstance();
     let owner = PHEStandaloneCompanion.Get(game);
     let leased = owner.HasLease(this.m_actor, n"before_we_go");
-    let atDoor = this.m_beforeWeGoWalkStarted && Vector4.Distance(actor.GetWorldPosition(), this.m_position) <= 1.1;
+    let doorDistance = Vector4.Distance(actor.GetWorldPosition(), this.m_position);
+    let atDoor = this.m_beforeWeGoWalkStarted && doorDistance <= 1.1;
     if leased && !owner.DoorLeadCanContinue(actor) {
       owner.StopDoorLead(this.m_actor);
       this.m_beforeWeGoWalkRetryAt = now + 1.5;
@@ -722,10 +725,19 @@ public class PHEActivities extends ScriptableSystem {
     if this.m_beforeWeGoWalkUntil <= 0.0 { this.m_beforeWeGoWalkUntil = now + 24.0; }
     if now >= this.m_beforeWeGoWalkUntil { this.GiveUpDoorLead(); return; }
     if leased {
-      if now >= this.m_beforeWeGoWalkRetryAt && !owner.DoorLeadMoving(actor) {
+      // The command state can end before the original actor finishes moving.
+      // Keep ownership while she still makes physical progress toward the door.
+      if this.m_beforeWeGoBestDoorDistance - doorDistance >= 0.20 {
+        this.m_beforeWeGoBestDoorDistance = doorDistance;
+        this.m_beforeWeGoWalkProgressAt = now;
+      }
+      let stallLimit = 4.0;
+      if owner.DoorLeadMoving(actor) { stallLimit = 6.0; }
+      if now - this.m_beforeWeGoWalkProgressAt >= stallLimit {
         this.m_beforeWeGoWalkFailures += 1;
         owner.StopDoorLead(this.m_actor);
         this.m_beforeWeGoWalkRetryAt = now + 1.5;
+        this.Log("Before We Go: the companion stopped making progress with " + FloatToStringPrec(doorDistance, 2) + " m left.");
       }
       return;
     }
@@ -736,6 +748,8 @@ public class PHEActivities extends ScriptableSystem {
     if PHEHomeArea.Get(game).CanWalkToDoorTarget(player, actor, this.m_position)
       && owner.StartDoorLead(actor, this.m_position) {
       this.m_beforeWeGoWalkStarted = true;
+      this.m_beforeWeGoBestDoorDistance = doorDistance;
+      this.m_beforeWeGoWalkProgressAt = now;
       this.Log("Before We Go started the original companion's native walk to the H10 door.");
       return;
     }
@@ -822,6 +836,8 @@ public class PHEActivities extends ScriptableSystem {
       this.m_beforeWeGoWalkUntil = 0.0;
       this.m_beforeWeGoWalkRetryAt = 0.0;
       this.m_beforeWeGoWalkFailures = 0;
+      this.m_beforeWeGoWalkProgressAt = 0.0;
+      this.m_beforeWeGoBestDoorDistance = 0.0;
       this.m_beforeWeGoMeetUntil = 0.0;
       PHEStandaloneCompanion.Get(this.GetGameInstance()).StopDoorLead(this.m_actor);
     }
@@ -1212,6 +1228,8 @@ public class PHEActivities extends ScriptableSystem {
     this.m_beforeWeGoWalkUntil = 0.0;
     this.m_beforeWeGoWalkRetryAt = 0.0;
     this.m_beforeWeGoWalkFailures = 0;
+    this.m_beforeWeGoWalkProgressAt = 0.0;
+    this.m_beforeWeGoBestDoorDistance = 0.0;
     this.m_beforeWeGoMeetUntil = 0.0;
     this.m_unavailableSince = 0.0;
     // Restored consent cannot start another private scene. A genuinely completed

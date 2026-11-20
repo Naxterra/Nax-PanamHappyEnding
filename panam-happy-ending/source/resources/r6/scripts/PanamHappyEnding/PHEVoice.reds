@@ -275,7 +275,7 @@ public class PHEVoice extends ScriptableSystem {
 
   // True means an audio submission or owned presentation was accepted.
   // Audioware confirms actual playback separately.
-  public func Say(speaker: ref<GameObject>, stringId: String, category: CName) -> Bool {
+  public func Say(speaker: ref<GameObject>, stringId: String, category: CName, opt keepFollowing: Bool) -> Bool {
     let reason: String = NameToString(category);
     let game: GameInstance = this.GetGameInstance();
     let player: ref<PlayerPuppet> = GetPlayer(game) as PlayerPuppet;
@@ -333,7 +333,7 @@ public class PHEVoice extends ScriptableSystem {
     if ambient && !this.AmbientPresentationReady(player, panam) { return false; }
     // A configured native performance cannot quietly degrade to a motionless
     // camp resident or an unavailable companion. The caller can wait and retry.
-    if PHEConfig.Get(game).partnerPresentation && PHEVoice.IsConversation(category)
+    if !keepFollowing && PHEConfig.Get(game).partnerPresentation && PHEVoice.IsConversation(category)
       && PHEDeps.IsPanam(panam) && indexPresentation > 0
       && !PHEPartnerPresentation.Get(game).Supports(panam) { return false; }
 
@@ -367,7 +367,7 @@ public class PHEVoice extends ScriptableSystem {
     this.m_busyUntil = this.m_startedAt + MaxF(duration + 0.6, 1.7);
     this.m_source = source;
     this.m_sourceID = source.GetEntityID();
-    if PHEConfig.Get(game).partnerPresentation && !PHEVoice.IsConversation(category)
+    if !keepFollowing && PHEConfig.Get(game).partnerPresentation && !PHEVoice.IsConversation(category)
       && PHEStandaloneCompanion.Get(game).UsesStandalone()
       && indexPresentation > 0 && (PHEMotionSpeech.Moving(player, panam) || !PHEVoice.IsAmbientPresentation(category)) {
       this.m_pendingPresentation = true;
@@ -381,7 +381,9 @@ public class PHEVoice extends ScriptableSystem {
       this.ReportOutcome(false);
       return false;
     }
-    if PHEConfig.Get(game).partnerPresentation && (PHEVoice.IsConversation(category) || ambient) && PHEDeps.IsPanam(source as ScriptedPuppet)
+    // An explicitly unstaged follow exchange uses positional audio and
+    // subtitles without a presentation lease that would stop the companion.
+    if !keepFollowing && PHEConfig.Get(game).partnerPresentation && (PHEVoice.IsConversation(category) || ambient) && PHEDeps.IsPanam(source as ScriptedPuppet)
       && indexPresentation > 0 && PHEPartnerPresentation.Get(game).Supports(source as ScriptedPuppet) {
       this.m_pendingPresentation = true;
       this.m_busyUntil = this.m_startedAt + duration + 6.0;

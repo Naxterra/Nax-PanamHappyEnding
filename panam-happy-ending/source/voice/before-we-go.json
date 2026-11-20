@@ -66,12 +66,12 @@
         "resume_from": "phe_new_coffee_v03"
       }
     ],
-    "before_we_go_arrival": [
+    "before_we_go_destination": [
       {
         "string_id": "phe_new_coffee_p05",
         "speaker": "panam",
         "text": "Pick the first stop, V.",
-        "direction": "Direct, relaxed. She has led them out and gives V the next decision."
+        "direction": "Direct and relaxed. Panam leaves the first destination up to V. She can say this at the door or while handing him the lead."
       }
     ]
   }

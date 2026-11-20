@@ -235,7 +235,7 @@ class ProgressionHandoffTests(unittest.TestCase):
             return_expression(function_body(self.voice, 'IsStationaryFieldPresentation')), bindings={'category':category})
         api.IsAmbientPresentation = lambda category:evaluate(
             return_expression(function_body(self.voice, 'IsAmbientPresentation')), bindings={'category':category, 'PHEVoice':api})
-        return {'game':'game', 'player':NS(IsInCombat=lambda:False), 'panam':object(),
+        return {'game':'game', 'player':NS(IsInCombat=lambda:False), 'panam':object(), 'keepFollowing':False,
                 'PHEVoice':api, 'PHEConfig':NS(Get=lambda game:NS(partnerPresentation=enabled)),
                 'PHEStandaloneCompanion':NS(Get=lambda game:NS(UsesStandalone=lambda:standalone)),
                 'PHEMotionSpeech':NS(Moving=lambda *args:moving), 'NPCPuppet':NS(IsInCombat=lambda actor:False),
@@ -256,6 +256,25 @@ class ProgressionHandoffTests(unittest.TestCase):
                 bindings = self.voice_bindings(moving=moving, enabled=enabled, standalone=standalone)
                 bindings.update(category=category, indexPresentation=index)
                 self.assertEqual(evaluate(guard, bindings=bindings), expected)
+
+    def test_following_dialogue_leaves_the_companion_out_of_presentation_scenes(self):
+        say = function_body(self.voice, 'Say')
+        staged_dialogue = guard_containing(say,
+            'PHEPartnerPresentation.Get(game).Begin(source as ScriptedPuppet, indexPresentation, this.m_request, duration)',
+            'PHEConfig.Get(game).partnerPresentation')
+        field_speech = guard_containing(say,
+            'PHEMotionSpeech.Get(game).Begin(panam, indexPresentation, this.m_request, duration)',
+            'PHEConfig.Get(game).partnerPresentation')
+        for keep_following in (False, True):
+            bindings = self.voice_bindings(moving=True)
+            bindings.update(category='partner_before_we_go', indexPresentation=1, keepFollowing=keep_following,
+                            ambient=False, PHEDeps=NS(IsPanam=lambda _: True),
+                            PHEPartnerPresentation=NS(Get=lambda game: NS(Supports=lambda _: True)))
+            self.assertEqual(evaluate(staged_dialogue.replace('source as ScriptedPuppet', 'panam'),
+                bindings=bindings), not keep_following)
+            bindings['category'] = 'after_fight'
+            self.assertEqual(evaluate(field_speech, bindings=bindings), not keep_following)
+        self.assertIn('return this.StartAudio(source);', say)
 
     def test_quiet_ambient_intent_survives_before_dwell(self):
         body = function_body(self.voice, 'WantsAmbientPresentation')

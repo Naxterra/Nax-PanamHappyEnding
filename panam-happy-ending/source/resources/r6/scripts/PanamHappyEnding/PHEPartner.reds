@@ -1808,7 +1808,9 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkAwaySince = 0.0;
     let line: String = this.m_talk[0];
     let speaker: ref<GameObject> = PHEVoice.IsVLine(line) ? player : panam;
-    if voice.Say(speaker, line, StringToName("partner_" + NameToString(this.m_talkKind))) {
+    let keepFollowing = this.m_activityToken > 0
+      && PHEActivities.Get(this.GetGameInstance()).BeforeWeGoFollowV(this.m_activityToken);
+    if voice.Say(speaker, line, StringToName("partner_" + NameToString(this.m_talkKind)), keepFollowing) {
       this.m_lineStarted = true;
       this.m_lineRequest = voice.CurrentRequest();
     } else {

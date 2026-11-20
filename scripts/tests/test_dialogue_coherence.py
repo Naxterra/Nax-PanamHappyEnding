@@ -317,7 +317,7 @@ class BeforeWeGoTests(unittest.TestCase):
         phase = NS(LeadWalk=66, LeadArrival=67)
         state = NS(m_actor=42, m_phase=phase.LeadWalk, m_position=0.0,
                    m_beforeWeGoWalkUntil=0.0, m_beforeWeGoWalkRetryAt=0.0, m_beforeWeGoWalkStarted=False,
-                   m_beforeWeGoWalkAttempts=0, m_beforeWeGoMeetUntil=0.0,
+                   m_beforeWeGoWalkFailures=0, m_beforeWeGoMeetUntil=0.0,
                    Now=lambda: clock.now, GetGameInstance=lambda: 'game', Log=events.append,
                    GiveUpDoorLead=lambda: events.append('fallback'))
         lease = NS(held=False, safe=True)
@@ -350,6 +350,7 @@ class BeforeWeGoTests(unittest.TestCase):
         tick()
         self.assertFalse(lease.held)
         self.assertEqual(state.m_phase, phase.LeadWalk)
+        self.assertEqual(state.m_beforeWeGoWalkFailures, 0)
         clock.now += 2.0
         lease.safe = True
         tick()
@@ -369,7 +370,7 @@ class BeforeWeGoTests(unittest.TestCase):
         state.m_phase = phase.LeadWalk
         state.m_beforeWeGoWalkUntil = 0.0
         state.m_beforeWeGoWalkRetryAt = 0.0
-        state.m_beforeWeGoWalkAttempts = 2
+        state.m_beforeWeGoWalkFailures = 2
         actor.position = 4.0
         tick()
         self.assertEqual(events[-1], 'fallback')

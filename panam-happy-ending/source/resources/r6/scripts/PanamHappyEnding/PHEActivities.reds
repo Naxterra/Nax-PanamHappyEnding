@@ -82,7 +82,7 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_beforeWeGoWalkStarted: Bool;
   private let m_beforeWeGoWalkUntil: Float;
   private let m_beforeWeGoWalkRetryAt: Float;
-  private let m_beforeWeGoWalkAttempts: Int32;
+  private let m_beforeWeGoWalkFailures: Int32;
   private let m_beforeWeGoMeetUntil: Float;
 
   public static func Get(game: GameInstance) -> ref<PHEActivities> {
@@ -656,7 +656,7 @@ public class PHEActivities extends ScriptableSystem {
       objective = "fallback";
       let target: Vector4;
       if owner.CanLeadToDoor(actor) && this.BeforeWeGoAudio(n"before_we_go_lead", 2)
-        && this.BeforeWeGoAudio(n"before_we_go_arrival", 1)
+        && this.BeforeWeGoAudio(n"before_we_go_destination", 1)
         && PHEHomeArea.Get(this.GetGameInstance()).FindDoorLeadTarget(player, actor, target) {
         phase = EnumInt(PHEBeforeWeGoPhase.LeadIntro);
         objective = "door";
@@ -684,8 +684,9 @@ public class PHEActivities extends ScriptableSystem {
   private func BeforeWeGoDeparture() -> Bool {
     return this.m_phase >= EnumInt(PHEBeforeWeGoPhase.FollowV);
   }
-  private func BeforeWeGoFollowV() -> Bool {
-    return this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV) || this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadRecover);
+  public func BeforeWeGoFollowV(token: Int32) -> Bool {
+    return token > 0 && token == this.m_sequence && Equals(this.m_kind, n"before_we_go")
+      && (this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV) || this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadRecover));
   }
   private func GiveUpDoorLead() -> Void {
     this.m_phase = EnumInt(PHEBeforeWeGoPhase.LeadRecover);
@@ -721,6 +722,7 @@ public class PHEActivities extends ScriptableSystem {
     if now >= this.m_beforeWeGoWalkUntil { this.GiveUpDoorLead(); return; }
     if leased {
       if now >= this.m_beforeWeGoWalkRetryAt && !owner.DoorLeadMoving(actor) {
+        this.m_beforeWeGoWalkFailures += 1;
         owner.StopDoorLead(this.m_actor);
         this.m_beforeWeGoWalkRetryAt = now + 1.5;
       }
@@ -728,14 +730,15 @@ public class PHEActivities extends ScriptableSystem {
     }
     if now < this.m_beforeWeGoWalkRetryAt || !owner.CanLeadToDoor(actor) || PHEVoice.Get(game).IsBusy()
       || PHEPartner.Get(game).IsTalking() { return; }
-    if this.m_beforeWeGoWalkAttempts >= 2 { this.GiveUpDoorLead(); return; }
-    this.m_beforeWeGoWalkAttempts += 1;
+    if this.m_beforeWeGoWalkFailures >= 2 { this.GiveUpDoorLead(); return; }
     this.m_beforeWeGoWalkRetryAt = now + 1.5;
     if PHEHomeArea.Get(game).CanWalkToDoorTarget(player, actor, this.m_position)
       && owner.StartDoorLead(actor, this.m_position) {
       this.m_beforeWeGoWalkStarted = true;
       this.Log("Before We Go started the original companion's native walk to the H10 door.");
+      return;
     }
+    this.m_beforeWeGoWalkFailures += 1;
   }
   private func BeforeWeGoWindowOpen() -> Bool {
     return this.Today() + 1 == this.m_day
@@ -772,7 +775,7 @@ public class PHEActivities extends ScriptableSystem {
       this.TickBeforeWeGoWalk(player, actor);
       return;
     }
-    if this.m_talkActive || this.Now() < this.m_retryAt || !this.Ready(player, actor, this.BeforeWeGoFollowV()) { return; }
+    if this.m_talkActive || this.Now() < this.m_retryAt || !this.Ready(player, actor, this.BeforeWeGoFollowV(this.m_sequence)) { return; }
     let category: CName;
     let count: Int32;
     if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Opening) { category = n"before_we_go_open"; count = 1; }
@@ -781,7 +784,7 @@ public class PHEActivities extends ScriptableSystem {
     else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadIntro) { category = n"before_we_go_lead"; count = 2; }
     else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadArrival) || this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadRecover) {
       // Giving V the next destination also works when he takes the lead.
-      category = n"before_we_go_arrival"; count = 1;
+      category = n"before_we_go_destination"; count = 1;
     }
     if count <= 0 { return; }
     if this.BeforeWeGoAudio(category, count) { this.Talk(category, actor); }
@@ -817,7 +820,7 @@ public class PHEActivities extends ScriptableSystem {
       this.m_beforeWeGoWalkStarted = false;
       this.m_beforeWeGoWalkUntil = 0.0;
       this.m_beforeWeGoWalkRetryAt = 0.0;
-      this.m_beforeWeGoWalkAttempts = 0;
+      this.m_beforeWeGoWalkFailures = 0;
       this.m_beforeWeGoMeetUntil = 0.0;
       PHEStandaloneCompanion.Get(this.GetGameInstance()).StopDoorLead(this.m_actor);
     }
@@ -972,7 +975,7 @@ public class PHEActivities extends ScriptableSystem {
       } else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Quiet) {
         this.m_phase = EnumInt(PHEBeforeWeGoPhase.Settle);
         this.m_beforeWeGoSettleUntil = this.Now() + 3.0;
-      } else if this.BeforeWeGoFollowV() {
+      } else if this.BeforeWeGoFollowV(this.m_sequence) {
         this.FinishBeforeWeGo("fallback");
       } else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.LeadIntro) {
         this.m_phase = EnumInt(PHEBeforeWeGoPhase.LeadWalk);
@@ -1207,7 +1210,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_beforeWeGoSettleUntil = 0.0;
     this.m_beforeWeGoWalkUntil = 0.0;
     this.m_beforeWeGoWalkRetryAt = 0.0;
-    this.m_beforeWeGoWalkAttempts = 0;
+    this.m_beforeWeGoWalkFailures = 0;
     this.m_beforeWeGoMeetUntil = 0.0;
     this.m_unavailableSince = 0.0;
     // Restored consent cannot start another private scene. A genuinely completed

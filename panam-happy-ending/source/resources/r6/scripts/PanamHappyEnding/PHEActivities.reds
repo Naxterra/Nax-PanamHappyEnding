@@ -8,6 +8,14 @@ public class PHERaidTarget extends IScriptable {
   public let position: Vector4;
 }
 
+public enum PHEBeforeWeGoPhase {
+  Opening = 60,
+  Choice = 61,
+  Quiet = 62,
+  Settle = 63,
+  FollowV = 64
+}
+
 public class PHEActivities extends ScriptableSystem {
   private persistent let m_kind: CName;
   private persistent let m_phase: Int32;
@@ -62,6 +70,10 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_raidCelebrationUntil: Int32;
   private persistent let m_raidCelebrationOfferedNight: Int32;
   private let m_raidCelebrationSpeaker: EntityID;
+  private persistent let m_beforeWeGoBedDay: Int32;
+  private persistent let m_beforeWeGoBedActor: EntityID;
+  private persistent let m_beforeWeGoOffered: Bool;
+  private let m_beforeWeGoSettleUntil: Float;
 
   public static func Get(game: GameInstance) -> ref<PHEActivities> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEActivities") as PHEActivities;
@@ -109,7 +121,7 @@ public class PHEActivities extends ScriptableSystem {
   }
   private func EndJournal(success: Bool) -> Void {
     if !Equals(this.m_kind, n"home") && !Equals(this.m_kind, n"raid") && !Equals(this.m_kind, n"date")
-      && !PHEOutings.IsDate(this.m_kind) && !Equals(this.m_kind, n"private") { return; }
+      && !PHEOutings.IsDate(this.m_kind) && !Equals(this.m_kind, n"private") && !Equals(this.m_kind, n"before_we_go") { return; }
     GameInstance.GetJournalManager(this.GetGameInstance()).ChangeEntryState(this.Path(this.m_kind), "gameJournalQuest",
       success ? gameJournalEntryState.Succeeded : gameJournalEntryState.Inactive, JournalNotifyOption.Notify);
   }
@@ -537,7 +549,14 @@ public class PHEActivities extends ScriptableSystem {
       && this.Fact(n"mq055_02_megabuilding_panam_active") > 0 && this.Fact(n"mq055_sleeping_done") == 0;
   }
   public func OnBedSleep(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, wakeMinute: Int32) -> Void {
-    if !Equals(this.m_kind, n"home") || this.m_phase != 3 || !PHEActivities.AtHome(player) { return; }
+    if !PHEActivities.AtHome(player) { return; }
+    let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+    if this.Fact(n"phe_before_we_go_done") == 0 && IsDefined(actor) && Equals(owner.Actor(), actor) {
+      this.m_beforeWeGoBedDay = wakeMinute / 1440 + 1;
+      this.m_beforeWeGoBedActor = actor.GetEntityID();
+      this.m_beforeWeGoOffered = false;
+    }
+    if !Equals(this.m_kind, n"home") || this.m_phase != 3 { return; }
     this.m_sleepActor = actor.GetEntityID();
     this.m_wakeDay = wakeMinute / 1440 + 1;
     this.m_nativeMorningArmed = this.m_nativeBedArmed;
@@ -551,6 +570,95 @@ public class PHEActivities extends ScriptableSystem {
     this.Entry(n"home", "morning", gameJournalEntryState.Succeeded);
     this.EndJournal(true);
     this.Clear();
+  }
+  public func ArmBeforeWeGo(day: Int32, actor: EntityID) -> Void {
+    if day != this.Today() + 1 || this.Hour() >= 12 || day != this.m_beforeWeGoBedDay
+      || NotEquals(actor, this.m_beforeWeGoBedActor) || this.Fact(n"phe_before_we_go_done") > 0 { return; }
+    this.m_beforeWeGoOffered = true;
+  }
+  private func BeforeWeGoEnabled() -> Bool {
+    let config = PHEConfig.Get(this.GetGameInstance());
+    return config.homeEvenings && config.companionVoice && config.partnerTalk && config.packLines
+      && config.partnerPresentation && PHEVoice.IsMaleV(this.GetGameInstance());
+  }
+  private func BeforeWeGoAudio(category: CName, count: Int32) -> Bool {
+    let game = this.GetGameInstance();
+    let lines = PHEVoiceBank.Category(category);
+    if ArraySize(lines) != count { return false; }
+    for line in lines {
+      if !PHEVoice.HasRecording(game, line)
+        || !PHEVoice.IsVLine(line) && PHEPartnerPresentationBank.Index(line) <= 0 { return false; }
+    }
+    return true;
+  }
+  private func BeforeWeGoContext(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, expected: EntityID) -> Bool {
+    let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
+    return IsDefined(player) && IsDefined(actor) && !actor.IsDead() && owner.Enabled() && owner.Mode() != 3
+      && Equals(owner.Actor(), actor) && Equals(actor.GetEntityID(), expected) && PHEActivities.AtHome(player)
+      && AbsF(player.GetWorldPosition().Z - actor.GetWorldPosition().Z) <= 1.5
+      && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 10.0;
+  }
+  private func StartBeforeWeGo(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !this.m_beforeWeGoOffered || this.m_beforeWeGoBedDay != this.Today() + 1 || this.Hour() >= 12
+      || !this.BeforeWeGoEnabled() || !this.BeforeWeGoContext(player, actor, this.m_beforeWeGoBedActor) { return false; }
+    let game = this.GetGameInstance();
+    let partner = PHEPartner.Get(game);
+    if partner.IsTalking() || partner.WaitingForRoadsideChoice() || PHEVoice.Get(game).IsBusy()
+      || !PHECompanionMenu.Get(game).CanOfferConversation() || !this.Ready(player, actor)
+      || !this.BeforeWeGoAudio(n"before_we_go_open", 1)
+      || !this.BeforeWeGoAudio(n"before_we_go_quiet", 4)
+      || !this.BeforeWeGoAudio(n"before_we_go_follow_v", 2) { return false; }
+    this.Begin(n"before_we_go", EnumInt(PHEBeforeWeGoPhase.Opening), actor);
+    this.m_day = this.m_beforeWeGoBedDay;
+    this.m_beforeWeGoOffered = false;
+    this.m_beforeWeGoBedDay = 0;
+    this.m_beforeWeGoBedActor = new EntityID();
+    return true;
+  }
+  public func WaitingForBeforeWeGoChoice() -> Bool {
+    return Equals(this.m_kind, n"before_we_go") && this.m_phase == EnumInt(PHEBeforeWeGoPhase.Choice);
+  }
+  public func CanChooseBeforeWeGo(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    return this.WaitingForBeforeWeGoChoice() && this.Today() + 1 == this.m_day && this.Hour() < 12
+      && this.BeforeWeGoEnabled() && this.BeforeWeGoContext(player, actor, this.m_actor)
+      && !PHEVoice.Get(this.GetGameInstance()).IsBusy() && this.Ready(player, actor);
+  }
+  public func ChooseBeforeWeGo(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, stay: Bool) -> Bool {
+    if !this.CanChooseBeforeWeGo(player, actor) { return false; }
+    this.m_phase = stay ? EnumInt(PHEBeforeWeGoPhase.Quiet) : EnumInt(PHEBeforeWeGoPhase.FollowV);
+    this.Entry(n"before_we_go", "offer", gameJournalEntryState.Succeeded);
+    this.Entry(n"before_we_go", stay ? "quiet" : "fallback", gameJournalEntryState.Active);
+    return true;
+  }
+  private func FinishBeforeWeGo(objective: String) -> Void {
+    this.Entry(n"before_we_go", objective, gameJournalEntryState.Succeeded);
+    this.EndJournal(true);
+    this.Set(n"phe_before_we_go_done", 1);
+    this.Log("Before We Go finished on the " + objective + " branch.");
+    this.Clear();
+  }
+  private func TickBeforeWeGo(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    let inContext = this.BeforeWeGoContext(player, actor, this.m_actor);
+    if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Settle) {
+      if !inContext || this.Now() >= this.m_beforeWeGoSettleUntil { this.FinishBeforeWeGo("quiet"); }
+      return;
+    }
+    if !this.BeforeWeGoEnabled() || this.Today() + 1 != this.m_day
+      || this.Hour() >= 12 && this.m_phase <= EnumInt(PHEBeforeWeGoPhase.Choice) { this.Cancel(); return; }
+    if !inContext {
+      // Room resources and the original actor can still be streaming after load.
+      if this.Now() - this.m_startedAt >= 8.0 { this.Cancel(); }
+      return;
+    }
+    if this.m_talkActive || this.Now() < this.m_retryAt || !this.Ready(player, actor) { return; }
+    let category: CName;
+    let count: Int32;
+    if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Opening) { category = n"before_we_go_open"; count = 1; }
+    else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Quiet) { category = n"before_we_go_quiet"; count = 4; }
+    else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV) { category = n"before_we_go_follow_v"; count = 2; }
+    if count <= 0 { return; }
+    if this.BeforeWeGoAudio(category, count) { this.Talk(category, actor); }
+    else { this.Cancel(); }
   }
   public func OnMorningAbandoned(day: Int32) -> Void {
     // Only an unheard PHE morning can abandon this matching home receipt.
@@ -574,6 +682,7 @@ public class PHEActivities extends ScriptableSystem {
     if Equals(this.m_kind, n"home") { return this.m_phase < 3 ? "An evening at home is planned." : this.m_phase == 3 ? "Stay the night together using the apartment bed." : "Share the morning after waking up."; }
     if Equals(this.m_kind, n"raid") { return this.m_phase == 10 ? "Prepare with Panam for tonight's raid." : this.m_phase == 11 ? "Complete the marked raid together." : "Celebrate together at camp."; }
     if Equals(this.m_kind, n"date") { return this.RecoveryStatus(); }
+    if Equals(this.m_kind, n"before_we_go") { return "Before We Go: spend the morning with Panam at H10."; }
     return "A conversation with Panam is waiting for a quiet moment.";
   }
   private func Clear() -> Void {
@@ -611,6 +720,11 @@ public class PHEActivities extends ScriptableSystem {
   }
   public func Cancel() -> Void {
     if !this.Active() { return; }
+    if Equals(this.m_kind, n"before_we_go") {
+      this.Entry(n"before_we_go", "offer", gameJournalEntryState.Inactive);
+      this.Entry(n"before_we_go", "quiet", gameJournalEntryState.Inactive);
+      this.Entry(n"before_we_go", "fallback", gameJournalEntryState.Inactive);
+    }
     this.EndJournal(false);
     if Equals(this.m_kind, n"private") {
       PHEAffection.Get(this.GetGameInstance()).AbortPrivate(this.m_actor);
@@ -713,6 +827,19 @@ public class PHEActivities extends ScriptableSystem {
     if !this.Active() || token != this.m_sequence { return; }
     this.m_talkActive = false;
     this.m_cursor = 0;
+    if Equals(this.m_kind, n"before_we_go") {
+      if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Opening) {
+        this.m_phase = EnumInt(PHEBeforeWeGoPhase.Choice);
+        this.Open(n"before_we_go", "offer");
+      } else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Quiet) {
+        this.m_phase = EnumInt(PHEBeforeWeGoPhase.Settle);
+        this.m_beforeWeGoSettleUntil = this.Now() + 3.0;
+      } else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV) {
+        PHEStandaloneCompanion.Get(this.GetGameInstance()).Call();
+        this.FinishBeforeWeGo("fallback");
+      }
+      return;
+    }
     if PHEOutings.IsDate(this.m_kind) {
       if this.m_phase == 41 {
         this.m_phase = 42;
@@ -790,6 +917,10 @@ public class PHEActivities extends ScriptableSystem {
       || NotEquals(actor.GetEntityID(), this.m_actor) { return false; }
     if PHEOutings.IsDate(this.m_kind) || Equals(this.m_kind, n"private") { return this.OwnedVenue(player, actor); }
     if Equals(this.m_kind, n"home") { return PHEActivities.AtHome(player); }
+    if Equals(this.m_kind, n"before_we_go") {
+      return this.BeforeWeGoEnabled() && this.BeforeWeGoContext(player, actor, this.m_actor)
+        && this.Today() + 1 == this.m_day && (this.Hour() < 12 || this.m_phase > EnumInt(PHEBeforeWeGoPhase.Choice));
+    }
     if Equals(this.m_kind, n"arrival") { return this.ArrivalActive(this.m_target) && Vector4.Distance(player.GetWorldPosition(), this.m_position) <= 80.0; }
     return true;
   }
@@ -851,7 +982,11 @@ public class PHEActivities extends ScriptableSystem {
         this.m_target = this.m_arrival;
         this.m_position = this.m_arrivalPosition;
         this.m_arrival = 0u;
-      } else { return; }
+      } else if !this.StartBeforeWeGo(player, actor) { return; }
+    }
+    if Equals(this.m_kind, n"before_we_go") {
+      this.TickBeforeWeGo(player, actor);
+      return;
     }
     if Equals(this.m_kind, n"date") {
       if this.DateStatusStale() { this.RecoverStaleDate(); return; }
@@ -928,6 +1063,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_raidCelebrationSpeaker = new EntityID();
     this.m_privateConsent = false;
     this.m_dateTickAt = 0.0;
+    this.m_beforeWeGoSettleUntil = 0.0;
     // Restored consent cannot start another private scene. A genuinely completed
     // return may resume its closing exchange; an interrupted moment asks again.
     if Equals(this.m_kind, n"private") && this.m_phase == 52 {

@@ -13,7 +13,7 @@ public class PHECompanionMenu extends ScriptableSystem {
   private let m_actions: array<Int32>;
   private let m_rows: String;
   private let m_waitForLookAway: Bool;
-  private let m_roadsidePageSeen: Bool;
+  private let m_replyPageSeen: Bool;
   public static func Get(game: GameInstance) -> ref<PHECompanionMenu> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHECompanionMenu") as PHECompanionMenu;
   }
@@ -36,7 +36,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     this.m_listener = null;
     this.m_player = null;
     this.m_waitForLookAway = false;
-    this.m_roadsidePageSeen = false;
+    this.m_replyPageSeen = false;
     ArrayClear(this.m_actions);
     this.Hide();
   }
@@ -91,21 +91,25 @@ public class PHECompanionMenu extends ScriptableSystem {
   private func ChoicePageReady(looking: Bool, waiting: Bool, actions: array<Int32>) -> Bool {
     if !looking {
       this.m_waitForLookAway = false;
-      this.m_roadsidePageSeen = false;
+      this.m_replyPageSeen = false;
       return false;
     }
     // An unanswered conversation must not turn its selected first reply into
     // Follow while V is still looking at the same person. Native interruptions
     // do not count as looking away.
-    let roadside = ArrayContains(actions, 21);
-    if roadside { this.m_roadsidePageSeen = true; }
-    if this.m_roadsidePageSeen && !waiting {
+    let replies = ArrayContains(actions, 21) || ArrayContains(actions, 24);
+    if replies { this.m_replyPageSeen = true; }
+    if this.m_replyPageSeen && !waiting {
       this.m_waitForLookAway = true;
     }
     // A temporary lack of usable replies is not the end of the conversation.
     // Hide it without substituting the ordinary controls or consuming its window.
-    if waiting && !roadside { return false; }
+    if waiting && !replies { return false; }
     return !this.m_waitForLookAway;
+  }
+  private func WaitingForReply() -> Bool {
+    let game = this.GetGameInstance();
+    return PHEPartner.Get(game).WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice();
   }
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -115,7 +119,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     let shown = now >= this.m_reopenAt && this.Focused() && this.NativeFree();
     let actions: array<Int32>;
     if shown { actions = this.Actions(); }
-    if !this.ChoicePageReady(this.LookingAtCompanion(), PHEPartner.Get(this.GetGameInstance()).WaitingForRoadsideChoice(), actions) {
+    if !this.ChoicePageReady(this.LookingAtCompanion(), this.WaitingForReply(), actions) {
       shown = false;
       ArrayClear(actions);
     }
@@ -181,6 +185,12 @@ public class PHECompanionMenu extends ScriptableSystem {
     let sceneGameplay = this.SceneControlsReady(player);
     let activities = PHEActivities.Get(this.GetGameInstance());
     let config = PHEConfig.Get(this.GetGameInstance());
+    if activities.WaitingForBeforeWeGoChoice() {
+      if sceneGameplay && activities.CanChooseBeforeWeGo(player, PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor()) {
+        return [24, 25];
+      }
+      return [];
+    }
     if sceneGameplay && PHEPartner.Get(this.GetGameInstance()).HasRoadsideChoices(player, PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor()) {
       if config.sceneAffection && config.handHolding { return [21, 22, 23]; }
       return [21, 23];
@@ -237,6 +247,8 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 18: return "Talk about trains";
       case 19: return "Thanks, Panam.";
       case 20: return "Well, well, not bad.";
+      case 24: return "Stay a little longer";
+      case 25: return "Head out together";
       case 21: return "Tell me about the old routes";
       case 22: return "Stay and hold hands";
       case 23: return "Another time";
@@ -279,7 +291,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     let actionName = ListenerAction.GetName(action);
     if NotEquals(actionName, n"ChoiceApply") && NotEquals(actionName, n"ChoiceScrollUp") && NotEquals(actionName, n"ChoiceScrollDown") { return false; }
     let allowed = this.Actions();
-    let waiting = PHEPartner.Get(this.GetGameInstance()).WaitingForRoadsideChoice();
+    let waiting = this.WaitingForReply();
     // Input may arrive after expiry but before the next menu update.
     if !this.ChoicePageReady(this.LookingAtCompanion(), waiting, allowed) {
       if Equals(actionName, n"ChoiceApply") && !waiting {
@@ -303,7 +315,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     if this.m_index < 0 || this.m_index >= ArraySize(this.m_actions) { return false; }
     let index = this.m_actions[this.m_index];
     if !ArrayContains(allowed, index) {
-      if index < 21 || index > 23 { return false; }
+      if index < 21 || index > 25 { return false; }
       PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
       return this.FinishChoice(consumer);
     }
@@ -346,6 +358,13 @@ public class PHECompanionMenu extends ScriptableSystem {
             ? "Let the current line finish first." : "That conversation is unavailable.");
         }
         break;
+      case 24:
+      case 25:
+        if !PHEActivities.Get(this.GetGameInstance()).ChooseBeforeWeGo(
+          GetPlayer(this.GetGameInstance()), provider.Actor(), index == 24) {
+          PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+        }
+        break;
       case 21:
       case 22:
       case 23:
@@ -361,7 +380,7 @@ public class PHECompanionMenu extends ScriptableSystem {
   private func FinishChoice(consumer: ListenerActionConsumer) -> Bool {
     ListenerActionConsumer.Consume(consumer);
     this.m_reopenAt = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance())) + 1.0;
-    this.m_roadsidePageSeen = false;
+    this.m_replyPageSeen = false;
     ArrayClear(this.m_actions);
     this.Hide();
     return true;

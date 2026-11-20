@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / 'panam-happy-ending'
@@ -99,6 +100,38 @@ class ActivityResourceTests(unittest.TestCase):
             self.assertTrue(ids <= retained, category)
         day = {row['string_id'] for row in self.selection['categories']['married_combat_end_day']}
         self.assertNotIn('phe_new_p34', day)
+
+    def test_before_we_go_choices_require_complete_voice_and_keep_reply_context(self):
+        design = load(PROJECT / 'source/voice/before-we-go.json')
+        categories = design['categories']
+        self.assertEqual([line['speaker'] for line in categories['before_we_go_quiet']],
+                         ['v', 'panam', 'v', 'panam'])
+        head_out = categories['before_we_go_lead']
+        fallback = categories['before_we_go_follow_v']
+        self.assertEqual(head_out[0], fallback[0])
+        self.assertNotEqual(head_out[1]['string_id'], fallback[1]['string_id'])
+        self.assertNotIn('Come on', fallback[1]['text'])
+
+        lines = [line for group in categories.values() for line in group]
+        withheld = {line['string_id']: {**line, 'release_status': 'draft'} for line in lines}
+        with patch.object(voice, 'pack_catalog', return_value=withheld):
+            self.assertEqual(voice.selected_lines(design, [], []), [])
+        released = categories.keys() & self.selection['categories'].keys()
+        if released:
+            for name in ('before_we_go_open', 'before_we_go_quiet', 'before_we_go_follow_v'):
+                self.assertIn(name, released)
+            for name in released:
+                self.assertEqual([line['string_id'] for line in self.selection['categories'][name]],
+                                 [line['string_id'] for line in categories[name]])
+
+        preview = {ident: {**line, 'release_status': 'approved'} for ident, line in withheld.items()}
+        with patch.object(voice, 'pack_catalog', return_value=preview):
+            selected = voice.selected_lines(design, [], [])
+        anchors = voice.resume_anchors(design, {line['string_id'] for line in selected})
+        self.assertEqual(
+            [(reply, anchor) for category, reply, anchor in anchors if category == 'before_we_go_quiet'],
+            [(categories['before_we_go_quiet'][index]['string_id'],
+              categories['before_we_go_quiet'][index - 1]['string_id']) for index in (1, 3)])
 
     def test_new_dialogue_keeps_distinct_aligned_resource_ids(self):
         lines = load(PROJECT / 'source/partner-presentation/lines.json')

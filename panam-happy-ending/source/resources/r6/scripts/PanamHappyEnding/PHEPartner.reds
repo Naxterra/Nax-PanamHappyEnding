@@ -1659,6 +1659,9 @@ public class PHEPartner extends ScriptableSystem {
       }
       if raidToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnCampEveningCompleted(raidToken, talkActor); }
     } else if Equals(kind, n"morning") {
+      let bedActor = this.m_pendingWakeActor;
+      let bedDay = this.m_pendingWakeMinute / 1440 + 1;
+      let matchedBed = !campMorning && this.m_pendingWake && talkDay == bedDay && Equals(talkActor, bedActor);
       this.ClearWake();
       if campMorning && this.Fact(n"phe_morning_after_day") > 0 { this.CloseMorning(gameJournalEntryState.Succeeded); }
       let completedDay = talkDay > 0 ? talkDay : this.Today() + 1;
@@ -1669,7 +1672,9 @@ public class PHEPartner extends ScriptableSystem {
         if IsDefined(relationship) { relationship.OnMorningTogether(); }
       }
       this.Log("the morning conversation is done.");
-      PHEActivities.Get(this.GetGameInstance()).OnMorningCompleted(completedDay);
+      let activities = PHEActivities.Get(this.GetGameInstance());
+      activities.OnMorningCompleted(completedDay);
+      if matchedBed { activities.ArmBeforeWeGo(completedDay, talkActor); }
     } else {
       this.Log("the " + NameToString(kind) + " conversation is done.");
     }

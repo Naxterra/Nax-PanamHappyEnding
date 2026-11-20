@@ -16,6 +16,11 @@ PREPARE = (
     + function_body(OWNER, "PrepareH10Wake").replace("let target: Vector4;", "let target = checkedTarget;")
     + "}"
 )
+FOLLOW = (
+    "func StartHomeFollowPlacement() -> Bool {"
+    + function_body(OWNER, "StartHomeFollowPlacement").replace("let target: Vector4;", "let target = checkedTarget;")
+    + "}"
+)
 ACTIVITIES = (DEPOT / "PHEActivities.reds").read_text(encoding="utf-8-sig")
 COMPANION = (DEPOT / "PHECompanion.reds").read_text(encoding="utf-8-sig")
 # The fixture supplies the destination that the engine would provide through
@@ -46,6 +51,9 @@ class H10WakePlacementTests(unittest.TestCase):
         self.now = 20.0
         self.request = self.can_borrow = self.context = self.clear = self.setup = True
         self.plan = PLAN.Ready
+        self.follow_landing = False
+        self.reserved = False
+        self.mode = 1
         self.status = STATUS.STATUS_READY
         self.position = V(0, 0)
         self.events = []
@@ -60,8 +68,11 @@ class H10WakePlacementTests(unittest.TestCase):
                         GetStatus=lambda: self.status)
         self.controller = NS(m_homeWakeAction=None, m_homeWakeMinute=0, m_homeWakeChecks=0,
                              m_homeWakeTarget=V(), m_homeWakeDeadline=0.0, m_homeWakeWaitUntil=0.0,
+                             m_homeFollowPlacement=False, m_nextHomeFollowCheck=0.0,
+                             m_homeFollowAttempts=0,
                              m_borrowActor=None, m_borrowOwner="", m_borrowed=False,
                              Actor=lambda: self.current, Now=lambda: self.now, GetGameInstance=lambda: "game",
+                             Mode=lambda: self.mode, Enabled=lambda: True,
                              HasH10WakeRequest=lambda *args: self.request,
                              H10WakeContext=lambda *args: self.context,
                              CanBorrow=lambda *args: self.can_borrow,
@@ -70,9 +81,12 @@ class H10WakePlacementTests(unittest.TestCase):
         self.controller.DropHomeWakeLease = lambda: self.invoke("DropHomeWakeLease")
         self.controller.FinishHomeWakePlacement = lambda original, placed: self.invoke(
             "FinishHomeWakePlacement", original=original, placed=placed)
-        room = NS(FindWakePlacement=lambda *args: self.plan)
+        room = NS(FindWakePlacement=lambda *args: self.plan, FindFollowLanding=lambda *args: self.follow_landing)
         self.bindings = dict(
-            PHEHomeArea=NS(Get=lambda game: room, WakePointClear=lambda *args: self.clear),
+            PHEHomeArea=NS(Get=lambda game: room, WakePointClear=lambda *args: self.clear,
+                           FollowLandingClear=lambda *args: self.clear),
+            PHEActivities=NS(Get=lambda game: NS(ReservesNativeActor=lambda: self.reserved),
+                             AtHome=lambda player: True),
             PHEHomeWakePlacement=PLAN, gameEActionStatus=STATUS, checkedTarget=V(0, 0),
             ActionTeleportScriptProxy=lambda: self.probe,
             Vector4=NS(Normalize=V.normalize, Distance=V.distance),
@@ -102,7 +116,7 @@ class H10WakePlacementTests(unittest.TestCase):
         return True
 
     def invoke(self, method, **kwargs):
-        source = PREPARE if method == "PrepareH10Wake" else OWNER
+        source = {"PrepareH10Wake": PREPARE, "StartHomeFollowPlacement": FOLLOW}.get(method, OWNER)
         return run(source, method, self.controller, dict(self.bindings, **kwargs))
 
     def prepare(self, minute=360):
@@ -110,6 +124,45 @@ class H10WakePlacementTests(unittest.TestCase):
 
     def tick(self):
         self.invoke("ServiceHomeWakePlacement", player=self.player)
+
+    def start_follow(self):
+        return self.invoke("StartHomeFollowPlacement", player=self.player, actor=self.current)
+
+    def test_h10_follow_from_an_island_does_not_require_a_sleep_request(self):
+        self.request = False
+        self.assertFalse(self.start_follow())
+        self.assertEqual(self.events, [])
+        self.follow_landing = True
+        self.now += 2.0
+        self.position = V(4, 0)
+        self.assertTrue(self.start_follow())
+        self.assertEqual(self.events[:2], [("bind", self.actor), ("launch",)])
+        self.tick()
+        self.assertTrue(self.controller.m_borrowed)
+        self.status, self.position = STATUS.STATUS_COMPLETE, V(0, 0)
+        self.tick()
+        self.assertFalse(self.controller.m_borrowed)
+        self.assertIsNone(self.controller.m_homeWakeAction)
+        self.assertIn("reached the connected room floor", self.events[-1][1])
+
+    def test_h10_follow_does_not_count_a_completed_action_on_the_wrong_floor(self):
+        self.follow_landing = True
+        self.position = V(4, 0)
+        self.assertTrue(self.start_follow())
+        self.status = STATUS.STATUS_COMPLETE
+        self.tick()
+        self.assertFalse(self.controller.m_borrowed)
+        self.assertIn("without confirming arrival", self.events[-1][1])
+        self.assertFalse(self.start_follow(), "avoid retrying an ineffective native action immediately")
+
+    def test_h10_follow_yields_placement_when_native_activity_takes_over(self):
+        self.follow_landing = True
+        self.assertTrue(self.start_follow())
+        self.reserved = True
+        self.tick()
+        self.assertIn(("stop",), self.events)
+        self.assertFalse(self.controller.m_borrowed)
+        self.assertFalse(any(event[0] == "release" for event in self.events))
 
     def test_only_the_exact_recorded_bed_wake_is_eligible(self):
         state = NS(m_nativeMorningArmed=False, m_kind="home", m_phase=4, m_sleepActor=91,

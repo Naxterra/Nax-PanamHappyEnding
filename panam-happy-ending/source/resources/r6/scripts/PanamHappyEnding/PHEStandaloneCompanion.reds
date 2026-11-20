@@ -85,6 +85,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private let m_homeWakeWaitUntil: Float;
   private let m_homeWakeTarget: Vector4;
   private let m_homeWakeDeadline: Float;
+  private let m_homeFollowPlacement: Bool;
+  private let m_nextHomeFollowCheck: Float;
+  private let m_homeFollowAttempts: Int32;
 
   public static func Get(game: GameInstance) -> ref<PHEStandaloneCompanion> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEStandaloneCompanion") as PHEStandaloneCompanion;
@@ -121,6 +124,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.ClearHomeWakeAction();
+    this.m_nextHomeFollowCheck = 0.0;
+    this.m_homeFollowAttempts = 0;
     this.m_homeWakeMinute = 0;
     this.m_homeWakeChecks = 0;
     this.m_homeWakeWaitUntil = 0.0;
@@ -696,6 +701,40 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return !this.ForeignPanamNear(player, this.ResidentRadius());
   }
 
+  private func StartHomeFollowPlacement(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if this.Mode() != 1 || this.Now() < this.m_nextHomeFollowCheck { return false; }
+    this.m_nextHomeFollowCheck = this.Now() + 2.0;
+    if !PHEActivities.AtHome(player) {
+      this.m_homeFollowAttempts = 0;
+      return false;
+    }
+    if this.m_homeFollowAttempts >= 3 { return false; }
+    let id = actor.GetEntityID();
+    if !this.H10WakeContext(player, actor) || !this.CanBorrow(id, n"h10_wake") { return false; }
+    let target: Vector4;
+    if !PHEHomeArea.Get(this.GetGameInstance()).FindFollowLanding(player, actor, target)
+      || !this.Borrow(id, n"h10_wake") { return false; }
+
+    this.m_homeFollowPlacement = true;
+    this.m_homeFollowAttempts += 1;
+    this.m_nextHomeFollowCheck = this.Now() + 15.0;
+    let action = new ActionTeleportScriptProxy();
+    action.Bind(actor);
+    this.m_homeWakeAction = action;
+    let direction = player.GetWorldPosition() - target;
+    direction.Z = 0.0;
+    let facing = Quaternion.ToEulerAngles(Quaternion.BuildFromDirectionVector(Vector4.Normalize(direction)));
+    if !action.Setup(target, facing.Yaw, true) {
+      this.FinishHomeWakePlacement(actor, false);
+      return false;
+    }
+    this.m_homeWakeTarget = target;
+    this.m_homeWakeDeadline = this.Now() + 5.0;
+    action.Launch();
+    PHELog.Info(this.GetGameInstance(), "companion placement", "H10 Follow: queued a connected-floor arrival for " + EntityID.ToDebugString(id) + ".");
+    return true;
+  }
+
   private func CanControlH10SleepActor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     let game = this.GetGameInstance();
     if !this.Enabled() || this.Mode() != 1 || !this.m_yielded || this.m_borrowed || this.m_suspended
@@ -825,6 +864,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
         || Equals(state, gameEActionStatus.STATUS_PROGRESS) { this.m_homeWakeAction.Stop(); }
     }
     this.m_homeWakeAction = null;
+    this.m_homeFollowPlacement = false;
   }
 
   private func DropHomeWakeLease() -> Void {
@@ -835,7 +875,18 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
 
   private func FinishHomeWakePlacement(original: ref<ScriptedPuppet>, placed: Bool) -> Void {
+    let followPlacement = this.m_homeFollowPlacement;
     this.ClearHomeWakeAction();
+    if followPlacement {
+      this.DropHomeWakeLease();
+      let result = "H10 Follow: the native action ended without confirming arrival.";
+      if placed {
+        this.m_homeFollowAttempts = 0;
+        result = "H10 Follow: the original companion reached the connected room floor; restoring Follow.";
+      }
+      PHELog.Info(this.GetGameInstance(), "companion placement", result);
+      return;
+    }
     // An absent or replaced actor cannot receive a successful lease return.
     if !IsDefined(original) || NotEquals(this.Actor(), original) { this.DropHomeWakeLease(); }
     if IsDefined(original) && Equals(this.m_borrowOwner, n"h10_wake") {
@@ -850,7 +901,10 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if !IsDefined(this.m_homeWakeAction) { return; }
     let original: ref<ScriptedPuppet> = this.m_borrowActor;
     if !IsDefined(original) || !this.HasLease(original.GetEntityID(), n"h10_wake")
-      || !this.HasH10WakeRequest(original.GetEntityID(), this.m_homeWakeMinute) || !this.H10WakeContext(player, original) {
+      || this.m_homeFollowPlacement && (!this.Enabled() || this.Mode() != 1
+        || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor())
+      || !this.m_homeFollowPlacement && !this.HasH10WakeRequest(original.GetEntityID(), this.m_homeWakeMinute)
+      || !this.H10WakeContext(player, original) {
       this.FinishHomeWakePlacement(original, false);
       return;
     }
@@ -860,7 +914,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       return;
     }
     if Equals(state, gameEActionStatus.STATUS_FAILURE) || Equals(state, gameEActionStatus.STATUS_INVALID)
-      || this.Now() >= this.m_homeWakeDeadline || !PHEHomeArea.WakePointClear(player, original, this.m_homeWakeTarget) {
+      || this.Now() >= this.m_homeWakeDeadline
+      || this.m_homeFollowPlacement && !PHEHomeArea.FollowLandingClear(player, original, this.m_homeWakeTarget)
+      || !this.m_homeFollowPlacement && !PHEHomeArea.WakePointClear(player, original, this.m_homeWakeTarget) {
       this.FinishHomeWakePlacement(original, false);
     }
   }
@@ -1044,11 +1100,13 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let mode = this.Mode();
     if mode != 1 && mode != 2 { return; }
     if this.m_yielded { return; }
+    let allowNativeCatchup = mode == 1 && !PHEActivities.AtHome(player);
     if this.m_roleMode == mode {
       let command: ref<AICommand> = mode == 1 ? this.m_follow : this.m_hold;
       if IsDefined(command) {
         let state = actor.GetAIControllerComponent().GetCommandState(command);
-        if Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing) { return; }
+        if (Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing))
+          && (mode == 2 || Equals(this.m_follow.teleport, allowNativeCatchup)) { return; }
       }
       let board = player.GetPlayerStateMachineBlackboard();
       if !IsDefined(board) || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
@@ -1066,9 +1124,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       follow.stopWhenDestinationReached = false;
       follow.movementType = moveMovementType.Walk;
       follow.matchSpeed = true;
-      // Native catch-up uses the follower graph's distant threshold and a
-      // navmesh point behind V, outside our scene leases and return path.
-      follow.teleport = true;
+      // Native catch-up can land on an isolated navigation island in H10.
+      // H10's placement action checks the landing against V's walking floor.
+      follow.teleport = allowNativeCatchup;
       follow.ignoreInCombat = true;
       follow.removeAfterCombat = false;
       if !actor.GetAIControllerComponent().SendCommand(follow) {
@@ -1218,6 +1276,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if this.YieldToActivity(player, actor) { return; }
     this.RecoverWaitingIntent(player, actor);
     if this.m_waitRestoreFailed || this.m_waitRestorePending || IsDefined(this.m_waitAction) { return; }
+    if this.StartHomeFollowPlacement(player, actor) { return; }
     this.ApplyRole();
     this.TickVehicle(player, actor);
   }

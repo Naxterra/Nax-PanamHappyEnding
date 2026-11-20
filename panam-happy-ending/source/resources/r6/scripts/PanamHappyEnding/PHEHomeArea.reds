@@ -245,6 +245,90 @@ public class PHEHomeArea extends ScriptableSystem {
     return true;
   }
 
+  public func FindFollowLanding(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4) -> Bool {
+    let room: array<Vector4>;
+    let height: Float;
+    let door: Transform;
+    if !this.RoomBoundary(player, room, height) || !PHEHomeArea.ReadDoor(player, door) { return false; }
+    let game = player.GetGame();
+    let navigation = GameInstance.GetAINavigationSystem(game);
+    if !IsDefined(navigation) { return false; }
+    let position = player.GetWorldPosition();
+    let aisle = navigation.FindPointInSphereForCharacter(position, 0.35, actor);
+    if NotEquals(aisle.status, worldNavigationRequestStatus.OK) || Vector4.Distance(aisle.point, position) > 0.35 { return false; }
+
+    let source = actor.GetWorldPosition();
+    let separation = Vector4.Distance(source, position);
+    if separation <= 2.5 { return false; }
+    if separation < 30.0 {
+      // A nearby follower can still be walking in from the elevator. Recover
+      // only a same-floor island inside the room with no complete route to V.
+      let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
+      let ground = navigation.FindPointInSphereForCharacter(source, 0.35, actor);
+      if separation > 6.0 || AbsF(source.Z - aisle.point.Z) > 0.40
+        || !PHEHomeArea.ContainsPolygon(source + foot, room, height)
+        || NotEquals(ground.status, worldNavigationRequestStatus.OK) || Vector4.Distance(ground.point, source) > 0.15
+        || this.RoomPath(game, navigation, actor, ground.point, aisle.point, room, height, true) { return false; }
+    }
+
+    let direction = Transform.GetPosition(door) - aisle.point;
+    direction.Z = 0.0;
+    if Vector4.Length(direction) < 1.0 { return false; }
+    let forward = Vector4.Normalize(direction);
+    let right = new Vector4(forward.Y, -forward.X, 0.0, 0.0);
+    let distances: array<Float> = [3.0, 4.0, 2.6, 4.5];
+    let sides: array<Float> = [0.0, 1.25, -1.25, 1.8, -1.8];
+    for distance in distances {
+      for side in sides {
+        let desired = aisle.point + forward * distance + right * side;
+        let sample = navigation.FindPointInSphereForCharacter(desired, 0.35, actor);
+        if Equals(sample.status, worldNavigationRequestStatus.OK)
+          && Vector4.Distance(desired, sample.point) <= 0.35 && Vector4.Distance(source, sample.point) >= 1.5
+          && PHEHomeArea.FollowLandingClear(player, actor, sample.point)
+          && this.RoomPath(game, navigation, actor, sample.point, aisle.point, room, height) {
+          target = sample.point;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  public static func FollowLandingClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, target: Vector4) -> Bool {
+    let camera = GameInstance.GetCameraSystem(player.GetGame());
+    let view: Transform;
+    if !IsDefined(camera) || !camera.GetActiveCameraWorldTransform(view)
+      || camera.IsInCameraFrustum(actor, 2.0, 0.8) { return false; }
+    let eye = Transform.GetPosition(view);
+    let position = player.GetWorldPosition();
+    if Vector4.Distance(eye, position + new Vector4(0.0, 0.0, 1.50, 0.0)) > 1.4 { return false; }
+    // The full standing box must lie behind the camera or beyond one common
+    // edge of the view before a move is allowed.
+    let behind = true;
+    let left = true;
+    let right = true;
+    let above = true;
+    let below = true;
+    let sides: array<Float> = [-0.50, 0.50];
+    let heights: array<Float> = [0.0, 1.90];
+    let forward = camera.GetActiveCameraForward();
+    for x in sides {
+      for y in sides {
+        for z in heights {
+          let corner = target + new Vector4(x, y, z, 0.0);
+          let inFront = Vector4.Dot(corner - eye, forward) > 0.10;
+          behind = behind && Vector4.Dot(corner - eye, forward) < -0.10;
+          let projected = camera.ProjectPoint(corner);
+          left = left && inFront && projected.X < -1.15;
+          right = right && inFront && projected.X > 1.15;
+          above = above && inFront && projected.Y > 1.15;
+          below = below && inFront && projected.Y < -1.15;
+        }
+      }
+    }
+    return (behind || left || right || above || below) && PHEHomeArea.WakePointFits(player, actor, position, target);
+  }
+
   public func FindWakePlacement(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4,
     opt underSleepScreen: Bool) -> PHEHomeWakePlacement {
     let game = player.GetGame();

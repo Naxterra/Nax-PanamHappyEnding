@@ -86,6 +86,7 @@ public class PHEActivities extends ScriptableSystem {
   private let m_beforeWeGoWalkProgressAt: Float;
   private let m_beforeWeGoBestDoorDistance: Float;
   private let m_beforeWeGoMeetUntil: Float;
+  private let m_beforeWeGoWalkPaused: Bool;
 
   public static func Get(game: GameInstance) -> ref<PHEActivities> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEActivities") as PHEActivities;
@@ -706,12 +707,16 @@ public class PHEActivities extends ScriptableSystem {
     let leased = owner.HasLease(this.m_actor, n"before_we_go");
     let doorDistance = Vector4.Distance(actor.GetWorldPosition(), this.m_position);
     let atDoor = this.m_beforeWeGoWalkStarted && doorDistance <= 1.1;
-    if leased && !owner.DoorLeadCanContinue(actor) {
+    if leased && (this.m_beforeWeGoWalkPaused || !owner.DoorLeadCanContinue(actor)) {
+      if !this.m_beforeWeGoWalkPaused {
+        this.m_beforeWeGoWalkPaused = true;
+        this.Log("Before We Go paused the door walk when companion control became unavailable.");
+      }
       owner.StopDoorLead(this.m_actor);
       this.m_beforeWeGoWalkRetryAt = now + 1.5;
-      this.Log("Before We Go paused the door walk when companion control became unavailable.");
       return;
     }
+    this.m_beforeWeGoWalkPaused = false;
     if atDoor {
       if this.m_beforeWeGoMeetUntil <= 0.0 { this.m_beforeWeGoMeetUntil = now + 60.0; }
       if Vector4.Distance(player.GetWorldPosition(), this.m_position) <= 2.8 && (leased || owner.CanLeadToDoor(actor)) {
@@ -842,6 +847,7 @@ public class PHEActivities extends ScriptableSystem {
       this.m_beforeWeGoWalkProgressAt = 0.0;
       this.m_beforeWeGoBestDoorDistance = 0.0;
       this.m_beforeWeGoMeetUntil = 0.0;
+      this.m_beforeWeGoWalkPaused = false;
       PHEStandaloneCompanion.Get(this.GetGameInstance()).StopDoorLead(this.m_actor);
     }
     this.ClearPin();
@@ -1234,6 +1240,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_beforeWeGoWalkProgressAt = 0.0;
     this.m_beforeWeGoBestDoorDistance = 0.0;
     this.m_beforeWeGoMeetUntil = 0.0;
+    this.m_beforeWeGoWalkPaused = false;
     this.m_unavailableSince = 0.0;
     // Restored consent cannot start another private scene. A genuinely completed
     // return may resume its closing exchange; an interrupted moment asks again.

@@ -319,9 +319,10 @@ class BeforeWeGoTests(unittest.TestCase):
                    m_beforeWeGoWalkUntil=0.0, m_beforeWeGoWalkRetryAt=0.0, m_beforeWeGoWalkStarted=False,
                    m_beforeWeGoWalkFailures=0, m_beforeWeGoMeetUntil=0.0,
                    m_beforeWeGoWalkProgressAt=0.0, m_beforeWeGoBestDoorDistance=0.0,
+                   m_beforeWeGoWalkPaused=False,
                    Now=lambda: clock.now, GetGameInstance=lambda: 'game', Log=events.append,
                    GiveUpDoorLead=lambda: events.append('fallback'))
-        lease = NS(held=False, safe=True, native_active=True)
+        lease = NS(held=False, safe=True, native_active=True, may_release=True)
         def start_walk(panam, target):
             self.assertIs(panam, actor)
             self.assertEqual(target, 0.0)
@@ -329,6 +330,8 @@ class BeforeWeGoTests(unittest.TestCase):
             return True
         def stop_walk(actor_id):
             self.assertEqual(actor_id, 42)
+            if not lease.may_release:
+                return
             lease.held = False
             events.append('released')
         owner = NS(HasLease=lambda *args: lease.held, DoorLeadCanContinue=lambda a: lease.safe,
@@ -358,12 +361,19 @@ class BeforeWeGoTests(unittest.TestCase):
         self.assertTrue(lease.held)
         self.assertEqual(state.m_beforeWeGoWalkFailures, 0)
         lease.safe = False
+        lease.may_release = False
+        tick()
+        clock.now += 1.0
+        tick()
+        self.assertTrue(lease.held, 'a native foreground scene still owns the actor')
+        self.assertEqual(sum('paused the door walk' in event for event in events), 1)
+        lease.safe = True
+        lease.may_release = True
         tick()
         self.assertFalse(lease.held)
         self.assertEqual(state.m_phase, phase.LeadWalk)
         self.assertEqual(state.m_beforeWeGoWalkFailures, 0)
         clock.now += 2.0
-        lease.safe = True
         tick()
         self.assertTrue(lease.held)
         actor.position = 1.05

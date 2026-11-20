@@ -570,74 +570,43 @@ class EngineVector(V):
     Distance = staticmethod(V.distance)
 
     @property
-    def X(self):
-        return self.x
-
-    @property
-    def Y(self):
-        return self.y
-
-    @property
     def Z(self):
         return self.z
 
-    @property
-    def W(self):
-        return self.w
-
 
 class H10BedAisleTests(unittest.TestCase):
-    def test_measured_h10_floor_hit_survives_separate_collision_queries(self):
-        source = "func HasStandingClearance() -> Bool {" + function_body(HOME, "HasStandingClearance") + "}"
-        for field in ("floorHit", "solidHit", "vehicleHit"):
-            source = source.replace(f"let {field}: TraceResult;", f"let {field} = makeTrace();")
-        point = EngineVector(-1380.35596, 1273.58032, 123.20001, 1.0)
-        floor = 123.064896
-        found, valid = True, True
-        obstacles = set()
-        receipts = []
+    def test_clearance_reports_which_native_check_rejected_the_landing(self):
+        body = function_body(HOME, "WakePointBlockReason").split("    for other in ", 1)[0]
+        source = 'func Clearance() -> String {' + body + 'return ""; }'
+        player = NS(GetGame=lambda: "game")
+        point = EngineVector(-1380.35596, 1273.58032, 123.20001, 1)
+        listener = EngineVector(-1377.41431, 1274.16931, 123.064896, 1)
+        ray, trace_valid, sight = True, True, True
+        hits = set()
+        spatial = NS(SyncRaycastByCollisionGroup=lambda *args: ray,
+                     Overlap=lambda dimensions, center, rotation, group, result: group in hits)
+        bindings = dict(player=player, point=point, position=listener, TraceResult=NS(IsValid=lambda hit: trace_valid),
+                        GameInstance=NS(GetSpatialQueriesSystem=lambda game: spatial),
+                        PHEHomeArea=NS(HasStandingSight=lambda *args: sight),
+                        Vector4=EngineVector, EulerAngles=object, AbsF=abs)
 
-        def query_floor(top, bottom, group, result, query_unknown, query_water):
-            self.assertEqual((top.W, bottom.W), (1.0, 1.0))
-            self.assertAlmostEqual(top.Z, point.Z + 0.24)
-            self.assertAlmostEqual(bottom.Z, point.Z - 0.26)
-            self.assertEqual((group, query_unknown, query_water), ("Static", False, False))
-            result.position = NS(Z=floor)
-            result.valid = valid
-            receipts.append(result)
-            return found
+        def reason():
+            return run(source, "Clearance", None, bindings)
 
-        def overlap(dimensions, center, orientation, group, result):
-            self.assertAlmostEqual(center.Z, point.Z + 1.0)
-            self.assertEqual(center.W, point.W)
-            self.assertAlmostEqual(dimensions.Z, 0.84)
-            self.assertTrue(all(result is not previous for previous in receipts))
-            receipts.append(result)
-            return group in obstacles
-
-        spatial = NS(SyncRaycastByCollisionGroup=query_floor, Overlap=overlap)
-        bindings = dict(point=point, spatial=spatial, Vector4=EngineVector, EulerAngles=object,
-                        AbsF=abs, makeTrace=NS, TraceResult=NS(IsValid=lambda hit: hit.valid))
-
-        def clear():
-            receipts.clear()
-            return run(source, "HasStandingClearance", None, bindings)
-
-        self.assertTrue(clear(), "measured floor and unobstructed standing box")
-        self.assertEqual(len(receipts), 3)
-        obstacles.add("Vehicle")
-        self.assertFalse(clear())
-        obstacles.clear()
-        obstacles.add("Static")
-        self.assertFalse(clear())
-        obstacles.clear()
-        floor = 122.85
-        self.assertFalse(clear())
-        floor = 123.064896
-        valid = False
-        self.assertFalse(clear())
-        valid, found = True, False
-        self.assertFalse(clear())
+        self.assertEqual(reason(), "")
+        ray = False
+        self.assertEqual(reason(), "the floor ray missed")
+        ray, trace_valid = True, False
+        self.assertEqual(reason(), "the reported floor hit was invalid")
+        trace_valid = True
+        hits.add("Static")
+        self.assertEqual(reason(), "a solid overlapped the standing box")
+        hits.clear()
+        hits.add("Vehicle")
+        self.assertEqual(reason(), "a vehicle overlapped the standing box")
+        hits.clear()
+        sight = False
+        self.assertEqual(reason(), "standing sight was blocked")
 
     def test_voluntary_home_lines_leave_a_pending_wake_clear_and_respect_sight(self):
         player = NS(GetGame=lambda: "game")
@@ -743,7 +712,7 @@ class H10BedAisleTests(unittest.TestCase):
             feet.append(point)
             return inside or point.x == 0.0
 
-        def raycast(start, end, group, output, query_unknown, query_water):
+        def raycast(start, end, group, output):
             self.assertEqual(group, "Static")
             self.assertAlmostEqual(start.z, 1.50)
             self.assertAlmostEqual(end.z, 1.60)

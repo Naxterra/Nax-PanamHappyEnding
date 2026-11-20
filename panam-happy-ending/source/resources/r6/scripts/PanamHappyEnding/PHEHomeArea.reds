@@ -15,6 +15,7 @@ public class PHEHomeArea extends ScriptableSystem {
   private let m_outline: ref<AreaShapeOutline>;
   private let m_scanned: Bool;
   private let m_failure: String;
+  private let m_followLandingFailure: String;
 
   public static func Get(game: GameInstance) -> ref<PHEHomeArea> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PanamHappyEnding.PHEHomeArea") as PHEHomeArea;
@@ -281,32 +282,46 @@ public class PHEHomeArea extends ScriptableSystem {
     let right = new Vector4(forward.Y, -forward.X, 0.0, 0.0);
     let distances: array<Float> = [3.0, 4.0, 2.6, 4.5];
     let sides: array<Float> = [0.0, 1.25, -1.25, 1.8, -1.8];
+    let firstBlock: String;
     for distance in distances {
       for side in sides {
         let desired = aisle.point + forward * distance + right * side;
         let sample = navigation.FindPointInSphereForCharacter(desired, 0.35, actor);
         if Equals(sample.status, worldNavigationRequestStatus.OK)
-          && Vector4.Distance(desired, sample.point) <= 0.35 && Vector4.Distance(source, sample.point) >= 1.5
-          && PHEHomeArea.FollowLandingClear(player, actor, sample.point)
-          && this.RoomPath(game, navigation, actor, sample.point, aisle.point, room, height) {
-          target = sample.point;
-          return true;
+          && Vector4.Distance(desired, sample.point) <= 0.35 && Vector4.Distance(source, sample.point) >= 1.5 {
+          let block = PHEHomeArea.FollowLandingBlockReason(player, actor, sample.point);
+          if StrLen(block) == 0 {
+            if this.RoomPath(game, navigation, actor, sample.point, aisle.point, room, height) {
+              this.m_followLandingFailure = "";
+              target = sample.point;
+              return true;
+            }
+            block = "the candidate's room route did not reach V";
+          }
+          if StrLen(firstBlock) == 0 { firstBlock = block; }
         }
       }
+    }
+    if StrLen(firstBlock) == 0 { firstBlock = "no nearby navigation point passed the search"; }
+    if NotEquals(this.m_followLandingFailure, firstBlock) {
+      this.m_followLandingFailure = firstBlock;
+      PHELog.Trace(game, "companion placement", "H10 Follow planner: " + firstBlock + ".");
     }
     return false;
   }
 
   public static func FollowLandingClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, target: Vector4) -> Bool {
+    return StrLen(PHEHomeArea.FollowLandingBlockReason(player, actor, target)) == 0;
+  }
+
+  private static func FollowLandingBlockReason(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, target: Vector4) -> String {
     let camera = GameInstance.GetCameraSystem(player.GetGame());
     let view: Transform;
-    if !IsDefined(camera) || !camera.GetActiveCameraWorldTransform(view)
-      || camera.IsInCameraFrustum(actor, 2.0, 0.8) { return false; }
+    if !IsDefined(camera) || !camera.GetActiveCameraWorldTransform(view) { return "the active camera was unavailable"; }
+    if camera.IsInCameraFrustum(actor, 2.0, 0.8) { return "the original companion was in the camera frustum"; }
     let eye = Transform.GetPosition(view);
     let position = player.GetWorldPosition();
-    let head = position;
-    head.Z += 1.50;
-    if Vector4.Distance(eye, head) > 1.4 { return false; }
+    if Vector4.Distance(eye, position + new Vector4(0.0, 0.0, 1.50, 0.0)) > 1.4 { return "the camera was away from V"; }
     // The full standing box must lie behind the camera or beyond one common
     // edge of the view before a move is allowed.
     let behind = true;
@@ -320,10 +335,7 @@ public class PHEHomeArea extends ScriptableSystem {
     for x in sides {
       for y in sides {
         for z in heights {
-          let corner = target;
-          corner.X += x;
-          corner.Y += y;
-          corner.Z += z;
+          let corner = target + new Vector4(x, y, z, 0.0);
           let inFront = Vector4.Dot(corner - eye, forward) > 0.10;
           behind = behind && Vector4.Dot(corner - eye, forward) < -0.10;
           let projected = camera.ProjectPoint(corner);
@@ -334,7 +346,8 @@ public class PHEHomeArea extends ScriptableSystem {
         }
       }
     }
-    return (behind || left || right || above || below) && PHEHomeArea.WakePointFits(player, actor, position, target);
+    if !behind && !left && !right && !above && !below { return "the landing box was not fully outside the camera view"; }
+    return PHEHomeArea.WakePointBlockReason(player, actor, position, target);
   }
 
   public func FindWakePlacement(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4,
@@ -400,6 +413,7 @@ public class PHEHomeArea extends ScriptableSystem {
     let sides: array<Float> = [0.0, 1.25, -1.25];
     let available: Bool;
     let clearCount: Int32;
+    let sleepBlock: String;
     for distance in distances {
       for side in sides {
         let desired = playerPosition + forward * distance + right * side;
@@ -409,7 +423,8 @@ public class PHEHomeArea extends ScriptableSystem {
           && Vector4.Distance(desired, point.point) <= 0.35 && Vector4.Distance(start, point.point) >= 1.5
           && PHEHomeArea.ContainsPolygon(point.point + foot, room, height) {
           if underSleepScreen {
-            if PHEHomeArea.WakePointFits(player, actor, playerPosition, point.point) {
+            let block = PHEHomeArea.WakePointBlockReason(player, actor, playerPosition, point.point);
+            if StrLen(block) == 0 {
               clearCount += 1;
               // Require a route to the aisle before treating this candidate as connected to V.
               if this.RoomPath(game, navigation, actor, point.point, playerPosition, room, height) {
@@ -422,6 +437,7 @@ public class PHEHomeArea extends ScriptableSystem {
                 }
               }
             }
+            if StrLen(sleepBlock) == 0 && StrLen(block) > 0 { sleepBlock = block; }
           } else {
             if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
             if !available && PHEHomeArea.WakePointClear(player, actor, point.point) {
@@ -441,6 +457,7 @@ public class PHEHomeArea extends ScriptableSystem {
     if underSleepScreen {
       PHELog.Trace(game, "companion placement", "H10 sleep planner: " + IntToString(clearCount)
         + " clear standing points, none connected to the bedside aisle.");
+      if StrLen(sleepBlock) > 0 { PHELog.Trace(game, "companion placement", "H10 sleep planner first rejection: " + sleepBlock + "."); }
     } else {
       PHELog.Trace(game, "companion placement", "H10 wake planner: no clear point connected to the room entrance.");
     }
@@ -458,48 +475,37 @@ public class PHEHomeArea extends ScriptableSystem {
     let offset = point + new Vector4(0.0, 0.0, 1.0, 0.0) - eye;
     return Vector4.Distance(head, eye) <= 1.4 && Vector4.Length(offset) >= 2.0
       && Vector4.Dot(Vector4.Normalize(offset), camera.GetActiveCameraForward()) < -0.10
-      && PHEHomeArea.WakePointFits(player, actor, position, point);
+      && StrLen(PHEHomeArea.WakePointBlockReason(player, actor, position, point)) == 0;
   }
 
-  private static func WakePointFits(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, position: Vector4, point: Vector4) -> Bool {
+  private static func WakePointBlockReason(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, position: Vector4, point: Vector4) -> String {
     let game = player.GetGame();
     let spatial = GameInstance.GetSpatialQueriesSystem(game);
+    if !IsDefined(spatial) { return "spatial queries were unavailable"; }
+    if AbsF(position.Z - point.Z) > 0.40 { return "the two standing heights differed by more than 0.40 m"; }
     let separation = Vector4.Distance(position, point);
-    if !IsDefined(spatial) || AbsF(position.Z - point.Z) > 0.40
-      || separation < 2.3 || separation > 4.8 || !PHEHomeArea.HasStandingClearance(spatial, point)
-      || !PHEHomeArea.HasStandingSight(spatial, position, point) { return false; }
+    if separation < 2.3 || separation > 4.8 { return "the landing point was out of standing range"; }
+    let center = point + new Vector4(0.0, 0.0, 1.0, 0.0);
+    let dimensions = new Vector4(0.38, 0.38, 0.84, 0.0);
+    let top = point + new Vector4(0.0, 0.0, 0.24, 0.0);
+    let bottom = point - new Vector4(0.0, 0.0, 0.26, 0.0);
+    let trace: TraceResult;
+    if !spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", trace) { return "the floor ray missed"; }
+    if !TraceResult.IsValid(trace) { return "the reported floor hit was invalid"; }
+    if spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", trace) { return "a solid overlapped the standing box"; }
+    if spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", trace) { return "a vehicle overlapped the standing box"; }
+    if !PHEHomeArea.HasStandingSight(spatial, position, point) { return "standing sight was blocked"; }
     for other in player.GetNPCsAroundObject(6.0) {
       if IsDefined(other) && NotEquals(other, actor)
-        && Vector4.Distance(other.GetWorldPosition(), point) < 0.90 { return false; }
+        && Vector4.Distance(other.GetWorldPosition(), point) < 0.90 { return "another NPC occupied the landing point"; }
     }
-    return true;
-  }
-
-  private static func HasStandingClearance(spatial: ref<SpatialQueriesSystem>, point: Vector4) -> Bool {
-    // Preserve the world point's W component. Use a separate result for each
-    // native query so an overlap test cannot replace the reported floor hit.
-    let top = new Vector4(point.X, point.Y, point.Z + 0.24, point.W);
-    let bottom = new Vector4(point.X, point.Y, point.Z - 0.26, point.W);
-    let floorHit: TraceResult;
-    let foundFloor = spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", floorHit, false, false);
-    if !foundFloor || !TraceResult.IsValid(floorHit) || AbsF(floorHit.position.Z - point.Z) > 0.22 { return false; }
-
-    let center = new Vector4(point.X, point.Y, point.Z + 1.0, point.W);
-    let dimensions = new Vector4(0.38, 0.38, 0.84, 0.0);
-    let solidHit: TraceResult;
-    let solid = spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", solidHit);
-    if solid { return false; }
-    let vehicleHit: TraceResult;
-    let vehicle = spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", vehicleHit);
-    return !vehicle;
+    return "";
   }
 
   private static func HasStandingSight(spatial: ref<SpatialQueriesSystem>, listener: Vector4, speaker: Vector4) -> Bool {
-    if !IsDefined(spatial) { return false; }
-    let listenerHead = new Vector4(listener.X, listener.Y, listener.Z + 1.50, listener.W);
-    let speakerHead = new Vector4(speaker.X, speaker.Y, speaker.Z + 1.50, speaker.W);
+    let head = new Vector4(0.0, 0.0, 1.50, 0.0);
     let trace: TraceResult;
-    return !spatial.SyncRaycastByCollisionGroup(listenerHead, speakerHead, n"Static", trace, false, false);
+    return IsDefined(spatial) && !spatial.SyncRaycastByCollisionGroup(listener + head, speaker + head, n"Static", trace);
   }
 
   public func WakeRoomBlockReason(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> String {
@@ -524,5 +530,6 @@ public class PHEHomeArea extends ScriptableSystem {
     this.m_outline = null;
     this.m_scanned = false;
     this.m_failure = "";
+    this.m_followLandingFailure = "";
   }
 }

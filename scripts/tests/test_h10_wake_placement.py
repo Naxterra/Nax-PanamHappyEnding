@@ -17,6 +17,7 @@ PREPARE = (
     + "}"
 )
 ACTIVITIES = (DEPOT / "PHEActivities.reds").read_text(encoding="utf-8-sig")
+COMPANION = (DEPOT / "PHECompanion.reds").read_text(encoding="utf-8-sig")
 # The fixture supplies the destination that the engine would provide through
 # the navigation call's out parameter.
 BED = (
@@ -409,6 +410,14 @@ class H10BedCoverTests(unittest.TestCase):
                 self.observation.placementTried = False
                 self.assertEqual(self.commands, [])
 
+    def test_zero_alpha_report_identifies_which_widget_value_refused_placement(self):
+        self.elapsed = 420.0 * 60.0
+        self.background.GetTintColor = lambda: NS(Alpha=0.0)
+        self.progress()
+        self.assertEqual(self.commands, [])
+        self.assertIn("root opacity 1.0000, root tint alpha 1.0000", self.traces[0])
+        self.assertIn("background opacity 0.9900, background tint alpha 0.0000", self.traces[0])
+
     def test_hidden_screen_traces_once_and_the_next_covered_callback_can_place(self):
         self.elapsed = 178.0 * 60.0
         self.background.IsVisible = lambda: False
@@ -460,6 +469,28 @@ class EngineVector(V):
 
 
 class H10BedAisleTests(unittest.TestCase):
+    def test_ambient_home_greeting_waits_behind_the_shared_wake_and_respects_sight(self):
+        player = NS(GetGame=lambda: "game")
+        actor = object()
+        pending = True
+        block_reason = "standing view blocked"
+        queried = []
+        partner = NS(HasPendingSharedWake=lambda: pending)
+
+        def room_reason(listener, speaker):
+            queried.append((listener, speaker))
+            return block_reason
+
+        bindings = dict(player=player, actor=actor, partner=partner, StrLen=len,
+                        PHEHomeArea=NS(Get=lambda game: NS(WakeRoomBlockReason=room_reason)))
+        self.assertFalse(run(COMPANION, "CanGreetInWakeRoom", None, bindings))
+        self.assertEqual(queried, [])
+        pending = False
+        self.assertFalse(run(COMPANION, "CanGreetInWakeRoom", None, bindings))
+        self.assertEqual(queried, [(player, actor)])
+        block_reason = ""
+        self.assertTrue(run(COMPANION, "CanGreetInWakeRoom", None, bindings))
+
     def test_short_distance_through_a_wall_is_not_a_shared_morning(self):
         # A wall can split the native outline internally. Both exact positions
         # can belong to the room while the actor is stranded on a separate floor island.

@@ -564,6 +564,11 @@ public class PHECompanion extends ScriptableSystem {
     }
   }
 
+  private static func CanGreetInWakeRoom(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, partner: ref<PHEPartner>) -> Bool {
+    return IsDefined(actor) && !partner.HasPendingSharedWake()
+      && StrLen(PHEHomeArea.Get(player.GetGame()).WakeRoomBlockReason(player, actor)) == 0;
+  }
+
   // Tries to speak a line of the category. Logs every reason for staying silent.
   private func TrySpeak(category: CName, switchOn: Bool, cooldown: Float, panam: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
     if PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) { return false; }
@@ -604,6 +609,8 @@ public class PHECompanion extends ScriptableSystem {
       this.Blocked(name + " skipped: she is still speaking.");
       return false;
     }
+    if Equals(category, n"morning") && PHEActivities.AtHome(player)
+      && !PHECompanion.CanGreetInWakeRoom(player, panam, partner) { return false; }
     if voice.WantsAmbientPresentation(category, player, panam) && !voice.AmbientPresentationReady(player, panam) {
       this.Blocked(name + " waiting: V and Panam need a quiet stationary moment.");
       return false;

@@ -110,9 +110,19 @@ private func PHESleepScreenCoverIssue() -> String {
     || scale.X != 1.0 || scale.Y != 1.0 || background.GetRotation() != 0.0 {
     return "the native background does not fill the screen";
   }
-  let alpha = root.GetOpacity() * root.GetTintColor().Alpha * background.GetOpacity() * background.GetTintColor().Alpha;
-  // Native bk uses 0.99 opacity. Leave room for the widget's computed alpha.
-  if !(alpha >= 0.98) { return "native background alpha is " + FloatToStringPrec(alpha, 4); }
+  // Capture native HDRColor results before reading their channels. Keep the
+  // widget opacity and tint separately so a refusal identifies its source.
+  let rootTint: HDRColor = root.GetTintColor();
+  let backgroundTint: HDRColor = background.GetTintColor();
+  let rootOpacity = root.GetOpacity();
+  let backgroundOpacity = background.GetOpacity();
+  let alpha = rootOpacity * rootTint.Alpha * backgroundOpacity * backgroundTint.Alpha;
+  // Native bk uses 0.99 opacity.
+  if !(alpha >= 0.98) {
+    return "cover alpha " + FloatToStringPrec(alpha, 4) + " (root opacity " + FloatToStringPrec(rootOpacity, 4)
+      + ", root tint alpha " + FloatToStringPrec(rootTint.Alpha, 4) + ", background opacity "
+      + FloatToStringPrec(backgroundOpacity, 4) + ", background tint alpha " + FloatToStringPrec(backgroundTint.Alpha, 4) + ")";
+  }
   return "";
 }
 

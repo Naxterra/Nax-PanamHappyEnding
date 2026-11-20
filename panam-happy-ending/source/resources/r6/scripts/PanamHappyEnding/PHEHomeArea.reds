@@ -304,7 +304,9 @@ public class PHEHomeArea extends ScriptableSystem {
       || camera.IsInCameraFrustum(actor, 2.0, 0.8) { return false; }
     let eye = Transform.GetPosition(view);
     let position = player.GetWorldPosition();
-    if Vector4.Distance(eye, position + new Vector4(0.0, 0.0, 1.50, 0.0)) > 1.4 { return false; }
+    let head = position;
+    head.Z += 1.50;
+    if Vector4.Distance(eye, head) > 1.4 { return false; }
     // The full standing box must lie behind the camera or beyond one common
     // edge of the view before a move is allowed.
     let behind = true;
@@ -318,7 +320,10 @@ public class PHEHomeArea extends ScriptableSystem {
     for x in sides {
       for y in sides {
         for z in heights {
-          let corner = target + new Vector4(x, y, z, 0.0);
+          let corner = target;
+          corner.X += x;
+          corner.Y += y;
+          corner.Z += z;
           let inFront = Vector4.Dot(corner - eye, forward) > 0.10;
           behind = behind && Vector4.Dot(corner - eye, forward) < -0.10;
           let projected = camera.ProjectPoint(corner);
@@ -459,17 +464,10 @@ public class PHEHomeArea extends ScriptableSystem {
   private static func WakePointFits(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, position: Vector4, point: Vector4) -> Bool {
     let game = player.GetGame();
     let spatial = GameInstance.GetSpatialQueriesSystem(game);
+    let separation = Vector4.Distance(position, point);
     if !IsDefined(spatial) || AbsF(position.Z - point.Z) > 0.40
-      || Vector4.Distance(position, point) < 2.3 || Vector4.Distance(position, point) > 4.8 { return false; }
-    let center = point + new Vector4(0.0, 0.0, 1.0, 0.0);
-    let dimensions = new Vector4(0.38, 0.38, 0.84, 0.0);
-    let top = point + new Vector4(0.0, 0.0, 0.24, 0.0);
-    let bottom = point - new Vector4(0.0, 0.0, 0.26, 0.0);
-    let trace: TraceResult;
-    if !spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", trace) || !TraceResult.IsValid(trace)
-      || spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", trace)
-      || spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", trace) { return false; }
-    if !PHEHomeArea.HasStandingSight(spatial, position, point) { return false; }
+      || separation < 2.3 || separation > 4.8 || !PHEHomeArea.HasStandingClearance(spatial, point)
+      || !PHEHomeArea.HasStandingSight(spatial, position, point) { return false; }
     for other in player.GetNPCsAroundObject(6.0) {
       if IsDefined(other) && NotEquals(other, actor)
         && Vector4.Distance(other.GetWorldPosition(), point) < 0.90 { return false; }
@@ -477,10 +475,31 @@ public class PHEHomeArea extends ScriptableSystem {
     return true;
   }
 
+  private static func HasStandingClearance(spatial: ref<SpatialQueriesSystem>, point: Vector4) -> Bool {
+    // Preserve the world point's W component. Use a separate result for each
+    // native query so an overlap test cannot replace the reported floor hit.
+    let top = new Vector4(point.X, point.Y, point.Z + 0.24, point.W);
+    let bottom = new Vector4(point.X, point.Y, point.Z - 0.26, point.W);
+    let floorHit: TraceResult;
+    let foundFloor = spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", floorHit, false, false);
+    if !foundFloor || !TraceResult.IsValid(floorHit) || AbsF(floorHit.position.Z - point.Z) > 0.22 { return false; }
+
+    let center = new Vector4(point.X, point.Y, point.Z + 1.0, point.W);
+    let dimensions = new Vector4(0.38, 0.38, 0.84, 0.0);
+    let solidHit: TraceResult;
+    let solid = spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", solidHit);
+    if solid { return false; }
+    let vehicleHit: TraceResult;
+    let vehicle = spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", vehicleHit);
+    return !vehicle;
+  }
+
   private static func HasStandingSight(spatial: ref<SpatialQueriesSystem>, listener: Vector4, speaker: Vector4) -> Bool {
-    let head = new Vector4(0.0, 0.0, 1.50, 0.0);
+    if !IsDefined(spatial) { return false; }
+    let listenerHead = new Vector4(listener.X, listener.Y, listener.Z + 1.50, listener.W);
+    let speakerHead = new Vector4(speaker.X, speaker.Y, speaker.Z + 1.50, speaker.W);
     let trace: TraceResult;
-    return IsDefined(spatial) && !spatial.SyncRaycastByCollisionGroup(listener + head, speaker + head, n"Static", trace);
+    return !spatial.SyncRaycastByCollisionGroup(listenerHead, speakerHead, n"Static", trace, false, false);
   }
 
   public func WakeRoomBlockReason(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> String {

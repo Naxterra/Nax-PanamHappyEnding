@@ -206,6 +206,18 @@ class ReviewRecoveryTests(unittest.TestCase):
         run(wake_source, 'TickWake', receiver, bindings)
         self.assertEqual(len(starts), 2, 'other morning locations retain their existing admission')
         self.assertTrue(receiver.m_wakeTogether)
+        in_h10, can_see, waiting_for_look = True, True, True
+        receiver.Now = lambda: 192
+        run(wake_source, 'TickWake', receiver, bindings)
+        self.assertEqual(len(starts), 3, 'an eligible wake starts inside the final eight real seconds')
+        receiver.Now = lambda: 100
+        receiver.Hour = lambda: 11
+        receiver.GameMinute = lambda: 69 * 1440 + 11 * 60 + 58
+        run(wake_source, 'TickWake', receiver, bindings)
+        self.assertEqual(len(starts), 3, 'the look grace stays available before the final game minute')
+        receiver.GameMinute = lambda: 69 * 1440 + 11 * 60 + 59
+        run(wake_source, 'TickWake', receiver, bindings)
+        self.assertEqual(len(starts), 4, 'an eligible wake starts in the last game minute before noon')
 
     def voice(self):
         case = voice_tests.VoiceLifecycleTests(); case.setUp()

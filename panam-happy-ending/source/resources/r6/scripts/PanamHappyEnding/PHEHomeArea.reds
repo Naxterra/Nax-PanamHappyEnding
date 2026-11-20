@@ -259,7 +259,7 @@ public class PHEHomeArea extends ScriptableSystem {
   }
 
   public func SharesBedFloor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
-    if !IsDefined(actor) || !actor.IsAttached() { return false; }
+    if !IsDefined(player) || !IsDefined(actor) || !actor.IsAttached() { return false; }
     let game = player.GetGame();
     let navigation = GameInstance.GetAINavigationSystem(game);
     let aisle: Vector4;

@@ -1561,20 +1561,23 @@ public class PHEPartner extends ScriptableSystem {
     }
     let companion: ref<PHECompanion> = PHECompanion.Get(this.GetGameInstance());
     let busy: Bool = !this.OutOfCombat(player) || (IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0);
-    if this.GameMinute() < this.m_wakeAtMinute - 5 {
+    let minute = this.GameMinute();
+    if minute < this.m_wakeAtMinute - 5 {
       return;
     }
+    let today = this.Today();
     let hour: Int32 = this.Hour();
     let wakeHour: Int32 = (this.m_wakeAtMinute % 1440) / 60;
-    if this.Today() != this.m_wakeAtMinute / 1440 || hour < 5 || hour >= 12
+    if today != this.m_wakeAtMinute / 1440 || hour < 5 || hour >= 12
       || wakeHour < 5 || wakeHour >= 12 || this.Cold() || this.MorningCompleted(this.Today()) {
       this.AbandonWake(this.m_wakeAtMinute / 1440 + 1);
       this.Log("The shared morning has passed or Panam wants space; no morning talk starts.");
       return;
     }
     if busy { this.m_wakeUntil = 0.0; return; }
-    if this.m_wakeUntil <= 0.0 { this.m_wakeUntil = this.Now() + 120.0; }
-    if this.Now() > this.m_wakeUntil {
+    let now = this.Now();
+    if this.m_wakeUntil <= 0.0 { this.m_wakeUntil = now + 120.0; }
+    if now > this.m_wakeUntil {
       this.AbandonWake(this.m_wakeAtMinute / 1440 + 1);
       this.Log("the wake-up conversation could not start within its safe-context window; closed without a morning reward.");
       return;
@@ -1608,7 +1611,10 @@ public class PHEPartner extends ScriptableSystem {
         }
         return;
       }
-      if Equals(panam.GetEntityID(), this.m_pendingWakeActor) && Equals(owner.Actor(), panam)
+      // Leave room for seven eligible ticks and the following start tick.
+      // In the final in-game minute, deliver as soon as the speaker is ready.
+      if now + 8.0 < this.m_wakeUntil && minute < today * 1440 + 11 * 60 + 59
+        && Equals(panam.GetEntityID(), this.m_pendingWakeActor) && Equals(owner.Actor(), panam)
         && this.WaitForH10WakeLook(panam) { return; }
     }
     let mornings: Int32 = this.Fact(n"phe_mornings_together");

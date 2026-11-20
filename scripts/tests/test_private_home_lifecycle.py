@@ -89,14 +89,14 @@ class MorningAbandonmentTests(unittest.TestCase):
         self.assertLess(finish.index('this.ClearWake();'), finish.index('.OnMorningCompleted(completedDay)'))
         wake = function_body(PARTNER, 'TickWake')
         self.assertEqual(wake.count('this.AbandonWake(this.m_wakeAtMinute / 1440 + 1);'), 2)
-        expiry = block_after(wake, 'if this.Now() > this.m_wakeUntil')
+        expiry = block_after(wake, 'if now > this.m_wakeUntil')
         self.assertIn('this.AbandonWake', expiry)
-        self.assertLess(wake.index('if busy {'), wake.index('if this.Now() > this.m_wakeUntil'))
+        self.assertLess(wake.index('if busy {'), wake.index('if now > this.m_wakeUntil'))
         # Busy native scenes cannot consume the free-gameplay grace.
         self.assertIn('this.m_wakeUntil = 0.0; return;', wake)
         expiry_guard = guards_for(wake, 'this.AbandonWake(this.m_wakeAtMinute / 1440 + 1);')[-1][-1]
         for now, expected in [(119.9, False), (120.0, False), (120.1, True)]:
-            self.assertEqual(evaluate(expiry_guard, NS(Now=lambda: now, m_wakeUntil=120.0)), expected)
+            self.assertEqual(evaluate(expiry_guard, NS(m_wakeUntil=120.0), dict(now=now)), expected)
 
 
 class PrivateLifecycleTests(unittest.TestCase):

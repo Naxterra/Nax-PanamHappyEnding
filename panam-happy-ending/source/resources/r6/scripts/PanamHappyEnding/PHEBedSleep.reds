@@ -92,17 +92,33 @@ private func PHEConfirmedBedSleep(observation: ref<PHEBedSleepObservation>, play
 
 @addMethod(TimeskipGameController)
 private func PHEHasSleepScreenCover() -> Bool {
-  // Both native TimeSkipMenu variants use the same full-fill background.
-  // Immersive Timeskip can hide it while leaving the wheel and input live.
+  // Both native TimeSkipMenu variants use bk as their full-screen background.
+  // Immersive Timeskip may hide this widget while the wheel remains active.
   let root = this.GetRootCompoundWidget();
-  if !IsDefined(root) || !root.IsVisible() || root.GetOpacity() < 1.0 || root.GetTintColor().Alpha < 1.0 { return false; }
+  if !IsDefined(root) || !root.IsVisible() {
+    PHELog.Trace(this.m_gameInstance, "sleep", "H10 sleep cover: the native root is unavailable or hidden.");
+    return false;
+  }
   let background = root.GetWidget(n"bk");
-  // The cooked native widget identifies itself as inkRectangleWidget at runtime.
-  if !IsDefined(background) || !background.IsA(n"inkRectangleWidget")
-    || !background.IsVisible() || background.GetOpacity() < 0.99
-    || background.GetTintColor().Alpha < 1.0 || NotEquals(background.GetAnchor(), inkEAnchor.Fill) { return false; }
+  if !IsDefined(background) || !background.IsVisible() {
+    PHELog.Trace(this.m_gameInstance, "sleep", "H10 sleep cover: the native background is unavailable or hidden.");
+    return false;
+  }
   let margin = background.GetMargin();
-  return margin.left == 0.0 && margin.right == 0.0 && margin.top == 0.0 && margin.bottom == 0.0;
+  let scale = background.GetScale();
+  if NotEquals(background.GetAnchor(), inkEAnchor.Fill)
+    || margin.left != 0.0 || margin.right != 0.0 || margin.top != 0.0 || margin.bottom != 0.0
+    || scale.X != 1.0 || scale.Y != 1.0 || background.GetRotation() != 0.0 {
+    PHELog.Trace(this.m_gameInstance, "sleep", "H10 sleep cover: the native background does not fill the screen.");
+    return false;
+  }
+  let alpha = root.GetOpacity() * root.GetTintColor().Alpha * background.GetOpacity() * background.GetTintColor().Alpha;
+  // Native bk uses 0.99 opacity. Leave room for the widget's computed alpha.
+  if !(alpha >= 0.98) {
+    PHELog.Trace(this.m_gameInstance, "sleep", "H10 sleep cover: native background alpha is " + FloatToStringPrec(alpha, 4) + ".");
+    return false;
+  }
+  return true;
 }
 
 @addMethod(TimeskipGameController)
@@ -110,9 +126,9 @@ private func PHEStageH10Wake() -> Void {
   let observation = this.m_pheBedSleep;
   let player = this.m_player as PlayerPuppet;
   if !this.PHEConfirmedBedSleep(observation, player) || observation.consumed || observation.placementTried
-    || this.m_inputEnabled || !this.PHEHasSleepScreenCover() { return; }
+    || this.m_inputEnabled { return; }
   let elapsed = this.m_timeSystem.GetGameTimeStamp() - observation.beforeTime;
-  if PHEPartner.SharedBedSleepMinutes(elapsed) == 0 { return; }
+  if PHEPartner.SharedBedSleepMinutes(elapsed) == 0 || !this.PHEHasSleepScreenCover() { return; }
   observation.placementTried = true;
   PHELog.Trace(this.m_gameInstance, "sleep", "native bed clock advanced with the sleep screen in place.");
   let target: Vector4;

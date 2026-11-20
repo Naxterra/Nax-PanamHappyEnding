@@ -262,7 +262,9 @@ class H10BedCoverTests(unittest.TestCase):
                         m_waitRestorePending=False, m_waitRestoreFailed=False, m_waitAction=None,
                         m_hold="bed hold")
         self.background = self.widget(0.99)
-        self.background.IsA = lambda name: name == "inkRectangleWidget"
+        # The observed native bk has this opacity and shape without depending on its RTTI alias.
+        self.background.GetScale = lambda: NS(X=1.0, Y=1.0)
+        self.background.GetRotation = lambda: 0.0
         self.background.GetAnchor = lambda: "fill"
         self.background.GetMargin = lambda: NS(left=0.0, right=0.0, top=0.0, bottom=0.0)
         self.root = self.widget(1.0)
@@ -307,6 +309,7 @@ class H10BedCoverTests(unittest.TestCase):
             PHEHomeArea=NS(Get=lambda game: NS(FindWakePlacement=self.find_placement)),
             PHEHomeWakePlacement=PLAN, checkedTarget=self.target,
             EntityID=NS(ToDebugString=str), GetMountedVehicle=lambda actor: None,
+            FloatToStringPrec=lambda number, digits: f"{number:.{digits}f}",
             GetPlayer=lambda game: self.player, StrLen=len,
             inkEAnchor=NS(Fill="fill"), Vector4=NS(Distance=V.distance, Normalize=V.normalize),
             Quaternion=NS(BuildFromDirectionVector=lambda direction: direction,
@@ -367,8 +370,13 @@ class H10BedCoverTests(unittest.TestCase):
         invalid_states = (
             (self.background, "IsVisible", lambda: False),
             (self.background, "GetOpacity", lambda: 0.50),
-            (self.background, "IsA", lambda name: name == "inkRectangle"),
+            (self.background, "GetScale", lambda: NS(X=0.5, Y=1.0)),
+            (self.background, "GetRotation", lambda: 15.0),
+            (self.background, "GetAnchor", lambda: "center"),
+            (self.background, "GetTintColor", lambda: NS(Alpha=0.7)),
+            (self.background, "GetMargin", lambda: NS(left=10.0, right=0.0, top=0.0, bottom=0.0)),
             (self.root, "GetOpacity", lambda: 0.50),
+            (self.root, "GetTintColor", lambda: NS(Alpha=0.98)),
             (self.observation, "fromBed", False),
             (self.observation, "committed", False),
             (self.observation, "consumed", True),
@@ -440,6 +448,41 @@ class EngineVector(V):
 
 
 class H10BedAisleTests(unittest.TestCase):
+    def test_short_distance_through_a_wall_is_not_a_shared_morning(self):
+        # A wall can split the native outline internally. Both exact positions
+        # can belong to the room while the actor is stranded on a separate floor island.
+        player = NS(GetGame=lambda: "game", GetWorldPosition=EngineVector)
+        actor = NS(GetWorldPosition=lambda: EngineVector(2.0, 3.0, 0.1))
+        inside, hit_wall = True, True
+        feet = []
+
+        def inside_room(point, boundary, height):
+            feet.append(point)
+            return inside or point.x == 0.0
+
+        def raycast(start, end, group, output):
+            self.assertEqual(group, "Static")
+            self.assertAlmostEqual(start.z, 1.50)
+            self.assertAlmostEqual(end.z, 1.60)
+            return hit_wall
+
+        spatial = NS(SyncRaycastByCollisionGroup=raycast)
+        home = NS(RoomBoundary=lambda *args: True)
+        bindings = dict(player=player, actor=actor, Vector4=EngineVector, AbsF=abs,
+                        GameInstance=NS(GetSpatialQueriesSystem=lambda game: spatial))
+        bindings["PHEHomeArea"] = NS(
+            ContainsPolygon=inside_room,
+            HasStandingSight=lambda system, listener, speaker: run(
+                HOME, "HasStandingSight", None, dict(bindings, spatial=system, listener=listener, speaker=speaker)))
+        self.assertFalse(run(HOME, "CanSpeakInWakeRoom", home, bindings))
+        self.assertEqual(len(feet), 2)
+        hit_wall = False
+        self.assertTrue(run(HOME, "CanSpeakInWakeRoom", home, bindings))
+        inside = False
+        self.assertFalse(run(HOME, "CanSpeakInWakeRoom", home, bindings))
+        home.RoomBoundary = lambda *args: False
+        self.assertFalse(run(HOME, "CanSpeakInWakeRoom", home, bindings))
+
     def test_sleeping_pose_uses_only_the_nearby_validated_standing_aisle(self):
         aisle = V()
         floor_point = V(0, 0, 0.135)

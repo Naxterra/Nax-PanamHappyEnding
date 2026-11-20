@@ -165,9 +165,13 @@ class ReviewRecoveryTests(unittest.TestCase):
             Now=lambda: 100, ReadyToTalk=lambda actor: True, Fact=lambda key: 70,
             MorningPlan=lambda count: ['p1'], StartTalk=lambda *args: starts.append(args))
         owner = NS(PrepareH10Wake=lambda *args: True)
+        in_h10, can_see = True, False
         bindings = dict(player=player, ArraySize=len, StrLen=len,
             PHECompanion=NS(Get=lambda game: NS(QuietReason=lambda player: '')),
             PHEStandaloneCompanion=NS(Get=lambda game: owner),
+            PHEActivities=NS(AtHome=lambda player: in_h10,
+                             Get=lambda game: NS(HasH10BedWake=lambda *args: False)),
+            PHEHomeArea=NS(Get=lambda game: NS(CanSpeakInWakeRoom=lambda *args: can_see)),
             PHEPartner=NS(MeetingPosition=lambda: 0), Vector4=NS(Distance=lambda a,b: abs(a-b)))
         # This fixture fixes the already-earned wake day/hour. The scalar
         # harness does not implement REDscript integer division/modulo.
@@ -178,7 +182,16 @@ class ReviewRecoveryTests(unittest.TestCase):
         self.assertTrue(receiver.m_wakeTogether)
         owner.PrepareH10Wake = lambda *args: False
         run(wake_source, 'TickWake', receiver, bindings)
+        self.assertEqual(starts, [], 'failed placement cannot start speech through a wall')
+        self.assertTrue(receiver.m_wakeTogether)
+        self.assertEqual(receiver.m_wakeUntil, 200)
+        can_see = True
+        run(wake_source, 'TickWake', receiver, bindings)
         self.assertEqual(len(starts), 1)
+        can_see = False
+        in_h10 = False
+        run(wake_source, 'TickWake', receiver, bindings)
+        self.assertEqual(len(starts), 2, 'other morning locations retain their existing admission')
         self.assertTrue(receiver.m_wakeTogether)
 
     def voice(self):

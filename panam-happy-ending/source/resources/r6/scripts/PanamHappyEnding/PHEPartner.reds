@@ -1547,6 +1547,13 @@ public class PHEPartner extends ScriptableSystem {
       || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 6.0 {
       return;
     }
+    let game = this.GetGameInstance();
+    let homeWake = PHEActivities.Get(game).HasH10BedWake(this.Today() + 1, this.m_pendingWakeActor);
+    if (homeWake || PHEActivities.AtHome(player)) && !PHEHomeArea.Get(game).CanSpeakInWakeRoom(player, panam) {
+      // A nearby actor behind the H10 wall can still report available to talk.
+      // Keep the existing wake window open while Follow or recovery settles.
+      return;
+    }
     let mornings: Int32 = this.Fact(n"phe_mornings_together");
     let pending: Int32 = this.Fact(n"phe_morning_after_day");
     let campMorning: Bool = pending > 0 && this.Today() == pending - 1 && this.Hour() >= 6 && this.Hour() < 12

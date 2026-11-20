@@ -284,13 +284,18 @@ public class PHEHomeArea extends ScriptableSystem {
       let point = navigation.FindPointInSphereForCharacter(desired, 0.35, actor);
       if Equals(point.status, worldNavigationRequestStatus.OK)
         && Vector4.Distance(desired, point.point) <= 0.35 && PHEHomeArea.ContainsPolygon(point.point + foot, room, height) {
-        if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
+        if !underSleepScreen && this.RoomPath(game, navigation, actor, start, point.point, room, height, true) {
+          return PHEHomeWakePlacement.Normal;
+        }
         ArrayPush(doorPoints, point.point);
       }
     }
     if ArraySize(doorPoints) == 0 {
       PHELog.Trace(game, "companion placement", "H10 wake planner: the inside of the door has no validated navigation point.");
       return PHEHomeWakePlacement.Retry;
+    }
+    if underSleepScreen && this.RoomPath(game, navigation, actor, start, playerPosition, room, height, true) {
+      return PHEHomeWakePlacement.Normal;
     }
 
     let direction = Transform.GetPosition(door) - playerPosition;
@@ -299,8 +304,10 @@ public class PHEHomeArea extends ScriptableSystem {
     let forward = Vector4.Normalize(direction);
     let right = new Vector4(forward.Y, -forward.X, 0.0, 0.0);
     let distances: array<Float> = [3.0, 4.0];
+    if underSleepScreen { ArrayPush(distances, 2.6); }
     let sides: array<Float> = [0.0, 1.25, -1.25];
     let available: Bool;
+    let clearCount: Int32;
     for distance in distances {
       for side in sides {
         let desired = playerPosition + forward * distance + right * side;
@@ -309,28 +316,37 @@ public class PHEHomeArea extends ScriptableSystem {
         if Equals(point.status, worldNavigationRequestStatus.OK)
           && Vector4.Distance(desired, point.point) <= 0.35 && Vector4.Distance(start, point.point) >= 1.5
           && PHEHomeArea.ContainsPolygon(point.point + foot, room, height) {
-          // A connected actor can use ordinary Follow. Select a recovery point
-          // only on a route that actually reaches the same floor by the door.
+          if underSleepScreen {
+            if !PHEHomeArea.WakePointFits(player, actor, playerPosition, point.point) { continue; }
+            clearCount += 1;
+            // Require a route to the aisle before treating this candidate as connected to V.
+            if !this.RoomPath(game, navigation, actor, point.point, playerPosition, room, height) { continue; }
+            if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
+            if !available {
+              available = true;
+              target = point.point;
+            }
+            continue;
+          }
           if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
-          if !available {
-            let clear = underSleepScreen
-              ? PHEHomeArea.WakePointFits(player, actor, playerPosition, point.point)
-              : PHEHomeArea.WakePointClear(player, actor, point.point);
-            if clear {
-              for doorPoint in doorPoints {
-                if this.RoomPath(game, navigation, actor, point.point, doorPoint, room, height) {
-                  available = true;
-                  target = point.point;
-                  break;
-                }
-              }
+          if available || !PHEHomeArea.WakePointClear(player, actor, point.point) { continue; }
+          for doorPoint in doorPoints {
+            if this.RoomPath(game, navigation, actor, point.point, doorPoint, room, height) {
+              available = true;
+              target = point.point;
+              break;
             }
           }
         }
       }
     }
     if available { return PHEHomeWakePlacement.Ready; }
-    PHELog.Trace(game, "companion placement", "H10 wake planner: no clear point connected to the room entrance.");
+    if underSleepScreen {
+      PHELog.Trace(game, "companion placement", "H10 sleep planner: " + IntToString(clearCount)
+        + " clear standing points, none connected to the bedside aisle.");
+    } else {
+      PHELog.Trace(game, "companion placement", "H10 wake planner: no clear point connected to the room entrance.");
+    }
     return PHEHomeWakePlacement.Retry;
   }
 
@@ -353,7 +369,6 @@ public class PHEHomeArea extends ScriptableSystem {
     let spatial = GameInstance.GetSpatialQueriesSystem(game);
     if !IsDefined(spatial) || AbsF(position.Z - point.Z) > 0.40
       || Vector4.Distance(position, point) < 2.3 || Vector4.Distance(position, point) > 4.8 { return false; }
-    let head = position + new Vector4(0.0, 0.0, 1.50, 0.0);
     let center = point + new Vector4(0.0, 0.0, 1.0, 0.0);
     let dimensions = new Vector4(0.38, 0.38, 0.84, 0.0);
     let top = point + new Vector4(0.0, 0.0, 0.24, 0.0);
@@ -362,13 +377,31 @@ public class PHEHomeArea extends ScriptableSystem {
     if !spatial.SyncRaycastByCollisionGroup(top, bottom, n"Static", trace) || !TraceResult.IsValid(trace)
       || spatial.Overlap(dimensions, center, new EulerAngles(), n"Static", trace)
       || spatial.Overlap(dimensions, center, new EulerAngles(), n"Vehicle", trace) { return false; }
-    let otherHead = point + new Vector4(0.0, 0.0, 1.50, 0.0);
-    if spatial.SyncRaycastByCollisionGroup(head, otherHead, n"Static", trace) { return false; }
+    if !PHEHomeArea.HasStandingSight(spatial, position, point) { return false; }
     for other in player.GetNPCsAroundObject(6.0) {
       if IsDefined(other) && NotEquals(other, actor)
         && Vector4.Distance(other.GetWorldPosition(), point) < 0.90 { return false; }
     }
     return true;
+  }
+
+  private static func HasStandingSight(spatial: ref<SpatialQueriesSystem>, listener: Vector4, speaker: Vector4) -> Bool {
+    let head = new Vector4(0.0, 0.0, 1.50, 0.0);
+    let trace: TraceResult;
+    return IsDefined(spatial) && !spatial.SyncRaycastByCollisionGroup(listener + head, speaker + head, n"Static", trace);
+  }
+
+  public func CanSpeakInWakeRoom(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let room: array<Vector4>;
+    let height: Float;
+    if !this.RoomBoundary(player, room, height) { return false; }
+    let listener = player.GetWorldPosition();
+    let speaker = actor.GetWorldPosition();
+    let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
+    return AbsF(listener.Z - speaker.Z) <= 0.6
+      && PHEHomeArea.ContainsPolygon(listener + foot, room, height)
+      && PHEHomeArea.ContainsPolygon(speaker + foot, room, height)
+      && PHEHomeArea.HasStandingSight(GameInstance.GetSpatialQueriesSystem(player.GetGame()), listener, speaker);
   }
 
   private cb func OnDetach() -> Void {

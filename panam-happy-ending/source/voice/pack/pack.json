@@ -470,6 +470,96 @@
       "text_f": "It's all right. We can just stand here a minute.",
       "text_m": "It's all right. We can just stand here a minute.",
       "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_p01",
+      "speaker": "panam",
+      "text_f": "We can get moving. Or we can stay here a bit. What do you think?",
+      "text_m": "We can get moving. Or we can stay here a bit. What do you think?",
+      "file_f": "phe_new_coffee_p01.ogg",
+      "file_m": "phe_new_coffee_p01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_v01",
+      "speaker": "v",
+      "text_f": "Let's stay. No calls. No jobs.",
+      "text_m": "Let's stay. No calls. No jobs.",
+      "file_f": "phe_new_coffee_v01.ogg",
+      "file_m": "phe_new_coffee_v01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_p02",
+      "speaker": "panam",
+      "text_f": "Good. Night City can wait.",
+      "text_m": "Good. Night City can wait.",
+      "file_f": "phe_new_coffee_p02.ogg",
+      "file_m": "phe_new_coffee_p02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_v02",
+      "speaker": "v",
+      "text_f": "What would you be doing if I wasn't here?",
+      "text_m": "What would you be doing if I wasn't here?",
+      "file_f": "phe_new_coffee_v02.ogg",
+      "file_m": "phe_new_coffee_v02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_p03",
+      "speaker": "panam",
+      "text_f": "Something I'd find a reason to call urgent. Right now? I'm good where I am.",
+      "text_m": "Something I'd find a reason to call urgent. Right now? I'm good where I am.",
+      "file_f": "phe_new_coffee_p03.ogg",
+      "file_m": "phe_new_coffee_p03.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_v03",
+      "speaker": "v",
+      "text_f": "Let's go. I want to beat the traffic for once.",
+      "text_m": "Let's go. I want to beat the traffic for once.",
+      "file_f": "phe_new_coffee_v03.ogg",
+      "file_m": "phe_new_coffee_v03.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_p06",
+      "speaker": "panam",
+      "text_f": "In Night City? Good luck. Lead the way.",
+      "text_m": "In Night City? Good luck. Lead the way.",
+      "file_f": "phe_new_coffee_p06.ogg",
+      "file_m": "phe_new_coffee_p06.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_p04",
+      "speaker": "panam",
+      "text_f": "In Night City? Good luck. Come on.",
+      "text_m": "In Night City? Good luck. Come on.",
+      "file_f": "phe_new_coffee_p04.ogg",
+      "file_m": "phe_new_coffee_p04.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_coffee_p05",
+      "speaker": "panam",
+      "text_f": "Pick the first stop, V.",
+      "text_m": "Pick the first stop, V.",
+      "file_f": "phe_new_coffee_p05.ogg",
+      "file_m": "phe_new_coffee_p05.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
     }
   ]
 }

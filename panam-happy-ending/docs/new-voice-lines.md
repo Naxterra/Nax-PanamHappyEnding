@@ -59,6 +59,10 @@ The encounter remains optional and off by default. Its performance selection com
 | `roadside_blocked` | `phe_new_road_p05` | Panam | It's all right. We can just stand here a minute. |
 | `roadside_after` | Original game take `4120463431552000000` | Panam | This is nice. |
 
+## Before We Go performances
+
+The morning conversation has six Panam recordings and three male V replies. The opener gives V a genuine choice. In the quiet exchange Panam takes a moment before answering what she would be doing without him. When she leads, her joke about the traffic has separate beats for the question, the punch line and the invitation to move. Her fallback reply gives V the lead. All six Panam recordings have facial animations generated from their delivered audio. The moving fallback uses positional dialogue so companion follow can keep running.
+
 ## 1. The vow by the fire (end of the epilogue)
 
 This plays after her recorded fire conversation. Panam is sitting close to V at the camp fire at night, quiet, nervous and sincere.

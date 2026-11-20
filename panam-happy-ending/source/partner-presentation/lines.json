@@ -1899,5 +1899,47 @@
     "name": "f_F0169D968D64F1B0",
     "text": "It's all right. We can just stand here a minute.",
     "duration": 2.6
+  },
+  {
+    "string_id": "phe_new_coffee_p01",
+    "ruid": "15870297767558786200",
+    "name": "f_DC3E9FBC33042C98",
+    "text": "We can get moving. Or we can stay here a bit. What do you think?",
+    "duration": 3.8
+  },
+  {
+    "string_id": "phe_new_coffee_p02",
+    "ruid": "15870301066093670832",
+    "name": "f_DC3EA2BC330431B0",
+    "text": "Good. Night City can wait.",
+    "duration": 1.833333
+  },
+  {
+    "string_id": "phe_new_coffee_p03",
+    "ruid": "15870299966582042620",
+    "name": "f_DC3EA1BC33042FFC",
+    "text": "Something I'd find a reason to call urgent. Right now? I'm good where I am.",
+    "duration": 4.8
+  },
+  {
+    "string_id": "phe_new_coffee_p04",
+    "ruid": "15870303265116927252",
+    "name": "f_DC3EA4BC33043514",
+    "text": "In Night City? Good luck. Come on.",
+    "duration": 2.566667
+  },
+  {
+    "string_id": "phe_new_coffee_p05",
+    "ruid": "15870302165605299044",
+    "name": "f_DC3EA3BC33043364",
+    "text": "Pick the first stop, V.",
+    "duration": 1.6
+  },
+  {
+    "string_id": "phe_new_coffee_p06",
+    "ruid": "15870305464140183676",
+    "name": "f_DC3EA6BC3304387C",
+    "text": "In Night City? Good luck. Lead the way.",
+    "duration": 2.566667
   }
 ]

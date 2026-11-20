@@ -238,6 +238,15 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "4158112095500218368");
     ArrayPush(values, "4158112734661816320");
     ArrayPush(values, "4158114185706450944");
+    ArrayPush(values, "phe_new_coffee_p01");
+    ArrayPush(values, "phe_new_coffee_p02");
+    ArrayPush(values, "phe_new_coffee_p03");
+    ArrayPush(values, "phe_new_coffee_p04");
+    ArrayPush(values, "phe_new_coffee_p05");
+    ArrayPush(values, "phe_new_coffee_p06");
+    ArrayPush(values, "phe_new_coffee_v01");
+    ArrayPush(values, "phe_new_coffee_v02");
+    ArrayPush(values, "phe_new_coffee_v03");
     ArrayPush(values, "phe_new_p01");
     ArrayPush(values, "phe_new_p02");
     ArrayPush(values, "phe_new_p03");
@@ -515,6 +524,15 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I could sit here with you all night.");
     ArrayPush(values, "I think I'd like that.");
     ArrayPush(values, "You have no idea how much I needed that.");
+    ArrayPush(values, "We can get moving. Or we can stay here a bit. What do you think?");
+    ArrayPush(values, "Good. Night City can wait.");
+    ArrayPush(values, "Something I'd find a reason to call urgent. Right now? I'm good where I am.");
+    ArrayPush(values, "In Night City? Good luck. Come on.");
+    ArrayPush(values, "Pick the first stop, V.");
+    ArrayPush(values, "In Night City? Good luck. Lead the way.");
+    ArrayPush(values, "Let's stay. No calls. No jobs.");
+    ArrayPush(values, "What would you be doing if I wasn't here?");
+    ArrayPush(values, "Let's go. I want to beat the traffic for once.");
     ArrayPush(values, "V... I'm not good with words. You know that. So I'll keep it simple.");
     ArrayPush(values, "Stay. With me, with all of us. Not for a while. For good.");
     ArrayPush(values, "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.");
@@ -792,6 +810,15 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "I could sit here with you all night.");
     ArrayPush(values, "I think I'd like that.");
     ArrayPush(values, "You have no idea how much I needed that.");
+    ArrayPush(values, "We can get moving. Or we can stay here a bit. What do you think?");
+    ArrayPush(values, "Good. Night City can wait.");
+    ArrayPush(values, "Something I'd find a reason to call urgent. Right now? I'm good where I am.");
+    ArrayPush(values, "In Night City? Good luck. Come on.");
+    ArrayPush(values, "Pick the first stop, V.");
+    ArrayPush(values, "In Night City? Good luck. Lead the way.");
+    ArrayPush(values, "Let's stay. No calls. No jobs.");
+    ArrayPush(values, "What would you be doing if I wasn't here?");
+    ArrayPush(values, "Let's go. I want to beat the traffic for once.");
     ArrayPush(values, "V... I'm not good with words. You know that. So I'll keep it simple.");
     ArrayPush(values, "Stay. With me, with all of us. Not for a while. For good.");
     ArrayPush(values, "Then it's settled. Nomad style. No priests, no paperwork. Just the family, the fire and us.");
@@ -1073,6 +1100,15 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1346,6 +1382,15 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
+    ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1935,6 +1980,26 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1670588494712008704");
       ArrayPush(values, "1655931913009491968");
     }
+    if Equals(name, n"before_we_go_open") {
+      ArrayPush(values, "phe_new_coffee_p01");
+    }
+    if Equals(name, n"before_we_go_quiet") {
+      ArrayPush(values, "phe_new_coffee_v01");
+      ArrayPush(values, "phe_new_coffee_p02");
+      ArrayPush(values, "phe_new_coffee_v02");
+      ArrayPush(values, "phe_new_coffee_p03");
+    }
+    if Equals(name, n"before_we_go_follow_v") {
+      ArrayPush(values, "phe_new_coffee_v03");
+      ArrayPush(values, "phe_new_coffee_p06");
+    }
+    if Equals(name, n"before_we_go_lead") {
+      ArrayPush(values, "phe_new_coffee_v03");
+      ArrayPush(values, "phe_new_coffee_p04");
+    }
+    if Equals(name, n"before_we_go_destination") {
+      ArrayPush(values, "phe_new_coffee_p05");
+    }
     return values;
   }
 
@@ -1948,6 +2013,10 @@ public abstract class PHEVoiceBank {
     if Equals(category, n"date_finish") && Equals(line, "phe_new_p19") { return "phe_new_v10"; }
     if Equals(category, n"private_invite") && Equals(line, "4158112734661816320") { return "1793778635877699588"; }
     if Equals(category, n"private_after") && Equals(line, "phe_new_p19") { return "phe_new_v10"; }
+    if Equals(category, n"before_we_go_quiet") && Equals(line, "phe_new_coffee_p02") { return "phe_new_coffee_v01"; }
+    if Equals(category, n"before_we_go_quiet") && Equals(line, "phe_new_coffee_p03") { return "phe_new_coffee_v02"; }
+    if Equals(category, n"before_we_go_follow_v") && Equals(line, "phe_new_coffee_p06") { return "phe_new_coffee_v03"; }
+    if Equals(category, n"before_we_go_lead") && Equals(line, "phe_new_coffee_p04") { return "phe_new_coffee_v03"; }
     return line;
   }
 }

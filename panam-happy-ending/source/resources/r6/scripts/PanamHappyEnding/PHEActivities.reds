@@ -709,6 +709,7 @@ public class PHEActivities extends ScriptableSystem {
     if leased && !owner.DoorLeadCanContinue(actor) {
       owner.StopDoorLead(this.m_actor);
       this.m_beforeWeGoWalkRetryAt = now + 1.5;
+      this.Log("Before We Go paused the door walk when companion control became unavailable.");
       return;
     }
     if atDoor {
@@ -745,8 +746,8 @@ public class PHEActivities extends ScriptableSystem {
       || PHEPartner.Get(game).IsTalking() { return; }
     if this.m_beforeWeGoWalkFailures >= 2 { this.GiveUpDoorLead(); return; }
     this.m_beforeWeGoWalkRetryAt = now + 1.5;
-    if PHEHomeArea.Get(game).CanWalkToDoorTarget(player, actor, this.m_position)
-      && owner.StartDoorLead(actor, this.m_position) {
+    let routeAvailable = PHEHomeArea.Get(game).CanWalkToDoorTarget(player, actor, this.m_position);
+    if routeAvailable && owner.StartDoorLead(actor, this.m_position) {
       this.m_beforeWeGoWalkStarted = true;
       this.m_beforeWeGoBestDoorDistance = doorDistance;
       this.m_beforeWeGoWalkProgressAt = now;
@@ -754,6 +755,8 @@ public class PHEActivities extends ScriptableSystem {
       return;
     }
     this.m_beforeWeGoWalkFailures += 1;
+    this.Log(routeAvailable ? "Before We Go: the companion controller refused the door walk."
+      : "Before We Go: the checked route to the door is no longer clear.");
   }
   private func BeforeWeGoWindowOpen() -> Bool {
     return this.Today() + 1 == this.m_day

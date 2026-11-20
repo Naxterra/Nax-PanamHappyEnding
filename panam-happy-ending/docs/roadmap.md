@@ -64,7 +64,7 @@ Use an existing recording only if it fits the beat and neighboring takes. New re
 
 ### Coffee Before We Go
 
-After an observed night at a supported home or camp, Panam offers to take the next hour slowly or head out together. The completed native waking conversation comes first. A matching roleplay choice is available for the actual morning only. Staying gives a small exchange with Panam, and a planned home prop or drink action is required before any line says they had coffee. Heading out leaves following and departure to normal controls. An interrupted or unavailable morning cannot produce a new sleep or relationship reward.
+After an observed night at a supported home or camp, Panam offers to spend a little more time together or head out. The completed waking conversation comes first. The offer is available for that morning. Staying gives V and Panam a quiet exchange. At H10 she can lead V to the apartment door on a checked route, then ask V to pick their first stop. Where she cannot safely lead, she asks V to go first and returns to ordinary companion follow. An interrupted or unavailable morning cannot produce another sleep or relationship reward. Any future line about having coffee requires a corresponding action with a cup or drink.
 
 Her wife version can ask V about yesterday's verified outing or gig. After conflict she can ask for space instead. Panam opens the scene with “I can make a start on the day, or we can steal ten minutes. What do you think?” Accept in the supported room and at camp, across noon once started, after an overnight reload, and when a native home visit owns Panam.
 

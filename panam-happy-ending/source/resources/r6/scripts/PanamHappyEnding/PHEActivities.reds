@@ -505,6 +505,9 @@ public class PHEActivities extends ScriptableSystem {
     if GameInstance.GetMappinSystem(this.GetGameInstance()).GetPointOfInterestMappinSavedState(this.m_target, phase, variant, active)
       && (Cast<Int32>(phase) == EnumInt(gamedataMappinPhase.CompletedPhase) || Cast<Int32>(variant) != this.m_variant) { this.Cancel(); }
   }
+  public func AwaitingRaidCelebration() -> Bool {
+    return this.RaidCelebrationPending(this.m_sequence);
+  }
   public func RaidCelebrationPending(token: Int32) -> Bool {
     return token > 0 && token == this.m_sequence && Equals(this.m_kind, n"raid") && this.m_phase == 12;
   }

@@ -675,12 +675,16 @@ public class PHEPartner extends ScriptableSystem {
     return false;
   }
 
+  private static func InCampArrivalArea(player: ref<PlayerPuppet>) -> Bool {
+    return Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 40.0;
+  }
+
   // Wait for camp streaming and a quiet, on-foot arrival. The accepted call and
   // attendance are facts so reloading cannot repeatedly summon or penalize V.
   private func PrepareCampArrival(player: ref<PlayerPuppet>, invitation: Int32, eligible: Bool, morning: Bool) -> Void {
     let game: GameInstance = this.GetGameInstance();
     let companion: ref<PHECompanion> = PHECompanion.Get(game);
-    let atCamp: Bool = Vector4.Distance(player.GetWorldPosition(), PHETowerArrival.MarkerPosition()) <= 40.0;
+    let atCamp: Bool = PHEPartner.InCampArrivalArea(player);
     let busy: Bool = !this.OutOfCombat(player) || (IsDefined(companion) && StrLen(companion.QuietReason(player)) > 0);
     if !eligible || !atCamp || busy || VehicleComponent.IsMountedToVehicle(game, player) {
       this.m_eveningArrivalReadyAt = 0.0;
@@ -788,13 +792,24 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   public func CanStartCasualTalk(player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>) -> Bool {
+    return !PHEActivities.Get(this.GetGameInstance()).Active() && this.CanStartConversation(player, panam);
+  }
+
+  private func CanStartConversation(player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>) -> Bool {
     let game = this.GetGameInstance();
     let config = PHEConfig.Get(game);
     return config.companionVoice && config.partnerTalk && config.everydayTalk
       && PHEPartner.IsPartner(game) && !PHEPartner.AwaitingTowerReunion(game)
-      && !this.IsTalking() && !this.Cold() && !PHEActivities.Get(game).Active()
+      && !this.IsTalking() && !this.Cold()
       && this.CasualTalkPair(player, panam) && this.OutOfCombat(player) && !NPCPuppet.IsInCombat(panam)
       && Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 3.5;
+  }
+
+  private func JobConversationBlocked(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) { return true; }
+    let activities = PHEActivities.Get(this.GetGameInstance());
+    // A completed raid owns the camp handoff, leaving the debrief available at the job site.
+    return activities.Active() && (!activities.AwaitingRaidCelebration() || PHEPartner.InCampArrivalArea(player));
   }
 
   private static func IsJobTalkTopic(topic: CName) -> Bool {
@@ -867,6 +882,10 @@ public class PHEPartner extends ScriptableSystem {
     return this.RecentJobReceipt(actor) && this.JobSceneReady();
   }
 
+  public func HasJobReplyPage(player: ref<PlayerPuppet>) -> Bool {
+    return this.WaitingForJobReply() && !this.JobConversationBlocked(player);
+  }
+
   private func JobReplyTakesPriority(expected: EntityID) -> Bool {
     if this.m_jobTalkPhase < 1 || this.m_jobTalkPhase > 3 || NotEquals(expected, this.m_jobTalkActor) { return false; }
     let actor = PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor();
@@ -875,7 +894,7 @@ public class PHEPartner extends ScriptableSystem {
 
   public func CanChooseJobReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     return this.m_jobTalkPhase == 1 && this.RecentJobReceipt(actor) && this.JobSceneReady()
-      && this.CanStartCasualTalk(player, actor)
+      && !this.JobConversationBlocked(player) && this.CanStartConversation(player, actor)
       && this.ReadyToTalk(actor) && !PHEVoice.Get(this.GetGameInstance()).IsBusy()
       && !this.WaitingForRoadsideChoice() && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0;
   }
@@ -901,7 +920,7 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   public func DeferJobReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
-    if !IsDefined(player) || this.m_jobTalkPhase != 1 || !this.RecentJobReceipt(actor)
+    if this.JobConversationBlocked(player) || this.m_jobTalkPhase != 1 || !this.RecentJobReceipt(actor)
       || !this.JobSceneReady() || !PHECompanionMenu.Get(this.GetGameInstance()).CanOfferConversation() { return false; }
     this.m_jobTalkPhase = 4;
     this.m_jobTalkCursor = 0;
@@ -914,7 +933,7 @@ public class PHEPartner extends ScriptableSystem {
       || this.Now() < this.m_jobTalkRetryAt || this.WaitingForRoadsideChoice() { return; }
     let game = this.GetGameInstance();
     let actor = PHEStandaloneCompanion.Get(game).Actor();
-    if !this.RecentJobReceipt(actor) || !this.CanStartCasualTalk(player, actor)
+    if !this.RecentJobReceipt(actor) || this.JobConversationBlocked(player) || !this.CanStartConversation(player, actor)
       || PHEVoice.Get(game).IsBusy() || !this.ReadyToTalk(actor) || !this.JobSceneReady()
       || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 { return; }
     // Only the unprompted opening needs the look-at menu. A selected reply
@@ -942,7 +961,7 @@ public class PHEPartner extends ScriptableSystem {
     return this.m_playingJobScene == this.m_jobTalkSequence && this.RecentJobReceipt(actor)
       && config.companionVoice && config.partnerTalk && config.everydayTalk && config.partnerPresentation && config.packLines
       && this.CasualTalkPair(player, actor) && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 6.0
-      && !this.Cold() && !PHEActivities.Get(game).Active() && this.OutOfCombat(player) && !NPCPuppet.IsInCombat(actor)
+      && !this.Cold() && !this.JobConversationBlocked(player) && this.OutOfCombat(player) && !NPCPuppet.IsInCombat(actor)
       && StrLen(companion.QuietReason(player, this.m_lineStarted ? this.m_lineRequest : 0)) == 0;
   }
 

@@ -112,7 +112,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     let game = this.GetGameInstance();
     let partner = PHEPartner.Get(game);
     return partner.WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice()
-      || partner.WaitingForJobReply();
+      || partner.HasJobReplyPage(GetPlayer(game));
   }
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -201,7 +201,7 @@ public class PHECompanionMenu extends ScriptableSystem {
       if config.sceneAffection && config.handHolding { return [21, 22, 23]; }
       return [21, 23];
     }
-    if partner.WaitingForJobReply() {
+    if partner.HasJobReplyPage(player) {
       // A call, line or mood can pause speech while the job reply is still
       // valid. Keep the row positions, including the basic commands and defer.
       if sceneGameplay { return [26, 27, 28, 0, 1, 2]; }

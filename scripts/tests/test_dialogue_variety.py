@@ -136,6 +136,8 @@ class CampConversationTests(unittest.TestCase):
             "IsEntityInInteriorArea": lambda player: self.indoors,
         }
         self.state.CampNight = lambda: run(PARTNER, "CampNight", self.state, {})
+        self.state.CanStartConversation = lambda player, panam: run(
+            PARTNER, "CanStartConversation", self.state, self.bindings | dict(player=player, panam=panam))
         self.state.CanStartCasualTalk = lambda player, panam: self.available(player=player, panam=panam)
         self.state.CanDiscussTopic = lambda player, topic, panam: self.offered(topic, player=player, panam=panam)
         self.state.HasRecentSharedJob = lambda panam, topic: run(

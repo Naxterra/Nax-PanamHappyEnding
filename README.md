@@ -20,7 +20,7 @@ Evenings, morning appointments and the epilogue commitment use the marked quiet 
 
 Available activities include an H10 evening, a raid on an unfinished scanner activity, and independent coast or bar dates. Home nights use the native bed. Existing home visits and other activities keep control when they already own the scene. Target practice is retired.
 
-After a shared gig or scanner job, look at Panam once combat and fixer calls end. With recorded partner dialogue enabled, she can bring up a quiet job, a fight, or a drop in V's health she witnessed. Each conversation has two replies. A saved reply stays with the same job and companion. Older saves and jobs with limited observations can still offer the general post-job dialogue.
+After a shared gig or scanner job, look at Panam once combat and fixer calls end. With recorded partner dialogue enabled, she can bring up a quiet job, a fight, or a drop in V's health she witnessed. You can choose a reply, say “Another time,” or still use the basic companion commands. A saved reply stays with the same job and companion. Older saves and jobs with limited observations can still offer the general post-job dialogue.
 
 Private time requires a separate invitation and confirmation. It gives a short affectionate moment followed by a normal gameplay return. The standing hand-hold has its own setting and requires clear paired space.
 

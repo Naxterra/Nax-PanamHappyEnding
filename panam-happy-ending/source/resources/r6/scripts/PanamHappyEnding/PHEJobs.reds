@@ -21,6 +21,7 @@ public class PHEJobWitness extends IScriptable {
   public let talkSeenAt: Float;
   public let talkSeconds: Float;
   public let talkHealth: Float;
+  public let talkFightPeak: Float;
   public let talkCombat: Bool;
   public let talkHurt: Bool;
 
@@ -28,6 +29,7 @@ public class PHEJobWitness extends IScriptable {
     this.talkSeenAt = 0.0;
     this.talkSeconds = 0.0;
     this.talkHealth = 0.0;
+    this.talkFightPeak = 0.0;
     this.talkCombat = false;
     this.talkHurt = false;
   }
@@ -36,9 +38,13 @@ public class PHEJobWitness extends IScriptable {
     let elapsed = now - this.talkSeenAt;
     let continuous = this.talkSeenAt > 0.0 && elapsed > 0.0 && elapsed <= 3.5;
     if !continuous { this.talkSeconds = 0.0; }
+    if !continuous || !combat { this.talkFightPeak = 0.0; }
     if continuous {
       this.talkSeconds += elapsed;
-      if combat && health > 0.0 && health <= 35.0 && this.talkHealth >= 50.0 { this.talkHurt = true; }
+      if combat {
+        this.talkFightPeak = MaxF(this.talkFightPeak, this.talkHealth);
+        if health > 0.0 && health <= 35.0 && this.talkFightPeak >= 50.0 { this.talkHurt = true; }
+      }
     }
     this.talkCombat = this.talkCombat || combat;
     this.talkSeenAt = now;

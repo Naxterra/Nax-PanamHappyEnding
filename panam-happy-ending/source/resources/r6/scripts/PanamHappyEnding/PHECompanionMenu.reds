@@ -88,7 +88,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     return IsDefined(this.m_listener) && now >= this.m_reopenAt && !this.m_waitForLookAway
       && this.Focused() && this.NativeFree();
   }
-  private func ChoicePageReady(looking: Bool, waiting: Bool, actions: array<Int32>) -> Bool {
+  private func ChoicePageReady(looking: Bool, waiting: Bool, actions: array<Int32>, jobWaiting: Bool) -> Bool {
     if !looking {
       this.m_waitForLookAway = false;
       this.m_replyPageSeen = false;
@@ -103,14 +103,15 @@ public class PHECompanionMenu extends ScriptableSystem {
       this.m_waitForLookAway = true;
     }
     // A temporary lack of usable replies is not the end of the conversation.
-    // Hide it without substituting the ordinary controls or consuming its window.
-    if waiting && !replies { return false; }
+    // Dedicated choice pages hide until their native gate is ready. The job
+    // page includes the ordinary companion commands while V weighs a reply.
+    if waiting && !replies && !(jobWaiting && ArrayContains(actions, 0)) { return false; }
     return !this.m_waitForLookAway;
   }
-  private func WaitingForReply() -> Bool {
+  private func WaitingForReply(jobWaiting: Bool) -> Bool {
     let game = this.GetGameInstance();
     let partner = PHEPartner.Get(game);
-    return partner.WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice() || partner.WaitingForJobReply();
+    return jobWaiting || partner.WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice();
   }
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -120,7 +121,8 @@ public class PHECompanionMenu extends ScriptableSystem {
     let shown = now >= this.m_reopenAt && this.Focused() && this.NativeFree();
     let actions: array<Int32>;
     if shown { actions = this.Actions(); }
-    if !this.ChoicePageReady(this.LookingAtCompanion(), this.WaitingForReply(), actions) {
+    let jobWaiting = PHEPartner.Get(this.GetGameInstance()).WaitingForJobReply();
+    if !this.ChoicePageReady(this.LookingAtCompanion(), this.WaitingForReply(jobWaiting), actions, jobWaiting) {
       shown = false;
       ArrayClear(actions);
     }
@@ -199,8 +201,8 @@ public class PHECompanionMenu extends ScriptableSystem {
       return [21, 23];
     }
     if partner.WaitingForJobReply() {
-      if sceneGameplay && partner.CanChooseJobReply(player, companion) { return [26, 27]; }
-      return [];
+      if sceneGameplay && partner.CanChooseJobReply(player, companion) { return [26, 27, 28, 0, 1, 2]; }
+      return actions;
     }
     if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
       if config.sceneAffection && sceneGameplay {
@@ -256,6 +258,7 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 25: return "Head out together";
       case 26: return PHEPartner.Get(this.GetGameInstance()).JobChoiceLabel(true);
       case 27: return PHEPartner.Get(this.GetGameInstance()).JobChoiceLabel(false);
+      case 28: return "Another time.";
       case 21: return "Tell me about the old routes";
       case 22: return "Stay and hold hands";
       case 23: return "Another time";
@@ -298,9 +301,10 @@ public class PHECompanionMenu extends ScriptableSystem {
     let actionName = ListenerAction.GetName(action);
     if NotEquals(actionName, n"ChoiceApply") && NotEquals(actionName, n"ChoiceScrollUp") && NotEquals(actionName, n"ChoiceScrollDown") { return false; }
     let allowed = this.Actions();
-    let waiting = this.WaitingForReply();
+    let jobWaiting = PHEPartner.Get(this.GetGameInstance()).WaitingForJobReply();
+    let waiting = this.WaitingForReply(jobWaiting);
     // Input may arrive after expiry but before the next menu update.
-    if !this.ChoicePageReady(this.LookingAtCompanion(), waiting, allowed) {
+    if !this.ChoicePageReady(this.LookingAtCompanion(), waiting, allowed, jobWaiting) {
       if Equals(actionName, n"ChoiceApply") && !waiting {
         PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
         return this.FinishChoice(consumer);
@@ -322,7 +326,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     if this.m_index < 0 || this.m_index >= ArraySize(this.m_actions) { return false; }
     let index = this.m_actions[this.m_index];
     if !ArrayContains(allowed, index) {
-      if index < 21 || index > 25 { return false; }
+      if index < 21 || index > 28 { return false; }
       PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
       return this.FinishChoice(consumer);
     }
@@ -376,6 +380,11 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 27:
         if !PHEPartner.Get(this.GetGameInstance()).ChooseJobReply(
           GetPlayer(this.GetGameInstance()), provider.Actor(), index == 26) {
+          PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+        }
+        break;
+      case 28:
+        if !PHEPartner.Get(this.GetGameInstance()).DeferJobReply(GetPlayer(this.GetGameInstance()), provider.Actor()) {
           PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
         }
         break;

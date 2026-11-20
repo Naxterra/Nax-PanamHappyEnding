@@ -374,7 +374,6 @@ public class PHEPartner extends ScriptableSystem {
     let game = this.GetGameInstance();
     let jobs: Int32 = this.Fact(n"phe_jobs_together") + 1;
     this.SetFactValue(n"phe_jobs_together", jobs);
-    let tailored = false;
     if Equals(category, n"partner_job_gig") || Equals(category, n"partner_job_ncpd") {
       let owner = PHEStandaloneCompanion.Get(game);
       if IsDefined(speaker) && Equals(owner.Actor(), speaker) && Equals(speaker.GetEntityID(), actor) {
@@ -386,12 +385,10 @@ public class PHEPartner extends ScriptableSystem {
         this.m_jobTalkCursor = 0;
         this.m_jobTalkFailures = 0;
         this.m_jobTalkRetryAt = 0.0;
-        tailored = this.JobSceneReady();
       }
     }
     this.CancelJobReaction(this.m_jobReaction, true);
-    this.m_jobReaction = null;
-    if !tailored { this.m_jobReaction = this.NewJobReaction(category, speaker, actor, this.Now() + 120.0); }
+    this.m_jobReaction = this.NewJobReaction(category, speaker, actor, this.Now() + 120.0);
     if jobs % 3 == 0 {
       this.CancelJobReaction(this.m_celebrateReaction, true);
       this.m_celebrateReaction = this.NewJobReaction(n"celebrate", speaker, actor, this.Now() + 150.0);
@@ -399,7 +396,6 @@ public class PHEPartner extends ScriptableSystem {
       this.m_celebrateInvited = false;
     }
     this.Log("V and Panam finished " + id + " together (" + IntToString(jobs) + " jobs together).");
-    if tailored { this.Log("The shared job conversation is ready for " + id + " with context " + ToString(context) + "."); }
     let relationship: ref<PHERelationship> = PHERelationship.Get(game);
     if IsDefined(relationship) {
       relationship.OnJobTogether();
@@ -422,6 +418,8 @@ public class PHEPartner extends ScriptableSystem {
         this.m_celebrateInvited = true;
         this.InviteToCelebrate();
       }
+      if IsDefined(this.m_celebrateReaction) && now <= this.m_celebrateReaction.until
+        && this.JobReplyTakesPriority(this.m_celebrateReaction.actor) { return; }
       if this.TickJobReaction(this.m_celebrateReaction, withV) {
         this.m_celebrateReaction = null;
         this.m_celebrateAt = 0.0;
@@ -864,8 +862,15 @@ public class PHEPartner extends ScriptableSystem {
     return this.RecentJobReceipt(actor) && this.JobSceneReady();
   }
 
+  private func JobReplyTakesPriority(expected: EntityID) -> Bool {
+    if this.m_jobTalkPhase < 1 || this.m_jobTalkPhase > 3 || NotEquals(expected, this.m_jobTalkActor) { return false; }
+    let actor = PHEStandaloneCompanion.Get(this.GetGameInstance()).Actor();
+    return this.RecentJobReceipt(actor) && this.JobSceneReady();
+  }
+
   public func CanChooseJobReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
-    return this.WaitingForJobReply() && this.CanStartCasualTalk(player, actor)
+    return this.m_jobTalkPhase == 1 && this.RecentJobReceipt(actor) && this.JobSceneReady()
+      && this.CanStartCasualTalk(player, actor)
       && this.ReadyToTalk(actor) && !PHEVoice.Get(this.GetGameInstance()).IsBusy()
       && !this.WaitingForRoadsideChoice() && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0;
   }
@@ -886,17 +891,33 @@ public class PHEPartner extends ScriptableSystem {
     this.m_jobTalkCursor = 0;
     this.m_jobTalkRetryAt = 0.0;
     this.Log("V chose reply " + IntToString(this.m_jobTalkPhase - 1) + " for shared job " + IntToString(this.m_jobTalkSequence) + ".");
+    this.StartJobScene(actor);
+    return true;
+  }
+
+  public func DeferJobReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !this.CanChooseJobReply(player, actor) || !PHECompanionMenu.Get(this.GetGameInstance()).CanOfferConversation() { return false; }
+    this.m_jobTalkPhase = 4;
+    this.m_jobTalkCursor = 0;
+    this.Log("V passed on the conversation about shared job " + IntToString(this.m_jobTalkSequence) + ".");
     return true;
   }
 
   private func TickJobConversation(player: ref<PlayerPuppet>) -> Void {
-    if this.m_jobTalkSequence <= this.m_lastDiscussedJob || this.m_jobTalkPhase == 1
+    if this.m_jobTalkSequence <= this.m_lastDiscussedJob || this.m_jobTalkPhase == 1 || this.m_jobTalkPhase > 3
       || this.Now() < this.m_jobTalkRetryAt || this.WaitingForRoadsideChoice() { return; }
     let game = this.GetGameInstance();
     let actor = PHEStandaloneCompanion.Get(game).Actor();
     if !this.RecentJobReceipt(actor) || !this.CanStartCasualTalk(player, actor)
       || PHEVoice.Get(game).IsBusy() || !this.ReadyToTalk(actor) || !this.JobSceneReady()
-      || !PHECompanionMenu.Get(game).CanOfferConversation() { return; }
+      || StrLen(PHECompanion.Get(game).QuietReason(player)) > 0 { return; }
+    // Only the unprompted opening needs the look-at menu. A selected reply
+    // keeps its own checkpoint through a menu cooldown, call or reload.
+    if this.m_jobTalkPhase == 0 && !PHECompanionMenu.Get(game).CanOfferConversation() { return; }
+    this.StartJobScene(actor);
+  }
+
+  private func StartJobScene(actor: ref<ScriptedPuppet>) -> Void {
     let lines = this.JobSceneLines(this.m_jobTalkPhase);
     if this.m_jobTalkCursor < 0 || this.m_jobTalkCursor >= ArraySize(lines) { return; }
     let index = 0;
@@ -1954,8 +1975,12 @@ public class PHEPartner extends ScriptableSystem {
         this.DropTalk("a line did not play to its end");
         return;
       }
-      if !this.CheckpointCampMorningLine() || !this.CheckpointJobSceneLine() {
+      if !this.CheckpointCampMorningLine() {
         this.DropTalk("the saved camp morning line no longer matches its original plan");
+        return;
+      }
+      if !this.CheckpointJobSceneLine() {
+        this.DropTalk("the saved job dialogue line no longer matches its original reply");
         return;
       }
       if this.m_activityToken > 0 { PHEActivities.Get(this.GetGameInstance()).OnTalkLine(this.m_activityToken); }

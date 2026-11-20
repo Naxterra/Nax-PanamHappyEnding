@@ -18,7 +18,7 @@ class JobEvidenceTests(unittest.TestCase):
         run(JOBS, "ResetTalk", self.witness, {})
 
     def sample(self, now, health, combat=False):
-        run(JOBS, "ObserveTalk", self.witness, dict(now=now, health=health, combat=combat))
+        run(JOBS, "ObserveTalk", self.witness, dict(now=now, health=health, combat=combat, MaxF=max))
 
     def context(self):
         return run(JOBS, "TalkContext", self.witness, dict(PHEJobTalkContext=CONTEXT))
@@ -48,6 +48,16 @@ class JobEvidenceTests(unittest.TestCase):
         self.sample(22, 30, combat=True)
         self.assertEqual(self.context(), CONTEXT.Fight, "a replacement companion cannot inherit the old sample")
 
+    def test_sustained_combat_can_establish_a_gradual_drop_but_a_gap_resets_the_peak(self):
+        self.sample(10, 55, combat=True)
+        self.sample(12, 45, combat=True)
+        self.sample(16, 30, combat=True)
+        self.assertEqual(self.context(), CONTEXT.Fight)
+        self.sample(18, 55, combat=True)
+        self.sample(20, 45, combat=True)
+        self.sample(22, 30, combat=True)
+        self.assertEqual(self.context(), CONTEXT.Hurt)
+
 
 class JobReplyTests(unittest.TestCase):
     def setUp(self):
@@ -57,7 +67,7 @@ class JobReplyTests(unittest.TestCase):
         self.state = NS(m_jobReaction=None, m_jobTalkSequence=6, m_lastDiscussedJob=5,
                         m_jobTalkMinute=200, m_jobTalkActor=17, m_jobTalkPhase=1, m_jobTalkCursor=0,
                         m_playingJobScene=6, m_talkActor=17, m_lineStarted=True, m_lineRequest=10,
-                        m_jobTalkRetryAt=0.0, m_talk=[], Cut=[],
+                        m_jobTalkRetryAt=0.0, m_talk=[], Cut=[], Started=[],
                         GetGameInstance=lambda: "game", Fact=lambda name: 6, GameMinute=lambda: 201,
                         Log=lambda message: None)
         self.state.JobSceneLines = lambda phase: self.lines[phase]
@@ -65,6 +75,7 @@ class JobReplyTests(unittest.TestCase):
         self.state.CheckpointJobSceneLine = lambda: self.checkpoint()
         self.state.DropTalk = lambda reason, native: self.state.Cut.append(native)
         self.state.FinishTalk = lambda: self.state.Cut.append("finished")
+        self.state.StartJobScene = lambda actor: self.state.Started.append((self.state.m_jobTalkPhase, actor))
         self.bindings = dict(PHEConfig=NS(Get=lambda game: NS(partnerJobs=True)),
                              PHECompanionMenu=NS(Get=lambda game: self.menu), IntToString=str,
                              ArraySize=len, ArrayErase=lambda items, index: items.pop(index))
@@ -96,10 +107,20 @@ class JobReplyTests(unittest.TestCase):
                 self.assertTrue(self.choose(first))
                 self.assertEqual(self.state.m_jobTalkPhase, expected)
                 self.assertEqual(self.state.m_jobTalkCursor, 0)
+                self.assertEqual(self.state.Started[-1], (expected, self.actor))
                 self.assertFalse(self.choose())
         self.state.m_jobTalkPhase = 1
         self.state.GameMinute = lambda: 260
         self.assertFalse(self.choose())
+
+    def test_defer_keeps_the_receipt_without_starting_a_reply_or_marking_it_heard(self):
+        self.assertTrue(run(PARTNER, "DeferJobReply", self.state,
+                           self.bindings | dict(player=object(), actor=self.actor)))
+        self.assertEqual(self.state.m_jobTalkPhase, 4)
+        self.assertEqual(self.state.m_lastDiscussedJob, 5)
+        self.assertEqual(self.state.m_jobTalkSequence, 6)
+        self.assertFalse(self.choose())
+        self.assertEqual(self.state.Started, [])
 
     def test_pause_before_confirmation_retries_only_the_unheard_line(self):
         self.choose(first=False)

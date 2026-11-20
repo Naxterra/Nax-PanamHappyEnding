@@ -130,7 +130,7 @@ class JobQueueTests(unittest.TestCase):
         self.receiver.Now = lambda: self.now
         self.receiver.GetGameInstance = lambda: 'game'
         self.receiver.GameMinute = lambda: 500
-        self.receiver.JobSceneReady = lambda: False
+        self.receiver.JobReplyTakesPriority = lambda actor: False
         self.receiver.Fact = lambda name: self.facts.get(name, 0)
         self.receiver.SetFactValue = lambda name, value: self.facts.__setitem__(name, value)
         self.receiver.Log = lambda text: None
@@ -145,7 +145,7 @@ class JobQueueTests(unittest.TestCase):
             ScriptedPuppet=NS(IsDefeated=lambda actor: actor.defeated),
             PHERelationship=NS(Get=lambda game: NS(OnJobTogether=self.reward)),
             PHESharedJobReaction=lambda: NS(speaker=None, actor=0, category='', until=0.0, retryAt=0.0, request=0),
-            IntToString=str, ToString=str)
+            IntToString=str)
         for name, arguments in {
             'NewJobReaction': ('category', 'speaker', 'actor', 'until'),
             'CancelJobReaction': ('reaction', 'unconfirmedOnly'),
@@ -351,6 +351,24 @@ class JobQueueTests(unittest.TestCase):
         self.assertEqual(self.invites, 1)
         self.assertIsNone(self.receiver.m_celebrateReaction)
         self.assertEqual([request[1] for request in self.requests], ['partner_job_ncpd'])
+
+    def test_job_reply_defers_celebration_speech_but_never_the_earned_invitation(self):
+        self.facts['phe_jobs_together'] = 2
+        self.record()
+        self.tick()
+        request = self.receiver.m_jobReaction.request
+        self.voice.outcomes[request] = 1
+        self.now = 104.0
+        self.tick()
+        self.receiver.JobReplyTakesPriority = lambda actor: actor == 101
+        self.now = 106.0
+        self.tick()
+        self.assertEqual(self.invites, 1)
+        self.assertEqual(len(self.requests), 1)
+        self.receiver.JobReplyTakesPriority = lambda actor: False
+        self.tick()
+        self.assertEqual([entry[1] for entry in self.requests], ['partner_job_ncpd', 'celebrate'])
+        self.assertEqual(self.invites, 1)
 
     def test_restore_provenance_and_read_only_diagnostics(self):
         restore = function_body(PARTNER, 'OnRestored')

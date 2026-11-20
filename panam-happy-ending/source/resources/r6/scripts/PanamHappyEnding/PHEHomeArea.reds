@@ -219,6 +219,10 @@ public class PHEHomeArea extends ScriptableSystem {
 
   private static func ReadBedWakeOrigin(player: ref<PlayerPuppet>, navigation: ref<AINavigationSystem>, out origin: Vector4) -> Bool {
     let game = player.GetGame();
+    if !IsDefined(navigation) {
+      PHELog.Trace(game, "companion placement", "H10 sleep: navigation system unavailable.");
+      return false;
+    }
     let apartment: Transform;
     let reference = ResolveNodeRefWithEntityID(CreateNodeRef("#mq000_01_sm_apartment"), player.GetEntityID());
     if !GameInstance.GetNodeTransform(game, reference, apartment) {
@@ -251,13 +255,13 @@ public class PHEHomeArea extends ScriptableSystem {
     let height: Float;
     let door: Transform;
     let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
+    if underSleepScreen && !PHEHomeArea.ReadBedWakeOrigin(player, navigation, playerPosition) { return PHEHomeWakePlacement.Retry; }
+    if Vector4.Distance(start, playerPosition) <= 2.5 || Vector4.Distance(start, playerPosition) > 6.0
+      || AbsF(start.Z - playerPosition.Z) > 0.40 { return PHEHomeWakePlacement.Normal; }
     if !IsDefined(navigation) {
       PHELog.Trace(game, "companion placement", "H10 wake planner: navigation system unavailable.");
       return PHEHomeWakePlacement.Retry;
     }
-    if underSleepScreen && !PHEHomeArea.ReadBedWakeOrigin(player, navigation, playerPosition) { return PHEHomeWakePlacement.Retry; }
-    if Vector4.Distance(start, playerPosition) <= 2.5 || Vector4.Distance(start, playerPosition) > 6.0
-      || AbsF(start.Z - playerPosition.Z) > 0.40 { return PHEHomeWakePlacement.Normal; }
     if !this.RoomBoundary(player, room, height) {
       PHELog.Trace(game, "companion placement", "H10 wake planner: the native room boundary is unavailable.");
       return PHEHomeWakePlacement.Retry;

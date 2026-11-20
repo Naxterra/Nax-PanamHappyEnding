@@ -29,6 +29,12 @@ BED_AISLE = (
     + function_body(HOME, "ReadBedWakeOrigin").replace("return true;", "return origin;")
     + "}"
 )
+# Exercise the planner's early decisions before it enters native geometry and path queries.
+WAKE_PREFLIGHT = (
+    "func FindWakePlacement() -> PHEHomeWakePlacement {"
+    + function_body(HOME, "FindWakePlacement").split("if !this.RoomBoundary", 1)[0]
+    + "}"
+)
 PLAN = NS(Normal="normal", Retry="retry", Ready="ready", FloorUnresolved="floor")
 STATUS = NS(STATUS_BOUND="bound", STATUS_READY="ready", STATUS_PROGRESS="progress",
             STATUS_COMPLETE="complete", STATUS_FAILURE="failure", STATUS_INVALID="invalid")
@@ -425,6 +431,14 @@ class H10BedCoverTests(unittest.TestCase):
         self.assertEqual(self.commands[-1], ("move", self.actor, self.target))
 
 
+class EngineVector(V):
+    Distance = staticmethod(V.distance)
+
+    @property
+    def Z(self):
+        return self.z
+
+
 class H10BedAisleTests(unittest.TestCase):
     def test_sleeping_pose_uses_only_the_nearby_validated_standing_aisle(self):
         aisle = V()
@@ -449,9 +463,6 @@ class H10BedAisleTests(unittest.TestCase):
             self.assertIs(character, player)
             return ground
 
-        class EngineVector(V):
-            Distance = staticmethod(V.distance)
-
         bindings = dict(player=player, navigation=NS(FindPointInSphereForCharacter=find_floor),
                         GameInstance=NS(GetNodeTransform=resolve_marker), Transform=NS(TransformPoint=transform_point),
                         ResolveNodeRefWithEntityID=lambda ref, entity: (ref, entity), CreateNodeRef=str,
@@ -459,6 +470,7 @@ class H10BedAisleTests(unittest.TestCase):
                         PHELog=NS(Trace=lambda game, label, message: None))
 
         self.assertIs(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings), floor_point)
+        self.assertFalse(run(BED_AISLE, "ReadBedWakeOrigin", None, dict(bindings, navigation=None)))
         ground.point = V(0, 0, 0.5)
         self.assertFalse(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings))
         ground.point = floor_point
@@ -467,6 +479,21 @@ class H10BedAisleTests(unittest.TestCase):
         player.GetWorldPosition = lambda: lying_in_bed
         transform_loaded = False
         self.assertFalse(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings))
+
+    def test_missing_navigation_does_not_delay_a_nearby_awake_companion(self):
+        log = []
+        player = NS(GetGame=lambda: "game", GetWorldPosition=EngineVector)
+        actor = NS(GetWorldPosition=lambda: EngineVector(2.5, 0))
+        bindings = dict(player=player, actor=actor, underSleepScreen=False,
+                        GameInstance=NS(GetAINavigationSystem=lambda game: None),
+                        Vector4=EngineVector, AbsF=abs, PHEHomeWakePlacement=PLAN,
+                        PHELog=NS(Trace=lambda *args: log.append(args[-1])))
+
+        self.assertEqual(run(WAKE_PREFLIGHT, "FindWakePlacement", None, bindings), PLAN.Normal)
+        self.assertEqual(log, [])
+        actor.GetWorldPosition = lambda: EngineVector(2.51, 0)
+        self.assertEqual(run(WAKE_PREFLIGHT, "FindWakePlacement", None, bindings), PLAN.Retry)
+        self.assertEqual(log, ["H10 wake planner: navigation system unavailable."])
 
 
 if __name__ == "__main__":

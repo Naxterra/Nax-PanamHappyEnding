@@ -214,6 +214,18 @@ class HomeMenuTests(unittest.TestCase):
             looking=True,waiting=False,actions=[0,1,2],
             ArrayContains=lambda values,value:value in values)))
 
+    def test_pending_job_keeps_the_same_commands_when_speech_is_temporarily_blocked(self):
+        self.receiver.SceneControlsReady = lambda player: True
+        partner = NS(WaitingForRoadsideChoice=lambda: False, WaitingForJobReply=lambda: True,
+                     CanChooseJobReply=lambda player, actor: False)
+        bindings = dict(GetPlayer=lambda game: object(), PHEConfig=NS(Get=lambda game: NS()),
+                        PHEActivities=NS(Get=lambda game: NS(WaitingForBeforeWeGoChoice=lambda: False)),
+                        PHEPartner=NS(Get=lambda game: partner),
+                        PHEStandaloneCompanion=NS(Get=lambda game: NS(Actor=lambda: object())))
+        self.assertEqual(run(SOURCE, 'Actions', self.receiver, bindings), [26, 27, 28, 0, 1, 2])
+        partner.CanChooseJobReply = lambda player, actor: True
+        self.assertEqual(run(SOURCE, 'Actions', self.receiver, bindings), [26, 27, 28, 0, 1, 2])
+
     def test_waiting_checks_the_deadline_before_the_partner_tick_clears_its_flag(self):
         state=NS(m_roadsideChoices=True,m_roadsideUntil=125.0,Now=lambda:125.0)
         self.assertTrue(run(PARTNER,'WaitingForRoadsideChoice',state,{}))

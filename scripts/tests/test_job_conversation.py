@@ -71,6 +71,8 @@ class JobReplyTests(unittest.TestCase):
                         GetGameInstance=lambda: "game", Fact=lambda name: 6, GameMinute=lambda: 201,
                         Log=lambda message: None)
         self.state.JobSceneLines = lambda phase: self.lines[phase]
+        self.state.JobSceneReady = lambda: True
+        self.state.RecentJobReceipt = self.recent
         self.state.CanChooseJobReply = lambda player, actor: self.state.m_jobTalkPhase == 1 and self.recent(actor)
         self.state.CheckpointJobSceneLine = lambda: self.checkpoint()
         self.state.DropTalk = lambda reason, native: self.state.Cut.append(native)
@@ -114,6 +116,8 @@ class JobReplyTests(unittest.TestCase):
         self.assertFalse(self.choose())
 
     def test_defer_keeps_the_receipt_without_starting_a_reply_or_marking_it_heard(self):
+        self.state.CanChooseJobReply = lambda player, actor: False
+        self.assertFalse(self.choose())
         self.assertTrue(run(PARTNER, "DeferJobReply", self.state,
                            self.bindings | dict(player=object(), actor=self.actor)))
         self.assertEqual(self.state.m_jobTalkPhase, 4)

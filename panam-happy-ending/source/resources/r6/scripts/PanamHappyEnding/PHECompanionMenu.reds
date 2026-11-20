@@ -202,7 +202,9 @@ public class PHECompanionMenu extends ScriptableSystem {
       return [21, 23];
     }
     if partner.WaitingForJobReply() {
-      if sceneGameplay && partner.CanChooseJobReply(player, companion) { return [26, 27, 28, 0, 1, 2]; }
+      // A call, line or mood can pause speech while the job reply is still
+      // valid. Keep the row positions, including the basic commands and defer.
+      if sceneGameplay { return [26, 27, 28, 0, 1, 2]; }
       return [];
     }
     if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
@@ -380,7 +382,8 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 27:
         if !PHEPartner.Get(this.GetGameInstance()).ChooseJobReply(
           GetPlayer(this.GetGameInstance()), provider.Actor(), index == 26) {
-          PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+          PHEDeps.Notify(this.GetGameInstance(), PHEVoice.Get(this.GetGameInstance()).IsBusy()
+            ? "Let the current line finish first." : "That conversation is unavailable.");
         }
         break;
       case 28:

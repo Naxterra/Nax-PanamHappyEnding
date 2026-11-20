@@ -835,8 +835,9 @@ public class PHEPartner extends ScriptableSystem {
   private func JobSceneRoleReady(phase: Int32) -> Bool {
     let game = this.GetGameInstance();
     let lines = this.JobSceneLines(phase);
+    let usable = PHEVoice.Usable(game, lines);
     let count = phase == 0 ? 1 : 2;
-    if ArraySize(lines) != count || ArraySize(PHEVoice.Usable(game, lines)) != count { return false; }
+    if ArraySize(lines) != count || ArraySize(usable) != count { return false; }
     let index = 0;
     for line in lines {
       let byV = phase != 0 && index == 0;
@@ -896,7 +897,8 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   public func DeferJobReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
-    if !this.CanChooseJobReply(player, actor) || !PHECompanionMenu.Get(this.GetGameInstance()).CanOfferConversation() { return false; }
+    if !IsDefined(player) || this.m_jobTalkPhase != 1 || !this.RecentJobReceipt(actor)
+      || !this.JobSceneReady() || !PHECompanionMenu.Get(this.GetGameInstance()).CanOfferConversation() { return false; }
     this.m_jobTalkPhase = 4;
     this.m_jobTalkCursor = 0;
     this.Log("V passed on the conversation about shared job " + IntToString(this.m_jobTalkSequence) + ".");

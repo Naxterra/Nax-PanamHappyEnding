@@ -95,7 +95,7 @@ def evaluate(expression, receiver=None, bindings=None):
     except SyntaxError as error:
         raise ValueError('Unsupported guard syntax: ' + expression) from error
     allowed = (ast.Expression, ast.BoolOp, ast.BinOp, ast.UnaryOp, ast.Compare,
-               ast.Call, ast.Attribute, ast.Name, ast.Load, ast.Constant, ast.Subscript,
+               ast.Call, ast.Attribute, ast.Name, ast.Load, ast.Constant, ast.Subscript, ast.List,
                ast.And, ast.Or, ast.Not, ast.Add, ast.Sub, ast.Mult,
                ast.Mod, ast.USub, ast.UAdd, ast.Eq, ast.NotEq, ast.Lt, ast.LtE,
                ast.Gt, ast.GtE)

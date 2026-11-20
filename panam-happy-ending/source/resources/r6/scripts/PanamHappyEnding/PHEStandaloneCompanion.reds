@@ -738,10 +738,13 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return true;
   }
 
-  public func FinishH10SleepScreenPlacement(actor: ref<ScriptedPuppet>, target: Vector4) -> Void {
-    if !IsDefined(actor) || NotEquals(actor, this.Actor()) || !actor.IsAttached() { return; }
+  public func FinishH10SleepScreenPlacement(actor: ref<ScriptedPuppet>, expected: EntityID, target: Vector4) -> Void {
     let game = this.GetGameInstance();
-    let id = EntityID.ToDebugString(actor.GetEntityID());
+    let id = EntityID.ToDebugString(expected);
+    if !IsDefined(actor) || NotEquals(actor.GetEntityID(), expected) || NotEquals(actor, this.Actor()) || !actor.IsAttached() {
+      PHELog.Info(game, "companion placement", "H10 sleep: original companion " + id + " was unavailable at popup close.");
+      return;
+    }
     let result = "H10 sleep: native move for " + id + " did not confirm arrival by popup close.";
     if Vector4.Distance(actor.GetWorldPosition(), target) <= 0.25 {
       result = "H10 sleep: confirmed " + id + " on the connected room floor before wake-up.";

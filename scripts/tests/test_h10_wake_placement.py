@@ -270,8 +270,9 @@ class H10BedCoverTests(unittest.TestCase):
         self.owner.StageH10WakeUnderSleepScreen = lambda player, actor, target: run(
             OWNER, "StageH10WakeUnderSleepScreen", self.owner,
             dict(self.bindings, player=player, actor=actor, target=target))
-        self.owner.FinishH10SleepScreenPlacement = lambda actor, target: run(
-            OWNER, "FinishH10SleepScreenPlacement", self.owner, dict(self.bindings, actor=actor, target=target))
+        self.owner.FinishH10SleepScreenPlacement = lambda actor, expected, target: run(
+            OWNER, "FinishH10SleepScreenPlacement", self.owner,
+            dict(self.bindings, actor=actor, expected=expected, target=target))
         self.owner.HoldForActivity = self.hold
 
         config = NS(homeNights=True, partnerTalk=True)
@@ -405,6 +406,16 @@ class H10BedCoverTests(unittest.TestCase):
         self.assertIsNone(self.owner.m_hold)
         self.assertEqual(self.commands[-1], ("move", self.actor, self.target))
         self.assertFalse(self.observation.placementSubmitted)
+
+    def test_original_actor_lost_during_sleep_is_reported_without_touching_replacement(self):
+        self.elapsed = 178.0 * 60.0
+        self.progress()
+        self.observation.actor = None
+        self.owned = NS(GetEntityID=lambda: 92)
+        self.close()
+        self.close()
+        self.assertEqual(self.diagnostics, ["H10 sleep: original companion 91 was unavailable at popup close."])
+        self.assertEqual(self.commands[-1], ("move", self.actor, self.target))
 
 
 if __name__ == "__main__":

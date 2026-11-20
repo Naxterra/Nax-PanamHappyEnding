@@ -136,7 +136,8 @@ private func PHEFinishH10WakePlacement() -> Void {
   let observation = this.m_pheBedSleep;
   if !IsDefined(observation) || !observation.placementSubmitted { return; }
   observation.placementSubmitted = false;
-  PHEStandaloneCompanion.Get(this.m_gameInstance).FinishH10SleepScreenPlacement(observation.actor, observation.placementTarget);
+  PHEStandaloneCompanion.Get(this.m_gameInstance)
+    .FinishH10SleepScreenPlacement(observation.actor, observation.actorID, observation.placementTarget);
 }
 
 @addMethod(TimeskipGameController)

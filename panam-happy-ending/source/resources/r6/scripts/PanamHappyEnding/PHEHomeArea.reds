@@ -217,7 +217,8 @@ public class PHEHomeArea extends ScriptableSystem {
     return ignoreVehicles || PHETowerArrival.ApproachLegIsClear(game, previous, target);
   }
 
-  public func FindWakePlacement(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4) -> PHEHomeWakePlacement {
+  public func FindWakePlacement(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4,
+    opt underSleepScreen: Bool) -> PHEHomeWakePlacement {
     let game = player.GetGame();
     let navigation = GameInstance.GetAINavigationSystem(game);
     let playerPosition = player.GetWorldPosition();
@@ -269,7 +270,7 @@ public class PHEHomeArea extends ScriptableSystem {
           // A connected actor can use ordinary Follow. Select a recovery point
           // only on a route that actually reaches the same floor by the door.
           if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
-          if !available && PHEHomeArea.WakePointClear(player, actor, point.point) {
+          if !available && PHEHomeArea.WakePointClear(player, actor, point.point, underSleepScreen) {
             for doorPoint in doorPoints {
               if this.RoomPath(game, navigation, actor, point.point, doorPoint, room, height) {
                 available = true;
@@ -284,21 +285,25 @@ public class PHEHomeArea extends ScriptableSystem {
     return available ? PHEHomeWakePlacement.Ready : PHEHomeWakePlacement.Retry;
   }
 
-  public static func WakePointClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, point: Vector4) -> Bool {
+  public static func WakePointClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, point: Vector4,
+    opt underSleepScreen: Bool) -> Bool {
     let game = player.GetGame();
     let position = player.GetWorldPosition();
-    let camera = GameInstance.GetCameraSystem(game);
     let spatial = GameInstance.GetSpatialQueriesSystem(game);
-    let view: Transform;
-    if !IsDefined(camera) || !IsDefined(spatial) || !camera.GetActiveCameraWorldTransform(view)
-      || camera.IsInCameraFrustum(actor, 2.0, 0.8) || AbsF(position.Z - point.Z) > 0.40
+    if !IsDefined(spatial) || AbsF(position.Z - point.Z) > 0.40
       || Vector4.Distance(position, point) < 2.3 || Vector4.Distance(position, point) > 4.8 { return false; }
     let head = position + new Vector4(0.0, 0.0, 1.50, 0.0);
     let center = point + new Vector4(0.0, 0.0, 1.0, 0.0);
-    let eye = Transform.GetPosition(view);
-    let offset = center - eye;
-    if Vector4.Distance(head, eye) > 1.4 || Vector4.Length(offset) < 2.0
-      || Vector4.Dot(Vector4.Normalize(offset), camera.GetActiveCameraForward()) >= -0.10 { return false; }
+    if !underSleepScreen {
+      let camera = GameInstance.GetCameraSystem(game);
+      let view: Transform;
+      if !IsDefined(camera) || !camera.GetActiveCameraWorldTransform(view)
+        || camera.IsInCameraFrustum(actor, 2.0, 0.8) { return false; }
+      let eye = Transform.GetPosition(view);
+      let offset = center - eye;
+      if Vector4.Distance(head, eye) > 1.4 || Vector4.Length(offset) < 2.0
+        || Vector4.Dot(Vector4.Normalize(offset), camera.GetActiveCameraForward()) >= -0.10 { return false; }
+    }
     let dimensions = new Vector4(0.38, 0.38, 0.84, 0.0);
     let top = point + new Vector4(0.0, 0.0, 0.24, 0.0);
     let bottom = point - new Vector4(0.0, 0.0, 0.26, 0.0);

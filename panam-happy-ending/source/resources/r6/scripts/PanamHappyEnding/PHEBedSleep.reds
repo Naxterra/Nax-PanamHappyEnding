@@ -1,7 +1,7 @@
 module PanamHappyEnding
 
-// One transient observation per native popup. No third-party time-skip state is
-// changed, and no reward is granted until the native completion callback.
+// One transient observation per native popup. The native completion callback
+// alone grants shared-sleep credit.
 public class PHEBedSleepObservation extends IScriptable {
   public let fromBed: Bool;
   public let actor: wref<ScriptedPuppet>;
@@ -10,6 +10,7 @@ public class PHEBedSleepObservation extends IScriptable {
   public let prepared: Bool;
   public let committed: Bool;
   public let consumed: Bool;
+  public let placementTried: Bool;
   public let beforeTime: Float;
   public let beforeSim: Float;
 }
@@ -79,17 +80,61 @@ private final func PlayTictocAnimation() -> Void {
 }
 
 @addMethod(TimeskipGameController)
+private func PHEConfirmedBedSleep(observation: ref<PHEBedSleepObservation>, player: ref<PlayerPuppet>) -> Bool {
+  if !IsDefined(observation) || !observation.fromBed || !observation.prepared || !observation.committed
+    || !IsDefined(player) || NotEquals(player.GetEntityID(), observation.playerID)
+    || !IsDefined(observation.actor) || NotEquals(observation.actor.GetEntityID(), observation.actorID) { return false; }
+  let age = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_gameInstance)) - observation.beforeSim;
+  return age >= 0.0 && age <= 120.0;
+}
+
+@addMethod(TimeskipGameController)
+private func PHEHasSleepScreenCover() -> Bool {
+  // Both native TimeSkipMenu variants use the same full-fill background.
+  // Immersive Timeskip can hide it while leaving the wheel and input live.
+  let root = this.GetRootCompoundWidget();
+  if !IsDefined(root) || !root.IsVisible() || root.GetOpacity() < 1.0 || root.GetTintColor().Alpha < 1.0 { return false; }
+  let background = root.GetWidget(n"bk") as inkRectangle;
+  if !IsDefined(background) || !background.IsVisible() || background.GetOpacity() < 0.99
+    || background.GetTintColor().Alpha < 1.0 || NotEquals(background.GetAnchor(), inkEAnchor.Fill) { return false; }
+  let margin = background.GetMargin();
+  return margin.left == 0.0 && margin.right == 0.0 && margin.top == 0.0 && margin.bottom == 0.0;
+}
+
+@addMethod(TimeskipGameController)
+private func PHEStageH10Wake() -> Void {
+  let observation = this.m_pheBedSleep;
+  let player = this.m_player as PlayerPuppet;
+  if !this.PHEConfirmedBedSleep(observation, player) || observation.consumed || observation.placementTried
+    || this.m_inputEnabled || !this.PHEHasSleepScreenCover() { return; }
+  let elapsed = this.m_timeSystem.GetGameTimeStamp() - observation.beforeTime;
+  let minutes = FloorF(elapsed / 60.0 + 0.5);
+  if minutes < 60 || minutes > 1441 { return; }
+  observation.placementTried = true;
+  PHELog.Trace(this.m_gameInstance, "sleep", "native bed clock advanced with the sleep screen in place.");
+  PHEStandaloneCompanion.Get(this.m_gameInstance).StageH10WakeUnderSleepScreen(player, observation.actor);
+}
+
+@wrapMethod(TimeskipGameController)
+protected cb func OnStartProgressionLoop(proxy: ref<inkAnimProxy>) -> Bool {
+  this.PHEStageH10Wake();
+  return wrappedMethod(proxy);
+}
+
+@wrapMethod(TimeskipGameController)
+protected cb func OnProgressAnimationFinished(proxy: ref<inkAnimProxy>) -> Bool {
+  this.PHEStageH10Wake();
+  return wrappedMethod(proxy);
+}
+
+@addMethod(TimeskipGameController)
 private func PHESettleBedSleep() -> Void {
   let observation = this.m_pheBedSleep;
   if !IsDefined(observation) || observation.consumed { return; }
   // Consume before callbacks can close/reenter this controller.
   observation.consumed = true;
-  if !observation.fromBed || !observation.prepared || !observation.committed { return; }
-  let age = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_gameInstance)) - observation.beforeSim;
-  if age < 0.0 || age > 120.0 { return; }
   let player = this.m_player as PlayerPuppet;
-  if !IsDefined(player) || NotEquals(player.GetEntityID(), observation.playerID) || !IsDefined(observation.actor)
-    || NotEquals(observation.actor.GetEntityID(), observation.actorID) { return; }
+  if !this.PHEConfirmedBedSleep(observation, player) { return; }
   let elapsed = this.m_timeSystem.GetGameTimeStamp() - observation.beforeTime;
   let partner = PHEPartner.Get(this.m_gameInstance);
   if IsDefined(partner) && partner.CompleteBedSleep(player, observation.actor, elapsed) { return; }

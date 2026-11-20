@@ -539,6 +539,10 @@
         {
           "id": "fallback",
           "text": "Finish talking with Panam."
+        },
+        {
+          "id": "door",
+          "text": "Go to the apartment door with Panam."
         }
       ]
     }

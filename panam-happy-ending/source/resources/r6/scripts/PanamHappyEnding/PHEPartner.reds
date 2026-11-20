@@ -1808,12 +1808,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkAwaySince = 0.0;
     let line: String = this.m_talk[0];
     let speaker: ref<GameObject> = PHEVoice.IsVLine(line) ? player : panam;
-    let category = StringToName("partner_" + NameToString(this.m_talkKind));
-    if this.m_activityToken > 0 && PHEActivities.Get(this.GetGameInstance()).BeforeWeGoMovingTalk(this.m_activityToken) {
-      // Use the facial-only path so the companion can keep walking.
-      category = n"before_we_go_departure";
-    }
-    if voice.Say(speaker, line, category) {
+    if voice.Say(speaker, line, StringToName("partner_" + NameToString(this.m_talkKind))) {
       this.m_lineStarted = true;
       this.m_lineRequest = voice.CurrentRequest();
     } else {

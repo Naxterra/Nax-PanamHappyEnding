@@ -110,7 +110,7 @@ public class PHEHomeArea extends ScriptableSystem {
     return inside;
   }
 
-  public func Contains(player: ref<PlayerPuppet>) -> Bool {
+  private func RoomBoundary(player: ref<PlayerPuppet>, out points: array<Vector4>, out height: Float) -> Bool {
     if !IsDefined(player) || !player.IsAttached() { return false; }
     let reference = ResolveNodeRefWithEntityID(CreateNodeRef("#mq000_tr_vs_apartment"), player.GetEntityID());
     let transform: Transform;
@@ -123,22 +123,87 @@ public class PHEHomeArea extends ScriptableSystem {
     let localPoints = this.m_outline.points;
     let count = ArraySize(localPoints);
     if count < 3 || count > 64 { return false; }
-    let points: array<Vector4>;
     for point in localPoints {
       ArrayPush(points, Transform.TransformPoint(transform, new Vector4(point.X * scale.X, point.Y * scale.Y, point.Z * scale.Z, 1.0)));
     }
-    return PHEHomeArea.ContainsPolygon(player.GetWorldPosition(), points, this.m_outline.height * scale.Z);
+    height = this.m_outline.height * scale.Z;
+    return true;
+  }
+
+  public func Contains(player: ref<PlayerPuppet>) -> Bool {
+    let points: array<Vector4>;
+    let height: Float;
+    return this.RoomBoundary(player, points, height) && PHEHomeArea.ContainsPolygon(player.GetWorldPosition(), points, height);
   }
 
   // The base q001 wake-up scene drives this exact apartment door.
-  public static func NearExit(player: ref<PlayerPuppet>) -> Bool {
+  private static func ReadDoor(player: ref<PlayerPuppet>, out door: Transform) -> Bool {
     if !IsDefined(player) || !player.IsAttached() { return false; }
-    let position = player.GetWorldPosition();
     let reference = ResolveNodeRefWithEntityID(CreateNodeRef("#q001_door_v_flat"), player.GetEntityID());
+    return GameInstance.GetNodeTransform(player.GetGame(), reference, door);
+  }
+
+  public static func NearExit(player: ref<PlayerPuppet>) -> Bool {
     let door: Transform;
-    if !GameInstance.GetNodeTransform(player.GetGame(), reference, door) { return false; }
+    if !PHEHomeArea.ReadDoor(player, door) { return false; }
+    let position = player.GetWorldPosition();
     let doorPosition = Transform.GetPosition(door);
     return AbsF(position.Z - doorPosition.Z) <= 1.5 && Vector4.Distance(position, doorPosition) <= 8.0;
+  }
+
+  public func FindDoorLeadTarget(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4) -> Bool {
+    let points: array<Vector4>;
+    let height: Float;
+    let door: Transform;
+    if !this.RoomBoundary(player, points, height) || !PHEHomeArea.ReadDoor(player, door) { return false; }
+    let navigation = GameInstance.GetAINavigationSystem(player.GetGame());
+    if !IsDefined(navigation) { return false; }
+    let start = actor.GetWorldPosition();
+    let offsets: array<Float> = [-1.6, -2.0, -2.5];
+    // Negative door-local Y is the interior side of this H10 door.
+    for offset in offsets {
+      let desired = Transform.TransformPoint(door, new Vector4(0.0, offset, 0.0, 1.0));
+      desired.Z = start.Z;
+      let point = navigation.FindPointInSphereForCharacter(desired, 0.35, actor);
+      if Equals(point.status, worldNavigationRequestStatus.OK) && Vector4.Distance(desired, point.point) <= 0.35
+        && this.DoorLeadPath(player.GetGame(), navigation, actor, point.point, points, height) {
+        target = point.point;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public func CanWalkToDoorTarget(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, target: Vector4) -> Bool {
+    let points: array<Vector4>;
+    let height: Float;
+    let door: Transform;
+    if !this.RoomBoundary(player, points, height) || !PHEHomeArea.ReadDoor(player, door)
+      || Vector4.Distance(Transform.GetPosition(door), target) > 3.0 { return false; }
+    let navigation = GameInstance.GetAINavigationSystem(player.GetGame());
+    return IsDefined(navigation) && this.DoorLeadPath(player.GetGame(), navigation, actor, target, points, height);
+  }
+
+  private func DoorLeadPath(game: GameInstance, navigation: ref<AINavigationSystem>, actor: ref<ScriptedPuppet>,
+    target: Vector4, room: array<Vector4>, height: Float) -> Bool {
+    let start = actor.GetWorldPosition();
+    let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
+    if AbsF(target.Z - start.Z) > 0.40 || Vector4.Distance(start, target) < 1.1
+      || !PHEHomeArea.ContainsPolygon(start + foot, room, height)
+      || !PHEHomeArea.ContainsPolygon(target + foot, room, height) { return false; }
+    let path = navigation.CalculatePathForCharacter(start, target, 0.4, actor);
+    if !IsDefined(path) { return false; }
+    let steps = path.path;
+    let count = ArraySize(steps);
+    if count < 2 || count > 64 || path.CalculateLength() > 18.0
+      || Vector4.Distance(steps[0], start) > 0.6 || Vector4.Distance(steps[count - 1], target) > 0.5 { return false; }
+    let previous = start;
+    for step in steps {
+      if AbsF(step.Z - target.Z) > 0.40 || !PHEHomeArea.ContainsPolygon(step + foot, room, height)
+        || !PHETowerArrival.ApproachLegIsClear(game, previous, step) { return false; }
+      previous = step;
+    }
+    return PHETowerArrival.ApproachLegIsClear(game, previous, target);
   }
 
   private cb func OnDetach() -> Void {

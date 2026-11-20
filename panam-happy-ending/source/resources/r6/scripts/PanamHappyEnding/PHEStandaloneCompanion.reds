@@ -634,7 +634,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let actor = this.Actor();
     if !IsDefined(actor) || !this.CanBorrow(id, owner)
       || this.Mode() == 3 || actor.IsDead() || ScriptedPuppet.IsDefeated(actor)
-      || (NotEquals(owner, n"affection") && NotEquals(owner, n"presentation")) { return false; }
+      || (NotEquals(owner, n"affection") && NotEquals(owner, n"presentation")
+        && NotEquals(owner, n"before_we_go")) { return false; }
     this.CancelWaitRestore();
     this.StopCommands(actor);
     AIHumanComponent.SetCurrentRole(actor, new AINoRole());
@@ -660,8 +661,50 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.ApplyRole();
     return true;
   }
+  public func StartDoorLead(actor: ref<ScriptedPuppet>, destination: Vector4) -> Bool {
+    let id = actor.GetEntityID();
+    if !this.CanLeadToDoor(actor) || !this.Borrow(id, n"before_we_go") { return false; }
+    this.m_depart = this.RequestWalk(actor, destination);
+    if !IsDefined(this.m_depart) {
+      this.Release(id, n"before_we_go");
+      return false;
+    }
+    return true;
+  }
+  public func CanLeadToDoor(actor: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(actor) && !actor.IsDead() && !ScriptedPuppet.IsDefeated(actor)
+      && IsDefined(actor.GetAIControllerComponent()) && this.Mode() == 1 && !this.ScenePending()
+      && this.CanBorrow(actor.GetEntityID(), n"before_we_go");
+  }
+  public func DoorLeadCanContinue(actor: ref<ScriptedPuppet>) -> Bool {
+    let player = GetPlayer(this.GetGameInstance());
+    return IsDefined(actor) && this.HasLease(actor.GetEntityID(), n"before_we_go") && this.Mode() == 1
+      && this.Free(player) && !player.IsInCombat() && !NPCPuppet.IsInCombat(actor) && !actor.IsDead()
+      && !ScriptedPuppet.IsDefeated(actor) && !this.InScene(actor) && !this.ScenePending() && !this.StoryPending()
+      && !IsDefined(GetMountedVehicle(actor)) && !this.MountBusy(actor)
+      && !GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor);
+  }
+  public func DoorLeadMoving(actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(this.m_depart) || !IsDefined(actor.GetAIControllerComponent()) { return false; }
+    let state = actor.GetAIControllerComponent().GetCommandState(this.m_depart);
+    return Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing);
+  }
+  public func StopDoorLead(id: EntityID) -> Void {
+    if !this.m_borrowed || NotEquals(this.m_borrowOwner, n"before_we_go") || NotEquals(id, this.m_id) { return; }
+    let actor: ref<ScriptedPuppet> = this.m_borrowActor;
+    if IsDefined(actor) && Equals(actor.GetEntityID(), id) {
+      let ai = actor.GetAIControllerComponent();
+      if IsDefined(ai) && IsDefined(this.m_depart) { ai.CancelCommand(this.m_depart); }
+    }
+    this.m_depart = null;
+    this.Release(id, n"before_we_go");
+  }
   public func Recover() -> Void {
     if !this.m_borrowed || this.ScenePending() { return; }
+    if Equals(this.m_borrowOwner, n"before_we_go") {
+      if PHEActivities.Get(this.GetGameInstance()).BeforeWeGoWalking(this.m_id) { return; }
+      if this.AbandonLostLease(this.m_id, n"before_we_go") { return; }
+    }
     let actor = this.Actor();
     let original: ref<ScriptedPuppet> = this.m_borrowActor;
     let entities = GameInstance.GetDynamicEntitySystem();
@@ -1534,20 +1577,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
           if ArraySize(steps) > 0 && Vector4.Distance(steps[ArraySize(steps) - 1], point.point) <= 0.6
             && path.CalculateLength() <= 24.0 {
             if IsDefined(this.m_hold) { ai.CancelCommand(this.m_hold); this.m_hold = null; }
-            let world: WorldPosition;
-            WorldPosition.SetVector4(world, point.point);
-            let move = new AIMoveToCommand();
-            AIPositionSpec.SetWorldPosition(move.movementTarget, world);
-            move.movementType = moveMovementType.Walk;
-            move.desiredDistanceFromTarget = 0.5;
-            move.finishWhenDestinationReached = true;
-            move.ignoreNavigation = false;
-            move.ignoreInCombat = false;
-            move.removeAfterCombat = true;
-            move.useStart = true;
-            move.useStop = true;
-            if ai.SendCommand(move) {
-              this.m_depart = move;
+            this.m_depart = this.RequestWalk(actor, point.point);
+            if IsDefined(this.m_depart) {
               this.m_departDeadline = this.Now() + 20.0;
               this.YieldDiagnostic("A native walk-out command was accepted; offscreen suspension is not yet confirmed.");
               this.State("Requested a short native walk out of view before suspending the owned companion; no visible despawn.");
@@ -1560,6 +1591,21 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       }
     }
     this.YieldDiagnostic("No safe native walk-out path was found; the bounded retry preserves the visible actor.");
+  }
+  private func RequestWalk(actor: ref<ScriptedPuppet>, destination: Vector4) -> ref<AIMoveToCommand> {
+    let world: WorldPosition;
+    WorldPosition.SetVector4(world, destination);
+    let move = new AIMoveToCommand();
+    AIPositionSpec.SetWorldPosition(move.movementTarget, world);
+    move.movementType = moveMovementType.Walk;
+    move.desiredDistanceFromTarget = 0.5;
+    move.finishWhenDestinationReached = true;
+    move.ignoreNavigation = false;
+    move.ignoreInCombat = false;
+    move.removeAfterCombat = true;
+    move.useStart = true;
+    move.useStop = true;
+    return actor.GetAIControllerComponent().SendCommand(move) ? move : null;
   }
   private func ResetWalkOut() -> Void {
     this.m_departRetryAt = 0.0;

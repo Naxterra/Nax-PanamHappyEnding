@@ -274,21 +274,31 @@ class BeforeWeGoTests(unittest.TestCase):
         self.assertFalse(expired(122.999, False))
         self.assertTrue(expired(123.0, False))
 
-    def test_departure_sets_follow_before_opening_its_speech_objective(self):
+    def test_departure_admits_the_checked_door_route_or_the_voiced_fallback(self):
         player, actor = object(), object()
         events = []
         state = NS(m_phase=61, CanChooseBeforeWeGo=lambda p, a: p is player and a is actor,
                    Entry=lambda kind, objective, status: events.append((objective, status)),
-                   GetGameInstance=lambda: 'game')
-        provider = NS(Call=lambda: events.append('follow') or True)
+                   GetGameInstance=lambda: 'game', Log=lambda message: None,
+                   BeforeWeGoAudio=lambda category, count: True)
+        provider = NS(Call=lambda: events.append('follow') or True, CanLeadToDoor=lambda a: a is actor)
+        floor = NS(FindDoorLeadTarget=lambda p, a, out: False)
         params = dict(
             player=player, actor=actor, stay=False, EnumInt=int,
-            PHEBeforeWeGoPhase=NS(Quiet=62, FollowV=64),
+            PHEBeforeWeGoPhase=NS(Quiet=62, FollowV=64, LeadIntro=65),
             gameJournalEntryState=NS(Succeeded='succeeded', Active='active'),
+            PHEHomeArea=NS(Get=lambda game: floor),
             PHEStandaloneCompanion=NS(Get=lambda game: provider))
         self.assertTrue(run(ACTIVITIES, 'ChooseBeforeWeGo', state, params))
         self.assertEqual(events, ['follow', ('offer', 'succeeded'), ('fallback', 'active')])
         self.assertEqual(state.m_phase, 64)
+
+        events.clear()
+        floor.FindDoorLeadTarget = lambda p, a, out: True
+        self.assertTrue(run(ACTIVITIES, 'ChooseBeforeWeGo', state, params))
+        self.assertEqual(events, ['follow', ('offer', 'succeeded'), ('door', 'active')])
+        self.assertEqual(state.m_phase, 65)
+        self.assertFalse(state.m_beforeWeGoWalkStarted)
 
         events.clear()
         state.m_phase = 61
@@ -297,19 +307,74 @@ class BeforeWeGoTests(unittest.TestCase):
         self.assertEqual(events, [])
         self.assertEqual(state.m_phase, 61)
 
+    def test_queued_walk_cannot_finish_until_the_original_actor_and_v_reach_the_door(self):
+        clock = NS(now=100.0)
+        player = NS(position=7.0)
+        actor = NS(position=6.0)
+        player.GetWorldPosition = lambda: player.position
+        actor.GetWorldPosition = lambda: actor.position
+        events = []
+        phase = NS(LeadWalk=66, LeadArrival=67)
+        state = NS(m_actor=42, m_phase=phase.LeadWalk, m_position=0.0,
+                   m_beforeWeGoWalkUntil=0.0, m_beforeWeGoWalkRetryAt=0.0, m_beforeWeGoWalkStarted=False,
+                   Now=lambda: clock.now, GetGameInstance=lambda: 'game', Log=events.append,
+                   Cancel=lambda: events.append('cancelled'), Hint=events.append)
+        lease = NS(held=False, safe=True)
+        def start_walk(panam, target):
+            self.assertIs(panam, actor)
+            self.assertEqual(target, 0.0)
+            lease.held = True
+            return True
+        def stop_walk(actor_id):
+            self.assertEqual(actor_id, 42)
+            lease.held = False
+            events.append('released')
+        owner = NS(HasLease=lambda *args: lease.held, DoorLeadCanContinue=lambda a: lease.safe,
+                   CanLeadToDoor=lambda a: lease.safe, DoorLeadMoving=lambda a: True,
+                   StartDoorLead=start_walk, StopDoorLead=stop_walk)
+        globals_for_tick = dict(
+            PHEStandaloneCompanion=NS(Get=lambda game: owner),
+            PHEVoice=NS(Get=lambda game: NS(IsBusy=lambda: False)),
+            PHEPartner=NS(Get=lambda game: NS(IsTalking=lambda: False)),
+            PHEHomeArea=NS(Get=lambda game: NS(CanWalkToDoorTarget=lambda *args: True)),
+            PHEBeforeWeGoPhase=phase, EnumInt=int,
+            Vector4=NS(Distance=lambda first, second: abs(first - second)), player=player, actor=actor)
+        def tick():
+            run(ACTIVITIES, 'TickBeforeWeGoWalk', state, globals_for_tick)
+        tick()
+        self.assertTrue(lease.held)
+        self.assertEqual(state.m_phase, phase.LeadWalk)
+        clock.now += 2.0
+        lease.safe = False
+        tick()
+        self.assertFalse(lease.held)
+        self.assertEqual(state.m_phase, phase.LeadWalk)
+        clock.now += 2.0
+        lease.safe = True
+        tick()
+        self.assertTrue(lease.held)
+        actor.position = 0.5
+        tick()
+        self.assertTrue(lease.held, 'Panam waits at the door for V')
+        self.assertEqual(state.m_phase, phase.LeadWalk)
+        player.position = 2.5
+        tick()
+        self.assertFalse(lease.held)
+        self.assertEqual(state.m_phase, phase.LeadArrival)
+        self.assertNotIn('cancelled', events)
+
     def test_only_departure_for_the_original_actor_can_keep_talking_at_the_exit(self):
-        phase = NS(Quiet=62, FollowV=64)
-        state = NS(m_sequence=17, m_kind='before_we_go', m_phase=phase.Quiet,
+        phase = NS(Quiet=62, FollowV=64, LeadWalk=66)
+        state = NS(m_kind='before_we_go', m_phase=phase.Quiet, m_actor=42,
                    GetGameInstance=lambda: 'game')
         bindings = {'EnumInt': int, 'PHEBeforeWeGoPhase': phase}
 
-        def moving(token):
-            return run(ACTIVITIES, 'BeforeWeGoMovingTalk', state, dict(bindings, token=token))
-
-        self.assertFalse(moving(17))
-        state.m_phase = phase.FollowV
-        self.assertTrue(moving(17))
-        self.assertFalse(moving(16))
+        self.assertFalse(run(ACTIVITIES, 'BeforeWeGoDeparture', state, bindings))
+        state.m_phase = phase.LeadWalk
+        self.assertTrue(run(ACTIVITIES, 'BeforeWeGoDeparture', state, bindings))
+        self.assertTrue(run(ACTIVITIES, 'BeforeWeGoWalking', state, dict(bindings, id=42)))
+        self.assertFalse(run(ACTIVITIES, 'BeforeWeGoWalking', state, dict(bindings, id=31)))
+        state.BeforeWeGoWalking = lambda identity: False
 
         player = NS(GetWorldPosition=lambda: NS(Z=122.6))
         actor = NS(GetEntityID=lambda: 42, GetWorldPosition=lambda: NS(Z=122.6), IsDead=lambda: False)

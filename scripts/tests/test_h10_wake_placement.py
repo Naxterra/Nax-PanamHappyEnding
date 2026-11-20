@@ -132,6 +132,22 @@ class H10WakePlacementTests(unittest.TestCase):
         self.assertTrue(self.prepare())
         self.assertEqual(self.events[:2], [("bind", self.actor), ("launch",)])
 
+    def test_a_second_interruption_gets_a_fresh_context_window(self):
+        self.context = False
+        self.assertTrue(self.prepare())
+        self.now += 9.0
+        self.context = True
+        self.plan = PLAN.Retry
+        self.assertTrue(self.prepare())
+        self.now += 2.0
+        self.context = False
+        self.assertTrue(self.prepare())
+        self.now += 1.0
+        self.context = True
+        self.plan = PLAN.Ready
+        self.assertTrue(self.prepare())
+        self.assertEqual(self.events[:2], [("bind", self.actor), ("launch",)])
+
     def test_persistent_actor_unavailability_keeps_the_morning_after_the_timeout(self):
         self.can_borrow = False
         self.assertTrue(self.prepare())

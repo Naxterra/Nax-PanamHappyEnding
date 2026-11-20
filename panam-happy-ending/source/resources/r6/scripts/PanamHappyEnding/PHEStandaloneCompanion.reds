@@ -716,6 +716,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       return false;
     }
 
+    this.m_homeWakeWaitUntil = 0.0;
     let target: Vector4;
     let plan = PHEHomeArea.Get(game).FindWakePlacement(player, actor, target);
     this.m_homeWakeChecks += 1;

@@ -708,7 +708,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.m_homeFollowAttempts = 0;
       return false;
     }
-    if this.m_homeFollowAttempts >= 3 { return false; }
+    if this.m_homeFollowAttempts >= 3 || Vector4.Length2D(actor.GetVelocity()) > 0.2 { return false; }
     let id = actor.GetEntityID();
     if !this.H10WakeContext(player, actor) || !this.CanBorrow(id, n"h10_wake") { return false; }
     let target: Vector4;
@@ -885,7 +885,6 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
         result = "H10 Follow: the original companion's root matched the checked landing point.";
       }
       if preempted {
-        this.m_homeFollowAttempts = this.m_homeFollowAttempts - 1;
         result = "H10 Follow: the pending arrival was cancelled when its context changed.";
       }
       PHELog.Info(this.GetGameInstance(), "companion placement", result);
@@ -1107,13 +1106,11 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let mode = this.Mode();
     if mode != 1 && mode != 2 { return; }
     if this.m_yielded { return; }
-    let allowNativeCatchup = mode == 1 && PHEHomeArea.Get(this.GetGameInstance()).CanUseNativeFollowCatchup(player, actor);
     if this.m_roleMode == mode {
       let command: ref<AICommand> = mode == 1 ? this.m_follow : this.m_hold;
       if IsDefined(command) {
         let state = actor.GetAIControllerComponent().GetCommandState(command);
-        if (Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing))
-          && (mode == 2 || Equals(this.m_follow.teleport, allowNativeCatchup)) { return; }
+        if Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing) { return; }
       }
       let board = player.GetPlayerStateMachineBlackboard();
       if !IsDefined(board) || board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) != EnumInt(gamePSMCombat.OutOfCombat)
@@ -1131,9 +1128,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       follow.stopWhenDestinationReached = false;
       follow.movementType = moveMovementType.Walk;
       follow.matchSpeed = true;
-      // Preserve distant and cross-floor Follow. Once both actors are inside
-      // H10 on the same floor, only the checked action can correct an island.
-      follow.teleport = allowNativeCatchup;
+      // Keep native distant and cross-floor catch-up. An isolated H10 landing
+      // is checked and recovered separately before the room is used.
+      follow.teleport = true;
       follow.ignoreInCombat = true;
       follow.removeAfterCombat = false;
       if !actor.GetAIControllerComponent().SendCommand(follow) {

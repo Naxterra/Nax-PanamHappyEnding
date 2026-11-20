@@ -1140,6 +1140,7 @@ public class PHEPartner extends ScriptableSystem {
       }
       return;
     }
+    if this.WaitingForJobReply() { return; }
     let ride = owner.RoadsideRide();
     let night = this.CampNight();
     if !IsDefined(ride) || !this.RoadsideOfferReady() { return; }

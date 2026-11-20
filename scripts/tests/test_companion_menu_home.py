@@ -98,9 +98,9 @@ class HomeMenuTests(unittest.TestCase):
         self.receiver.m_actions=[21,22,23]
         self.receiver.m_waitForLookAway=False
         self.receiver.m_replyPageSeen=False
-        def ready(looking,waiting,actions,job=False):
+        def ready(looking,waiting,actions):
             return run(SOURCE,'ChoicePageReady',self.receiver,dict(
-                looking=looking,waiting=waiting,actions=actions,jobWaiting=job,
+                looking=looking,waiting=waiting,actions=actions,
                 ArrayContains=lambda values,value:value in values))
         self.assertTrue(ready(True,True,[21,22,23]))
         # Native UI or unavailable voice may hide rows while the window remains
@@ -121,8 +121,8 @@ class HomeMenuTests(unittest.TestCase):
         self.assertFalse(ready(False,False,[]))
         self.assertFalse(self.receiver.m_waitForLookAway)
         self.assertTrue(ready(True,False,[0,1,2,3]))
-        self.assertTrue(ready(True,True,[26,27,28,0,1,2],True))
-        self.assertTrue(ready(True,True,[0,1,2],True))
+        self.assertTrue(ready(True,True,[26,27,28,0,1,2]))
+        self.assertFalse(ready(True,True,[0,1,2]))
         self.assertFalse(ready(True,False,[0,1,2]))
 
     def test_late_apply_before_tick_is_consumed_without_follow_or_other_dispatch(self):
@@ -135,7 +135,7 @@ class HomeMenuTests(unittest.TestCase):
         self.receiver.Focused=lambda:True
         self.receiver.LookingAtCompanion=lambda:True
         self.receiver.Actions=lambda:[0,1,2,3]
-        self.receiver.WaitingForReply=lambda jobWaiting:False
+        self.receiver.WaitingForReply=lambda:False
         self.receiver.Board=lambda:NS(GetInt=lambda key:99)
         events=[]
         self.receiver.Hide=lambda:events.append('hide')
@@ -143,14 +143,14 @@ class HomeMenuTests(unittest.TestCase):
             ArrayContains=lambda values,value:value in values,ArrayClear=lambda values:values.clear(),
             ListenerAction=NS(GetType=lambda action:'pressed',GetName=lambda action:'ChoiceApply'),
             gameinputActionType=NS(BUTTON_PRESSED='pressed'),
-            PHEPartner=NS(Get=lambda game:NS(WaitingForRoadsideChoice=lambda:False,WaitingForJobReply=lambda:False)),
+            PHEPartner=NS(Get=lambda game:NS(WaitingForRoadsideChoice=lambda:False)),
             PHECompanionMenu=NS(HubID=lambda:99),
             GetAllBlackboardDefs=lambda:NS(UIInteractions=NS(ActiveChoiceHubID='hub')),
             PHEDeps=NS(Notify=lambda game,text:events.append(text)),
             ListenerActionConsumer=NS(Consume=lambda consumer:events.append('consume')),
             EngineTime=NS(ToFloat=float),GameInstance=NS(GetSimTime=lambda game:100))
-        self.receiver.ChoicePageReady=lambda looking,waiting,actions,jobWaiting=False:run(SOURCE,'ChoicePageReady',self.receiver,
-            dict(bindings,looking=looking,waiting=waiting,actions=actions,jobWaiting=jobWaiting))
+        self.receiver.ChoicePageReady=lambda looking,waiting,actions:run(SOURCE,'ChoicePageReady',self.receiver,
+            dict(bindings,looking=looking,waiting=waiting,actions=actions))
         self.receiver.FinishChoice=lambda consumer:run(SOURCE,'FinishChoice',self.receiver,dict(bindings,consumer=consumer))
         self.assertTrue(run(SOURCE,'Handle',self.receiver,bindings))
         self.assertEqual(events,['That conversation is unavailable.','consume','hide'])
@@ -176,7 +176,7 @@ class HomeMenuTests(unittest.TestCase):
         self.receiver.m_waitForLookAway=False
         self.receiver.m_reopenAt=0.0
         bindings['ListenerAction'].GetName=lambda action:'ChoiceApply'
-        self.receiver.WaitingForReply=lambda jobWaiting:True
+        self.receiver.WaitingForReply=lambda:True
         self.assertTrue(run(SOURCE,'Handle',self.receiver,bindings))
         self.assertEqual(events,['consume','hide'])
         self.assertTrue(self.receiver.m_replyPageSeen)
@@ -196,7 +196,7 @@ class HomeMenuTests(unittest.TestCase):
 
         def ready(waiting, actions, looking=True):
             return run(SOURCE, 'ChoicePageReady', self.receiver, dict(
-                looking=looking, waiting=waiting, actions=actions, jobWaiting=False,
+                looking=looking, waiting=waiting, actions=actions,
                 ArrayContains=lambda values, value: value in values))
 
         self.assertTrue(ready(True, [24, 25]))
@@ -211,7 +211,7 @@ class HomeMenuTests(unittest.TestCase):
         self.receiver.m_waitForLookAway=False
         self.receiver.m_replyPageSeen=False
         self.assertTrue(run(SOURCE,'ChoicePageReady',self.receiver,dict(
-            looking=True,waiting=False,actions=[0,1,2],jobWaiting=False,
+            looking=True,waiting=False,actions=[0,1,2],
             ArrayContains=lambda values,value:value in values)))
 
     def test_waiting_checks_the_deadline_before_the_partner_tick_clears_its_flag(self):

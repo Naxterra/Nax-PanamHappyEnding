@@ -88,7 +88,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     return IsDefined(this.m_listener) && now >= this.m_reopenAt && !this.m_waitForLookAway
       && this.Focused() && this.NativeFree();
   }
-  private func ChoicePageReady(looking: Bool, waiting: Bool, actions: array<Int32>, jobWaiting: Bool) -> Bool {
+  private func ChoicePageReady(looking: Bool, waiting: Bool, actions: array<Int32>) -> Bool {
     if !looking {
       this.m_waitForLookAway = false;
       this.m_replyPageSeen = false;
@@ -103,15 +103,16 @@ public class PHECompanionMenu extends ScriptableSystem {
       this.m_waitForLookAway = true;
     }
     // A temporary lack of usable replies is not the end of the conversation.
-    // Dedicated choice pages hide until their native gate is ready. The job
-    // page includes the ordinary companion commands while V weighs a reply.
-    if waiting && !replies && !(jobWaiting && ArrayContains(actions, 0)) { return false; }
+    // Hide it without substituting ordinary controls for the selected reply
+    // or consuming the conversation's window.
+    if waiting && !replies { return false; }
     return !this.m_waitForLookAway;
   }
-  private func WaitingForReply(jobWaiting: Bool) -> Bool {
+  private func WaitingForReply() -> Bool {
     let game = this.GetGameInstance();
     let partner = PHEPartner.Get(game);
-    return jobWaiting || partner.WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice();
+    return partner.WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice()
+      || partner.WaitingForJobReply();
   }
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -121,8 +122,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     let shown = now >= this.m_reopenAt && this.Focused() && this.NativeFree();
     let actions: array<Int32>;
     if shown { actions = this.Actions(); }
-    let jobWaiting = PHEPartner.Get(this.GetGameInstance()).WaitingForJobReply();
-    if !this.ChoicePageReady(this.LookingAtCompanion(), this.WaitingForReply(jobWaiting), actions, jobWaiting) {
+    if !this.ChoicePageReady(this.LookingAtCompanion(), this.WaitingForReply(), actions) {
       shown = false;
       ArrayClear(actions);
     }
@@ -196,13 +196,14 @@ public class PHECompanionMenu extends ScriptableSystem {
       }
       return [];
     }
-    if sceneGameplay && partner.HasRoadsideChoices(player, companion) {
+    if partner.WaitingForRoadsideChoice() {
+      if !sceneGameplay || !partner.HasRoadsideChoices(player, companion) { return []; }
       if config.sceneAffection && config.handHolding { return [21, 22, 23]; }
       return [21, 23];
     }
     if partner.WaitingForJobReply() {
       if sceneGameplay && partner.CanChooseJobReply(player, companion) { return [26, 27, 28, 0, 1, 2]; }
-      return actions;
+      return [];
     }
     if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
       if config.sceneAffection && sceneGameplay {
@@ -301,10 +302,9 @@ public class PHECompanionMenu extends ScriptableSystem {
     let actionName = ListenerAction.GetName(action);
     if NotEquals(actionName, n"ChoiceApply") && NotEquals(actionName, n"ChoiceScrollUp") && NotEquals(actionName, n"ChoiceScrollDown") { return false; }
     let allowed = this.Actions();
-    let jobWaiting = PHEPartner.Get(this.GetGameInstance()).WaitingForJobReply();
-    let waiting = this.WaitingForReply(jobWaiting);
+    let waiting = this.WaitingForReply();
     // Input may arrive after expiry but before the next menu update.
-    if !this.ChoicePageReady(this.LookingAtCompanion(), waiting, allowed, jobWaiting) {
+    if !this.ChoicePageReady(this.LookingAtCompanion(), waiting, allowed) {
       if Equals(actionName, n"ChoiceApply") && !waiting {
         PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
         return this.FinishChoice(consumer);

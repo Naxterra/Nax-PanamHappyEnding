@@ -274,7 +274,12 @@ $selectionNames = @((Get-Content -LiteralPath (Join-Path $projectDirectory 'sour
 foreach ($talk in @('evening_talk_1', 'evening_talk_2', 'evening_talk_3', 'morning_talk_1', 'morning_talk_2', 'affection_talk_1', 'affection_talk_2', 'affection_talk_3', 'affection_talk_4', 'affection_talk_5')) {
     Assert-True ($selectionNames -contains $talk) "the recorded conversation $talk is missing from the selection"
 }
-Assert-True ($partnerScript.Contains('RegisterScriptCallback(this, n"OnJournalStateChanged", gameJournalListenerType.State)') -and $partnerScript.Contains('PHEJobs.Get(game).Complete(quest, hash, player, panam)') -and $partnerScript.Contains('n"celebrate"') -and $partnerScript.Contains('StrBeginsWith(quest.GetId(), "phe_")')) 'jobs together must listen for finished quests, require shared participation and skip the mod''s own quests'
+Assert-True ($partnerScript.Contains('RegisterScriptCallback(this, n"OnJournalStateChanged", gameJournalListenerType.State)') -and $partnerScript.Contains('PHEJobs.Get(game).Complete(quest, hash, player, panam, context)') -and $partnerScript.Contains('n"celebrate"') -and $partnerScript.Contains('StrBeginsWith(quest.GetId(), "phe_")')) 'jobs together must listen for finished quests, require shared participation and skip the mod''s own quests'
+foreach ($context in 'quiet','fight','hurt') {
+    foreach ($branch in 'open','first','second') {
+        Assert-True ($selectionNames -contains "job_${context}_${branch}") "job dialogue is missing the $context $branch recording group"
+    }
+}
 
 # Relationship model: her mood threads exist in the journal and are sent in their order, her cold
 # lines and the make-up exchange are in the selection and used, and a cold Panam hides kiss, hug

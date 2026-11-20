@@ -11,6 +11,8 @@ public class PHEBedSleepObservation extends IScriptable {
   public let committed: Bool;
   public let consumed: Bool;
   public let placementTried: Bool;
+  public let placementSubmitted: Bool;
+  public let placementTarget: Vector4;
   public let beforeTime: Float;
   public let beforeSim: Float;
 }
@@ -108,11 +110,13 @@ private func PHEStageH10Wake() -> Void {
   if !this.PHEConfirmedBedSleep(observation, player) || observation.consumed || observation.placementTried
     || this.m_inputEnabled || !this.PHEHasSleepScreenCover() { return; }
   let elapsed = this.m_timeSystem.GetGameTimeStamp() - observation.beforeTime;
-  let minutes = FloorF(elapsed / 60.0 + 0.5);
-  if minutes < 60 || minutes > 1441 { return; }
+  if PHEPartner.SharedBedSleepMinutes(elapsed) == 0 { return; }
   observation.placementTried = true;
   PHELog.Trace(this.m_gameInstance, "sleep", "native bed clock advanced with the sleep screen in place.");
-  PHEStandaloneCompanion.Get(this.m_gameInstance).StageH10WakeUnderSleepScreen(player, observation.actor);
+  let target: Vector4;
+  let owner = PHEStandaloneCompanion.Get(this.m_gameInstance);
+  observation.placementSubmitted = owner.StageH10WakeUnderSleepScreen(player, observation.actor, target);
+  observation.placementTarget = target;
 }
 
 @wrapMethod(TimeskipGameController)
@@ -125,6 +129,14 @@ protected cb func OnStartProgressionLoop(proxy: ref<inkAnimProxy>) -> Bool {
 protected cb func OnProgressAnimationFinished(proxy: ref<inkAnimProxy>) -> Bool {
   this.PHEStageH10Wake();
   return wrappedMethod(proxy);
+}
+
+@addMethod(TimeskipGameController)
+private func PHEFinishH10WakePlacement() -> Void {
+  let observation = this.m_pheBedSleep;
+  if !IsDefined(observation) || !observation.placementSubmitted { return; }
+  observation.placementSubmitted = false;
+  PHEStandaloneCompanion.Get(this.m_gameInstance).FinishH10SleepScreenPlacement(observation.actor, observation.placementTarget);
 }
 
 @addMethod(TimeskipGameController)
@@ -144,18 +156,21 @@ private func PHESettleBedSleep() -> Void {
 
 @wrapMethod(TimeskipGameController)
 protected cb func OnCloseAfterFinishing(proxy: ref<inkAnimProxy>) -> Bool {
+  this.PHEFinishH10WakePlacement();
   this.PHESettleBedSleep();
   return wrappedMethod(proxy);
 }
 
 @wrapMethod(TimeskipGameController)
 protected cb func OnCloseAfterCanceling(proxy: ref<inkAnimProxy>) -> Bool {
+  this.PHEFinishH10WakePlacement();
   this.m_pheBedSleep = null;
   return wrappedMethod(proxy);
 }
 
 @wrapMethod(TimeskipGameController)
 protected cb func OnUninitialize() -> Bool {
+  this.PHEFinishH10WakePlacement();
   this.m_pheBedSleep = null;
   return wrappedMethod();
 }

@@ -1449,12 +1449,17 @@ public class PHEPartner extends ScriptableSystem {
     return candidate;
   }
 
-  public func CompleteBedSleep(player: ref<PlayerPuppet>, recorded: ref<ScriptedPuppet>, elapsed: Float) -> Bool {
+  public static func SharedBedSleepMinutes(elapsed: Float) -> Int32 {
     // Round only the sub-minute alignment at the selected target. A quarter-hour
     // skip or ordinary real-time passage does not become a shared night.
     let minutes = FloorF(elapsed / 60.0 + 0.5);
+    return minutes >= 60 && minutes <= 1441 ? minutes : 0;
+  }
+
+  public func CompleteBedSleep(player: ref<PlayerPuppet>, recorded: ref<ScriptedPuppet>, elapsed: Float) -> Bool {
+    let minutes = PHEPartner.SharedBedSleepMinutes(elapsed);
     let current = this.BedSleepCompanion(player);
-    if minutes < 60 || minutes > 1441 || !IsDefined(recorded) || !IsDefined(current)
+    if minutes == 0 || !IsDefined(recorded) || !IsDefined(current)
       || NotEquals(current, recorded) || NotEquals(current.GetEntityID(), recorded.GetEntityID()) { return false; }
     this.RecordSharedSleep(recorded, minutes, this.GameMinute(), true);
     return true;

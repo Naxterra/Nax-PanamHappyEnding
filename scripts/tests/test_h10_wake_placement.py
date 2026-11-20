@@ -17,11 +17,12 @@ PREPARE = (
     + "}"
 )
 ACTIVITIES = (DEPOT / "PHEActivities.reds").read_text(encoding="utf-8-sig")
-BED = (DEPOT / "PHEBedSleep.reds").read_text(encoding="utf-8-sig").replace(" as inkRectangle;", ";")
-STAGE = (
-    "func StageH10WakeUnderSleepScreen() -> Void {"
-    + function_body(OWNER, "StageH10WakeUnderSleepScreen").replace("let target: Vector4;", "let target = checkedTarget;")
-    + "}"
+# The fixture supplies the typed backdrop and the destination that the engine
+# would provide through the navigation call's out parameter.
+BED = (
+    (DEPOT / "PHEBedSleep.reds").read_text(encoding="utf-8-sig")
+    .replace(" as inkRectangle;", ";")
+    .replace("let target: Vector4;", "let target = checkedTarget;")
 )
 PLAN = NS(Normal="normal", Retry="retry", Ready="ready", FloorUnresolved="floor")
 STATUS = NS(STATUS_BOUND="bound", STATUS_READY="ready", STATUS_PROGRESS="progress",
@@ -256,6 +257,7 @@ class H10BedCoverTests(unittest.TestCase):
         self.root.GetWidget = lambda name: self.background if name == "bk" else None
 
         self.observation = NS(fromBed=True, prepared=True, committed=True, consumed=False, placementTried=False,
+                              placementSubmitted=False, placementTarget=None,
                               playerID=11, actorID=91, actor=self.actor, beforeSim=15.0, beforeTime=100.0)
         self.popup = NS(m_pheBedSleep=self.observation, m_gameInstance="game", m_player=self.player,
                         m_inputEnabled=False, GetRootCompoundWidget=lambda: self.root,
@@ -263,8 +265,14 @@ class H10BedCoverTests(unittest.TestCase):
         self.popup.PHEConfirmedBedSleep = lambda observation, player: run(
             BED, "PHEConfirmedBedSleep", self.popup, dict(self.bindings, observation=observation, player=player))
         self.popup.PHEHasSleepScreenCover = lambda: run(BED, "PHEHasSleepScreenCover", self.popup, self.bindings)
-        self.owner.StageH10WakeUnderSleepScreen = lambda player, actor: run(
-            STAGE, "StageH10WakeUnderSleepScreen", self.owner, dict(self.bindings, player=player, actor=actor))
+        self.owner.CanControlH10SleepActor = lambda player, actor: run(
+            OWNER, "CanControlH10SleepActor", self.owner, dict(self.bindings, player=player, actor=actor))
+        self.owner.StageH10WakeUnderSleepScreen = lambda player, actor, target: run(
+            OWNER, "StageH10WakeUnderSleepScreen", self.owner,
+            dict(self.bindings, player=player, actor=actor, target=target))
+        self.owner.FinishH10SleepScreenPlacement = lambda actor, target: run(
+            OWNER, "FinishH10SleepScreenPlacement", self.owner, dict(self.bindings, actor=actor, target=target))
+        self.owner.HoldForActivity = self.hold
 
         config = NS(homeNights=True, partnerTalk=True)
         quests = NS(GetFact=lambda name: self.native_visit if name == "mq055_02_megabuilding_panam_active" else 0)
@@ -276,6 +284,7 @@ class H10BedCoverTests(unittest.TestCase):
                             GetSceneSystem=lambda game: NS(GetScriptInterface=lambda: scenes),
                             GetWorkspotSystem=lambda game: NS(IsActorInWorkspot=lambda actor: False)),
             PHEStandaloneCompanion=NS(Get=lambda game: self.owner),
+            PHEPartner=NS(SharedBedSleepMinutes=self.shared_bed_minutes),
             PHEConfig=NS(Get=lambda game: config),
             PHEActivities=NS(AtHome=lambda player: True, Get=lambda game: NS(ReservesNativeActor=lambda: False)),
             PHEVoice=NS(Get=lambda game: NS(IsBusy=lambda: False)),
@@ -284,7 +293,8 @@ class H10BedCoverTests(unittest.TestCase):
             NPCPuppet=NS(IsInCombat=lambda actor: False),
             PHEHomeArea=NS(Get=lambda game: NS(FindWakePlacement=self.find_placement)),
             PHEHomeWakePlacement=PLAN, checkedTarget=self.target,
-            EntityID=NS(ToDebugString=str), GetMountedVehicle=lambda actor: None, StrLen=len, FloorF=floor,
+            EntityID=NS(ToDebugString=str), GetMountedVehicle=lambda actor: None,
+            GetPlayer=lambda game: self.player, StrLen=len,
             inkEAnchor=NS(Fill="fill"), Vector4=NS(Distance=V.distance, Normalize=V.normalize),
             Quaternion=NS(BuildFromDirectionVector=lambda direction: direction,
                           ToEulerAngles=lambda rotation: rotation),
@@ -295,6 +305,11 @@ class H10BedCoverTests(unittest.TestCase):
     @staticmethod
     def widget(opacity):
         return NS(IsVisible=lambda: True, GetOpacity=lambda: opacity, GetTintColor=lambda: NS(Alpha=1.0))
+
+    @staticmethod
+    def shared_bed_minutes(elapsed):
+        minutes = floor(elapsed / 60.0 + 0.5)
+        return minutes if 60 <= minutes <= 1441 else 0
 
     def find_placement(self, player, actor, target, under_sleep_screen):
         self.assertIs(player, self.player)
@@ -307,8 +322,16 @@ class H10BedCoverTests(unittest.TestCase):
         if self.arrives:
             self.position = target
 
+    def hold(self, ai):
+        self.assertIs(ai, self.ai)
+        self.owner.m_hold = "restored bed hold"
+        self.commands.append(("hold",))
+
     def progress(self):
         run(BED, "PHEStageH10Wake", self.popup, self.bindings)
+
+    def close(self):
+        run(BED, "PHEFinishH10WakePlacement", self.popup, self.bindings)
 
     def test_full_bed_sleep_moves_the_same_actor_once_before_the_popup_closes(self):
         self.elapsed = 15.0 * 60.0
@@ -318,6 +341,11 @@ class H10BedCoverTests(unittest.TestCase):
         self.progress()
         self.progress()
         self.assertEqual(self.commands, [("cancel", "bed hold"), ("move", self.actor, self.target)])
+        self.assertEqual(self.diagnostics, [])
+        self.close()
+        self.close()
+        self.assertEqual(self.commands[-1], ("hold",))
+        self.assertEqual(len(self.commands), 3)
         self.assertIn("confirmed 91 on the connected room floor", self.diagnostics[0])
         self.assertTrue(self.owner.m_yielded)
         self.assertFalse(self.observation.consumed)
@@ -363,7 +391,20 @@ class H10BedCoverTests(unittest.TestCase):
         self.arrives = False
         self.progress()
         self.assertEqual(self.commands[-1], ("move", self.actor, self.target))
+        self.close()
         self.assertIn("did not confirm arrival", self.diagnostics[0])
+
+    def test_late_arrival_is_read_at_close_but_preempted_actor_receives_no_hold(self):
+        self.elapsed = 178.0 * 60.0
+        self.arrives = False
+        self.progress()
+        self.position = self.target
+        self.native_visit = 1
+        self.close()
+        self.assertIn("confirmed 91 on the connected room floor", self.diagnostics[0])
+        self.assertIsNone(self.owner.m_hold)
+        self.assertEqual(self.commands[-1], ("move", self.actor, self.target))
+        self.assertFalse(self.observation.placementSubmitted)
 
 
 if __name__ == "__main__":

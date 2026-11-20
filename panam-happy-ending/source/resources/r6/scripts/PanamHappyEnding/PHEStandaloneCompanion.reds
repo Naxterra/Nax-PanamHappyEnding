@@ -696,33 +696,36 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return !this.ForeignPanamNear(player, this.ResidentRadius());
   }
 
-  // Called only from the native bed progress animation while its screen covers
-  // the room. Use the companion's existing yield and let normal Follow resume
-  // as V gets up. An asynchronous AI action could outlive the sleep screen.
-  public func StageH10WakeUnderSleepScreen(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+  private func CanControlH10SleepActor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     let game = this.GetGameInstance();
-    let config = PHEConfig.Get(game);
     if !this.Enabled() || this.Mode() != 1 || !this.m_yielded || this.m_borrowed || this.m_suspended
       || this.m_resumeRequested || this.m_waitRestorePending || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
-      || !config.homeNights || !config.partnerTalk || !PHEActivities.AtHome(player)
       || !this.m_storyJournalKnown || this.StoryPending() || this.ScenePending()
       || PHEActivities.Get(game).ReservesNativeActor() || PHEVoice.Get(game).IsBusy()
       || StrLen(PHECompanion.Get(game).ExternalModActivityReason()) > 0
-      || GameInstance.GetQuestsSystem(game).GetFact(n"mq055_02_megabuilding_panam_active") > 0 { return; }
+      || GameInstance.GetQuestsSystem(game).GetFact(n"mq055_02_megabuilding_panam_active") > 0 { return false; }
 
-    if !IsDefined(actor) || NotEquals(actor, this.Actor()) || !actor.IsAttached() || actor.IsDead()
+    if !IsDefined(player) || !IsDefined(actor) || NotEquals(actor, this.Actor()) || !actor.IsAttached() || actor.IsDead()
       || ScriptedPuppet.IsDefeated(actor) || this.InScene(actor) || this.ForeignPanamNear(player, this.ResidentRadius())
       || player.IsDead() || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
       || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor)) || this.MountBusy(actor)
-      || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(actor) { return; }
+      || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(actor) { return false; }
+    let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
+    return !scenes.IsEntityInDialogue(actor.GetEntityID());
+  }
 
+  // Called from native bed progress while its screen covers the room. Use the
+  // existing yield so the normal Follow role can resume when V gets up.
+  public func StageH10WakeUnderSleepScreen(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4) -> Bool {
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    if !config.homeNights || !config.partnerTalk || !PHEActivities.AtHome(player)
+      || !this.CanControlH10SleepActor(player, actor) { return false; }
     let ai = actor.GetAIControllerComponent();
     let teleport = GameInstance.GetTeleportationFacility(game);
-    let scenes = GameInstance.GetSceneSystem(game).GetScriptInterface();
-    if !IsDefined(ai) || !IsDefined(teleport) || scenes.IsEntityInDialogue(actor.GetEntityID()) { return; }
-    let target: Vector4;
+    if !IsDefined(ai) || !IsDefined(teleport) { return false; }
     let plan = PHEHomeArea.Get(game).FindWakePlacement(player, actor, target, true);
-    if NotEquals(plan, PHEHomeWakePlacement.Ready) { return; }
+    if NotEquals(plan, PHEHomeWakePlacement.Ready) { return false; }
 
     let facing = player.GetWorldPosition() - target;
     facing.Z = 0.0;
@@ -731,13 +734,24 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       ai.CancelCommand(this.m_hold);
       this.m_hold = null;
     }
-    let id = EntityID.ToDebugString(actor.GetEntityID());
     teleport.Teleport(actor, target, rotation);
-    let result = "H10 sleep: native move for " + id + " did not confirm arrival in the callback.";
+    return true;
+  }
+
+  public func FinishH10SleepScreenPlacement(actor: ref<ScriptedPuppet>, target: Vector4) -> Void {
+    if !IsDefined(actor) || NotEquals(actor, this.Actor()) || !actor.IsAttached() { return; }
+    let game = this.GetGameInstance();
+    let id = EntityID.ToDebugString(actor.GetEntityID());
+    let result = "H10 sleep: native move for " + id + " did not confirm arrival by popup close.";
     if Vector4.Distance(actor.GetWorldPosition(), target) <= 0.25 {
       result = "H10 sleep: confirmed " + id + " on the connected room floor before wake-up.";
     }
     PHELog.Info(game, "companion placement", result);
+    let player = GetPlayer(game);
+    let ai = actor.GetAIControllerComponent();
+    if IsDefined(ai) && !IsDefined(this.m_hold) && this.CanControlH10SleepActor(player, actor) {
+      this.HoldForActivity(ai);
+    }
   }
 
   // Returns true only while this wake should hold its first spoken line.
@@ -1581,9 +1595,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       if !this.m_yielded && !this.InScene(actor) && !IsDefined(GetMountedVehicle(actor)) && !this.MountBusy(actor) {
         this.StopCommands(actor);
         AIHumanComponent.SetCurrentRole(actor, new AINoRole());
-        let hold = new AIHoldPositionCommand();
-        hold.duration = -1.0;
-        if actor.GetAIControllerComponent().SendCommand(hold) { this.m_hold = hold; }
+        this.HoldForActivity(actor.GetAIControllerComponent());
         this.m_yielded = true;
         this.m_yieldHinted = false;
         this.State("Companion movement yields to Panam's existing activity or a native scene.");
@@ -1605,6 +1617,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.m_roleMode = 0;
     }
     return false;
+  }
+
+  private func HoldForActivity(ai: ref<AIHumanComponent>) -> Void {
+    let hold = new AIHoldPositionCommand();
+    hold.duration = -1.0;
+    if ai.SendCommand(hold) { this.m_hold = hold; }
   }
   private func KeepsCommitmentActor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !IsDefined(actor) || !this.Enabled() || this.Mode() != 1 || !this.Owns(actor.GetEntityID())

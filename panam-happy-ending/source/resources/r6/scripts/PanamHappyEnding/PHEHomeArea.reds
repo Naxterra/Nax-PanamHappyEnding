@@ -218,15 +218,25 @@ public class PHEHomeArea extends ScriptableSystem {
   }
 
   private static func ReadBedWakeOrigin(player: ref<PlayerPuppet>, navigation: ref<AINavigationSystem>, out origin: Vector4) -> Bool {
+    let game = player.GetGame();
     let apartment: Transform;
     let reference = ResolveNodeRefWithEntityID(CreateNodeRef("#mq000_01_sm_apartment"), player.GetEntityID());
-    if !GameInstance.GetNodeTransform(player.GetGame(), reference, apartment) { return false; }
+    if !GameInstance.GetNodeTransform(game, reference, apartment) {
+      PHELog.Trace(game, "companion placement", "H10 sleep: the apartment marker is unavailable.");
+      return false;
+    }
     // This is the H10 aisle beside the native bed, in apartment-local space.
     // V's root is raised and inside the bed while the sleep screen is open.
     let aisle = Transform.TransformPoint(apartment, new Vector4(-3.77453, -2.79919, 0.0, 1.0));
-    if Vector4.Distance(aisle, player.GetWorldPosition()) > 2.0 { return false; }
+    if Vector4.Distance(aisle, player.GetWorldPosition()) > 2.0 {
+      PHELog.Trace(game, "companion placement", "H10 sleep: V is outside the expected native bed area.");
+      return false;
+    }
     let ground = navigation.FindPointInSphereForCharacter(aisle, 0.35, player);
-    if NotEquals(ground.status, worldNavigationRequestStatus.OK) || Vector4.Distance(ground.point, aisle) > 0.35 { return false; }
+    if NotEquals(ground.status, worldNavigationRequestStatus.OK) || Vector4.Distance(ground.point, aisle) > 0.35 {
+      PHELog.Trace(game, "companion placement", "H10 sleep: the bed-side aisle did not resolve to navigation floor.");
+      return false;
+    }
     origin = ground.point;
     return true;
   }

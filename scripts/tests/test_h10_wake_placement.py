@@ -455,7 +455,8 @@ class H10BedAisleTests(unittest.TestCase):
         bindings = dict(player=player, navigation=NS(FindPointInSphereForCharacter=find_floor),
                         GameInstance=NS(GetNodeTransform=resolve_marker), Transform=NS(TransformPoint=transform_point),
                         ResolveNodeRefWithEntityID=lambda ref, entity: (ref, entity), CreateNodeRef=str,
-                        Vector4=EngineVector, worldNavigationRequestStatus=NS(OK="OK"))
+                        Vector4=EngineVector, worldNavigationRequestStatus=NS(OK="OK"),
+                        PHELog=NS(Trace=lambda game, label, message: None))
 
         self.assertIs(run(BED_AISLE, "ReadBedWakeOrigin", None, bindings), floor_point)
         ground.point = V(0, 0, 0.5)

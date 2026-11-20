@@ -596,6 +596,7 @@ public class PHEActivities extends ScriptableSystem {
     let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
     if !IsDefined(player) || !IsDefined(actor) || actor.IsDead() || !owner.Enabled() || owner.Mode() == 3
       || NotEquals(owner.Actor(), actor) || NotEquals(actor.GetEntityID(), expected)
+      || allowExit && owner.Mode() != 1
       || !(PHEActivities.AtHome(player) || allowExit && PHEHomeArea.NearExit(player)) {
       return false;
     }

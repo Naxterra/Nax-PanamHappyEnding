@@ -322,6 +322,9 @@ class BeforeWeGoTests(unittest.TestCase):
         self.assertFalse(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=False)))
         self.assertTrue(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=True)))
         self.assertFalse(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=True, expected=31)))
+        owner.Mode = lambda: 2
+        self.assertFalse(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=True)))
+        owner.Mode = lambda: 1
         venue.NearExit = lambda p: False
         self.assertFalse(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=True)))
 

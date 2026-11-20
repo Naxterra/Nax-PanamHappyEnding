@@ -259,5 +259,40 @@ class ActivityRetryTests(unittest.TestCase):
         self.assertFalse(ambient & openers)
 
 
+class BeforeWeGoTests(unittest.TestCase):
+    def test_short_context_dropout_does_not_spend_the_next_absence_window(self):
+        clock = NS(now=100.0)
+        state = NS(Now=lambda: clock.now, m_unavailableSince=0.0)
+
+        def expired(at, present):
+            clock.now = at
+            return run(ACTIVITIES, 'BeforeWeGoContextExpired', state, {'inContext': present})
+
+        self.assertFalse(expired(100.0, False))
+        self.assertFalse(expired(106.0, True))
+        self.assertFalse(expired(111.0, False))
+        self.assertFalse(expired(122.999, False))
+        self.assertTrue(expired(123.0, False))
+
+    def test_noon_expires_an_offer_but_not_a_selected_reply(self):
+        phase = NS(Opening=60, Choice=61, Quiet=62, FollowV=64)
+        state = NS(m_day=10, Today=lambda: 9, Hour=lambda: 11, m_phase=phase.Choice)
+        bindings = {'EnumInt': int, 'PHEBeforeWeGoPhase': phase}
+
+        def open_window():
+            return run(ACTIVITIES, 'BeforeWeGoWindowOpen', state, bindings)
+
+        self.assertTrue(open_window())
+        state.Hour = lambda: 12
+        self.assertFalse(open_window())
+        state.m_phase = phase.Opening
+        self.assertFalse(open_window())
+        for choice in (phase.Quiet, phase.FollowV):
+            state.m_phase = choice
+            self.assertTrue(open_window())
+        state.Today = lambda: 10
+        self.assertFalse(open_window())
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

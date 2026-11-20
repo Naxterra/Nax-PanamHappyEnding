@@ -97,7 +97,7 @@ class HomeMenuTests(unittest.TestCase):
     def test_expiry_withdraws_the_page_until_actual_gaze_leaves(self):
         self.receiver.m_actions=[21,22,23]
         self.receiver.m_waitForLookAway=False
-        self.receiver.m_roadsidePageSeen=False
+        self.receiver.m_replyPageSeen=False
         def ready(looking,waiting,actions):
             return run(SOURCE,'ChoicePageReady',self.receiver,dict(
                 looking=looking,waiting=waiting,actions=actions,ArrayContains=lambda values,value:value in values))
@@ -124,13 +124,14 @@ class HomeMenuTests(unittest.TestCase):
     def test_late_apply_before_tick_is_consumed_without_follow_or_other_dispatch(self):
         self.receiver.m_shown=True
         self.receiver.m_waitForLookAway=False
-        self.receiver.m_roadsidePageSeen=True
+        self.receiver.m_replyPageSeen=True
         self.receiver.m_actions=[21,22,23]
         self.receiver.m_index=0
         self.receiver.NativeFree=lambda:True
         self.receiver.Focused=lambda:True
         self.receiver.LookingAtCompanion=lambda:True
         self.receiver.Actions=lambda:[0,1,2,3]
+        self.receiver.WaitingForReply=lambda:False
         self.receiver.Board=lambda:NS(GetInt=lambda key:99)
         events=[]
         self.receiver.Hide=lambda:events.append('hide')
@@ -155,7 +156,7 @@ class HomeMenuTests(unittest.TestCase):
             with self.subTest(name=name):
                 events.clear()
                 self.receiver.m_actions=[21,22,23]
-                self.receiver.m_roadsidePageSeen=True
+                self.receiver.m_replyPageSeen=True
                 self.receiver.m_waitForLookAway=False
                 self.receiver.m_reopenAt=0.0
                 bindings['ListenerAction'].GetName=lambda action:name
@@ -167,14 +168,14 @@ class HomeMenuTests(unittest.TestCase):
         # Otherwise expiry before the rows return could expose Follow again.
         events.clear()
         self.receiver.m_actions=[21,22,23]
-        self.receiver.m_roadsidePageSeen=True
+        self.receiver.m_replyPageSeen=True
         self.receiver.m_waitForLookAway=False
         self.receiver.m_reopenAt=0.0
         bindings['ListenerAction'].GetName=lambda action:'ChoiceApply'
-        bindings['PHEPartner'].Get=lambda game:NS(WaitingForRoadsideChoice=lambda:True)
+        self.receiver.WaitingForReply=lambda:True
         self.assertTrue(run(SOURCE,'Handle',self.receiver,bindings))
         self.assertEqual(events,['consume','hide'])
-        self.assertTrue(self.receiver.m_roadsidePageSeen)
+        self.assertTrue(self.receiver.m_replyPageSeen)
         self.assertFalse(self.receiver.m_waitForLookAway)
         self.assertEqual(self.receiver.m_reopenAt,0.0)
         self.assertFalse(self.receiver.ChoicePageReady(True,False,[]))
@@ -185,10 +186,26 @@ class HomeMenuTests(unittest.TestCase):
         handle=function_body(SOURCE,'Handle')
         self.assertLess(handle.index('this.ChoicePageReady('),handle.index('this.m_index = ('))
 
+    def test_before_we_go_does_not_turn_an_expired_reply_into_follow(self):
+        self.receiver.m_waitForLookAway = False
+        self.receiver.m_replyPageSeen = False
+
+        def ready(waiting, actions, looking=True):
+            return run(SOURCE, 'ChoicePageReady', self.receiver, dict(
+                looking=looking, waiting=waiting, actions=actions,
+                ArrayContains=lambda values, value: value in values))
+
+        self.assertTrue(ready(True, [24, 25]))
+        self.assertFalse(ready(True, []))  # A foreign interaction briefly hides the options.
+        self.assertTrue(ready(True, [24, 25]))
+        self.assertFalse(ready(False, [0, 1, 2]))  # The choice expires while V is still looking.
+        self.assertFalse(ready(False, [], looking=False))
+        self.assertTrue(ready(False, [0, 1, 2]))
+
     def test_ordinary_menu_changes_do_not_require_an_extra_gaze(self):
         self.receiver.m_actions=[0,1,2,3,4,5]
         self.receiver.m_waitForLookAway=False
-        self.receiver.m_roadsidePageSeen=False
+        self.receiver.m_replyPageSeen=False
         self.assertTrue(run(SOURCE,'ChoicePageReady',self.receiver,dict(
             looking=True,waiting=False,actions=[0,1,2],ArrayContains=lambda values,value:value in values)))
 

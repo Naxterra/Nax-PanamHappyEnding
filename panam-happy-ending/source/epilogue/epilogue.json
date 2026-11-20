@@ -399,25 +399,6 @@
   ],
   "activity_quests": [
     {
-      "id": "phe_before_we_go",
-      "title": "Before We Go",
-      "phase": "together",
-      "objectives": [
-        {
-          "id": "offer",
-          "text": "Talk to Panam about the morning."
-        },
-        {
-          "id": "quiet",
-          "text": "Spend a little time with Panam."
-        },
-        {
-          "id": "fallback",
-          "text": "Finish talking with Panam."
-        }
-      ]
-    },
-    {
       "id": "phe_home",
       "title": "A Place for Us",
       "phase": "together",
@@ -539,6 +520,25 @@
         {
           "id": "finish",
           "text": "Talk together before returning to your day"
+        }
+      ]
+    },
+    {
+      "id": "phe_before_we_go",
+      "title": "Before We Go",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "offer",
+          "text": "Talk to Panam about the morning."
+        },
+        {
+          "id": "quiet",
+          "text": "Spend a little time with Panam."
+        },
+        {
+          "id": "fallback",
+          "text": "Finish talking with Panam."
         }
       ]
     }

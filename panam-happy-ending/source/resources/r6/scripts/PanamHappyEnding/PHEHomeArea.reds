@@ -251,12 +251,21 @@ public class PHEHomeArea extends ScriptableSystem {
     let height: Float;
     let door: Transform;
     let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
-    if underSleepScreen && (!IsDefined(navigation)
-      || !PHEHomeArea.ReadBedWakeOrigin(player, navigation, playerPosition)) { return PHEHomeWakePlacement.Retry; }
+    if !IsDefined(navigation) {
+      PHELog.Trace(game, "companion placement", "H10 wake planner: navigation system unavailable.");
+      return PHEHomeWakePlacement.Retry;
+    }
+    if underSleepScreen && !PHEHomeArea.ReadBedWakeOrigin(player, navigation, playerPosition) { return PHEHomeWakePlacement.Retry; }
     if Vector4.Distance(start, playerPosition) <= 2.5 || Vector4.Distance(start, playerPosition) > 6.0
       || AbsF(start.Z - playerPosition.Z) > 0.40 { return PHEHomeWakePlacement.Normal; }
-    if !IsDefined(navigation) || !this.RoomBoundary(player, room, height)
-      || !PHEHomeArea.ReadDoor(player, door) { return PHEHomeWakePlacement.Retry; }
+    if !this.RoomBoundary(player, room, height) {
+      PHELog.Trace(game, "companion placement", "H10 wake planner: the native room boundary is unavailable.");
+      return PHEHomeWakePlacement.Retry;
+    }
+    if !PHEHomeArea.ReadDoor(player, door) {
+      PHELog.Trace(game, "companion placement", "H10 wake planner: the native door marker is unavailable.");
+      return PHEHomeWakePlacement.Retry;
+    }
     if !PHEHomeArea.ContainsPolygon(start + foot, room, height)
       || !PHEHomeArea.ContainsPolygon(playerPosition + foot, room, height) { return PHEHomeWakePlacement.Normal; }
     let ground = navigation.FindPointInSphereForCharacter(start, 0.35, actor);
@@ -275,7 +284,10 @@ public class PHEHomeArea extends ScriptableSystem {
         ArrayPush(doorPoints, point.point);
       }
     }
-    if ArraySize(doorPoints) == 0 { return PHEHomeWakePlacement.Retry; }
+    if ArraySize(doorPoints) == 0 {
+      PHELog.Trace(game, "companion placement", "H10 wake planner: the inside of the door has no validated navigation point.");
+      return PHEHomeWakePlacement.Retry;
+    }
 
     let direction = Transform.GetPosition(door) - playerPosition;
     direction.Z = 0.0;
@@ -296,23 +308,26 @@ public class PHEHomeArea extends ScriptableSystem {
           // A connected actor can use ordinary Follow. Select a recovery point
           // only on a route that actually reaches the same floor by the door.
           if this.RoomPath(game, navigation, actor, start, point.point, room, height, true) { return PHEHomeWakePlacement.Normal; }
-          if available { continue; }
-          let clear = underSleepScreen
-            ? PHEHomeArea.WakePointFits(player, actor, playerPosition, point.point)
-            : PHEHomeArea.WakePointClear(player, actor, point.point);
-          if clear {
-            for doorPoint in doorPoints {
-              if this.RoomPath(game, navigation, actor, point.point, doorPoint, room, height) {
-                available = true;
-                target = point.point;
-                break;
+          if !available {
+            let clear = underSleepScreen
+              ? PHEHomeArea.WakePointFits(player, actor, playerPosition, point.point)
+              : PHEHomeArea.WakePointClear(player, actor, point.point);
+            if clear {
+              for doorPoint in doorPoints {
+                if this.RoomPath(game, navigation, actor, point.point, doorPoint, room, height) {
+                  available = true;
+                  target = point.point;
+                  break;
+                }
               }
             }
           }
         }
       }
     }
-    return available ? PHEHomeWakePlacement.Ready : PHEHomeWakePlacement.Retry;
+    if available { return PHEHomeWakePlacement.Ready; }
+    PHELog.Trace(game, "companion placement", "H10 wake planner: no clear point connected to the room entrance.");
+    return PHEHomeWakePlacement.Retry;
   }
 
   public static func WakePointClear(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, point: Vector4) -> Bool {

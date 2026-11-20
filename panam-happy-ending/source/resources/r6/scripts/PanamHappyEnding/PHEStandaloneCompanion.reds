@@ -726,7 +726,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if !IsDefined(ai) || !IsDefined(teleport) { return false; }
     let plan = PHEHomeArea.Get(game).FindWakePlacement(player, actor, target, true);
     if NotEquals(plan, PHEHomeWakePlacement.Ready) {
-      let reason = "no clear connected destination";
+      let reason = "the required room geometry is unconfirmed";
       if Equals(plan, PHEHomeWakePlacement.Normal) { reason = "the companion can retain ordinary placement"; }
       if Equals(plan, PHEHomeWakePlacement.FloorUnresolved) { reason = "the original companion's navigation floor is unconfirmed"; }
       PHELog.Trace(game, "companion placement", "H10 sleep: placement skipped because " + reason + ".");

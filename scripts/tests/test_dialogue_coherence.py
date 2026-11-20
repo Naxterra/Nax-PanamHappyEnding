@@ -297,6 +297,34 @@ class BeforeWeGoTests(unittest.TestCase):
         self.assertEqual(events, [])
         self.assertEqual(state.m_phase, 61)
 
+    def test_only_departure_for_the_original_actor_can_keep_talking_at_the_exit(self):
+        phase = NS(Quiet=62, FollowV=64)
+        state = NS(m_sequence=17, m_kind='before_we_go', m_phase=phase.Quiet,
+                   GetGameInstance=lambda: 'game')
+        bindings = {'EnumInt': int, 'PHEBeforeWeGoPhase': phase}
+
+        def moving(token):
+            return run(ACTIVITIES, 'BeforeWeGoMovingTalk', state, dict(bindings, token=token))
+
+        self.assertFalse(moving(17))
+        state.m_phase = phase.FollowV
+        self.assertTrue(moving(17))
+        self.assertFalse(moving(16))
+
+        player = NS(GetWorldPosition=lambda: NS(Z=122.6))
+        actor = NS(GetEntityID=lambda: 42, GetWorldPosition=lambda: NS(Z=122.6), IsDead=lambda: False)
+        owner = NS(Actor=lambda: actor, Mode=lambda: 1, Enabled=lambda: True)
+        venue = NS(NearExit=lambda p: True)
+        context = dict(player=player, actor=actor, expected=42, AbsF=abs,
+                       Vector4=NS(Distance=lambda a, b: 3.0), PHEHomeArea=venue,
+                       PHEActivities=NS(AtHome=lambda p: False),
+                       PHEStandaloneCompanion=NS(Get=lambda game: owner))
+        self.assertFalse(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=False)))
+        self.assertTrue(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=True)))
+        self.assertFalse(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=True, expected=31)))
+        venue.NearExit = lambda p: False
+        self.assertFalse(run(ACTIVITIES, 'BeforeWeGoContext', state, dict(context, allowExit=True)))
+
     def test_noon_expires_an_offer_but_not_a_selected_reply(self):
         phase = NS(Opening=60, Choice=61, Quiet=62, FollowV=64)
         state = NS(m_day=10, Today=lambda: 9, Hour=lambda: 11, m_phase=phase.Choice)

@@ -130,6 +130,17 @@ public class PHEHomeArea extends ScriptableSystem {
     return PHEHomeArea.ContainsPolygon(player.GetWorldPosition(), points, this.m_outline.height * scale.Z);
   }
 
+  // The base q001 wake-up scene drives this exact apartment door.
+  public static func NearExit(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) || !player.IsAttached() { return false; }
+    let position = player.GetWorldPosition();
+    let reference = ResolveNodeRefWithEntityID(CreateNodeRef("#q001_door_v_flat"), player.GetEntityID());
+    let door: Transform;
+    if !GameInstance.GetNodeTransform(player.GetGame(), reference, door) { return false; }
+    let doorPosition = Transform.GetPosition(door);
+    return AbsF(position.Z - doorPosition.Z) <= 1.5 && Vector4.Distance(position, doorPosition) <= 8.0;
+  }
+
   private cb func OnDetach() -> Void {
     this.m_token = null;
     this.m_setup = null;

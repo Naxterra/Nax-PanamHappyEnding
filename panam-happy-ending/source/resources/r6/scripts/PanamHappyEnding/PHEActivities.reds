@@ -131,10 +131,10 @@ public class PHEActivities extends ScriptableSystem {
     let room = PHEHomeArea.Get(player.GetGame());
     return IsDefined(room) && room.Contains(player);
   }
-  private func Ready(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+  private func Ready(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, opt allowMoving: Bool) -> Bool {
     return PHEPartner.IsPartner(this.GetGameInstance()) && IsDefined(player) && IsDefined(actor)
       && !PHERelationship.Get(this.GetGameInstance()).IsCold() && !player.IsInCombat() && !NPCPuppet.IsInCombat(actor)
-      && PHEVoice.AmbientStill(player, actor) && PHEVoice.AvailablePanam(this.GetGameInstance(), actor)
+      && (allowMoving || PHEVoice.AmbientStill(player, actor)) && PHEVoice.AvailablePanam(this.GetGameInstance(), actor)
       && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 6.0
       && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0
       && (!PHEConfig.Get(this.GetGameInstance()).partnerPresentation || PHEPartnerPresentation.Get(this.GetGameInstance()).Supports(actor));
@@ -592,10 +592,11 @@ public class PHEActivities extends ScriptableSystem {
     }
     return true;
   }
-  private func BeforeWeGoContext(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, expected: EntityID) -> Bool {
+  private func BeforeWeGoContext(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, expected: EntityID, opt allowExit: Bool) -> Bool {
     let owner = PHEStandaloneCompanion.Get(this.GetGameInstance());
     if !IsDefined(player) || !IsDefined(actor) || actor.IsDead() || !owner.Enabled() || owner.Mode() == 3
-      || NotEquals(owner.Actor(), actor) || NotEquals(actor.GetEntityID(), expected) || !PHEActivities.AtHome(player) {
+      || NotEquals(owner.Actor(), actor) || NotEquals(actor.GetEntityID(), expected)
+      || !(PHEActivities.AtHome(player) || allowExit && PHEHomeArea.NearExit(player)) {
       return false;
     }
     let playerPosition = player.GetWorldPosition();
@@ -654,6 +655,10 @@ public class PHEActivities extends ScriptableSystem {
     this.Log("Before We Go finished on the " + objective + " branch.");
     this.Clear();
   }
+  public func BeforeWeGoMovingTalk(token: Int32) -> Bool {
+    return token > 0 && token == this.m_sequence && Equals(this.m_kind, n"before_we_go")
+      && this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV);
+  }
   private func BeforeWeGoWindowOpen() -> Bool {
     return this.Today() + 1 == this.m_day
       && (this.Hour() < 12 || this.m_phase > EnumInt(PHEBeforeWeGoPhase.Choice));
@@ -666,24 +671,25 @@ public class PHEActivities extends ScriptableSystem {
     return now - this.m_unavailableSince >= 12.0;
   }
   private func TickBeforeWeGo(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
-    let inContext = this.BeforeWeGoContext(player, actor, this.m_actor);
+    let departure = this.BeforeWeGoMovingTalk(this.m_sequence);
+    let inContext = this.BeforeWeGoContext(player, actor, this.m_actor, departure);
     if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Settle) {
       if !inContext || this.Now() >= this.m_beforeWeGoSettleUntil { this.FinishBeforeWeGo("quiet"); }
       return;
     }
     if !this.BeforeWeGoEnabled() { this.Cancel(); return; }
     if !this.BeforeWeGoWindowOpen() {
+      if this.m_phase >= EnumInt(PHEBeforeWeGoPhase.Choice) { this.Hint("The morning has passed."); }
       this.Cancel();
-      this.Hint("The morning has passed.");
       return;
     }
     if this.BeforeWeGoContextExpired(inContext) {
       this.Cancel();
-      this.Hint("Your conversation with Panam ended when you were apart for too long.");
+      this.Hint("Your morning conversation with Panam ended.");
       return;
     }
     if !inContext { return; }
-    if this.m_talkActive || this.Now() < this.m_retryAt || !this.Ready(player, actor) { return; }
+    if this.m_talkActive || this.Now() < this.m_retryAt || !this.Ready(player, actor, departure) { return; }
     let category: CName;
     let count: Int32;
     if this.m_phase == EnumInt(PHEBeforeWeGoPhase.Opening) { category = n"before_we_go_open"; count = 1; }
@@ -952,7 +958,8 @@ public class PHEActivities extends ScriptableSystem {
     if PHEOutings.IsDate(this.m_kind) || Equals(this.m_kind, n"private") { return this.OwnedVenue(player, actor); }
     if Equals(this.m_kind, n"home") { return PHEActivities.AtHome(player); }
     if Equals(this.m_kind, n"before_we_go") {
-      return this.BeforeWeGoEnabled() && this.BeforeWeGoWindowOpen() && this.BeforeWeGoContext(player, actor, this.m_actor);
+      return this.BeforeWeGoEnabled() && this.BeforeWeGoWindowOpen()
+        && this.BeforeWeGoContext(player, actor, this.m_actor, this.BeforeWeGoMovingTalk(token));
     }
     if Equals(this.m_kind, n"arrival") { return this.ArrivalActive(this.m_target) && Vector4.Distance(player.GetWorldPosition(), this.m_position) <= 80.0; }
     return true;

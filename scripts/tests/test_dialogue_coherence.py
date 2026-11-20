@@ -274,6 +274,29 @@ class BeforeWeGoTests(unittest.TestCase):
         self.assertFalse(expired(122.999, False))
         self.assertTrue(expired(123.0, False))
 
+    def test_departure_sets_follow_before_opening_its_speech_objective(self):
+        player, actor = object(), object()
+        events = []
+        state = NS(m_phase=61, CanChooseBeforeWeGo=lambda p, a: p is player and a is actor,
+                   Entry=lambda kind, objective, status: events.append((objective, status)),
+                   GetGameInstance=lambda: 'game')
+        provider = NS(Call=lambda: events.append('follow') or True)
+        params = dict(
+            player=player, actor=actor, stay=False, EnumInt=int,
+            PHEBeforeWeGoPhase=NS(Quiet=62, FollowV=64),
+            gameJournalEntryState=NS(Succeeded='succeeded', Active='active'),
+            PHEStandaloneCompanion=NS(Get=lambda game: provider))
+        self.assertTrue(run(ACTIVITIES, 'ChooseBeforeWeGo', state, params))
+        self.assertEqual(events, ['follow', ('offer', 'succeeded'), ('fallback', 'active')])
+        self.assertEqual(state.m_phase, 64)
+
+        events.clear()
+        state.m_phase = 61
+        provider.Call = lambda: False
+        self.assertFalse(run(ACTIVITIES, 'ChooseBeforeWeGo', state, params))
+        self.assertEqual(events, [])
+        self.assertEqual(state.m_phase, 61)
+
     def test_noon_expires_an_offer_but_not_a_selected_reply(self):
         phase = NS(Opening=60, Choice=61, Quiet=62, FollowV=64)
         state = NS(m_day=10, Today=lambda: 9, Hour=lambda: 11, m_phase=phase.Choice)

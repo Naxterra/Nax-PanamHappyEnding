@@ -634,9 +634,17 @@ public class PHEActivities extends ScriptableSystem {
   }
   public func ChooseBeforeWeGo(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, stay: Bool) -> Bool {
     if !this.CanChooseBeforeWeGo(player, actor) { return false; }
-    this.m_phase = stay ? EnumInt(PHEBeforeWeGoPhase.Quiet) : EnumInt(PHEBeforeWeGoPhase.FollowV);
+    let phase = EnumInt(PHEBeforeWeGoPhase.Quiet);
+    let objective = "quiet";
+    if !stay {
+      // V can start moving before the spoken reply finishes.
+      if !PHEStandaloneCompanion.Get(this.GetGameInstance()).Call() { return false; }
+      phase = EnumInt(PHEBeforeWeGoPhase.FollowV);
+      objective = "fallback";
+    }
+    this.m_phase = phase;
     this.Entry(n"before_we_go", "offer", gameJournalEntryState.Succeeded);
-    this.Entry(n"before_we_go", stay ? "quiet" : "fallback", gameJournalEntryState.Active);
+    this.Entry(n"before_we_go", objective, gameJournalEntryState.Active);
     return true;
   }
   private func FinishBeforeWeGo(objective: String) -> Void {
@@ -663,10 +671,15 @@ public class PHEActivities extends ScriptableSystem {
       if !inContext || this.Now() >= this.m_beforeWeGoSettleUntil { this.FinishBeforeWeGo("quiet"); }
       return;
     }
-    if !this.BeforeWeGoEnabled() || !this.BeforeWeGoWindowOpen() { this.Cancel(); return; }
+    if !this.BeforeWeGoEnabled() { this.Cancel(); return; }
+    if !this.BeforeWeGoWindowOpen() {
+      this.Cancel();
+      this.Hint("The morning has passed.");
+      return;
+    }
     if this.BeforeWeGoContextExpired(inContext) {
       this.Cancel();
-      this.Hint("The morning together ended. Panam is no longer available here.");
+      this.Hint("Your conversation with Panam ended when you were apart for too long.");
       return;
     }
     if !inContext { return; }
@@ -740,13 +753,13 @@ public class PHEActivities extends ScriptableSystem {
   }
   public func Cancel() -> Void {
     if !this.Active() { return; }
-    if !Equals(this.m_kind, n"before_we_go") {
+    if !Equals(this.m_kind, n"before_we_go") || this.m_phase >= EnumInt(PHEBeforeWeGoPhase.Choice) {
       this.EndJournal(false);
-    } else if this.m_phase >= EnumInt(PHEBeforeWeGoPhase.Choice) {
+    }
+    if Equals(this.m_kind, n"before_we_go") && this.m_phase >= EnumInt(PHEBeforeWeGoPhase.Choice) {
       this.Entry(n"before_we_go", "offer", gameJournalEntryState.Inactive);
       this.Entry(n"before_we_go", "quiet", gameJournalEntryState.Inactive);
       this.Entry(n"before_we_go", "fallback", gameJournalEntryState.Inactive);
-      this.EndJournal(false);
     }
     if Equals(this.m_kind, n"private") {
       PHEAffection.Get(this.GetGameInstance()).AbortPrivate(this.m_actor);
@@ -857,7 +870,6 @@ public class PHEActivities extends ScriptableSystem {
         this.m_phase = EnumInt(PHEBeforeWeGoPhase.Settle);
         this.m_beforeWeGoSettleUntil = this.Now() + 3.0;
       } else if this.m_phase == EnumInt(PHEBeforeWeGoPhase.FollowV) {
-        PHEStandaloneCompanion.Get(this.GetGameInstance()).Call();
         this.FinishBeforeWeGo("fallback");
       }
       return;

@@ -483,8 +483,8 @@ public class PHERelationship extends ScriptableSystem {
     // out or after V missed her last invitation, so there is always a way to make up.
     let today: Int32 = this.Today();
     let partner: ref<PHEPartner> = PHEPartner.Get(this.GetGameInstance());
-    if this.HasGrudge() && config.partnerEvenings && IsDefined(partner) && this.Fact(n"phe_evening_invite_day") == 0
-      && this.Fact(n"phe_grudge_invite_day") != today + 1 {
+    if this.HasGrudge() && config.partnerEvenings && IsDefined(partner) && !partner.HasOweInProgress()
+      && this.Fact(n"phe_evening_invite_day") == 0 && this.Fact(n"phe_grudge_invite_day") != today + 1 {
       this.SetFactValue(n"phe_grudge_invite_day", today + 1);
       partner.InviteTonight("she wants to talk it out at the camp tonight");
     }

@@ -587,7 +587,7 @@ public class PHECompanion extends ScriptableSystem {
     if PHEPartner.AwaitingTowerReunion(this.GetGameInstance()) { return false; }
     let ride = PHEStandaloneCompanion.Get(this.GetGameInstance()).RoadsideRide();
     let partner = PHEPartner.Get(this.GetGameInstance());
-    if PHEVoice.IsAmbientPresentation(category) && (partner.IsTalking() || partner.WaitingForRoadsideChoice()
+    if PHEVoice.IsAmbientPresentation(category) && (partner.IsTalking() || partner.WaitingForChoice()
       || partner.RoadsideAmbientCoolingDown() || partner.ReservesRoadsideAmbient(panam)
       || IsDefined(ride) && ride.AwaitingInvitation(panam, this.Now()) && partner.RoadsideOfferReady()) {
       this.Blocked(NameToString(category) + " waiting: a partner conversation takes priority.");
@@ -1057,7 +1057,7 @@ public class PHECompanion extends ScriptableSystem {
     // Nothing is said in between while one of the recorded conversations is running, and the
     // pause before her next own line starts when the conversation ends.
     let partner: ref<PHEPartner> = PHEPartner.Get(game);
-    if IsDefined(partner) && (partner.IsTalking() || partner.WaitingForRoadsideChoice()) {
+    if IsDefined(partner) && (partner.IsTalking() || partner.WaitingForChoice()) {
       this.m_lastLineAt = now;
       return;
     }

@@ -272,6 +272,27 @@ public class PHEHomeArea extends ScriptableSystem {
       && this.RoomPath(game, navigation, actor, ground.point, aisle, room, height, true);
   }
 
+  // Delayed H10 sleep credit can settle after V steps away from the bed aisle during morning talk.
+  public func ActorSharesH10BedFloor(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(player) || !IsDefined(actor) || !actor.IsAttached()
+      || !(this.Contains(player) || PHEHomeArea.NearExit(player)) { return false; }
+    let game = player.GetGame();
+    let navigation = GameInstance.GetAINavigationSystem(game);
+    if !IsDefined(navigation) { return false; }
+    let rawAisle: Vector4;
+    if !PHEHomeArea.ReadBedAisle(player, rawAisle) { return false; }
+    let aisleGround = navigation.FindPointInSphereForCharacter(rawAisle, 0.35, player);
+    if NotEquals(aisleGround.status, worldNavigationRequestStatus.OK)
+      || Vector4.Distance(aisleGround.point, rawAisle) > 0.35 { return false; }
+    let room: array<Vector4>;
+    let height: Float;
+    if !this.RoomBoundary(player, room, height) { return false; }
+    let position = actor.GetWorldPosition();
+    let ground = navigation.FindPointInSphereForCharacter(position, 0.35, actor);
+    return Equals(ground.status, worldNavigationRequestStatus.OK) && Vector4.Distance(position, ground.point) <= 0.25
+      && this.RoomPath(game, navigation, actor, ground.point, aisleGround.point, room, height, true);
+  }
+
   public func FindFollowLanding(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out target: Vector4) -> Bool {
     let room: array<Vector4>;
     let height: Float;

@@ -78,7 +78,7 @@ class JobReplyTests(unittest.TestCase):
                         m_playingJobScene=6, m_talkActor=17, m_lineStarted=True, m_lineRequest=10,
                         m_jobTalkRetryAt=0.0, m_talk=[], Cut=[], Started=[],
                         GetGameInstance=lambda: "game", Fact=lambda name: 6, GameMinute=lambda: 201,
-                        Now=lambda: 0.0, ReadyToTalk=lambda actor: True, WaitingForRoadsideChoice=lambda: False,
+                        Now=lambda: 0.0, ReadyToTalk=lambda actor: True, WaitingForRoadsideChoice=lambda: False, WaitingForOweChoice=lambda: False, WaitingForChoice=lambda: False,
                         CanStartConversation=lambda player, actor: True, CasualTalkPair=lambda player, actor: True,
                         Cold=lambda: False, OutOfCombat=lambda player: True, Log=lambda message: None)
         self.state.JobSceneLines = lambda phase: self.lines[phase]
@@ -224,6 +224,15 @@ class JobReplyTests(unittest.TestCase):
         self.run_dialogue("TickJobConversation", self.player, self.actor)
         self.assertEqual(self.state.Started, [(2, self.actor)])
         self.assertEqual(self.state.m_jobTalkCursor, 1)
+
+    def test_tick_job_conversation_yields_to_other_pending_choice_windows(self):
+        self.state.m_jobTalkPhase = 0
+        self.state.WaitingForChoice = lambda: True
+        self.run_dialogue("TickJobConversation", self.player, self.actor)
+        self.assertEqual(self.state.Started, [])
+        self.state.WaitingForChoice = lambda: False
+        self.run_dialogue("TickJobConversation", self.player, self.actor)
+        self.assertEqual(self.state.Started, [(0, self.actor)])
 
     def test_pause_before_confirmation_retries_only_the_unheard_line(self):
         self.choose(first=False)

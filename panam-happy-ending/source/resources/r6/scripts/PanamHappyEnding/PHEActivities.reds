@@ -93,6 +93,8 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_roadMoved: Bool;
   private persistent let m_roadMountSeconds: Float;
   private let m_roadTickAt: Float;
+  private let m_roadLastPos: Vector4;
+  private let m_roadHasLastPos: Bool;
   private let m_beforeWeGoSettleUntil: Float;
   private let m_beforeWeGoAudioReportedDay: Int32;
   private persistent let m_beforeWeGoWalkStarted: Bool;
@@ -141,14 +143,22 @@ public class PHEActivities extends ScriptableSystem {
       this.Entry(kind, "evening", gameJournalEntryState.Inactive);
       this.Entry(kind, "sleep", gameJournalEntryState.Inactive);
       this.Entry(kind, "morning", gameJournalEntryState.Inactive);
-    } else if Equals(kind, n"raid") {
+    }
+    if Equals(kind, n"raid") {
       this.Entry(kind, "prepare", gameJournalEntryState.Inactive);
       this.Entry(kind, "job", gameJournalEntryState.Inactive);
       this.Entry(kind, "celebrate", gameJournalEntryState.Inactive);
-    } else if Equals(kind, n"married_road") {
+    }
+    if Equals(kind, n"married_road") {
       this.Entry(kind, "offer", gameJournalEntryState.Inactive);
       this.Entry(kind, "drive", gameJournalEntryState.Inactive);
       this.Entry(kind, "finish", gameJournalEntryState.Inactive);
+    }
+    if Equals(kind, n"before_we_go") {
+      this.Entry(kind, "offer", gameJournalEntryState.Inactive);
+      this.Entry(kind, "quiet", gameJournalEntryState.Inactive);
+      this.Entry(kind, "fallback", gameJournalEntryState.Inactive);
+      this.Entry(kind, "door", gameJournalEntryState.Inactive);
     }
     journal.ChangeEntryState(this.Path(kind), "gameJournalQuest", gameJournalEntryState.Active, JournalNotifyOption.Notify);
     journal.ChangeEntryState(this.Path(kind) + "/together", "gameJournalQuestPhase", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
@@ -686,8 +696,15 @@ public class PHEActivities extends ScriptableSystem {
       && Vector4.Distance(playerPosition, actorPosition) <= maxDistance;
   }
   private func StartBeforeWeGo(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
-    if !this.m_beforeWeGoOffered || this.m_beforeWeGoBedDay != this.Today() + 1 || this.Hour() >= 12
-      || !this.BeforeWeGoEnabled() || !this.BeforeWeGoDayEligible(this.m_beforeWeGoBedDay) { return false; }
+    if !this.m_beforeWeGoOffered { return false; }
+    if this.m_beforeWeGoBedDay != this.Today() + 1 || this.Hour() >= 12 || !this.BeforeWeGoDayEligible(this.m_beforeWeGoBedDay) {
+      this.m_beforeWeGoOffered = false;
+      this.m_beforeWeGoAtCamp = false;
+      this.m_beforeWeGoBedDay = 0;
+      this.m_beforeWeGoBedActor = new EntityID();
+      return false;
+    }
+    if !this.BeforeWeGoEnabled() { return false; }
     let validContext = false;
     if this.m_beforeWeGoAtCamp {
       validContext = this.CampBeforeWeGoContext(player, actor, this.m_beforeWeGoBedActor);
@@ -698,7 +715,7 @@ public class PHEActivities extends ScriptableSystem {
     if !validContext { return false; }
     let game = this.GetGameInstance();
     let partner = PHEPartner.Get(game);
-    if partner.IsTalking() || partner.WaitingForRoadsideChoice() || partner.WaitingForOweChoice()
+    if partner.IsTalking() || partner.WaitingForChoice()
       || PHEVoice.Get(game).IsBusy()
       || !PHECompanionMenu.Get(game).CanOfferConversation() || !this.Ready(player, actor) { return false; }
     let marriedVariant = PHEPartner.IsMarried(game) && this.BeforeWeGoAudio(n"before_we_go_married_open", 1)
@@ -958,20 +975,20 @@ public class PHEActivities extends ScriptableSystem {
     if this.m_beforeWeGoOffered || this.Fact(n"phe_before_we_go_last_day") == day { return false; }
     if this.Fact(n"phe_morning_after_day") == day { return false; }
     let partner = PHEPartner.Get(this.GetGameInstance());
-    if partner.IsTalking() || partner.WaitingForRoadsideChoice() || partner.WaitingForOweChoice() { return false; }
+    if partner.IsTalking() || partner.WaitingForChoice() { return false; }
     if PHEVoice.Get(this.GetGameInstance()).IsBusy() || !PHECompanionMenu.Get(this.GetGameInstance()).CanOfferConversation() { return false; }
     if !this.MarriedRoadPlace(player) || !this.Ready(player, actor) { return false; }
     if !GameInstance.GetCameraSystem(this.GetGameInstance()).IsInCameraFrustum(actor, 2.0, 0.8) { return false; }
     let hasCallback = partner.HasSharedRoadsideNight() && this.BeforeWeGoAudio(n"open_road_open_callback", 3);
     if !hasCallback && !this.BeforeWeGoAudio(n"open_road_open", 2) { return false; }
     if !this.BeforeWeGoAudio(n"open_road_yes", 2) || !this.BeforeWeGoAudio(n"open_road_no", 2) || !this.BeforeWeGoAudio(n"open_road_finish", 1) { return false; }
-    this.Set(n"phe_married_road_last_day", day);
     this.Begin(n"married_road", EnumInt(PHEMarriedRoadPhase.Opening), actor);
     this.m_day = day;
     this.m_roadCallback = hasCallback;
     this.m_roadMoved = false;
     this.m_roadMountSeconds = 0.0;
     this.m_roadTickAt = 0.0;
+    this.m_roadHasLastPos = false;
     return true;
   }
 
@@ -1027,14 +1044,24 @@ public class PHEActivities extends ScriptableSystem {
         return;
       }
       let now = this.Now();
+      let firstSample = !this.m_roadHasLastPos || this.m_roadTickAt <= 0.0;
       let dt = 0.0;
-      if this.m_roadTickAt > 0.0 { dt = ClampF(now - this.m_roadTickAt, 0.0, 2.0); }
+      if !firstSample { dt = ClampF(now - this.m_roadTickAt, 0.0, 2.0); }
       this.m_roadTickAt = now;
+      let pos = player.GetWorldPosition();
+      let stepDist = 0.0;
+      if !firstSample { stepDist = Vector4.Distance(pos, this.m_roadLastPos); }
+      this.m_roadLastPos = pos;
+      this.m_roadHasLastPos = true;
       let pVeh = GetMountedVehicle(player);
       let aVeh = GetMountedVehicle(actor);
       if IsDefined(pVeh) && IsDefined(aVeh) && Equals(pVeh, aVeh) {
-        this.m_roadMountSeconds += dt;
-        if !this.m_roadMoved && (Vector4.Distance(player.GetWorldPosition(), this.m_roadStartPos) >= 250.0 || this.m_roadMountSeconds >= 25.0) {
+        let speed = AbsF(pVeh.GetCurrentSpeed());
+        if !firstSample && speed >= 1.0 && stepDist >= dt * 0.75 && stepDist <= MaxF(speed, 1.0) * dt * 2.0 + 5.0 {
+          this.m_roadMountSeconds += dt;
+        }
+        let fromStart = Vector4.Distance(pos, this.m_roadStartPos);
+        if !this.m_roadMoved && fromStart >= 30.0 && (fromStart >= 250.0 || this.m_roadMountSeconds >= 25.0) {
           this.m_roadMoved = true;
           this.Hint("Stop whenever you are ready to step out with Panam.");
         }
@@ -1119,6 +1146,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_roadMoved = false;
     this.m_roadMountSeconds = 0.0;
     this.m_roadTickAt = 0.0;
+    this.m_roadHasLastPos = false;
     this.ClearPin();
     this.ClearRetiredPracticeTargets();
     this.m_privateConsent = false;
@@ -1273,20 +1301,29 @@ public class PHEActivities extends ScriptableSystem {
     if Equals(this.m_kind, n"married_road") {
       if this.m_phase == EnumInt(PHEMarriedRoadPhase.Opening) {
         this.m_phase = EnumInt(PHEMarriedRoadPhase.Choice);
+        this.Set(n"phe_married_road_last_day", this.m_day);
         this.Open(n"married_road", "offer");
-      } else if this.m_phase == EnumInt(PHEMarriedRoadPhase.OptIn) {
+        return;
+      }
+      if this.m_phase == EnumInt(PHEMarriedRoadPhase.OptIn) {
         this.m_phase = EnumInt(PHEMarriedRoadPhase.Driving);
         this.m_roadStartPos = GetPlayer(this.GetGameInstance()).GetWorldPosition();
+        this.m_roadLastPos = this.m_roadStartPos;
+        this.m_roadHasLastPos = true;
         this.m_roadMoved = false;
         this.m_roadMountSeconds = 0.0;
         this.m_roadTickAt = 0.0;
         this.Entry(n"married_road", "offer", gameJournalEntryState.Succeeded);
         this.Entry(n"married_road", "drive", gameJournalEntryState.Active);
         this.Hint("Take a drive together before dark.");
-      } else if this.m_phase == EnumInt(PHEMarriedRoadPhase.Decline) {
+        return;
+      }
+      if this.m_phase == EnumInt(PHEMarriedRoadPhase.Decline) {
         this.EndJournal(false);
         this.Clear();
-      } else if this.m_phase == EnumInt(PHEMarriedRoadPhase.Finish) {
+        return;
+      }
+      if this.m_phase == EnumInt(PHEMarriedRoadPhase.Finish) {
         this.Entry(n"married_road", "finish", gameJournalEntryState.Succeeded);
         this.Set(n"phe_married_road_done", this.Fact(n"phe_married_road_done") + 1);
         this.EndJournal(true);
@@ -1451,10 +1488,12 @@ public class PHEActivities extends ScriptableSystem {
       if this.m_arrival != 0u && (!this.ArrivalActive(this.m_arrival) || this.Now() - this.m_arrivalAt > 120.0
         || Vector4.Distance(player.GetWorldPosition(), this.m_arrivalPosition) > 120.0) { this.m_arrival = 0u; }
       if this.m_towerPending && config.packLines && this.Ready(player, actor)
+        && !PHEPartner.Get(this.GetGameInstance()).WaitingForChoice()
         && GameInstance.GetCameraSystem(this.GetGameInstance()).IsInCameraFrustum(actor, 2.0, 0.8) {
         this.Begin(n"tower_catchup", 30, actor);
       } else if this.m_arrival != 0u && IsDefined(actor) && Equals(actor.GetEntityID(), this.m_arrivalActor)
-        && this.Ready(player, actor) && !PHEPartner.Get(this.GetGameInstance()).IsTalking() {
+        && this.Ready(player, actor) && !PHEPartner.Get(this.GetGameInstance()).IsTalking()
+        && !PHEPartner.Get(this.GetGameInstance()).WaitingForChoice() {
         this.Begin(n"arrival", 31, actor);
         this.m_target = this.m_arrival;
         this.m_position = this.m_arrivalPosition;
@@ -1545,6 +1584,7 @@ public class PHEActivities extends ScriptableSystem {
     this.m_privateConsent = false;
     this.m_dateTickAt = 0.0;
     this.m_roadTickAt = 0.0;
+    this.m_roadHasLastPos = false;
     this.m_beforeWeGoSettleUntil = 0.0;
     this.m_beforeWeGoWalkUntil = 0.0;
     this.m_beforeWeGoWalkRetryAt = 0.0;

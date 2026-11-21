@@ -33,7 +33,7 @@ class RoadsideBindingTests(unittest.TestCase):
                           CampNight=lambda: self.flags.night, Fact=lambda name:self.flags.lover,
                           Cold=lambda:self.flags.cold, RoadsideAssetsReady=lambda:self.flags.assets,
                           m_roadside=None,m_roadsideUntil=0.0,Now=lambda:self.now,
-                          IsTalking=lambda:False,WaitingForRoadsideChoice=lambda:False,
+                          IsTalking=lambda:False,WaitingForRoadsideChoice=lambda:False,WaitingForChoice=lambda:False,
                           RoadsideAmbientCoolingDown=lambda:False)
         self.car = NS(GetEntityID=lambda: 1, IsAttached=lambda: True,
                       GetWorldPosition=lambda: self.point, GetCurrentSpeed=lambda: self.speed)

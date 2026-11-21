@@ -577,5 +577,153 @@ class RaidCelebrationTests(unittest.TestCase):
         cfg.packLines = True
         self.assertTrue(run(PARTNER, 'RaidCampfireReady', campfire_partner, campfire_bindings))
 
+    def test_owe_reload_recovery_rolls_transient_phases_and_keeps_followup(self):
+        calls = []
+        rel = NS(OnlyMissedEveningGrudge=lambda: True)
+        player = NS(GetWorldPosition=lambda: 0.0)
+        actor = NS(GetWorldPosition=lambda: 0.0)
+        common_bindings = dict(
+            saveVersion=1, gameVersion=1, ArrayClear=list.clear, EntityID=lambda: 0,
+            IsDefined=lambda x: x is not None, player=player,
+            PHERelationship=NS(Get=lambda g: rel),
+            PHEDeps=NS(FindPanam=lambda s: actor),
+            PHEPartner=NS(MeetingPosition=lambda: 0.0),
+            Vector4=NS(Distance=lambda a, b: 0.0),
+            PHEVoiceBank=NS(Category=lambda c: [c]),
+        )
+        for phase, exp_phase, exp_close in ((1, 0, False), (3, 0, True), (5, 0, True), (6, 4, False), (2, 2, False)):
+            with self.subTest(phase=phase):
+                p = NS(
+                    GetGameInstance=lambda: 'game', ClearRoadside=lambda: None,
+                    m_pendingWake=False, m_pendingWakeMinute=0, m_talk=[],
+                    m_owePhase=phase, m_oweActor=77, m_oweDeferredNight=9,
+                    m_oweReadyDay=12, m_oweDeadlineDay=15, m_oweChoiceUntil=999.0,
+                    m_oweCloseJournalOnRestore=False, Now=lambda: 500.0, Today=lambda: 10, Hour=lambda: 10,
+                    OweAssetsReady=lambda: True, IsTalking=lambda: False, Log=lambda m: None,
+                )
+                p.CloseOweJournal = lambda p=p: calls.append(('close', p.m_owePhase))
+                p.HasRegisteredCampCompanion = lambda a: False
+                p.TogetherAtCamp = lambda *args: False
+                run(PARTNER, 'OnRestored', p, common_bindings)
+                self.assertEqual(p.m_owePhase, exp_phase)
+                self.assertEqual(p.m_oweCloseJournalOnRestore, exp_close)
+                self.assertEqual(p.m_oweChoiceUntil, 0.0)
+                if phase == 2:
+                    run(PARTNER, 'TickOweFollowUp', p, common_bindings)
+                    self.assertEqual(p.m_owePhase, 2)
+                    self.assertEqual(p.m_oweChoiceUntil, 590.0)
+                if exp_phase == 4:
+                    self.assertEqual((p.m_oweReadyDay, p.m_oweDeadlineDay), (12, 15))
+
+    def test_relationship_tick_texts_defers_invite_while_owe_followup_is_active(self):
+        invites = []
+        facts = dict(phe_evening_invite_day=0, phe_grudge_invite_day=0, phe_mood_makeup_due=0)
+        owe_active = True
+        rel_src = (DEPOT / 'PHERelationship.reds').read_text(encoding='utf-8-sig')
+        rel = NS(
+            Hour=lambda: 14, Today=lambda: 20, GetGameInstance=lambda: 'game',
+            HasGrudge=lambda: True,
+            Fact=lambda name: facts.get(name, 0),
+            SetFactValue=lambda name, value: facts.update({name: value}),
+            SendThreadText=lambda idx: None,
+        )
+        partner = NS(
+            HasOweInProgress=lambda: owe_active,
+            InviteTonight=lambda reason: invites.append(reason) or facts.update(phe_evening_invite_day=21),
+        )
+        bindings = dict(
+            PHEConfig=NS(Get=lambda g: NS(partnerEvenings=True, partnerTexts=False)),
+            PHEPartner=NS(Get=lambda g: partner),
+            IsDefined=lambda x: x is not None,
+        )
+        run(rel_src, 'TickTexts', rel, bindings)
+        self.assertEqual(invites, [])
+        self.assertEqual(facts['phe_grudge_invite_day'], 0)
+        owe_active = False
+        run(rel_src, 'TickTexts', rel, bindings)
+        self.assertEqual(len(invites), 1)
+        self.assertEqual(facts['phe_grudge_invite_day'], 21)
+
+    def test_before_we_go_expiry_married_drive_gating_and_journal_resets(self):
+        facts = dict(phe_before_we_go_last_day=0, phe_married_road_last_day=0, phe_morning_after_day=0, phe_married_road_done=0)
+        clock = NS(today=10, hour=14, now=100.0)
+        pos = NS(x=0.0, speed=0.0)
+        pos.veh = NS(GetCurrentSpeed=lambda: pos.speed)
+        entries = []
+        hints = []
+        player = NS(GetWorldPosition=lambda: NS(x=pos.x))
+        actor = NS(GetEntityID=lambda: 88, GetWorldPosition=lambda: NS(x=pos.x), IsDead=lambda: False)
+        config = NS(companionVoice=True, partnerTalk=True, packLines=True, partnerPresentation=True, homeEvenings=True)
+        partner = NS(IsTalking=lambda: False, WaitingForChoice=lambda: False, HasSharedRoadsideNight=lambda: False)
+        act = NS(
+            GetGameInstance=lambda: 'game',
+            Today=lambda: clock.today, Hour=lambda: clock.hour, Now=lambda: clock.now,
+            m_phase=0, m_kind='', m_day=0, m_actor=88, m_beforeWeGoOffered=True, m_beforeWeGoAtCamp=True,
+            m_beforeWeGoBedDay=11, m_beforeWeGoBedActor=88, m_beforeWeGoMarriedVariant=False,
+            m_roadCallback=False, m_roadStartPos=None, m_roadLastPos=None, m_roadMoved=False,
+            m_roadMountSeconds=0.0, m_roadTickAt=0.0, m_unavailableSince=0.0, m_talkActive=False, m_sequence=1, m_cursor=0,
+            Fact=lambda name: facts.get(name, 0),
+            Set=lambda name, val: facts.update({name: val}),
+            Active=lambda: act.m_phase > 0,
+            BeforeWeGoEnabled=lambda: True, BeforeWeGoAudio=lambda *a: True,
+            MarriedRoadPlace=lambda p: True, Ready=lambda p, a: True,
+            Begin=lambda kind, phase, a: (setattr(act, 'm_kind', kind), setattr(act, 'm_phase', phase), setattr(act, 'm_day', clock.today + 1)),
+            Entry=lambda kind, obj, st: entries.append((kind, obj, st)),
+            Hint=hints.append, Cancel=lambda: setattr(act, 'm_phase', 0),
+            EndJournal=lambda s: None, Log=lambda m: None, Clear=lambda: None,
+        )
+        act.BeforeWeGoDayEligible = lambda d: run(ACTIVITIES, 'BeforeWeGoDayEligible', act, {})
+        bindings = dict(
+            player=player, actor=actor, token=1,
+            IsDefined=lambda x: x is not None, Equals=lambda a, b: a == b, NotEquals=lambda a, b: a != b,
+            EnumInt=lambda v: v, ClampF=lambda v, lo, hi: max(lo, min(hi, v)), AbsF=abs, MaxF=max,
+            Vector4=lambda: NS(x=0.0),
+            EntityID=lambda: 0,
+            PHEConfig=NS(Get=lambda g: config), PHEVoice=NS(IsMaleV=lambda g: True, Get=lambda g: NS(IsBusy=lambda: False)),
+            PHEOutings=NS(IsDate=lambda k: False),
+            PHEPartner=NS(Get=lambda g: partner, IsMarried=lambda g: True),
+            PHECompanionMenu=NS(Get=lambda g: NS(CanOfferConversation=lambda: True)),
+            PHERelationship=NS(Get=lambda g: NS(IsCold=lambda: False)),
+            PHEMarriedRoadPhase=NS(Opening=70, Choice=71, OptIn=72, Driving=74, Finish=75, Decline=73),
+            GameInstance=NS(GetCameraSystem=lambda g: NS(IsInCameraFrustum=lambda *a: True), GetJournalManager=lambda g: NS(ChangeEntryState=lambda *a: entries.append(a))),
+            GetPlayer=lambda g: player,
+            GetMountedVehicle=lambda p: pos.veh,
+            JournalNotifyOption=NS(Notify='notify', DoNotNotify='no'),
+            gameJournalEntryState=NS(Active='active', Inactive='inactive', Succeeded='succeeded'),
+        )
+        bindings['Vector4'].Distance = lambda a, b: abs(a.x - b.x)
+        # 1. StartBeforeWeGo expires stale past-noon offer and StartMarriedRoadIfReady does not burn cooldown early.
+        self.assertFalse(run(ACTIVITIES, 'StartBeforeWeGo', act, bindings))
+        self.assertFalse(act.m_beforeWeGoOffered)
+        self.assertTrue(run(ACTIVITIES, 'StartMarriedRoadIfReady', act, bindings))
+        self.assertEqual(facts['phe_married_road_last_day'], 0)
+        # 2. Reaching Choice persists cooldown; OptIn begins Driving.
+        act.Open = lambda k, o: entries.append(('open', k, o))
+        run(ACTIVITIES, 'OnTalkCompleted', act, bindings)
+        self.assertEqual(facts['phe_married_road_last_day'], 11)
+        self.assertEqual(act.m_phase, 71)
+        act.m_phase = 72
+        run(ACTIVITIES, 'OnTalkCompleted', act, bindings)
+        self.assertEqual(act.m_phase, 74)
+        # 3. Parked car for 30s does not set m_roadMoved.
+        for t in range(100, 132, 2):
+            clock.now = float(t)
+            run(ACTIVITIES, 'TickMarriedRoad', act, bindings)
+        self.assertFalse(act.m_roadMoved)
+        self.assertEqual(act.m_roadMountSeconds, 0.0)
+        # 4. Driving at speed and distance >= 30 m marks the drive moved.
+        pos.speed = 15.0
+        for step in range(15):
+            clock.now += 2.0
+            pos.x += 20.0
+            run(ACTIVITIES, 'TickMarriedRoad', act, bindings)
+        self.assertTrue(act.m_roadMoved)
+        # 5. Repeatable Before We Go Open resets all 4 branch objectives.
+        entries.clear()
+        act.Path = lambda k: 'quests/' + k
+        run(ACTIVITIES, 'Open', act, dict(bindings, kind='before_we_go', objective='offer'))
+        inactivated = [e[:2] for e in entries if e[2] == 'inactive']
+        self.assertEqual(inactivated, [('before_we_go', 'offer'), ('before_we_go', 'quiet'), ('before_we_go', 'fallback'), ('before_we_go', 'door')])
+
 
 if __name__=='__main__': unittest.main(verbosity=2)

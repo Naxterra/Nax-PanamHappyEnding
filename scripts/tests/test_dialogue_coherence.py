@@ -134,6 +134,7 @@ class ConversationContextTests(unittest.TestCase):
     def test_ordinary_chatter_cannot_interleave_an_ordered_exchange_or_pending_answer(self):
         flags = NS(talking=False, waiting=False, cooling=False)
         partner = NS(IsTalking=lambda: flags.talking, WaitingForRoadsideChoice=lambda: flags.waiting,
+            WaitingForChoice=lambda: flags.waiting,
             RoadsideAmbientCoolingDown=lambda: flags.cooling, ReservesRoadsideAmbient=lambda *a: False)
         body = function_body(COMPANION, 'TrySpeak').split('let name:', 1)[0]
         env = dict(category='night', panam=object(),
@@ -167,6 +168,28 @@ class ConversationContextTests(unittest.TestCase):
         self.assertTrue(all('drink' not in x.get('text', '').lower() for x in categories['evening_invite']))
         self.assertTrue(any('What do you want?' in x['text'] for x in categories['cold_meeting']))
         self.assertFalse(any('?' in x['text'] for x in categories['cold_greeting']))
+
+    def test_waiting_for_choice_covers_all_five_pending_reply_menus(self):
+        state_flags = NS(roadside=False, owe=False, job=False, bwg=False, road=False)
+        activities = NS(WaitingForBeforeWeGoChoice=lambda: state_flags.bwg,
+                        WaitingForMarriedRoadChoice=lambda: state_flags.road)
+        partner = NS(
+            GetGameInstance=lambda: 'game',
+            WaitingForRoadsideChoice=lambda: state_flags.roadside,
+            WaitingForOweChoice=lambda: state_flags.owe,
+            HasJobReplyPage=lambda p: state_flags.job,
+        )
+        env = dict(GetPlayer=lambda g: object(), IsDefined=lambda x: x is not None,
+                   PHEActivities=NS(Get=lambda g: activities))
+        self.assertFalse(run(PARTNER, 'WaitingForChoice', partner, env))
+        for field in ('roadside', 'owe', 'job', 'bwg', 'road'):
+            setattr(state_flags, field, True)
+            self.assertTrue(run(PARTNER, 'WaitingForChoice', partner, env), field)
+            setattr(state_flags, field, False)
+        tick_partner = function_body(COMPANION, 'TickPartnerTalk')
+        self.assertIn('partner.WaitingForChoice()', tick_partner)
+        try_speak = function_body(COMPANION, 'TrySpeak')
+        self.assertIn('partner.WaitingForChoice()', try_speak)
 
 
 class ActivityRetryTests(unittest.TestCase):

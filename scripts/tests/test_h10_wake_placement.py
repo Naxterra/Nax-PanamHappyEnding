@@ -979,60 +979,103 @@ class H10BedAisleTests(unittest.TestCase):
         self.assertEqual(run(WAKE_PREFLIGHT, "FindWakePlacement", None, bindings), PLAN.Normal)
 
     def test_delayed_h10_floor_confirmation_grants_sleep_credit_once_on_wake(self):
+        floor_shared = False
+        in_room = True
+        near_exit = False
+        raw_aisle = EngineVector(0.0, 0.0, 0.0)
+        player = NS(GetGame=lambda: "game", GetWorldPosition=lambda: EngineVector(5.0, 0.0, 0.0))
+        actor = NS(IsAttached=lambda: True, GetEntityID=lambda: 91, GetWorldPosition=lambda: EngineVector(1.0, 1.0, 0.0))
+        nav = NS(FindPointInSphereForCharacter=lambda pt, r, who: NS(status="ok", point=pt))
+        floor_src = (
+            "func ActorSharesH10BedFloor() -> Bool {"
+            + function_body(HOME, "ActorSharesH10BedFloor")
+            .replace("let rawAisle: Vector4;", "let rawAisle = knownAisle;")
+            .replace("let room: array<Vector4>;\n    let height: Float;", "let room = [];\n    let height = 3.0;")
+            + "}"
+        )
+        home = NS(
+            Contains=lambda p: in_room,
+            RoomBoundary=lambda p, r, h: True,
+            RoomPath=lambda g, n, a, s, t, r, h, ig: floor_shared,
+        )
+        home_bindings = dict(
+            player=player, actor=actor, knownAisle=raw_aisle,
+            IsDefined=lambda x: x is not None,
+            PHEHomeArea=NS(NearExit=lambda p: near_exit, ReadBedAisle=lambda p, a: True),
+            GameInstance=NS(GetAINavigationSystem=lambda g: nav),
+            worldNavigationRequestStatus=NS(OK="ok"),
+            NotEquals=lambda a, b: a != b, Equals=lambda a, b: a == b,
+            Vector4=EngineVector,
+        )
+        self.assertFalse(run(floor_src, "ActorSharesH10BedFloor", home, home_bindings))
+        floor_shared = True
+        self.assertTrue(run(floor_src, "ActorSharesH10BedFloor", home, home_bindings),
+                        "V standing 5 m away from the bed aisle inside H10 still earns floor credit once Panam is connected")
+        in_room = False
+        self.assertFalse(run(floor_src, "ActorSharesH10BedFloor", home, home_bindings))
+
         credits = []
         facts = dict(phe_morning_completed_day=0, phe_mornings_together=0, phe_shared_sleep_reward_day=0, phe_morning_after_day=0)
-        player = NS(GetWorldPosition=lambda: EngineVector(0, 0))
-        bed_puppet = NS(GetEntityID=lambda: 91)
-        room = NS(SharesBedFloor=lambda p, a: floor_shared)
         activities = NS(OnMorningCompleted=lambda day: None, ArmBeforeWeGo=lambda day, actor: credits.append(("bwg", day, actor)), ArmCampBeforeWeGo=lambda day, actor: None)
         rel = NS(OnMorningTogether=lambda: None, OnSleptTogether=lambda: credits.append(("slept",)))
         partner = NS(
             GetGameInstance=lambda: "game",
             m_pendingWake=True, m_pendingWakeActor=91, m_pendingWakeMinute=2880,
             m_pendingWakeNeedsFloorCredit=True,
+            m_talkKind="morning", m_talkSpeaker=actor, m_talkDay=3, m_talkActor=91,
+            m_talkFulfillsCampMorning=False, m_activityToken=0, m_talkRaidToken=0,
+            m_eveningRaidToken=0, m_playingJobScene=0, m_talkingAboutJob=0,
+            m_talkJobTopic="", m_talkCampTopic="", m_talkCampNight=0,
+            m_pendingAffectionResponse=-1, m_talk=[], m_lineStarted=False,
             ClearWake=lambda: setattr(partner, "m_pendingWake", False),
             CloseMorning=lambda state: None, Log=lambda msg: None,
             Fact=lambda name: facts.get(name, 0),
             SetFactValue=lambda name, value: facts.update({name: value}),
             Today=lambda: 2,
         )
-        bindings = dict(
-            talkDay=3, talkActor=91, campMorning=False, bedActor=91, bedDay=3, needsFloorCredit=True,
-            matchedBed=True, player=player, game="game",
-            GameInstance=NS(FindEntityByID=lambda g, aid: bed_puppet if aid == 91 else None),
+        finish_body = function_body(PARTNER, "FinishTalk")
+        morning_block = (
+            finish_body.split('else if Equals(kind, n"morning") {', 1)[1]
+            .split('} else if Equals(kind, n"owe_open") {', 1)[0]
+            .replace("talkDay > 0 ? talkDay : this.Today() + 1", "talkDay")
+            .replace("this.m_pendingWakeMinute / 1440 + 1", "bedDay")
+        )
+        morning_src = (
+            "func FinishMorningTalk() -> Void {\n"
+            "let campMorning = false;\n"
+            "let talkDay = this.m_talkDay;\n"
+            "let talkActor = this.m_talkActor;\n"
+            + morning_block
+            + "\n}"
+        )
+        finish_bindings = dict(
+            player=player, game="game", bedDay=3,
+            IsDefined=lambda x: x is not None, Equals=lambda a, b: a == b, NotEquals=lambda a, b: a != b,
+            ArraySize=len, ArrayClear=list.clear, NameToString=str,
+            GameInstance=NS(FindEntityByID=lambda g, aid: actor if aid == 91 else None),
             GetPlayer=lambda g: player,
-            PHEHomeArea=NS(Get=lambda g: room),
+            PHEPartner=NS(IsRoadsideTalk=lambda k: False),
+            PHEHomeArea=NS(Get=lambda g: NS(ActorSharesH10BedFloor=lambda p, a: run(floor_src, "ActorSharesH10BedFloor", home, home_bindings))),
             PHERelationship=NS(Get=lambda g: rel),
             PHEActivities=NS(Get=lambda g: activities),
             gameJournalEntryState=NS(Succeeded="ok"),
         )
-        floor_shared = False
-        body = function_body(PARTNER, "OnTalkEnded") if "OnTalkEnded" in PARTNER else ""
-        # Execute the exact morning floor-credit conditional block cleanly via a tiny synthetic wrapper.
-        morning_src = (
-            "func CheckFloorCredit() -> Void {\n"
-            "  let needsFloorCredit = this.m_pendingWakeNeedsFloorCredit;\n"
-            "  let matchedBed = !campMorning && this.m_pendingWake && talkDay == bedDay && Equals(talkActor, bedActor);\n"
-            "  if matchedBed && needsFloorCredit && this.Fact(n\"phe_shared_sleep_reward_day\") < bedDay {\n"
-            "    let bedPuppet = GameInstance.FindEntityByID(this.GetGameInstance(), bedActor);\n"
-            "    if IsDefined(bedPuppet) && PHEHomeArea.Get(this.GetGameInstance()).SharesBedFloor(GetPlayer(this.GetGameInstance()), bedPuppet) {\n"
-            "      this.SetFactValue(n\"phe_shared_sleep_reward_day\", bedDay);\n"
-            "      let floorRel = PHERelationship.Get(this.GetGameInstance());\n"
-            "      if IsDefined(floorRel) { floorRel.OnSleptTogether(); }\n"
-            "    }\n"
-            "  }\n"
-            "}"
-        )
-        self.assertIn("if matchedBed && needsFloorCredit && this.Fact(n\"phe_shared_sleep_reward_day\") < bedDay {", PARTNER)
-        run(morning_src, "CheckFloorCredit", partner, bindings)
-        self.assertEqual(credits, [])
+        in_room, floor_shared = True, False
+        run(morning_src, "FinishMorningTalk", partner, finish_bindings)
+        self.assertEqual(credits, [("bwg", 3, 91)])
         self.assertEqual(facts["phe_shared_sleep_reward_day"], 0)
         floor_shared = True
-        run(morning_src, "CheckFloorCredit", partner, bindings)
-        self.assertEqual(credits, [("slept",)])
+        partner.m_pendingWake = True
+        partner.m_talkKind = "morning"
+        partner.m_talkDay = 3
+        partner.m_talkActor = 91
+        run(morning_src, "FinishMorningTalk", partner, finish_bindings)
+        self.assertIn(("slept",), credits)
         self.assertEqual(facts["phe_shared_sleep_reward_day"], 3)
-        run(morning_src, "CheckFloorCredit", partner, bindings)
-        self.assertEqual(credits, [("slept",)], "confirmed sleep credit never duplicates")
+        partner.m_pendingWake = True
+        partner.m_talkKind = "morning"
+        run(morning_src, "FinishMorningTalk", partner, finish_bindings)
+        self.assertEqual([c for c in credits if c == ("slept",)], [("slept",)], "confirmed sleep credit never duplicates")
 
 
 if __name__ == "__main__":

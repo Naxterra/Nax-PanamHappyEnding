@@ -110,12 +110,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     return !this.m_waitForLookAway;
   }
   private func WaitingForReply() -> Bool {
-    let game = this.GetGameInstance();
-    let partner = PHEPartner.Get(game);
-    let activities = PHEActivities.Get(game);
-    return partner.WaitingForRoadsideChoice() || activities.WaitingForBeforeWeGoChoice()
-      || partner.HasJobReplyPage(GetPlayer(game)) || partner.WaitingForOweChoice()
-      || activities.WaitingForMarriedRoadChoice();
+    return PHEPartner.Get(this.GetGameInstance()).WaitingForChoice();
   }
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));

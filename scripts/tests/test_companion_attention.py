@@ -71,7 +71,8 @@ class CompanionAttentionTests(unittest.TestCase):
         actor = actor_obj(101)
         player = actor_obj(1)
         flags = NS(waiting=True, owe=True, owe_actor=101, roadside=False, roadside_actor=None,
-                   job=False, job_actor=0, act_choice=False, talk=False, follow_v=False, dist=2.0)
+                   job=False, job_actor=0, act_choice=False, talk=False, follow_v=False, dist=2.0,
+                   player_vehicle=None, actor_vehicle=None)
         activities = NS(ReservesChoiceActor=lambda eid: flags.act_choice and eid == 101,
                         BeforeWeGoFollowV=lambda tok: flags.follow_v)
         partner = NS(
@@ -87,18 +88,24 @@ class CompanionAttentionTests(unittest.TestCase):
             ReservesConversationActor=lambda a: flags.talk,
             Get=lambda g: partner,
         )
+        get_mounted = lambda obj: flags.player_vehicle if obj is player else flags.actor_vehicle
         partner.ReservesChoiceActor = lambda a: run(
             PARTNER, 'ReservesChoiceActor', partner,
             dict(actor=a, GetPlayer=lambda g: player, IsDefined=lambda x: x is not None,
+                 GetMountedVehicle=get_mounted,
                  EntityID=NS(IsDefined=bool), ScriptedPuppet=NS(IsDefeated=lambda a: False),
                  NPCPuppet=NS(IsInCombat=lambda a: False), Vector4=Vec,
                  PHEActivities=NS(Get=lambda g: activities))
         )
         hold = lambda: run(
             PARTNER, 'WantsConversationHold', partner,
-            dict(actor=actor, PHEActivities=NS(Get=lambda g: activities))
+            dict(actor=actor, GetPlayer=lambda g: player, IsDefined=lambda x: x is not None,
+                 GetMountedVehicle=get_mounted, PHEActivities=NS(Get=lambda g: activities))
         )
         self.assertTrue(hold())
+        flags.player_vehicle = 'car'
+        self.assertFalse(hold())
+        flags.player_vehicle = None
         flags.waiting = False
         flags.talk = True
         self.assertTrue(hold())
@@ -111,6 +118,8 @@ class CompanionAttentionTests(unittest.TestCase):
         res_act = function_body(ACTIVITIES, 'ReservesChoiceActor')
         self.assertIn('WaitingForBeforeWeGoChoice()', res_act)
         self.assertIn('WaitingForMarriedRoadChoice()', res_act)
+        hold_body = function_body(COMPANION, 'MaintainConversationHold')
+        self.assertIn('this.m_roleMode == 4 ? 4.5 : 4.0', hold_body)
 
     def test_pre_dialogue_facing_rotates_away_facing_companion_with_bounded_wait(self):
         player = actor_obj(1, pos=Vec(0.0, 2.0, 0.0))
@@ -163,12 +172,19 @@ class CompanionAttentionTests(unittest.TestCase):
         self.assertIn('head.suppress = 1.0;', face_v)
         gaze_fn = function_body(COMPANION, 'UpdateCompanionGaze')
         for guard in ('!player.IsInCombat()', '!NPCPuppet.IsInCombat(actor)',
+                      '!this.m_yielded', '!this.m_borrowed', '!this.InScene(actor)',
+                      'IsActorInWorkspot(actor)', '!IsDefined(GetMountedVehicle(actor))',
                       '!PHEAffection.Get(game).OwnsBorrowedEntity(actor.GetEntityID())',
                       '<= 8.0', 'head.suppress = 1.0;', 'this.ClearCompanionGaze();'):
             self.assertIn(guard, gaze_fn)
         self.assertIn('this.ClearCompanionGaze();', function_body(COMPANION, 'Borrow'))
-        self.assertIn('!IsDefined(GetMountedVehicle(actor))', gaze_fn)
+        tick_fn = function_body(COMPANION, 'Tick')
+        self.assertGreaterEqual(tick_fn.count('this.ClearCompanionGaze();'), 9)
+        self.assertIn('this.ClearCompanionGaze();', function_body(COMPANION, 'ProcessSuspension'))
+        apply_fn = function_body(COMPANION, 'ApplyRole')
+        self.assertIn('if mode == 1 && this.m_roleMode == 5', apply_fn)
         service = function_body(COMPANION, 'ServiceCompanionAttention')
+        self.assertIn('distance > 4.8', service)
         self.assertIn('this.m_staleFollowTicks >= 2', service)
         self.assertIn('this.FacingAngleToPlayer(player, actor) > 50.0', service)
 

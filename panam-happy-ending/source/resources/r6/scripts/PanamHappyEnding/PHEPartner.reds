@@ -1812,6 +1812,7 @@ public class PHEPartner extends ScriptableSystem {
     if !this.WaitingForChoice() || !IsDefined(actor) || !actor.IsAttached()
       || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
       || !IsDefined(player) || player.IsInCombat()
+      || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor))
       || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 10.0 { return false; }
     let id = actor.GetEntityID();
     if this.WaitingForOweChoice() && (!EntityID.IsDefined(this.m_oweActor) || Equals(id, this.m_oweActor)) { return true; }
@@ -1822,9 +1823,13 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   public func WantsConversationHold(actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    if !IsDefined(actor) || !IsDefined(player)
+      || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor)) { return false; }
     if this.ReservesChoiceActor(actor) { return true; }
     return this.ReservesConversationActor(actor)
-      && !PHEActivities.Get(this.GetGameInstance()).BeforeWeGoFollowV(this.m_activityToken);
+      && !PHEActivities.Get(game).BeforeWeGoFollowV(this.m_activityToken);
   }
 
   // Keep this exact speaker through the quiet gaps between confirmed lines.

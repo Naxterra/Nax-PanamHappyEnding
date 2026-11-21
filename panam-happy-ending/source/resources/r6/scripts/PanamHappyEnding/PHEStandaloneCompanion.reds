@@ -1174,7 +1174,9 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     return true;
   }
   private func MaintainConversationHold(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
-    if !PHEPartner.Get(this.GetGameInstance()).WantsConversationHold(actor) { return false; }
+    let distance = Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition());
+    if !PHEPartner.Get(this.GetGameInstance()).WantsConversationHold(actor)
+      || distance > (this.m_roleMode == 4 ? 4.5 : 4.0) { return false; }
     if this.m_roleMode == 4 {
       if IsDefined(this.m_rotate) {
         if this.RotateActive(actor) && this.Now() < this.m_rotateDeadline && this.FacingAngleToPlayer(player, actor) > 15.0 { return true; }
@@ -1224,8 +1226,11 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
   private func UpdateCompanionGaze(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
     let game = this.GetGameInstance();
+    let workspots = GameInstance.GetWorkspotSystem(game);
     let eligible = PHEConfig.Get(game).faceV && IsDefined(player) && IsDefined(actor)
       && actor.IsAttached() && Equals(actor, this.Actor())
+      && !this.m_yielded && !this.m_borrowed && !this.InScene(actor)
+      && (!IsDefined(workspots) || !workspots.IsActorInWorkspot(actor))
       && !player.IsInCombat() && !NPCPuppet.IsInCombat(actor)
       && !this.m_suspended && !IsDefined(this.m_depart)
       && !IsDefined(GetMountedVehicle(actor)) && !this.MountBusy(actor)
@@ -1271,7 +1276,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
       || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor)) || this.MountBusy(actor)
       || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(actor)
-      || PHEPartner.Get(game).WantsConversationHold(actor) {
+      || this.m_roleMode == 4 {
       this.m_staleFollowTicks = 0;
       return;
     }
@@ -1279,7 +1284,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let actorPos = actor.GetWorldPosition();
     let distance = Vector4.Distance(playerPos, actorPos);
     if this.m_roleMode == 5 {
-      if !this.RotateActive(actor) || this.Now() >= this.m_rotateDeadline || distance > 3.0 {
+      if !this.RotateActive(actor) || this.Now() >= this.m_rotateDeadline || distance > 4.8 {
         this.m_roleMode = 0;
         this.ApplyRole();
       }
@@ -1323,7 +1328,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if mode != 1 && mode != 2 { return; }
     if this.m_yielded { return; }
     if this.MaintainConversationHold(player, actor) { return; }
-    if this.m_roleMode == 5 && (this.RotateActive(actor) && this.Now() < this.m_rotateDeadline) { return; }
+    if mode == 1 && this.m_roleMode == 5 && (this.RotateActive(actor) && this.Now() < this.m_rotateDeadline) { return; }
     if this.m_roleMode == mode {
       let command: ref<AICommand> = mode == 1 ? this.m_follow : this.m_hold;
       if IsDefined(command) {
@@ -1469,11 +1474,15 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.ServiceHomeWakePlacement(player);
     this.TryRestoreWaiting(player);
     let playerState = player.GetPlayerStateMachineBlackboard();
-    if !IsDefined(playerState) || playerState.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 { return; }
+    if !IsDefined(playerState) || playerState.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) < 1 {
+      this.ClearCompanionGaze();
+      return;
+    }
     this.ServiceMountCommand(player, this.Actor());
     if this.m_readyAt <= 0.0 { this.m_readyAt = this.Now() + 8.0; }
     if this.Now() < this.m_readyAt { return; }
     if !this.Enabled() {
+      this.ClearCompanionGaze();
       this.DeleteOwnedWhenFree();
       return;
     }
@@ -1483,6 +1492,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let actor = this.Actor();
     if this.m_borrowed { this.Recover(); }
     if this.Mode() == 3 {
+      this.ClearCompanionGaze();
       this.ClearCommitmentReturn();
       if this.m_borrowed || this.ScenePending() || this.InScene(actor) { return; }
       this.DeleteOwnedWhenFree();
@@ -1490,15 +1500,23 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.m_roleMode = 0;
       return;
     }
-    if this.Mode() != 1 && this.Mode() != 2 { return; }
+    if this.Mode() != 1 && this.Mode() != 2 {
+      this.ClearCompanionGaze();
+      return;
+    }
     // Yield an already loaded companion before the eligibility guard returns.
     // Keep her exact registration suspended for the native camp actor.
     if this.StoryPending() {
+      this.ClearCompanionGaze();
       if IsDefined(actor) && !this.m_borrowed && !this.ScenePending() { this.YieldToActivity(player, actor); }
       return;
     }
-    if !PHEPartner.IsPartner(this.GetGameInstance()) || this.m_borrowed || this.ScenePending() { return; }
+    if !PHEPartner.IsPartner(this.GetGameInstance()) || this.m_borrowed || this.ScenePending() {
+      this.ClearCompanionGaze();
+      return;
+    }
     if !IsDefined(actor) {
+      this.ClearCompanionGaze();
       if this.Mode() == 1 && !this.Spawned() && !this.StoryPending() && this.Now() >= this.m_nextSpawn {
         this.m_nextSpawn = this.Now() + 5.0;
         this.Spawn(player);
@@ -1509,10 +1527,19 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     actor.EnableInteraction(n"ReturnTalk", false);
     this.CheckSpec(actor);
     this.CapturePosition(actor);
-    if this.YieldToActivity(player, actor) { return; }
+    if this.YieldToActivity(player, actor) {
+      this.ClearCompanionGaze();
+      return;
+    }
     this.RecoverWaitingIntent(player, actor);
-    if this.m_waitRestoreFailed || this.m_waitRestorePending || IsDefined(this.m_waitAction) { return; }
-    if this.StartHomeFollowPlacement(player, actor) { return; }
+    if this.m_waitRestoreFailed || this.m_waitRestorePending || IsDefined(this.m_waitAction) {
+      this.ClearCompanionGaze();
+      return;
+    }
+    if this.StartHomeFollowPlacement(player, actor) {
+      this.ClearCompanionGaze();
+      return;
+    }
     this.ApplyRole();
     this.ServiceCompanionAttention(player, actor);
     this.TickVehicle(player, actor);
@@ -1795,6 +1822,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
 
   private func ProcessSuspension(player: ref<PlayerPuppet>) -> Bool {
     if !this.m_suspended { return false; }
+    this.ClearCompanionGaze();
     let entities = GameInstance.GetDynamicEntitySystem();
     let ids = entities.GetTaggedIDs(n"phe_owned_companion");
     if this.Mode() == 3 && (ArraySize(ids) == 0 && !entities.IsManaged(this.m_suspendedID)
@@ -2256,6 +2284,11 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
         if NotEquals(reserved, seat) {
           vehicleAI.ReleaseSeatReservedBy(actor.GetEntityID());
         } else {
+        if this.m_roleMode == 4 || IsDefined(this.m_hold) || IsDefined(this.m_rotate) {
+          if IsDefined(this.m_hold) { ai.CancelCommand(this.m_hold); this.m_hold = null; }
+          if IsDefined(this.m_rotate) { ai.CancelCommand(this.m_rotate); this.m_rotate = null; }
+          this.m_roleMode = 0;
+        }
         ai.OnSeatReserved(vehicle.GetEntityID());
         let data = new MountEventData();
         data.mountParentEntityId = vehicle.GetEntityID();

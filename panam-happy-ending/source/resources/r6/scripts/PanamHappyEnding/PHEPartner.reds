@@ -2452,7 +2452,7 @@ public class PHEPartner extends ScriptableSystem {
     let night = this.CampNight();
     if night <= 0 || this.Fact(n"phe_morning_after_day") > 0 || this.Fact(n"phe_evening_invite_day") != night
       || this.m_eveningRaidToken > 0 || this.m_owePhase != 0 || this.WaitingForChoice() { return false; }
-    if oweOnly && (this.m_oweDeferredNight == night || !this.OweAssetsReady()) { return false; }
+    if oweOnly && this.m_oweDeferredNight == night { return false; }
     return true;
   }
 

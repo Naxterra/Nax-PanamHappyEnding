@@ -460,6 +460,7 @@ class ExactYieldProofTests(unittest.TestCase):
         for changes, expected in [
             ({}, True),
             ({"owe_only": False}, True),
+            ({"owe_only": True, "owe_assets": False}, True),
             ({"waiting_owe": True, "owe_phase": 2, "hour": 4, "night": 0}, True),
             ({"waiting_owe": True, "owe_phase": 2, "owe_actor": 202}, False),
             ({"deferred": 10}, False),

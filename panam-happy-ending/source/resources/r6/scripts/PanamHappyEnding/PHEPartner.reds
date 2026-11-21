@@ -819,7 +819,12 @@ public class PHEPartner extends ScriptableSystem {
       if Equals(status, n"nearby") {
         message = "Panam is nearby. Join her at the quiet camp spot.";
       } else if Equals(status, n"commuting") {
-        message = "Panam is on her way. Wait with her at the quiet camp spot when she arrives.";
+        let resident = PHEPartner.NativeCampPanam(game);
+        if !PHEDeps.HasNightCityAllies() && IsDefined(resident) && GameInstance.GetCameraSystem(game).IsInCameraFrustum(resident, 2.0, 0.8) {
+          message = "Look away from the main camp for a moment so Panam can join you at the quiet camp spot.";
+        } else {
+          message = "Panam is on her way. Wait with her at the quiet camp spot when she arrives.";
+        }
       } else if Equals(status, n"live_elsewhere") {
         message = "Panam is still away from the campfire. Bring her here through Night City Allies.";
       } else if Equals(status, n"native_activity") {
@@ -1464,8 +1469,14 @@ public class PHEPartner extends ScriptableSystem {
       && this.OutOfCombat(player) && this.Now() - this.m_lastHint > 60.0
       && StrLen(PHECompanion.Get(this.GetGameInstance()).QuietReason(player)) == 0 {
       this.m_lastHint = this.Now();
-      let hint = PHEDeps.HasNightCityAllies() ? "Ask Panam to rejoin your squad, then meet her at the campfire."
-        : "Call Panam to resume following, then meet her at the campfire.";
+      let hint: String;
+      if PHEDeps.HasNightCityAllies() {
+        hint = "Ask Panam to rejoin your squad, then meet her at the campfire.";
+      } else if PHEStandaloneCompanion.Get(this.GetGameInstance()).Mode() == 1 {
+        hint = "Look away from the main camp for a moment so Panam can join you at the campfire.";
+      } else {
+        hint = "Call Panam to resume following, then meet her at the campfire.";
+      }
       PHEDeps.Notify(this.GetGameInstance(), hint);
     }
   }
@@ -2567,6 +2578,64 @@ public class PHEPartner extends ScriptableSystem {
     // is created here, and a saved plan can never fall back to this admission.
     if this.m_campMorningDay != 0 || this.m_campMorningCursor != 0 || ArraySize(this.m_campMorningPlan) != 0 { return false; }
     return this.HasRegisteredCampCompanion(actor);
+  }
+
+  public func CampRestGatheringReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
+    if !IsDefined(player) || !EntityID.IsDefined(actor) || player.IsDead() || player.IsInCombat() { return false; }
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    if !config.partnerEvenings || !PHEPartner.IsPartner(game) || this.Cold() || this.Fact(n"phe_evenings_together") <= 0 { return false; }
+    if Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 12.0 { return false; }
+    let morningDay: Int32 = this.Fact(n"phe_morning_after_day");
+    if morningDay <= 0 { return false; }
+    let today: Int32 = this.Today();
+    let hour: Int32 = this.Hour();
+    if !((today + 2 == morningDay && hour >= 19) || (today + 1 == morningDay && hour < 6)) { return false; }
+    return this.HasRegisteredCampCompanion(actor);
+  }
+
+  public func CanSpawnCampGatheringCompanion(player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) || player.IsDead() || player.IsInCombat() { return false; }
+    let game = this.GetGameInstance();
+    if !PHEPartner.IsPartner(game) { return false; }
+    if Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 5.0 { return false; }
+    let config = PHEConfig.Get(game);
+    let today: Int32 = this.Today();
+    let day: Int32 = today + 1;
+    let hour: Int32 = this.Hour();
+    let cold: Bool = this.Cold();
+    let morningDay: Int32 = this.Fact(n"phe_morning_after_day");
+    if config.partnerEvenings && !cold && this.Fact(n"phe_evenings_together") > 0 {
+      if morningDay == day && hour >= 6 && hour < 12 && !this.MorningCompleted(today)
+        && this.m_campMorningDay == 0 && this.m_campMorningCursor == 0 && ArraySize(this.m_campMorningPlan) == 0 {
+        return true;
+      }
+      if morningDay > 0 && ((today + 2 == morningDay && hour >= 19) || (day == morningDay && hour < 6)) {
+        return true;
+      }
+    }
+    let night: Int32 = this.CampNight();
+    if night > 0 && morningDay <= 0 && config.partnerEvenings {
+      if config.sharedRaids && this.Fact(n"phe_evening_invite_day") == night
+        && PHEActivities.Get(game).RaidCelebrationPending(this.m_eveningRaidToken) {
+        return true;
+      }
+      let rel: ref<PHERelationship> = PHERelationship.Get(game);
+      let oweOnly: Bool = IsDefined(rel) && rel.OnlyMissedEveningGrudge();
+      if this.Fact(n"phe_evening_invite_day") == night && this.m_eveningRaidToken == 0
+        && this.m_owePhase == 0 && !this.WaitingForChoice() && !(oweOnly && this.m_oweDeferredNight == night) {
+        return true;
+      }
+    }
+    if config.partnerEvenings && this.m_owePhase == 4 && this.OweAssetsReady() {
+      let rel: ref<PHERelationship> = PHERelationship.Get(game);
+      if IsDefined(rel) && rel.OnlyMissedEveningGrudge()
+        && day >= this.m_oweReadyDay && day <= this.m_oweDeadlineDay && hour >= 6 && hour < 19
+        && (!EntityID.IsDefined(this.m_oweActor) || !this.HasRegisteredCampCompanion(this.m_oweActor)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public func HasRegisteredCampCompanion(actor: EntityID) -> Bool {

@@ -1193,6 +1193,17 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     }
     return false;
   }
+  private func CanSpawnForCampGathering(player: ref<PlayerPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    if !this.Enabled() || this.Mode() != 1 || this.m_borrowed || this.m_suspended || this.m_resumeRequested
+      || this.m_waitRestorePending || this.m_waitRestoreIssued || this.m_waitRestoreFailed || IsDefined(this.m_waitAction)
+      || this.ScenePending() || this.StoryPending() || PHEVoice.Get(game).IsBusy()
+      || PHEActivities.Get(game).ReservesNativeActor()
+      || !PHEPartner.Get(game).CanSpawnCampGatheringCompanion(player)
+      || !this.OnlyIdleCampResidentNear(player, this.ResidentRadius()) { return false; }
+    let resident = PHEPartner.NativeCampPanam(game);
+    return IsDefined(resident) && !GameInstance.GetCameraSystem(game).IsInCameraFrustum(resident, 2.0, 0.8);
+  }
   private func Spawn(player: ref<PlayerPuppet>) -> Void {
     if !this.Free(player) || this.ScenePending() || this.StoryPending() || this.m_borrowed
       || PHEActivities.Get(this.GetGameInstance()).ReservesNativeActor() { return; }
@@ -1201,7 +1212,10 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if ArraySize(ids) > 0 { return; }
     // A native/foreign Panam already at this location keeps her own activity.
     let others = PHEDeps.NearbyPanams(this.GetGameInstance(), player, this.ResidentRadius());
-    if ArraySize(others) > 0 { this.State("Panam is already nearby in another activity; companion arrival is deferred."); return; }
+    if ArraySize(others) > 0 && !this.CanSpawnForCampGathering(player) {
+      this.State("Panam is already nearby in another activity; companion arrival is deferred.");
+      return;
+    }
     let position: Vector4;
     if !this.ArrivalPoint(player, position) { this.State("Waiting for clear walkable ground for Panam."); return; }
     let spec = new DynamicEntitySpec();
@@ -1623,9 +1637,10 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       this.YieldDiagnostic("Resume waits for the exact registration's observed stored anchor.");
       this.ClearCommitmentReturn(); return true;
     }
-    // Enable uses the stored spec. Wait until that known position is behind the
-    // actual camera; never infer it from V's position or a different actor.
-    if !this.BehindCamera(this.m_nativeAnchor) {
+    // Enable uses the stored spec. When that known anchor is nearby, wait until
+    // it is behind the camera; a distant 90+ m anchor from another part of the
+    // map is not replayed visibly at the player's position.
+    if Vector4.Distance(player.GetWorldPosition(), this.m_nativeAnchor) <= 90.0 && !this.BehindCamera(this.m_nativeAnchor) {
       this.YieldDiagnostic("Resume waits until the exact stored anchor is behind the camera.");
       this.ClearCommitmentReturn(); return true;
     }
@@ -1719,7 +1734,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private func CampGatheringReady(player: ref<PlayerPuppet>, id: EntityID) -> Bool {
     let game = this.GetGameInstance();
     let partner = PHEPartner.Get(game);
-    return partner.CampMorningReturnReady(player, id) || partner.RaidCelebrationGatheringReady(player, id)
+    return partner.CampMorningReturnReady(player, id) || partner.CampRestGatheringReady(player, id)
+      || partner.RaidCelebrationGatheringReady(player, id)
       || partner.OweFollowUpGatheringReady(player, id) || partner.CampEveningGatheringReady(player, id)
       || PHEActivities.Get(game).CampBeforeWeGoGatheringReady(player, id);
   }

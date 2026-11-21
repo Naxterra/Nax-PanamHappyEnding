@@ -408,10 +408,13 @@ class ExactYieldProofTests(unittest.TestCase):
                 ({'checkpoint': False, 'camp_bwg': True}, True),
                 ({'checkpoint': False, 'camp_bwg': True, 'idle': False}, False),
                 ({'checkpoint': False, 'camp_bwg': True, 'visible': True}, False),
+                ({'checkpoint': False, 'camp_rest': True}, True),
+                ({'checkpoint': False, 'camp_rest': True, 'idle': False}, False),
+                ({'checkpoint': False, 'camp_rest': True, 'visible': True}, False),
                 ({'visible': True}, False), ({'resident': False}, False), ({'enabled': False}, False)]:
             f = dict(mode=1,suspended=True,requested=False,borrowed=False,wait=False,issued=False,failed=False,
                      action=None,scene=False,story=False,voice=False,reserved=False,checkpoint=True,idle=True,
-                     visible=False,resident=True,enabled=True,raid=False,owe=False,camp_evening=False,camp_bwg=False)
+                     visible=False,resident=True,enabled=True,raid=False,owe=False,camp_evening=False,camp_bwg=False,camp_rest=False)
             f.update(changes)
             receiver = NS(Enabled=lambda:f['enabled'],Mode=lambda:f['mode'],m_suspended=f['suspended'],
                 m_resumeRequested=f['requested'],m_borrowed=f['borrowed'],m_waitRestorePending=f['wait'],
@@ -423,6 +426,7 @@ class ExactYieldProofTests(unittest.TestCase):
                 PHEActivities=NS(Get=lambda game:NS(ReservesNativeActor=lambda:f['reserved'],
                                                     CampBeforeWeGoGatheringReady=lambda player,id:f['camp_bwg'] and id==101)),
                 PHEPartner=NS(Get=lambda game:NS(CampMorningReturnReady=lambda player,id:f['checkpoint'] and id==101,
+                                                CampRestGatheringReady=lambda player,id:f['camp_rest'] and id==101,
                                                 RaidCelebrationGatheringReady=lambda player,id:f['raid'] and id==101,
                                                 OweFollowUpGatheringReady=lambda player,id:f['owe'] and id==101,
                                                 CampEveningGatheringReady=lambda player,id:f['camp_evening'] and id==101),
@@ -536,6 +540,121 @@ class ExactYieldProofTests(unittest.TestCase):
             )
             with self.subTest(case="before_we_go", changes=changes):
                 self.assertEqual(run(ACTIVITIES, "CampBeforeWeGoGatheringReady", act, bindings), expected)
+
+    def test_post_evening_camp_rest_keeps_companion_gathered_until_morning_window(self):
+        for changes, expected in [
+            ({}, True),
+            ({"today": 5, "hour": 5}, True),
+            ({"today": 5, "hour": 6}, False),
+            ({"today": 4, "hour": 18}, False),
+            ({"dist": 12.1}, False),
+            ({"evenings": 0}, False),
+            ({"cold": True}, False),
+            ({"morning_day": 0}, False),
+            ({"registered": False}, False),
+        ]:
+            f = dict(today=4, hour=22, dist=2.0, evenings=2, cold=False, morning_day=6,
+                     evenings_enabled=True, partner=True, registered=True)
+            f.update(changes)
+            player = NS(GetWorldPosition=lambda: f["dist"], IsDead=lambda: False, IsInCombat=lambda: False)
+            partner = NS(
+                GetGameInstance=lambda: "game",
+                Today=lambda: f["today"], Hour=lambda: f["hour"],
+                Cold=lambda: f["cold"],
+                Fact=lambda k: f["evenings"] if k == "phe_evenings_together" else f["morning_day"],
+                HasRegisteredCampCompanion=lambda a: f["registered"] and a == 101,
+            )
+            bindings = dict(
+                player=player, actor=101, EntityID=NS(IsDefined=bool),
+                PHEConfig=NS(Get=lambda g: NS(partnerEvenings=f["evenings_enabled"])),
+                PHEPartner=NS(IsPartner=lambda g: f["partner"], MeetingPosition=lambda: 0.0),
+                Vector4=NS(Distance=lambda a, b: abs(a - b)),
+            )
+            with self.subTest(changes=changes):
+                self.assertEqual(run(PARTNER, "CampRestGatheringReady", partner, bindings), expected)
+
+    def test_distant_anchor_beyond_ninety_metres_does_not_block_camp_resume_while_close_anchor_requires_behind_camera(self):
+        process = function_body(PROVIDER, "ProcessSuspension")
+        anchor_tail = process[process.index("if Vector4.Distance(player.GetWorldPosition(), this.m_nativeAnchor)"):]
+        guard = next(
+            path[-1] for path in guards_for(anchor_tail, 'this.YieldDiagnostic("Resume waits until the exact stored anchor is behind the camera.");')
+        )
+        for anchor_dist, behind, expected_blocked in [
+            (1720.0, False, False),
+            (90.1, False, False),
+            (90.0, False, True),
+            (12.0, True, False),
+        ]:
+            receiver = NS(m_nativeAnchor=anchor_dist, BehindCamera=lambda pos: behind)
+            bindings = dict(player=NS(GetWorldPosition=lambda: 0.0), Vector4=NS(Distance=lambda a, b: abs(a - b)))
+            with self.subTest(anchor_dist=anchor_dist, behind=behind):
+                self.assertEqual(evaluate(guard, receiver, bindings), expected_blocked)
+
+    def test_dismissed_companion_spawns_at_quiet_spot_only_for_unstarted_camp_appointment_with_resident_out_of_view(self):
+        for changes, expected in [
+            ({}, True),
+            ({"dist": 5.01}, False),
+            ({"morning_plan": ["p1"]}, False),
+            ({"morning_completed": True}, False),
+            ({"hour": 14, "morning_day": 6, "camp_morning_day": 0}, False),
+            ({"hour": 22, "morning_day": 6, "today": 4}, True),
+            ({"hour": 22, "morning_day": 0, "night": 5, "invite": 5, "raid": True, "raid_pending": True}, True),
+            ({"hour": 22, "morning_day": 0, "night": 5, "invite": 5, "raid": False}, True),
+            ({"hour": 10, "morning_day": 0, "owe_phase": 4, "owe_only": True, "owe_ready": 5, "owe_deadline": 8}, True),
+            ({"hour": 10, "morning_day": 0, "owe_phase": 4, "owe_only": True, "owe_ready": 5, "owe_deadline": 8, "owe_actor_registered": True}, False),
+        ]:
+            f = dict(dist=2.0, partner=True, enabled=True, cold=False, evenings=2, today=5, hour=6,
+                     morning_day=6, morning_completed=False, camp_morning_day=0, morning_cursor=0,
+                     morning_plan=[], night=0, invite=0, raid=False, raid_pending=False,
+                     owe_phase=0, owe_only=False, owe_ready=0, owe_deadline=0, owe_actor_registered=False)
+            f.update(changes)
+            player = NS(GetWorldPosition=lambda: f["dist"], IsDead=lambda: False, IsInCombat=lambda: False)
+            rel = NS(OnlyMissedEveningGrudge=lambda: f["owe_only"])
+            partner = NS(
+                GetGameInstance=lambda: "game",
+                Today=lambda: f["today"], Hour=lambda: f["hour"], Cold=lambda: f["cold"],
+                CampNight=lambda: f["night"],
+                MorningCompleted=lambda t: f["morning_completed"],
+                WaitingForChoice=lambda: False,
+                OweAssetsReady=lambda: True,
+                HasRegisteredCampCompanion=lambda a: f["owe_actor_registered"],
+                m_campMorningDay=f["camp_morning_day"], m_campMorningCursor=f["morning_cursor"],
+                m_campMorningPlan=f["morning_plan"],
+                m_eveningRaidToken=1 if f["raid"] else 0,
+                m_owePhase=f["owe_phase"], m_oweDeferredNight=0,
+                m_oweReadyDay=f["owe_ready"], m_oweDeadlineDay=f["owe_deadline"], m_oweActor=101,
+                Fact=lambda k: {"phe_evenings_together": f["evenings"], "phe_morning_after_day": f["morning_day"], "phe_evening_invite_day": f["invite"]}[k],
+            )
+            bindings = dict(
+                player=player,
+                EntityID=NS(IsDefined=bool), ArraySize=len,
+                PHEConfig=NS(Get=lambda g: NS(partnerEvenings=f["enabled"], sharedRaids=True)),
+                PHEPartner=NS(IsPartner=lambda g: f["partner"], MeetingPosition=lambda: 0.0),
+                PHEActivities=NS(Get=lambda g: NS(RaidCelebrationPending=lambda t: f["raid_pending"])),
+                PHERelationship=NS(Get=lambda g: rel),
+                Vector4=NS(Distance=lambda a, b: abs(a - b)),
+            )
+            with self.subTest(case="partner", changes=changes):
+                self.assertEqual(run(PARTNER, "CanSpawnCampGatheringCompanion", partner, bindings), expected)
+
+        for visible, idle, allowed, expected in [(False, True, True, True), (True, True, True, False), (False, False, True, False), (False, True, False, False)]:
+            resident = object()
+            provider = NS(
+                Enabled=lambda: True, Mode=lambda: 1, m_borrowed=False, m_suspended=False,
+                m_resumeRequested=False, m_waitRestorePending=False, m_waitRestoreIssued=False,
+                m_waitRestoreFailed=False, m_waitAction=None,
+                ScenePending=lambda: False, StoryPending=lambda: False,
+                GetGameInstance=lambda: "game",
+                OnlyIdleCampResidentNear=lambda *a: idle, ResidentRadius=lambda: 80.0,
+            )
+            bindings = dict(
+                player=object(),
+                PHEVoice=NS(Get=lambda g: NS(IsBusy=lambda: False)),
+                PHEActivities=NS(Get=lambda g: NS(ReservesNativeActor=lambda: False)),
+                PHEPartner=NS(Get=lambda g: NS(CanSpawnCampGatheringCompanion=lambda p: allowed), NativeCampPanam=lambda g: resident),
+                GameInstance=NS(GetCameraSystem=lambda g: NS(IsInCameraFrustum=lambda *a: visible)),
+            )
+            self.assertEqual(run(PROVIDER, "CanSpawnForCampGathering", provider, bindings), expected)
 
 
 if __name__ == '__main__':

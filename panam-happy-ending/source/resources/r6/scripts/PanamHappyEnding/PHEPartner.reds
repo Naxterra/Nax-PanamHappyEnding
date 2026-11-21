@@ -72,6 +72,8 @@ public class PHEPartner extends ScriptableSystem {
   private let m_talkAwaySince: Float;
   private let m_lineStarted: Bool;
   private let m_lineRequest: Int32;
+  private let m_preTalkTurnActor: EntityID;
+  private let m_preTalkTurnUntil: Float;
   private let m_activityToken: Int32;
   private let m_lastHint: Float;
   private let m_jobReaction: ref<PHESharedJobReaction>;
@@ -517,6 +519,8 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_preTalkTurnActor = new EntityID();
+    this.m_preTalkTurnUntil = 0.0;
     this.ClearRoadside();
     this.m_reportedRoadsideAssets = false;
     if this.m_owePhase == 6 {
@@ -1802,6 +1806,27 @@ public class PHEPartner extends ScriptableSystem {
     return ArraySize(this.m_talk) > 0;
   }
 
+  public func ReservesChoiceActor(actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    if !this.WaitingForChoice() || !IsDefined(actor) || !actor.IsAttached()
+      || actor.IsDead() || ScriptedPuppet.IsDefeated(actor) || NPCPuppet.IsInCombat(actor)
+      || !IsDefined(player) || player.IsInCombat()
+      || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 10.0 { return false; }
+    let id = actor.GetEntityID();
+    if this.WaitingForOweChoice() && (!EntityID.IsDefined(this.m_oweActor) || Equals(id, this.m_oweActor)) { return true; }
+    if this.WaitingForRoadsideChoice() && IsDefined(this.m_roadside) && this.m_roadside.IsOriginalActor(actor) { return true; }
+    if this.HasJobReplyPage(player) && Equals(id, this.m_jobTalkActor) { return true; }
+    let activities = PHEActivities.Get(game);
+    return IsDefined(activities) && activities.ReservesChoiceActor(id);
+  }
+
+  public func WantsConversationHold(actor: ref<ScriptedPuppet>) -> Bool {
+    if this.ReservesChoiceActor(actor) { return true; }
+    return this.ReservesConversationActor(actor)
+      && !PHEActivities.Get(this.GetGameInstance()).BeforeWeGoFollowV(this.m_activityToken);
+  }
+
   // Keep this exact speaker through the quiet gaps between confirmed lines.
   // The controller may ignore only distant resident proximity for this intent;
   // calls, native dialogue, combat and story ownership still take priority.
@@ -1918,6 +1943,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkJobTopic = n"";
     this.m_talkSpeaker = panam;
     this.m_talkActor = panam.GetEntityID();
+    this.m_preTalkTurnActor = new EntityID();
+    this.m_preTalkTurnUntil = 0.0;
     this.m_talkAwaySince = 0.0;
     this.m_lineStarted = false;
     this.Log("a " + NameToString(kind) + " conversation with Panam starts (" + IntToString(ArraySize(this.m_talk)) + " lines).");
@@ -1955,6 +1982,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkKind = n"";
     this.m_talkSpeaker = null;
     this.m_talkActor = new EntityID();
+    this.m_preTalkTurnActor = new EntityID();
+    this.m_preTalkTurnUntil = 0.0;
     this.m_talkDay = 0;
     this.m_lineStarted = false;
     this.m_pendingAffectionResponse = -1;
@@ -2054,6 +2083,8 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkKind = n"";
     this.m_talkSpeaker = null;
     this.m_talkActor = new EntityID();
+    this.m_preTalkTurnActor = new EntityID();
+    this.m_preTalkTurnUntil = 0.0;
     this.m_talkDay = 0;
     this.m_lineStarted = false;
     if PHEPartner.IsRoadsideTalk(kind) {
@@ -2288,6 +2319,14 @@ public class PHEPartner extends ScriptableSystem {
     this.m_talkAwaySince = 0.0;
     let line: String = this.m_talk[0];
     let speaker: ref<GameObject> = PHEVoice.IsVLine(line) ? player : panam;
+    if !PHEVoice.IsVLine(line) && !keepFollowing && config.partnerPresentation {
+      let provider = PHEStandaloneCompanion.Get(this.GetGameInstance());
+      if provider.UsesStandalone() && provider.EnsureDialogueFacing(player, panam, this.m_preTalkTurnActor, this.m_preTalkTurnUntil) {
+        return;
+      }
+    }
+    this.m_preTalkTurnActor = new EntityID();
+    this.m_preTalkTurnUntil = 0.0;
     if voice.Say(speaker, line, StringToName("partner_" + NameToString(this.m_talkKind)), keepFollowing) {
       this.m_lineStarted = true;
       this.m_lineRequest = voice.CurrentRequest();

@@ -1017,6 +1017,11 @@ public class PHEActivities extends ScriptableSystem {
     return Equals(this.m_kind, n"married_road") && this.m_phase == EnumInt(PHEMarriedRoadPhase.Choice);
   }
 
+  public func ReservesChoiceActor(id: EntityID) -> Bool {
+    return (this.WaitingForBeforeWeGoChoice() || this.WaitingForMarriedRoadChoice())
+      && EntityID.IsDefined(id) && Equals(id, this.m_actor);
+  }
+
   public func CanChooseMarriedRoad(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !this.WaitingForMarriedRoadChoice() || !IsDefined(player) || !IsDefined(actor) { return false; }
     if NotEquals(actor.GetEntityID(), this.m_actor) || PHEVoice.Get(this.GetGameInstance()).IsBusy() { return false; }

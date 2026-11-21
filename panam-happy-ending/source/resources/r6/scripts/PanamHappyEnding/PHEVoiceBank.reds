@@ -152,7 +152,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "1896726950230241280");
     ArrayPush(values, "1896726950263795724");
     ArrayPush(values, "1896726950263795736");
+    ArrayPush(values, "1897947471152295988");
     ArrayPush(values, "1897947471387176968");
+    ArrayPush(values, "1897947472158928900");
     ArrayPush(values, "1897947472175706132");
     ArrayPush(values, "1897947472192483332");
     ArrayPush(values, "1897947472192483344");
@@ -481,7 +483,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "V… I'm glad you came. Really, thanks.");
     ArrayPush(values, "And V... I am glad you came.");
     ArrayPush(values, "It meant a lot to me.");
+    ArrayPush(values, "Hey. Did you sleep all right?");
     ArrayPush(values, "More like... this.");
+    ArrayPush(values, "Well, I slept like a puppy. That's a cozy shoulder you have there.");
     ArrayPush(values, "It's too bad I better get rolling in a minute.");
     ArrayPush(values, "Just not one to kick back and relax, are you?");
     ArrayPush(values, "It's not my style, no.");
@@ -810,7 +814,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, "V… I'm glad you came. Really, thanks.");
     ArrayPush(values, "And V... I am glad you came.");
     ArrayPush(values, "It meant a lot to me.");
+    ArrayPush(values, "Hey. Did you sleep all right?");
     ArrayPush(values, "More like... this.");
+    ArrayPush(values, "Well, I slept like a puppy. That's a cozy shoulder you have there.");
     ArrayPush(values, "It's too bad I better get rolling in a minute.");
     ArrayPush(values, "Just not one to kick back and relax, are you?");
     ArrayPush(values, "It's not my style, no.");
@@ -1139,7 +1145,9 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
+    ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
@@ -1470,6 +1478,8 @@ public abstract class PHEVoiceBank {
     ArrayPush(values, false);
     ArrayPush(values, false);
     ArrayPush(values, false);
+    ArrayPush(values, false);
+    ArrayPush(values, false);
     ArrayPush(values, true);
     ArrayPush(values, false);
     ArrayPush(values, false);
@@ -1782,7 +1792,6 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "2250500238611243012");
       ArrayPush(values, "1824093411291557888");
       ArrayPush(values, "1729744888853557304");
-      ArrayPush(values, "1804024147639930880");
       ArrayPush(values, "1945981362094338048");
     }
     if Equals(name, n"reunion") {
@@ -1790,13 +1799,13 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1895260328319660036");
     }
     if Equals(name, n"married") {
-      ArrayPush(values, "1790833509292888064");
-      ArrayPush(values, "1790833304711516160");
       ArrayPush(values, "1671892989878333440");
       ArrayPush(values, "1913074409953632256");
       ArrayPush(values, "phe_new_p11");
       ArrayPush(values, "phe_new_p12");
       ArrayPush(values, "phe_new_p14");
+      ArrayPush(values, "1947364381258543104");
+      ArrayPush(values, "phe_new_p13");
     }
     if Equals(name, n"evening_invite") {
       ArrayPush(values, "1896726950230241280");
@@ -1879,10 +1888,10 @@ public abstract class PHEVoiceBank {
     }
     if Equals(name, n"morning_talk_1") {
       ArrayPush(values, "1873282441593614336");
-      ArrayPush(values, "1539042075245015040");
+      ArrayPush(values, "1897947471152295988");
       ArrayPush(values, "1547604425691418624");
       ArrayPush(values, "1547610121220706304");
-      ArrayPush(values, "1692119838952648704");
+      ArrayPush(values, "1897947472158928900");
       ArrayPush(values, "2237516351700488192");
     }
     if Equals(name, n"morning_talk_2") {
@@ -2138,7 +2147,11 @@ public abstract class PHEVoiceBank {
       ArrayPush(values, "1947313530640920576");
       ArrayPush(values, "2025733367125372928");
       ArrayPush(values, "1823974981427130368");
-      ArrayPush(values, "phe_new_p13");
+      ArrayPush(values, "1790833509292888064");
+      ArrayPush(values, "1790833304711516160");
+      ArrayPush(values, "1804024147639930880");
+      ArrayPush(values, "1539042075245015040");
+      ArrayPush(values, "1692119838952648704");
     }
     if Equals(name, n"married_combat_end_day") {
       ArrayPush(values, "phe_new_p33");

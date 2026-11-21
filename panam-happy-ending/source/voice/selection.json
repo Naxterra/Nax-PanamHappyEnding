@@ -397,10 +397,6 @@
         "text": "You had better see a ripperdoc after all this is over."
       },
       {
-        "string_id": "1804024147639930880",
-        "text": "Can you hold off on dying for a bit?"
-      },
-      {
         "string_id": "1945981362094338048",
         "text": "Be careful. Please."
       }
@@ -416,14 +412,6 @@
       }
     ],
     "married": [
-      {
-        "string_id": "1790833509292888064",
-        "text": "So I just wanna say thank you – for all you've done for me. I'd still be lost if you hadn't set me on the right track."
-      },
-      {
-        "string_id": "1790833304711516160",
-        "text": "And to think if it wasn't for you, I'd still be stumblin' my way through Night City..."
-      },
       {
         "string_id": "1671892989878333440",
         "text": "Thanks for everything. Partner."
@@ -443,6 +431,14 @@
       {
         "string_id": "phe_new_p14",
         "text": "You know what? I'd marry you all over again."
+      },
+      {
+        "string_id": "1947364381258543104",
+        "text": "You know... You know this... this could be us, every day?"
+      },
+      {
+        "string_id": "phe_new_p13",
+        "text": "Come home safe tonight. That's all I ask."
       }
     ],
     "evening_invite": [
@@ -729,8 +725,8 @@
         "speaker": "v"
       },
       {
-        "string_id": "1539042075245015040",
-        "text": "Did you sleep all right?"
+        "string_id": "1897947471152295988",
+        "text": "Hey. Did you sleep all right?"
       },
       {
         "string_id": "1547604425691418624",
@@ -743,8 +739,8 @@
         "speaker": "v"
       },
       {
-        "string_id": "1692119838952648704",
-        "text": "Like a baby on a bumpy road."
+        "string_id": "1897947472158928900",
+        "text": "Well, I slept like a puppy. That's a cozy shoulder you have there."
       },
       {
         "string_id": "2237516351700488192",
@@ -1460,8 +1456,34 @@
         "text": "You'll not get any tearful confessions out of me."
       },
       {
-        "string_id": "phe_new_p13",
-        "text": "Come home safe tonight. That's all I ask."
+        "string_id": "1790833509292888064",
+        "text": "So I just wanna say thank you – for all you've done for me. I'd still be lost if you hadn't set me on the right track.",
+        "retired_from": "married",
+        "note": "Retained for context: end-credits finalboards video holocall with baked comms band-pass and stereo echo."
+      },
+      {
+        "string_id": "1790833304711516160",
+        "text": "And to think if it wasn't for you, I'd still be stumblin' my way through Night City...",
+        "retired_from": "married",
+        "note": "Retained for context: end-credits finalboards video holocall with baked comms band-pass and stereo echo."
+      },
+      {
+        "string_id": "1804024147639930880",
+        "text": "Can you hold off on dying for a bit?",
+        "retired_from": "worried",
+        "note": "Retained for context: remote q115 holocall delivery."
+      },
+      {
+        "string_id": "1539042075245015040",
+        "text": "Did you sleep all right?",
+        "retired_from": "morning_talk_1",
+        "note": "Retained for context: outdoor q104_01a roadhouse projection shout replaced by soft sq004_09 take."
+      },
+      {
+        "string_id": "1692119838952648704",
+        "text": "Like a baby on a bumpy road.",
+        "retired_from": "morning_talk_1",
+        "note": "Retained for context: outdoor q104_01a roadhouse projection shout replaced by soft sq004_09 take."
       }
     ],
     "married_combat_end_day": [

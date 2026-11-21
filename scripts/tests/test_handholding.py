@@ -153,15 +153,21 @@ class HandHoldingTests(unittest.TestCase):
         for i in range(len(self.vposes)):
             v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i]);cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
             camera=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1))
-            face=H.unit(H.sub(H.add(self.p.point(p,'Head'),(0,.08,0)),camera))
+            face=H.unit(H.sub(H.add(self.p.point(p,'Head'),(0,.04,0)),camera))
             angle=math.degrees(math.acos(max(-1,min(1,H.dot(forward,face)))))
             pitch=math.degrees(math.asin(max(-1,min(1,forward[1]))))
             self.assertLess(abs(pitch),29.1)
             self.assertLess(angle,32.1)
             if angle>5:down_frames+=1
-            if H.CONTACT_START<=i/H.FPS<=H.CONTACT_END or i in (0,len(self.vposes)-1):
+            if 5.7<=i/H.FPS<=H.CONTACT_END or i in (0,len(self.vposes)-1):
                 self.assertGreater(H.dot(forward,face),.999)
-        self.assertLess(down_frames/H.FPS,2.7,'the brief glance became a sustained downward view')
+        self.assertLess(down_frames/H.FPS,3.2,'the brief glance became a sustained downward view')
+        # Verify the downward glance visibly overlaps the hand clasp around t = 4.0 s.
+        i=round(4.0*H.FPS);v=self.v.world(self.vposes[i]);p=self.p.world(self.pposes[i])
+        cam,q=v[self.v.names['Torso_fppCamera_Aim_JNT']]
+        fwd=H.rotate(H.qmul(self.frame[1],q),(0,0,-1))
+        eye=H.unit(H.sub(H.add(self.p.point(p,'Head'),(0,.04,0)),H.in_frame(self.frame,cam)))
+        self.assertGreater(math.degrees(math.acos(max(-1,min(1,H.dot(fwd,eye))))),12.0)
 
     def test_camera_stays_outside_her_head_during_approach(self):
         # Looking at her face deliberately intersects its screen projection. The
@@ -188,7 +194,7 @@ class HandHoldingTests(unittest.TestCase):
 
     def test_imported_finger_fit_reduces_excess_reach_without_changing_palm_contact(self):
         before=[];after=[]
-        for time in (6.5,8,10,11.5):
+        for time in (4.9,6.2,7.6,9.2):
             source_local=H.native_pose(self.source,self.roots,H.SOURCE_B,H.source_time(time))
             native=self.source.world(source_local)
             baseline=H.retarget(self.source,self.target,source_local)
@@ -236,7 +242,7 @@ class HandHoldingTests(unittest.TestCase):
                     a=model.world(poses[i-1])[model.names['Torso_fppCamera_Aim_JNT']];b=model.world(poses[i])[model.names['Torso_fppCamera_Aim_JNT']]
                     self.assertLess(H.length(H.sub(a[0],b[0])),.04)
                     self.assertLess(2*math.degrees(math.acos(min(1,abs(H.dot(a[1],b[1]))))),8)
-        for boundary in (11.2,H.RELEASE_AT,H.SETTLE_AT):
+        for boundary in (2.8,3.6,4.7,9.7,H.RELEASE_AT,H.SETTLE_AT):
             epsilon=1e-5
             left=(H.source_time(boundary)-H.source_time(boundary-epsilon))/epsilon
             right=(H.source_time(boundary+epsilon)-H.source_time(boundary))/epsilon
@@ -266,7 +272,7 @@ class HandHoldingTests(unittest.TestCase):
                 actual=H.motion(motion,time)
                 self.assertLess(H.length(H.sub(actual[0],expected[0])),.0005)
                 self.assertGreater(abs(H.dot(actual[1],expected[1])),.99999)
-        turn=H.motion(self.actor_motion['panam'][H.PANAM_CLIP],6.5)[1]
+        turn=H.motion(self.actor_motion['panam'][H.PANAM_CLIP],H.CONTACT_START)[1]
         self.assertGreater(2*math.degrees(math.acos(min(1,abs(turn[3])))),70)
 
 if __name__=='__main__':unittest.main(verbosity=2)

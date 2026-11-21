@@ -113,7 +113,7 @@ class KissCameraTests(unittest.TestCase):
             p=self.p.world(H.native_pose(self.p,self.roots['panam'],K.NATIVE_P,t))
             mouth=H.in_frame(p[self.p.names['Head']],self.anchor)
             cam=H.in_frame(self.frame,v[self.imported.names['Torso_fppCamera_Aim_JNT']][0])
-            self.assertGreaterEqual(H.length(H.sub(mouth,cam)),.199,f'lip clearance at {t:g}s')
+            self.assertGreaterEqual(H.length(H.sub(mouth,cam)),K.MIN_LIP_DISTANCE-.001,f'lip clearance at {t:g}s')
 
     def test_tower_lip_distance_proxy_during_the_player_camera_release_track(self):
         # Check the paired bone poses from the ordinary kiss's 5.8 s cut to the
@@ -125,7 +125,7 @@ class KissCameraTests(unittest.TestCase):
             resident=self.p.world(H.native_pose(self.p,self.roots['panam'],K.NATIVE_P,t))
             mouth=H.in_frame(resident[self.p.names['Head']],self.anchor)
             camera=H.in_frame(self.frame,player[self.imported.names['Torso_fppCamera_Aim_JNT']][0])
-            self.assertGreaterEqual(H.length(H.sub(mouth,camera)),.199,f'Tower lip clearance at {t:g}s')
+            self.assertGreaterEqual(H.length(H.sub(mouth,camera)),K.MIN_LIP_DISTANCE-.001,f'Tower lip clearance at {t:g}s')
 
     def test_contact_aims_at_native_reference_lips_in_animated_head_frame(self):
         # Check the entire performed contact, including the former early-release gap.
@@ -138,7 +138,7 @@ class KissCameraTests(unittest.TestCase):
             cam=H.in_frame(self.frame,cam);forward=H.rotate(H.qmul(self.frame[1],q),(0,0,-1))
             angle=math.degrees(math.acos(max(-1,min(1,H.dot(forward,H.unit(H.sub(mouth,cam)))))))
             self.assertLess(angle,.1,f'lip aim at {t:g}s')
-            self.assertGreaterEqual(H.length(H.sub(mouth,cam)),.199,f'face clearance at {t:g}s')
+            self.assertGreaterEqual(H.length(H.sub(mouth,cam)),K.MIN_LIP_DISTANCE-.001,f'face clearance at {t:g}s')
             up=H.rotate(H.qmul(self.frame[1],q),(0,1,0))
             upright=H.unit(H.sub((0,1,0),H.scale(forward,forward[1])))
             roll=math.degrees(math.atan2(H.dot(forward,H.cross(upright,up)),H.dot(upright,up)))

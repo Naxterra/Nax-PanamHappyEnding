@@ -564,12 +564,13 @@ public class PHEVoice extends ScriptableSystem {
     let head: LookAtPartRequest;
     head.partName = n"Head";
     head.weight = 1.0;
-    head.suppress = 0.0;
+    head.suppress = 1.0;
     ArrayPush(parts, head);
     if !VehicleComponent.IsMountedToVehicle(game, panam) {
       let chest: LookAtPartRequest;
       chest.partName = n"Chest";
-      chest.weight = 0.35;
+      chest.weight = 0.45;
+      chest.suppress = 0.65;
       ArrayPush(parts, chest);
     }
     look.SetAdditionalPartsArray(parts);

@@ -801,7 +801,7 @@ def build_scene(research):
     panam_kiss = fresh_copy(find_event(kiss_source, 'scnPlaySkAnimEvent', performer=PANAM, clip=CLIP_KISS_PANAM), sq027_handles)
     play_at_panam_position(panam_kiss['Data'])
     set_clip(panam_kiss['Data'], CLIP_KISS_PANAM, PANAM_IDLE)
-    panam_kiss['Data']['animData']['basic']['blendOut'] = 0.5
+    panam_kiss['Data']['animData']['basic']['blendOut'] = 0.9
     kiss_events.append(finish_event(panam_kiss, N_KISS, 1, 0, 5800))
     v_kiss = fresh_copy(find_event(kiss_source, 'scnPlaySkAnimEvent', performer=2049, clip=CLIP_KISS_V), sq027_handles)
     set_clip(v_kiss['Data'], CLIP_KISS_CAMERA, 'None')
@@ -818,9 +818,11 @@ def build_scene(research):
     set_clip(v_idle_data, CLIP_FPP_IDLE, CLIP_FPP_IDLE)
     v_idle_data['rootMotionData']['placementMode'] = 'PlayAtActorPosition'
     v_idle_data['rootMotionData']['trajectoryLOD'] = []
-    v_idle_data['animData']['basic'].update({'blendIn': 0.5, 'blendOut': 0, 'clipEnd': 0, 'clipFront': 0})
-    kiss_events.append(finish_event(v_idle, N_KISS, 3, 6500, 500))
+    v_idle_data['animData']['basic'].update({'blendIn': 0.8, 'blendOut': 0, 'clipEnd': 0, 'clipFront': 0})
+    kiss_events.append(finish_event(v_idle, N_KISS, 3, 6100, 900))
     kiss_events.append(pleased(N_KISS, 4, 5500))
+    post_kiss_look = fresh_copy(look_at_template, base_handles)
+    kiss_events.append(finish_event(post_kiss_look, N_KISS, 11, 5600))
     # SQ027 has no separate nonverbal face take. Layer the game's additive kiss gesture,
     # retaining MQ055's authored stretch/blends, over the measured contact interval.
     kiss_face = fresh_copy(find_event(find_section(mq055, 1171), 'scnPlaySkAnimEvent',

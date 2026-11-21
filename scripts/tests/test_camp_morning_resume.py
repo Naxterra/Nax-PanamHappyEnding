@@ -451,9 +451,15 @@ class ExactYieldProofTests(unittest.TestCase):
         for accepted,own_visible,resident_visible,expected in [(False,True,True,False),(True,True,True,True),
                 (False,False,True,True),(False,True,False,True),(False,False,False,True)]:
             original,resident=object(),object()
-            bindings=dict(actor=original,resident=resident,partner=NS(ReservesConversationActor=lambda actor:accepted),
+            bindings=dict(actor=original,resident=resident,partner=NS(ReservesConversationActor=lambda actor:accepted,ReservesChoiceActor=lambda actor:False),
                 camera=NS(IsInCameraFrustum=lambda actor,*args:own_visible if actor is original else resident_visible))
             self.assertEqual(evaluate(visibility,bindings=bindings),expected)
+        for choice_accepted, own_visible, resident_visible, expected in [(False, True, True, False), (True, True, True, True)]:
+            original, resident = object(), object()
+            bindings = dict(actor=original, resident=resident,
+                            partner=NS(ReservesConversationActor=lambda actor: False, ReservesChoiceActor=lambda actor: choice_accepted),
+                            camera=NS(IsInCameraFrustum=lambda actor, *args: own_visible if actor is original else resident_visible))
+            self.assertEqual(evaluate(visibility, bindings=bindings), expected)
         for guard in ('this.Mode() != 1','!this.Owns(actor.GetEntityID())','this.m_waitRestorePending','this.StoryPending()',
                       'this.ScenePending()','this.InScene(actor)','!this.Free(player)',
                       '!this.OnlyIdleCampResidentNear(player, this.ResidentRadius())'):

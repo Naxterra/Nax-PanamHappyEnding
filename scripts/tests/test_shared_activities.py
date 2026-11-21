@@ -88,7 +88,9 @@ class ActivityResourceTests(unittest.TestCase):
             'gift_food': {'1896559853269299216'},
             'gift_drink': {'2259536241056129032'},
             'celebrate': {'1854813602862407680'},
-            'married': {'1790828210897080320', '1824067975555706880', '1708295620414722048'},
+            'married': {'1790828210897080320', '1790833509292888064', '1790833304711516160', '1824067975555706880', '1708295620414722048'},
+            'worried': {'1804024147639930880'},
+            'morning_talk_1': {'1539042075245015040', '1692119838952648704'},
             'combat_bark': {'2248159134246674440', '1796536126265081860'},
             'kill_by_v': {'2248159134129233928'},
             'combat_end': {'2248159130421469192'},
@@ -100,6 +102,20 @@ class ActivityResourceTests(unittest.TestCase):
             self.assertTrue(ids <= retained, category)
         day = {row['string_id'] for row in self.selection['categories']['married_combat_end_day']}
         self.assertNotIn('phe_new_p34', day)
+
+    def test_active_in_person_categories_exclude_finalboards_holocalls_and_roadhouse_shouts(self):
+        panam_catalog = {row['string_id']: row for row in voice.load(ROOT / 'research/voice/panam_vo_catalog.json')}
+        for category, entries in self.selection['categories'].items():
+            if category == 'retained_context_only':
+                continue
+            for entry in entries:
+                if entry.get('speaker') == 'v':
+                    continue
+                record = panam_catalog.get(entry['string_id'], {})
+                subtitle = str(record.get('subtitle_file', '')).lower()
+                self.assertNotIn('finalboards/fb_panam', subtitle, (category, entry['string_id']))
+                self.assertNotIn('holocalls', subtitle, (category, entry['string_id']))
+                self.assertNotIn('q104_01a_roadhouse_meeting', subtitle, (category, entry['string_id']))
 
     def test_before_we_go_choices_require_complete_voice_and_keep_reply_context(self):
         design = load(PROJECT / 'source/voice/before-we-go.json')

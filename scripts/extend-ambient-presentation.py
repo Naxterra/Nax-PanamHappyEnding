@@ -9,8 +9,11 @@ import argparse
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "panam-happy-ending"
@@ -18,6 +21,105 @@ CATEGORIES = ("greeting", "morning", "night", "reunion", "married_morning", "mar
               "home_evening", "raid_prepare", "quest_arrival", "tower_catchup",
               "quiet_moment", "dir_city", "stealth_start", "dir_badlands",
               "dir_tease", "dir_camp", "dir_tired", "dir_nudge", "married")
+
+
+class CliWolvenKit:
+    """Invoke the machine-wide WolvenKit CLI and .NET ModTools when pythonnet is unavailable."""
+
+    def __init__(self, game_dir: Path):
+        self.game_dir = Path(game_dir)
+        self.wkit = ROOT / "scripts/wkit.ps1"
+
+    def read(self, path: str):
+        src = Path(path).resolve()
+        with tempfile.TemporaryDirectory(dir=src.parent, prefix=".wkit_read_") as tmp:
+            out_dir = Path(tmp)
+            subprocess.run(
+                ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.wkit),
+                 "cr2w", str(src), "--serialize", "--outpath", str(out_dir), "--verbosity", "Minimal"],
+                check=True,
+            )
+            serialized = out_dir / (src.name + ".json")
+            return json.loads(serialized.read_text(encoding="utf-8-sig"))
+
+    def write(self, doc, path: str):
+        dst = Path(path).resolve()
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=dst.parent, prefix=".wkit_write_") as tmp:
+            tmp_dir = Path(tmp)
+            src_json = tmp_dir / (dst.name + ".json")
+            src_json.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+            subprocess.run(
+                ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.wkit),
+                 "cr2w", str(src_json), "--deserialize", "--outpath", str(tmp_dir), "--verbosity", "Minimal"],
+                check=True,
+            )
+            os.replace(tmp_dir / dst.name, dst)
+
+    def import_glb(self, glb_path: str, anims_in: str, anims_out: str, keep: bool = True):
+        glb_file = Path(glb_path).resolve()
+        in_file = Path(anims_in).resolve()
+        out_file = Path(anims_out).resolve()
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        ps = r'''
+param([string]$GlbPath, [string]$AnimsIn, [string]$AnimsOut, [string]$GameDirectory)
+$ErrorActionPreference = 'Stop'
+$tool = Get-Command cp77tools -ErrorAction Stop
+$store = Join-Path (Split-Path -Parent $tool.Source) '.store\wolvenkit.cli'
+$library = Get-ChildItem -LiteralPath $store -Recurse -File -Filter WolvenKit.Modkit.dll | Sort-Object FullName | Select-Object -Last 1
+if (-not $library) { throw 'Installed WolvenKit libraries were not found.' }
+$assemblyDirectory = $library.DirectoryName
+$resolve = [ResolveEventHandler] {
+    param($caller, $eventInfo)
+    $candidate = [IO.Path]::Combine($assemblyDirectory, $eventInfo.Name.Split(',')[0] + '.dll')
+    if ([IO.File]::Exists($candidate)) { return [Reflection.Assembly]::LoadFrom($candidate) }
+    return $null
+}
+[AppDomain]::CurrentDomain.add_AssemblyResolve($resolve)
+try {
+    foreach ($name in @('WolvenKit.Core','WolvenKit.RED4','WolvenKit.Common','WolvenKit.Modkit','WolvenKit.CLI')) {
+        [void][Reflection.Assembly]::LoadFrom((Join-Path $assemblyDirectory ($name + '.dll')))
+    }
+    [void][WolvenKit.Core.Compression.Oodle]::Load()
+    $logging = [Reflection.Assembly]::LoadFrom((Join-Path $assemblyDirectory 'Microsoft.Extensions.Logging.Abstractions.dll'))
+    $loggerType = [WolvenKit.CLI.Services.MicrosoftLoggerService]
+    $nullLoggerType = $logging.GetType('Microsoft.Extensions.Logging.Abstractions.NullLogger`1').MakeGenericType($loggerType)
+    $logger = [WolvenKit.CLI.Services.MicrosoftLoggerService]::new($nullLoggerType.GetField('Instance').GetValue($null))
+    $progress = [WolvenKit.Common.Services.PercentProgressService]::new()
+    $hashes = [WolvenKit.Common.Services.HashService]::new()
+    $hooks = [WolvenKit.Common.Services.HookService]::new()
+    $parser = [WolvenKit.RED4.CR2W.Red4ParserService]::new($hashes, $logger, $hooks)
+    $archives = [WolvenKit.RED4.CR2W.Archive.ArchiveManager]::new($hashes, $parser, $logger, $progress)
+    $archives.LoadGameArchives([IO.FileInfo]::new((Join-Path $GameDirectory 'bin\x64\Cyberpunk2077.exe')))
+    $modTools = [WolvenKit.Modkit.RED4.ModTools]::new($logger, $progress, $hashes, $parser, $archives, $hooks)
+    $options = [WolvenKit.Common.Model.Arguments.GltfImportArgs]::new()
+    $options.Keep = $true
+    $options.ImportFormat = [WolvenKit.Common.Model.Arguments.GltfImportAsFormat]::Anims
+    $bytes = [IO.File]::ReadAllBytes($AnimsIn)
+    $stream = [IO.MemoryStream]::new()
+    $stream.Write($bytes, 0, $bytes.Length)
+    $stream.Position = 0
+    try {
+        if (-not $modTools.ImportAnims([IO.FileInfo]::new($GlbPath), $stream, $options)) {
+            throw "WolvenKit rejected animation import from $GlbPath."
+        }
+        [IO.File]::WriteAllBytes($AnimsOut, $stream.ToArray())
+    } finally {
+        $stream.Dispose()
+    }
+} finally {
+    [AppDomain]::CurrentDomain.remove_AssemblyResolve($resolve)
+}
+'''
+        with tempfile.TemporaryDirectory(dir=out_file.parent, prefix=".wkit_imp_") as tmp:
+            script_path = Path(tmp) / "import_anims.ps1"
+            script_path.write_text(ps, encoding="utf-8")
+            subprocess.run(
+                ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script_path),
+                 "-GlbPath", str(glb_file), "-AnimsIn", str(in_file),
+                 "-AnimsOut", str(out_file), "-GameDirectory", str(self.game_dir)],
+                check=True,
+            )
 
 
 def main():
@@ -95,14 +197,47 @@ def main():
     if any(not timing.get(v["name"]) for v in variants):
         raise ValueError("A facial recording did not align; nothing will be installed.")
     phonemes = dictionary.load(None)
+    def audio_pcm_and_rate(audio_path):
+        with tempfile.TemporaryDirectory(dir=args.output, prefix=".pcm_") as tmp:
+            wav_path = Path(tmp) / "audio.wav"
+            subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(audio_path), "-ac", "1", str(wav_path)],
+                check=True,
+            )
+            import wave, numpy as np
+            with wave.open(str(wav_path), "rb") as w:
+                rate = w.getframerate()
+                raw = w.readframes(w.getnframes())
+            pcm = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+            return pcm, rate
+
     clips = []
     for variant in variants:
-        db, level = sounds.loudness(variant["audio"])
-        frames = sounds.frames(variant["audio"])
+        try:
+            db, level = sounds.loudness(variant["audio"])
+            frames = sounds.frames(variant["audio"])
+        except ModuleNotFoundError as exc:
+            if exc.name != "soundfile":
+                raise
+            import math, numpy as np
+            audio_samples, rate = audio_pcm_and_rate(variant["audio"])
+            hop = rate // sounds.FPS
+            n = len(audio_samples) // hop
+            if n == 0:
+                db, level = np.full(1, -120.0), -120.0
+            else:
+                db = 20 * np.log10(np.sqrt((audio_samples[:n * hop].reshape(n, hop) ** 2).mean(axis=1)) + 1e-6)
+                level = float(np.median(db[db > db.max() - 30]))
+            frames = int(math.ceil(len(audio_samples) / rate * sounds.FPS - 1e-6)) + 1
         face = dictionary.face(phonemes, timing[variant["name"]], frames, db, level,
                                seed=scene.seed_for(variant["name"]))
         clips.append((variant["name"], face, frames))
-    wk = wolvenkit.get(str(args.wolvenkit_dir), str(args.game_dir))
+    try:
+        wk = wolvenkit.get(str(args.wolvenkit_dir), str(args.game_dir))
+    except ModuleNotFoundError as exc:
+        if exc.name != "pythonnet":
+            raise
+        wk = CliWolvenKit(args.game_dir)
     native = wk.read(str(args.native_bank))
     output_glb = args.output / "ambient.anims.glb"
     glb.put_lines(str(args.native_glb), str(output_glb), clips, "f_1A52871C9B623010")

@@ -170,6 +170,10 @@
       "samples": 60800,
       "sha256": "46ed20afe10d85ff27f62f06133e5b1926aeac9bec51f7c09d6830cbe201996e"
     },
+    "panam_f_2d78c88a1e8a38a4.wem": {
+      "samples": 101600,
+      "sha256": "bce462be76d462a893dd15d161ae46e04c81952842e81064998eec8abb2651ee"
+    },
     "panam_f_2e8b9061b72c04e4.wem": {
       "samples": 70400,
       "sha256": "c8325d455337e0c36dc0254ff94330ea732b961828ee439f0595da070a577f56"
@@ -1013,6 +1017,10 @@
     "panam_f_ed914b0ce0833094.wem": {
       "samples": 73601,
       "sha256": "fd50e604a18a7b645a971fc35aa9a01754a6d310fe87acc2869c1f234fffcf7b"
+    },
+    "panam_f_eeac7b71ee6c70a8.wem": {
+      "samples": 56000,
+      "sha256": "d00467b9ff5ddfe37046d504ac3d73aa12c3d1b5eb4919cffe51fae919e1f0b2"
     },
     "panam_f_eee6d4040d567ac8.wem": {
       "samples": 69600,

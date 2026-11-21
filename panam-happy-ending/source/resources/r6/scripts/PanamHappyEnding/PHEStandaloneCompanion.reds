@@ -21,6 +21,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   private let m_roadsideRide: ref<PHERoadsideRide>;
   private let m_follow: ref<AIFollowTargetCommand>;
   private let m_hold: ref<AIHoldPositionCommand>;
+  private let m_rotate: ref<AIRotateToCommand>;
+  private let m_rotateDeadline: Float;
+  private let m_nextRotateAt: Float;
+  private let m_staleFollowTicks: Int32;
+  private let m_gaze: ref<LookAtAddEvent>;
+  private let m_gazeActor: wref<ScriptedPuppet>;
   private let m_mount: ref<AICommand>;
   private let m_mountActor: wref<ScriptedPuppet>;
   private let m_mountID: EntityID;
@@ -135,6 +141,12 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     this.m_actor = null;
     this.m_follow = null;
     this.m_hold = null;
+    this.m_rotate = null;
+    this.m_rotateDeadline = 0.0;
+    this.m_nextRotateAt = 0.0;
+    this.m_staleFollowTicks = 0;
+    this.m_gaze = null;
+    this.m_gazeActor = null;
     this.ClearMountReceipt();
     this.m_depart = null;
     this.m_departDeadline = 0.0;
@@ -170,6 +182,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
   private func OnAttach() -> Void { this.EnsureListener(); }
   private func OnDetach() -> Void {
+    this.ClearCompanionGaze();
     this.ClearHomeWakeAction();
     this.ReleaseWaitAction(true);
     this.m_waitActionActor = null;
@@ -211,6 +224,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
   }
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
     if !IsDefined(request.owner as PlayerPuppet) { return; }
+    this.ClearCompanionGaze();
     this.ClearHomeWakeAction();
     this.DropHomeWakeLease();
     this.m_roadsideRide = null;
@@ -655,6 +669,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       || (NotEquals(owner, n"affection") && NotEquals(owner, n"presentation")
         && NotEquals(owner, n"before_we_go") && NotEquals(owner, n"h10_wake")) { return false; }
     this.CancelWaitRestore();
+    this.ClearCompanionGaze();
     this.StopCommands(actor);
     AIHumanComponent.SetCurrentRole(actor, new AINoRole());
     this.m_roleMode = 0;
@@ -1082,15 +1097,216 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let ai = actor.GetAIControllerComponent();
     if IsDefined(this.m_follow) { ai.CancelCommand(this.m_follow); }
     if IsDefined(this.m_hold) { ai.CancelCommand(this.m_hold); }
+    if IsDefined(this.m_rotate) { ai.CancelCommand(this.m_rotate); }
     if IsDefined(this.m_mount) { ai.CancelCommand(this.m_mount); }
     if IsDefined(this.m_depart) { ai.CancelCommand(this.m_depart); }
     this.m_follow = null;
     this.m_hold = null;
+    this.m_rotate = null;
+    this.m_rotateDeadline = 0.0;
+    this.m_staleFollowTicks = 0;
     this.ClearMountReceipt();
     this.m_depart = null;
     this.m_departDeadline = 0.0;
     this.ResetWalkOut();
     ai.ReleaseReservedSeat();
+  }
+  private func FacingAngleToPlayer(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Float {
+    let toPlayer = player.GetWorldPosition() - actor.GetWorldPosition();
+    toPlayer.Z = 0.0;
+    if Vector4.Length(toPlayer) < 0.05 { return 0.0; }
+    let facing = actor.GetWorldForward();
+    facing.Z = 0.0;
+    if Vector4.Length(facing) < 0.05 { return 0.0; }
+    return Vector4.GetAngleBetween(Vector4.Normalize(facing), Vector4.Normalize(toPlayer));
+  }
+  private func RotateActive(actor: ref<ScriptedPuppet>) -> Bool {
+    if !IsDefined(this.m_rotate) || !IsDefined(actor) { return false; }
+    let ai = actor.GetAIControllerComponent();
+    if !IsDefined(ai) { return false; }
+    let state = ai.GetCommandState(this.m_rotate);
+    return Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing);
+  }
+  private func SendRotateTowardPlayer(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, tolerance: Float, roleMode: Int32) -> Bool {
+    let ai = actor.GetAIControllerComponent();
+    if !IsDefined(ai) { return false; }
+    let rotate = new AIRotateToCommand();
+    AIPositionSpec.SetEntity(rotate.target, player);
+    rotate.angleTolerance = tolerance;
+    rotate.speed = 1.0;
+    if !ai.SendCommand(rotate) { return false; }
+    this.m_rotate = rotate;
+    this.m_rotateDeadline = this.Now() + 1.8;
+    this.m_nextRotateAt = this.Now() + 4.0;
+    this.m_roleMode = roleMode;
+    return true;
+  }
+  public func EnsureDialogueFacing(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, out turnActor: EntityID, out turnUntil: Float) -> Bool {
+    if !this.UsesStandalone() || !this.Enabled() || !IsDefined(player) || !IsDefined(actor)
+      || NotEquals(actor.GetEntityID(), this.m_id) || this.m_borrowed || this.InScene(actor)
+      || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
+      || IsDefined(GetMountedVehicle(actor)) || this.MountBusy(actor)
+      || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) {
+      turnActor = new EntityID();
+      turnUntil = 0.0;
+      return false;
+    }
+    if this.FacingAngleToPlayer(player, actor) <= 40.0 {
+      turnActor = new EntityID();
+      turnUntil = 0.0;
+      return false;
+    }
+    let now = this.Now();
+    let actorId = actor.GetEntityID();
+    if Equals(turnActor, actorId) && turnUntil > 0.0 {
+      return now < turnUntil;
+    }
+    turnActor = actorId;
+    turnUntil = now + 1.2;
+    this.StopCommands(actor);
+    AIHumanComponent.SetCurrentRole(actor, new AINoRole());
+    this.m_nextRotateAt = 0.0;
+    if !this.SendRotateTowardPlayer(player, actor, 10.0, 4) {
+      turnActor = new EntityID();
+      turnUntil = 0.0;
+      return false;
+    }
+    return true;
+  }
+  private func MaintainConversationHold(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    if !PHEPartner.Get(this.GetGameInstance()).WantsConversationHold(actor) { return false; }
+    if this.m_roleMode == 4 {
+      if IsDefined(this.m_rotate) {
+        if this.RotateActive(actor) && this.Now() < this.m_rotateDeadline && this.FacingAngleToPlayer(player, actor) > 15.0 { return true; }
+        let ai = actor.GetAIControllerComponent();
+        if IsDefined(ai) { ai.CancelCommand(this.m_rotate); }
+        this.m_rotate = null;
+        this.m_rotateDeadline = 0.0;
+      }
+      if this.FacingAngleToPlayer(player, actor) > 35.0 && this.Now() >= this.m_nextRotateAt {
+        this.StopCommands(actor);
+        AIHumanComponent.SetCurrentRole(actor, new AINoRole());
+        if this.SendRotateTowardPlayer(player, actor, 10.0, 4) { return true; }
+      }
+      if IsDefined(this.m_hold) {
+        let state = actor.GetAIControllerComponent().GetCommandState(this.m_hold);
+        if Equals(state, AICommandState.Enqueued) || Equals(state, AICommandState.Executing) { return true; }
+      }
+    }
+    this.StopCommands(actor);
+    AIHumanComponent.SetCurrentRole(actor, new AINoRole());
+    if this.FacingAngleToPlayer(player, actor) > 30.0 && this.Now() >= this.m_nextRotateAt {
+      if this.SendRotateTowardPlayer(player, actor, 10.0, 4) { return true; }
+    }
+    let hold = new AIHoldPositionCommand();
+    hold.duration = -1.0;
+    hold.ignoreInCombat = true;
+    hold.removeAfterCombat = false;
+    if !actor.GetAIControllerComponent().SendCommand(hold) {
+      this.m_roleMode = 0;
+      return false;
+    }
+    this.m_hold = hold;
+    this.m_roleMode = 4;
+    return true;
+  }
+  private func ClearCompanionGaze() -> Void {
+    if !IsDefined(this.m_gaze) {
+      this.m_gazeActor = null;
+      return;
+    }
+    let owner: ref<GameObject> = this.m_gazeActor;
+    if IsDefined(owner) && owner.IsAttached() {
+      LookAtRemoveEvent.QueueRemoveLookatEvent(owner, this.m_gaze);
+    }
+    this.m_gaze = null;
+    this.m_gazeActor = null;
+  }
+  private func UpdateCompanionGaze(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    let game = this.GetGameInstance();
+    let eligible = PHEConfig.Get(game).faceV && IsDefined(player) && IsDefined(actor)
+      && actor.IsAttached() && Equals(actor, this.Actor())
+      && !player.IsInCombat() && !NPCPuppet.IsInCombat(actor)
+      && !this.m_suspended && !IsDefined(this.m_depart)
+      && !IsDefined(GetMountedVehicle(actor)) && !this.MountBusy(actor)
+      && !PHEAffection.Get(game).OwnsBorrowedEntity(actor.GetEntityID())
+      && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 8.0;
+    if !eligible {
+      this.ClearCompanionGaze();
+      return;
+    }
+    let currentOwner: ref<ScriptedPuppet> = this.m_gazeActor;
+    if IsDefined(this.m_gaze) && Equals(currentOwner, actor) { return; }
+    this.ClearCompanionGaze();
+    let look = new LookAtAddEvent();
+    look.SetEntityTarget(player, n"pla_default_tgt", Vector4.EmptyVector());
+    look.SetStyle(animLookAtStyle.Normal);
+    look.SetOutTransitionStyle(animLookAtStyle.Slow);
+    look.request.limits.softLimitDegrees = 360.0;
+    look.request.limits.hardLimitDegrees = 270.0;
+    look.request.limits.backLimitDegrees = 210.0;
+    look.request.limits.hardLimitDistance = GetLookAtLimitDistanceValue(animLookAtLimitDistanceType.None);
+    look.request.calculatePositionInParentSpace = true;
+    look.bodyPart = n"Eyes";
+    let parts: array<LookAtPartRequest>;
+    let head: LookAtPartRequest;
+    head.partName = n"Head";
+    head.weight = 0.85;
+    head.suppress = 1.0;
+    ArrayPush(parts, head);
+    let chest: LookAtPartRequest;
+    chest.partName = n"Chest";
+    chest.weight = 0.30;
+    chest.suppress = 0.50;
+    ArrayPush(parts, chest);
+    look.SetAdditionalPartsArray(parts);
+    actor.QueueEvent(look);
+    this.m_gaze = look;
+    this.m_gazeActor = actor;
+  }
+  private func ServiceCompanionAttention(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Void {
+    this.UpdateCompanionGaze(player, actor);
+    let game = this.GetGameInstance();
+    if this.Mode() != 1 || this.m_yielded || this.m_borrowed || this.InScene(actor)
+      || player.IsInCombat() || NPCPuppet.IsInCombat(actor)
+      || IsDefined(GetMountedVehicle(player)) || IsDefined(GetMountedVehicle(actor)) || this.MountBusy(actor)
+      || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(actor)
+      || PHEPartner.Get(game).WantsConversationHold(actor) {
+      this.m_staleFollowTicks = 0;
+      return;
+    }
+    let playerPos = player.GetWorldPosition();
+    let actorPos = actor.GetWorldPosition();
+    let distance = Vector4.Distance(playerPos, actorPos);
+    if this.m_roleMode == 5 {
+      if !this.RotateActive(actor) || this.Now() >= this.m_rotateDeadline || distance > 3.0 {
+        this.m_roleMode = 0;
+        this.ApplyRole();
+      }
+      this.m_staleFollowTicks = 0;
+      return;
+    }
+    if this.m_roleMode != 1 {
+      this.m_staleFollowTicks = 0;
+      return;
+    }
+    let actorSpeed = Vector4.Length2D(actor.GetVelocity());
+    if distance > 3.2 && distance <= 35.0 && AbsF(playerPos.Z - actorPos.Z) <= 2.5 && actorSpeed < 0.08 {
+      this.m_staleFollowTicks += 1;
+      if this.m_staleFollowTicks >= 2 {
+        this.m_staleFollowTicks = 0;
+        this.m_roleMode = 0;
+        this.ApplyRole();
+      }
+      return;
+    }
+    this.m_staleFollowTicks = 0;
+    if distance >= 0.65 && distance <= 4.5 && AbsF(playerPos.Z - actorPos.Z) <= 1.8
+      && actorSpeed <= 0.08 && Vector4.Length2D(player.GetVelocity()) <= 0.25
+      && this.FacingAngleToPlayer(player, actor) > 50.0 && this.Now() >= this.m_nextRotateAt {
+      this.StopCommands(actor);
+      this.SendRotateTowardPlayer(player, actor, 12.0, 5);
+    }
   }
   private func ApplyRole() -> Void {
     let actor = this.Actor();
@@ -1106,6 +1322,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     let mode = this.Mode();
     if mode != 1 && mode != 2 { return; }
     if this.m_yielded { return; }
+    if this.MaintainConversationHold(player, actor) { return; }
+    if this.m_roleMode == 5 && (this.RotateActive(actor) && this.Now() < this.m_rotateDeadline) { return; }
     if this.m_roleMode == mode {
       let command: ref<AICommand> = mode == 1 ? this.m_follow : this.m_hold;
       if IsDefined(command) {
@@ -1123,8 +1341,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       AIHumanComponent.SetCurrentRole(actor, role);
       let follow = new AIFollowTargetCommand();
       follow.target = player;
-      follow.desiredDistance = 2.0;
-      follow.tolerance = 0.8;
+      follow.desiredDistance = 1.8;
+      follow.tolerance = 0.6;
       follow.stopWhenDestinationReached = false;
       follow.movementType = moveMovementType.Walk;
       follow.matchSpeed = true;
@@ -1296,6 +1514,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     if this.m_waitRestoreFailed || this.m_waitRestorePending || IsDefined(this.m_waitAction) { return; }
     if this.StartHomeFollowPlacement(player, actor) { return; }
     this.ApplyRole();
+    this.ServiceCompanionAttention(player, actor);
     this.TickVehicle(player, actor);
   }
   private func ConfirmRetiredActor() -> Void {
@@ -1556,6 +1775,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
       return;
     }
     this.CapturePosition(actor);
+    this.ClearCompanionGaze();
     this.StopCommands(actor);
     AIHumanComponent.SetCurrentRole(actor, new AINoRole());
     this.m_suspendedID = actor.GetEntityID();
@@ -1666,7 +1886,8 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
         && GameInstance.GetSceneSystem(this.GetGameInstance()).GetScriptInterface().IsEntityInScene(player.GetEntityID())
         && !PHECompanion.Get(this.GetGameInstance()).HomeAmbientGameplay(player, true))
       || StrLen(PHECompanion.Get(this.GetGameInstance()).ExternalModActivityReason()) > 0;
-    let conversation = PHEPartner.Get(this.GetGameInstance()).ReservesConversationActor(actor)
+    let conversation = (PHEPartner.Get(this.GetGameInstance()).ReservesConversationActor(actor)
+      || PHEPartner.Get(this.GetGameInstance()).ReservesChoiceActor(actor))
       && this.OnlyIdleCampResidentNear(player, this.ResidentRadius());
     let commitment = this.KeepsCommitmentActor(player, actor);
     let gathering = this.KeepsCampGatheringActor(player, actor);
@@ -1755,7 +1976,7 @@ public class PHEStandaloneCompanion extends ScriptableSystem {
     // in frame. An accepted conversation is not cut off by a camera pan.
     let resident = PHEPartner.NativeCampPanam(this.GetGameInstance());
     let camera = GameInstance.GetCameraSystem(this.GetGameInstance());
-    return IsDefined(resident) && (partner.ReservesConversationActor(actor)
+    return IsDefined(resident) && (partner.ReservesConversationActor(actor) || partner.ReservesChoiceActor(actor)
       || !camera.IsInCameraFrustum(actor, 2.0, 0.8) || !camera.IsInCameraFrustum(resident, 2.0, 0.8));
   }
   private func ResumesCampGatheringActor(player: ref<PlayerPuppet>) -> Bool {

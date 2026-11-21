@@ -17,7 +17,7 @@ CLIP='phe_kiss_player'
 NATIVE_V='synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_man_player_1'
 NATIVE_P='synced__sq027_09_new_camp_wakeup__player_kisses_panam__01_female_average'
 DURATION=13.8
-MIN_LIP_DISTANCE=.20
+MIN_LIP_DISTANCE=.125
 CAMERA_NODES=('Torso_fppCamera_Control_GRP','Torso_fppCamera_Aim_JNT',
               'Torso_fppCamera_Target_JNT','Torso_fppCamera_Up_GRP')
 LIPS=('l_J_mug_lip_up_0_JNT','r_J_mug_lip_up_0_JNT',
@@ -68,7 +68,7 @@ def horizon_weight(time):
 
 def clearance_weight(time):
     """Lip clearance while her kiss event plays: it rises with contact and stays full
-    until 5.8 s, because the native lens is still within 20 cm of her lips then."""
+    until 5.8 s, because the native lens is still within 12.5 cm of her lips then."""
     if time>=CONTACT_END:return 0
     return _rise(time,*CONTACT_IN)
 

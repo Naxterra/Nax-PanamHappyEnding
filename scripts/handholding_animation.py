@@ -15,11 +15,11 @@ PANAM_CLIP = 'phe_holdhands_panam'
 PLAYER_CLIP = 'phe_holdhands_player'
 SOURCE_A = 'synced__briana_holds_marias_hands__01__female_average'
 SOURCE_B = SOURCE_A + '_1'
-DURATION = 16.0
-SETTLE_AT = 14.9
-CONTACT_START = 6.5
-CONTACT_END = 11.5
-RELEASE_AT = 12.0
+DURATION = 13.0
+SETTLE_AT = 12.1
+CONTACT_START = 4.7
+CONTACT_END = 9.5
+RELEASE_AT = 10.3
 SOURCE_STOP = 5.9
 FPS = 30
 IDENTITY = (0.0, 0.0, 0.0, 1.0)
@@ -227,7 +227,7 @@ def clear_approach_clothing(target,local,time):
     approach. Ease the hands eight centimetres toward V during that reach;
     remove the correction entirely before the native contact window begins.
     """
-    weight=smooth(min(1,max(0,(time-.75)/1.0)))*smooth(min(1,max(0,(CONTACT_START-time)/2.0)))
+    weight=smooth(min(1,max(0,(time-.5)/.8)))*smooth(min(1,max(0,(CONTACT_START-time)/1.2)))
     if weight<=0:return
     world=target.world(local)
     for side in ('Left','Right'):
@@ -323,8 +323,8 @@ def author_panam_gaze(model, local, partner_head, time):
     yaw = max(math.radians(-35), min(math.radians(35), yaw))
     pitch = math.atan2(to_partner[1], math.hypot(to_partner[0], to_partner[2]))
     pitch = max(math.radians(-8), min(math.radians(10), pitch))
-    glance_in = smooth(min(1, max(0, (time - 2.2) / .65)))
-    glance_out = smooth(min(1, max(0, (4.35 - time) / .65)))
+    glance_in = smooth(min(1, max(0, (time - 2.5) / .65)))
+    glance_out = smooth(min(1, max(0, (4.7 - time) / .65)))
     pitch += (math.radians(-13) - pitch) * glance_in * glance_out
     gaze_in = smooth(min(1, time / 1.2))
     gaze_out = smooth(min(1, max(0, (SETTLE_AT - time) / (SETTLE_AT - RELEASE_AT))))
@@ -347,12 +347,12 @@ def author_camera(model,local,panam_world,panam,player_frame,time):
     hands=scale(add(grip(panam,panam_world,'Left'),grip(panam,panam_world,'Right')),.5)
     hands=rotate(qinv(player_frame[1]),sub(hands,player_frame[0]))
     facing=unit((phead[0]-head[0],0,phead[2]-head[2]))
-    camera=add(head,add(scale(facing,.03),(0,.08,0)))
-    # One brief glance follows her reaching hands. The sustained grasp looks at her
-    # face, instead of holding the camera down for the entire performance.
-    glance=smooth(min(1,max(0,(time-2.0)/.6)))*smooth(min(1,max(0,(4.6-time)/.6)))
+    camera=add(head,add(scale(facing,-.02),(0,.06,0)))
+    # One brief glance follows her reaching and joining hands. The sustained grasp looks at her
+    # eyes, instead of locking into her forehead while hands stay out of frame.
+    glance=smooth(min(1,max(0,(time-2.4)/.65)))*smooth(min(1,max(0,(5.6-time)/.75)))
     camera=add(camera,scale(facing,.06*glance))
-    face=unit(sub(add(phead,(0,.08,0)),camera))
+    face=unit(sub(add(phead,(0,.04,0)),camera))
     hold=unit(sub(hands,camera))
     direction=unit(lerp(face,hold,glance))
     angle=math.acos(max(-1,min(1,dot(face,direction))))
@@ -375,10 +375,13 @@ def author_camera(model,local,panam_world,panam,player_frame,time):
 def source_time(time):
     def hermite(t,a,b,va,vb):
         return (2*t**3-3*t*t+1)*a+(t**3-2*t*t+t)*va+(-2*t**3+3*t*t)*b+(t**3-t*t)*vb
-    # The native mourning take lifts its hands toward the other actor's neck after
-    # 6.3s. End at the actual grasp, then author a quiet release instead of that tail.
-    if time<=11.2:return time*.5
-    if time<=RELEASE_AT:return hermite((time-11.2)/.8,5.6,SOURCE_STOP,.4,0)
+    # Ease cleanly from a 0.75x approach through the native turn before holding at 0.5x during contact,
+    # keeping C1 velocity continuity across every piecewise segment boundary and staying within joint step bounds.
+    if time<=2.8:return time*.75
+    if time<=3.6:return hermite((time-2.8)/.8,2.10,2.64,.75*.8,.60*.8)
+    if time<=4.7:return hermite((time-3.6)/1.1,2.64,3.25,.60*1.1,.50*1.1)
+    if time<=9.7:return 3.25+(time-4.7)*.5
+    if time<=RELEASE_AT:return hermite((time-9.7)/.6,5.75,SOURCE_STOP,.5*.6,0)
     return SOURCE_STOP
 
 def extras(model):

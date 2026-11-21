@@ -195,11 +195,18 @@ class DepartureTests(unittest.TestCase):
     def test_conversation_exception_requires_exact_idle_camp_resident_and_keeps_native_priority(self):
         body = function_body(SOURCE, 'YieldToActivity')
         reservation = binding_expression(body, 'conversation')
-        for conversation, known_idle, expected in [(False, False, False), (True, False, False), (True, True, True)]:
+        for conversation, choice, known_idle, expected in [
+                (False, False, False, False),
+                (True, False, False, False),
+                (False, True, False, False),
+                (True, False, True, True),
+                (False, True, True, True),
+        ]:
             receiver = NS(GetGameInstance=lambda: 'game', ResidentRadius=lambda: 80.0,
                           OnlyIdleCampResidentNear=lambda player, radius: known_idle)
             bindings = dict(player=object(), actor=object(), PHEPartner=NS(Get=lambda game: NS(
-                ReservesConversationActor=lambda actor: conversation)))
+                ReservesConversationActor=lambda actor: conversation,
+                ReservesChoiceActor=lambda actor: choice)))
             self.assertEqual(evaluate(reservation, receiver, bindings), expected)
         foreign = binding_expression(body, 'foreign')
         for close, dialogue in [(True, False), (False, True), (True, True), (False, False)]:

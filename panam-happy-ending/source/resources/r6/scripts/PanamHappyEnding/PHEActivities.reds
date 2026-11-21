@@ -696,6 +696,28 @@ public class PHEActivities extends ScriptableSystem {
     return AbsF(playerPosition.Z - actorPosition.Z) <= 1.5
       && Vector4.Distance(playerPosition, actorPosition) <= maxDistance;
   }
+  private func UseMarriedBeforeWeGoVariant(atCamp: Bool) -> Bool {
+    return PHEPartner.IsMarried(this.GetGameInstance()) && this.BeforeWeGoAudio(n"before_we_go_married_open", 1)
+      && this.BeforeWeGoAudio(n"before_we_go_married_quiet", 4)
+      && (atCamp || this.Fact(n"phe_mornings_together") % 2 == 1);
+  }
+  private func BeforeWeGoLinesReady(atCamp: Bool) -> Bool {
+    let baseReady = this.BeforeWeGoAudio(n"before_we_go_open", 1) && this.BeforeWeGoAudio(n"before_we_go_quiet", 4);
+    return (this.UseMarriedBeforeWeGoVariant(atCamp) || baseReady) && this.BeforeWeGoAudio(n"before_we_go_follow_v", 2);
+  }
+  public func CampBeforeWeGoGatheringReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
+    if !IsDefined(player) || !EntityID.IsDefined(actor) || player.IsDead() || player.IsInCombat() { return false; }
+    let game = this.GetGameInstance();
+    if !this.BeforeWeGoEnabled() || !PHEPartner.IsPartner(game) || !PHEPartner.Get(game).HasRegisteredCampCompanion(actor) { return false; }
+    if Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 20.0 { return false; }
+    if Equals(this.m_kind, n"before_we_go") && this.m_variant == 1 && this.m_phase > 0 {
+      return this.BeforeWeGoWindowOpen() && Equals(actor, this.m_actor);
+    }
+    let day = this.Today() + 1;
+    return this.m_beforeWeGoOffered && this.m_beforeWeGoAtCamp && day == this.m_beforeWeGoBedDay
+      && this.Hour() < 12 && Equals(actor, this.m_beforeWeGoBedActor) && this.BeforeWeGoDayEligible(day)
+      && this.BeforeWeGoLinesReady(true);
+  }
   private func StartBeforeWeGo(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
     if !this.m_beforeWeGoOffered { return false; }
     if this.m_beforeWeGoBedDay != this.Today() + 1 || this.Hour() >= 12 || !this.BeforeWeGoDayEligible(this.m_beforeWeGoBedDay) {
@@ -719,11 +741,8 @@ public class PHEActivities extends ScriptableSystem {
     if partner.IsTalking() || partner.WaitingForChoice()
       || PHEVoice.Get(game).IsBusy()
       || !PHECompanionMenu.Get(game).CanOfferConversation() || !this.Ready(player, actor) { return false; }
-    let marriedVariant = PHEPartner.IsMarried(game) && this.BeforeWeGoAudio(n"before_we_go_married_open", 1)
-      && this.BeforeWeGoAudio(n"before_we_go_married_quiet", 4)
-      && (this.m_beforeWeGoAtCamp || this.Fact(n"phe_mornings_together") % 2 == 1);
-    let baseReady = this.BeforeWeGoAudio(n"before_we_go_open", 1) && this.BeforeWeGoAudio(n"before_we_go_quiet", 4);
-    if (!marriedVariant && !baseReady) || !this.BeforeWeGoAudio(n"before_we_go_follow_v", 2) {
+    let marriedVariant = this.UseMarriedBeforeWeGoVariant(this.m_beforeWeGoAtCamp);
+    if !this.BeforeWeGoLinesReady(this.m_beforeWeGoAtCamp) {
       if this.m_beforeWeGoAudioReportedDay != this.m_beforeWeGoBedDay {
         this.m_beforeWeGoAudioReportedDay = this.m_beforeWeGoBedDay;
         this.Log("Before We Go is waiting for its complete voice and facial performance bank.");

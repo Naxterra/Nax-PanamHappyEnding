@@ -90,6 +90,7 @@ public class PHEPartner extends ScriptableSystem {
   private persistent let m_oweReadyDay: Int32;
   private persistent let m_oweDeadlineDay: Int32;
   private persistent let m_oweDeferredNight: Int32;
+  private persistent let m_oweOpenNight: Int32;
   private let m_oweChoiceUntil: Float;
   private let m_oweMissingActorSince: Float;
   private let m_oweCloseJournalOnRestore: Bool;
@@ -503,12 +504,13 @@ public class PHEPartner extends ScriptableSystem {
 
   private func ResetOweState() -> Void {
     if this.m_owePhase == 0 && !EntityID.IsDefined(this.m_oweActor) && this.m_oweReadyDay == 0
-      && this.m_oweDeadlineDay == 0 && this.m_oweDeferredNight == 0 { return; }
+      && this.m_oweDeadlineDay == 0 && this.m_oweDeferredNight == 0 && this.m_oweOpenNight == 0 { return; }
     this.m_owePhase = 0;
     this.m_oweActor = new EntityID();
     this.m_oweReadyDay = 0;
     this.m_oweDeadlineDay = 0;
     this.m_oweDeferredNight = 0;
+    this.m_oweOpenNight = 0;
     this.m_oweMissingActorSince = 0.0;
     this.m_oweChoiceUntil = 0.0;
     this.CloseOweJournal();
@@ -525,6 +527,7 @@ public class PHEPartner extends ScriptableSystem {
       this.m_owePhase = 0;
       this.m_oweActor = new EntityID();
       this.m_oweDeferredNight = 0;
+      this.m_oweOpenNight = 0;
     }
     this.m_oweChoiceUntil = 0.0;
     this.m_oweMissingActorSince = 0.0;
@@ -1401,6 +1404,7 @@ public class PHEPartner extends ScriptableSystem {
         this.SetFactValue(n"phe_evening_attended_day", invited + 1);
         this.m_oweActor = panam.GetEntityID();
         this.m_owePhase = 1;
+        this.m_oweOpenNight = invited + 1;
         this.StartTalk(n"owe_open", panam, PHEVoiceBank.Category(n"owe_open"));
         return;
       }
@@ -1953,16 +1957,19 @@ public class PHEPartner extends ScriptableSystem {
     if Equals(kind, n"owe_open") {
       this.m_owePhase = 0;
       this.m_oweActor = new EntityID();
+      this.m_oweOpenNight = 0;
     }
     if Equals(kind, n"owe_accept") {
       this.m_owePhase = 0;
       this.m_oweActor = new EntityID();
+      this.m_oweOpenNight = 0;
       this.CloseOweJournal();
     }
     if Equals(kind, n"owe_defer") {
       this.m_owePhase = 0;
       this.m_oweActor = new EntityID();
       this.m_oweDeferredNight = 0;
+      this.m_oweOpenNight = 0;
       this.CloseOweJournal();
     }
     if Equals(kind, n"owe_resolve") {
@@ -2097,6 +2104,8 @@ public class PHEPartner extends ScriptableSystem {
     } else if Equals(kind, n"owe_accept") {
       let earliestDay: Int32 = this.Hour() < 4 ? this.Today() : this.Today() + 1;
       this.m_owePhase = 4;
+      this.m_oweOpenNight = 0;
+      this.m_oweDeferredNight = 0;
       this.m_oweReadyDay = earliestDay + 1;
       this.m_oweDeadlineDay = earliestDay + 4;
       this.SetEntry("quests/main_quest/prologue/phe_owe_each_other/together/talk", "gameJournalQuestObjective", gameJournalEntryState.Succeeded);
@@ -2108,6 +2117,7 @@ public class PHEPartner extends ScriptableSystem {
     } else if Equals(kind, n"owe_defer") {
       this.m_owePhase = 0;
       this.m_oweActor = new EntityID();
+      this.m_oweOpenNight = 0;
       this.CloseOweJournal();
       this.Log("V asked for a minute before settling the missed evening.");
     } else if Equals(kind, n"owe_resolve") {
@@ -2420,9 +2430,30 @@ public class PHEPartner extends ScriptableSystem {
       return this.IsTalking();
     }
     this.m_owePhase = 5;
-    this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day");
+    if this.m_oweOpenNight > 0 { this.m_oweDeferredNight = this.m_oweOpenNight; }
+    if this.m_oweOpenNight <= 0 { this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day"); }
+    this.m_oweOpenNight = 0;
     this.StartTalk(n"owe_defer", actor, PHEVoiceBank.Category(n"owe_defer"));
     return this.IsTalking();
+  }
+
+  public func CampEveningGatheringReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
+    if !IsDefined(player) || !EntityID.IsDefined(actor) || player.IsDead() || player.IsInCombat() { return false; }
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    if !config.partnerEvenings || !PHEPartner.IsPartner(game) || !this.HasRegisteredCampCompanion(actor) { return false; }
+    if Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 12.0 { return false; }
+    let rel: ref<PHERelationship> = PHERelationship.Get(game);
+    let oweOnly = IsDefined(rel) && rel.OnlyMissedEveningGrudge();
+    if this.WaitingForOweChoice() {
+      if !oweOnly || !this.OweAssetsReady() { return false; }
+      return !EntityID.IsDefined(this.m_oweActor) || Equals(actor, this.m_oweActor);
+    }
+    let night = this.CampNight();
+    if night <= 0 || this.Fact(n"phe_morning_after_day") > 0 || this.Fact(n"phe_evening_invite_day") != night
+      || this.m_eveningRaidToken > 0 || this.m_owePhase != 0 || this.WaitingForChoice() { return false; }
+    if oweOnly && (this.m_oweDeferredNight == night || !this.OweAssetsReady()) { return false; }
+    return true;
   }
 
   public func OweFollowUpGatheringReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
@@ -2451,7 +2482,9 @@ public class PHEPartner extends ScriptableSystem {
           this.m_owePhase = 0;
           this.m_oweActor = new EntityID();
           this.m_oweMissingActorSince = 0.0;
-          this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day");
+          if this.m_oweOpenNight > 0 { this.m_oweDeferredNight = this.m_oweOpenNight; }
+          if this.m_oweOpenNight <= 0 { this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day"); }
+          this.m_oweOpenNight = 0;
           this.CloseOweJournal();
         }
         return;
@@ -2465,7 +2498,9 @@ public class PHEPartner extends ScriptableSystem {
         this.m_owePhase = 0;
         this.m_oweActor = new EntityID();
         this.m_oweChoiceUntil = 0.0;
-        this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day");
+        if this.m_oweOpenNight > 0 { this.m_oweDeferredNight = this.m_oweOpenNight; }
+        if this.m_oweOpenNight <= 0 { this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day"); }
+        this.m_oweOpenNight = 0;
         this.CloseOweJournal();
       }
       return;
@@ -2534,7 +2569,7 @@ public class PHEPartner extends ScriptableSystem {
     return this.HasRegisteredCampCompanion(actor);
   }
 
-  private func HasRegisteredCampCompanion(actor: EntityID) -> Bool {
+  public func HasRegisteredCampCompanion(actor: EntityID) -> Bool {
     let entities = GameInstance.GetDynamicEntitySystem();
     if !IsDefined(entities) || !entities.IsReady() { return false; }
     let ids = entities.GetTaggedIDs(n"phe_owned_companion");

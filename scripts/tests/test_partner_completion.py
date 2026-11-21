@@ -543,11 +543,11 @@ class RaidCelebrationTests(unittest.TestCase):
         actor = NS(GetEntityID=lambda: 55)
         partner = NS(
             GetGameInstance=lambda: 'game', m_owePhase=2, m_oweActor=55,
-            m_oweChoiceUntil=200.0, m_oweReadyDay=0, m_oweDeadlineDay=0, m_oweDeferredNight=0,
+            m_oweChoiceUntil=200.0, m_oweReadyDay=0, m_oweDeadlineDay=0, m_oweDeferredNight=0, m_oweOpenNight=10,
             talking=False,
             CanChooseOweReply=lambda p, a: True,
             IsTalking=lambda: partner.talking,
-            Fact=lambda key: 10, Today=lambda: 9,
+            Fact=lambda key: 11, Today=lambda: 10,
             SetEntry=lambda *args: None, Log=lambda msg: None,
         )
         def start_talk(cat, a, pool):
@@ -563,11 +563,14 @@ class RaidCelebrationTests(unittest.TestCase):
         self.assertEqual(partner.m_owePhase, 3)
         self.assertEqual(started, ['owe_accept'])
 
+        # Post-04:00 rollover advances phe_evening_invite_day to 11, yet defer still captures m_oweOpenNight (10).
         partner.m_owePhase = 2
+        partner.m_oweOpenNight = 10
         partner.talking = False
         self.assertTrue(run(PARTNER, 'ChooseOweReply', partner, dict(bindings, accept=False)))
         self.assertEqual(partner.m_owePhase, 5)
         self.assertEqual(partner.m_oweDeferredNight, 10)
+        self.assertEqual(partner.m_oweOpenNight, 0)
         self.assertEqual(started, ['owe_accept', 'owe_defer'])
 
         campfire_partner = NS(GetGameInstance=lambda: 'game', LineSetReady=lambda cat, n: (cat, n) == ('raid_campfire', 6))
@@ -600,7 +603,7 @@ class RaidCelebrationTests(unittest.TestCase):
                 p = NS(
                     GetGameInstance=lambda: 'game', ClearRoadside=lambda: None,
                     m_pendingWake=False, m_pendingWakeMinute=0, m_talk=[],
-                    m_owePhase=phase, m_oweActor=77, m_oweDeferredNight=9,
+                    m_owePhase=phase, m_oweActor=77, m_oweDeferredNight=9, m_oweOpenNight=10 if phase == 2 else 0,
                     m_oweReadyDay=12, m_oweDeadlineDay=15, m_oweChoiceUntil=999.0,
                     m_oweMissingActorSince=0.0, m_oweCloseJournalOnRestore=False,
                     Now=lambda: panam_ref.now, Today=lambda: 10, Hour=lambda: 10,
@@ -622,7 +625,7 @@ class RaidCelebrationTests(unittest.TestCase):
                     panam_ref.now = 519.0
                     run(PARTNER, 'TickOweFollowUp', p, common_bindings)
                     self.assertEqual(p.m_owePhase, 2)
-                    # Once companion attaches, arm 90s timer and verify timeout records m_oweDeferredNight.
+                    # Once companion attaches, arm 90s timer and verify post-04:00 timeout keeps m_oweOpenNight (10).
                     panam_ref.actor = actor
                     run(PARTNER, 'TickOweFollowUp', p, common_bindings)
                     self.assertEqual(p.m_oweChoiceUntil, 609.0)
@@ -633,7 +636,8 @@ class RaidCelebrationTests(unittest.TestCase):
                     panam_ref.now = 610.0
                     run(PARTNER, 'TickOweFollowUp', p, common_bindings)
                     self.assertEqual(p.m_owePhase, 0)
-                    self.assertEqual(p.m_oweDeferredNight, 11)
+                    self.assertEqual(p.m_oweDeferredNight, 10)
+                    self.assertEqual(p.m_oweOpenNight, 0)
                 if exp_phase == 4:
                     self.assertEqual((p.m_oweReadyDay, p.m_oweDeadlineDay), (12, 15))
                     run(PARTNER, 'ResetOweState', p, common_bindings)
@@ -683,7 +687,7 @@ class RaidCelebrationTests(unittest.TestCase):
         act = NS(
             GetGameInstance=lambda: 'game',
             Today=lambda: clock.today, Hour=lambda: clock.hour, Now=lambda: clock.now,
-            m_phase=0, m_kind='', m_day=0, m_actor=88, m_beforeWeGoOffered=True, m_beforeWeGoAtCamp=True,
+            m_phase=0, m_kind='', m_day=0, m_variant=0, m_actor=88, m_beforeWeGoOffered=True, m_beforeWeGoAtCamp=True,
             m_beforeWeGoBedDay=11, m_beforeWeGoBedActor=88, m_beforeWeGoMarriedVariant=False,
             m_roadCallback=False, m_roadStartPos=None, m_roadLastPos=None, m_roadHasLastPos=False, m_roadDrivingStarted=False, m_roadMoved=False,
             m_roadMountSeconds=0.0, m_roadTickAt=0.0, m_unavailableSince=0.0, m_talkActive=False, m_sequence=1, m_cursor=0,
@@ -691,6 +695,7 @@ class RaidCelebrationTests(unittest.TestCase):
             Set=lambda name, val: facts.update({name: val}),
             Active=lambda: act.m_phase > 0,
             BeforeWeGoEnabled=lambda: True, BeforeWeGoAudio=lambda *a: True,
+            UseMarriedBeforeWeGoVariant=lambda atCamp: True, BeforeWeGoLinesReady=lambda atCamp: True,
             MarriedRoadPlace=lambda p: True, Ready=lambda p, a: True,
             Begin=lambda kind, phase, a: (setattr(act, 'm_kind', kind), setattr(act, 'm_phase', phase), setattr(act, 'm_day', clock.today + 1)),
             Entry=lambda kind, obj, st: entries.append((kind, obj, st)),

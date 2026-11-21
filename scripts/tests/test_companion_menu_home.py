@@ -216,8 +216,8 @@ class HomeMenuTests(unittest.TestCase):
 
     def test_pending_job_keeps_the_same_commands_when_speech_is_temporarily_blocked(self):
         self.receiver.SceneControlsReady = lambda player: True
-        partner = NS(WaitingForRoadsideChoice=lambda: False, HasJobReplyPage=lambda player: True,
-                     CanChooseJobReply=lambda player, actor: False)
+        partner = NS(WaitingForRoadsideChoice=lambda: False, WaitingForOweChoice=lambda: False,
+                     HasJobReplyPage=lambda player: True, CanChooseJobReply=lambda player, actor: False)
         bindings = dict(GetPlayer=lambda game: object(), PHEConfig=NS(Get=lambda game: NS()),
                         PHEActivities=NS(Get=lambda game: NS(WaitingForBeforeWeGoChoice=lambda: False)),
                         PHEPartner=NS(Get=lambda game: partner),

@@ -90,6 +90,7 @@ public class PHEActivities extends ScriptableSystem {
   private persistent let m_beforeWeGoMarriedVariant: Bool;
   private persistent let m_roadCallback: Bool;
   private persistent let m_roadStartPos: Vector4;
+  private persistent let m_roadDrivingStarted: Bool;
   private persistent let m_roadMoved: Bool;
   private persistent let m_roadMountSeconds: Float;
   private let m_roadTickAt: Float;
@@ -985,6 +986,7 @@ public class PHEActivities extends ScriptableSystem {
     this.Begin(n"married_road", EnumInt(PHEMarriedRoadPhase.Opening), actor);
     this.m_day = day;
     this.m_roadCallback = hasCallback;
+    this.m_roadDrivingStarted = false;
     this.m_roadMoved = false;
     this.m_roadMountSeconds = 0.0;
     this.m_roadTickAt = 0.0;
@@ -1056,12 +1058,17 @@ public class PHEActivities extends ScriptableSystem {
       let pVeh = GetMountedVehicle(player);
       let aVeh = GetMountedVehicle(actor);
       if IsDefined(pVeh) && IsDefined(aVeh) && Equals(pVeh, aVeh) {
+        if !this.m_roadDrivingStarted {
+          this.m_roadDrivingStarted = true;
+          this.m_roadStartPos = pos;
+        }
         let speed = AbsF(pVeh.GetCurrentSpeed());
-        if !firstSample && speed >= 1.0 && stepDist >= dt * 0.75 && stepDist <= MaxF(speed, 1.0) * dt * 2.0 + 5.0 {
+        let moving = !firstSample && speed >= 1.0 && stepDist >= dt * 0.75 && stepDist <= MaxF(speed, 1.0) * dt * 2.0 + 5.0;
+        if moving {
           this.m_roadMountSeconds += dt;
         }
         let fromStart = Vector4.Distance(pos, this.m_roadStartPos);
-        if !this.m_roadMoved && fromStart >= 30.0 && (fromStart >= 250.0 || this.m_roadMountSeconds >= 25.0) {
+        if !this.m_roadMoved && moving && fromStart >= 30.0 && (fromStart >= 250.0 || this.m_roadMountSeconds >= 25.0) {
           this.m_roadMoved = true;
           this.Hint("Stop whenever you are ready to step out with Panam.");
         }
@@ -1143,6 +1150,7 @@ public class PHEActivities extends ScriptableSystem {
       PHEStandaloneCompanion.Get(this.GetGameInstance()).StopDoorLead(this.m_actor);
     }
     this.m_roadCallback = false;
+    this.m_roadDrivingStarted = false;
     this.m_roadMoved = false;
     this.m_roadMountSeconds = 0.0;
     this.m_roadTickAt = 0.0;
@@ -1310,6 +1318,7 @@ public class PHEActivities extends ScriptableSystem {
         this.m_roadStartPos = GetPlayer(this.GetGameInstance()).GetWorldPosition();
         this.m_roadLastPos = this.m_roadStartPos;
         this.m_roadHasLastPos = true;
+        this.m_roadDrivingStarted = false;
         this.m_roadMoved = false;
         this.m_roadMountSeconds = 0.0;
         this.m_roadTickAt = 0.0;
@@ -1488,6 +1497,7 @@ public class PHEActivities extends ScriptableSystem {
       if this.m_arrival != 0u && (!this.ArrivalActive(this.m_arrival) || this.Now() - this.m_arrivalAt > 120.0
         || Vector4.Distance(player.GetWorldPosition(), this.m_arrivalPosition) > 120.0) { this.m_arrival = 0u; }
       if this.m_towerPending && config.packLines && this.Ready(player, actor)
+        && !PHEPartner.Get(this.GetGameInstance()).IsTalking()
         && !PHEPartner.Get(this.GetGameInstance()).WaitingForChoice()
         && GameInstance.GetCameraSystem(this.GetGameInstance()).IsInCameraFrustum(actor, 2.0, 0.8) {
         this.Begin(n"tower_catchup", 30, actor);

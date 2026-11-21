@@ -233,6 +233,12 @@ class JobReplyTests(unittest.TestCase):
         self.state.WaitingForChoice = lambda: False
         self.run_dialogue("TickJobConversation", self.player, self.actor)
         self.assertEqual(self.state.Started, [(0, self.actor)])
+        self.state.m_jobTalkPhase = 1
+        self.plan.m_phase = 0
+        self.state.WaitingForOweChoice = lambda: True
+        self.assertFalse(self.run_dialogue("HasJobReplyPage", self.player, self.actor))
+        self.state.WaitingForOweChoice = lambda: False
+        self.assertTrue(self.run_dialogue("HasJobReplyPage", self.player, self.actor))
 
     def test_pause_before_confirmation_retries_only_the_unheard_line(self):
         self.choose(first=False)

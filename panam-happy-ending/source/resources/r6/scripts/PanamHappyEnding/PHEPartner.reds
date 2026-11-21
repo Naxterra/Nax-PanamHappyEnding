@@ -91,6 +91,7 @@ public class PHEPartner extends ScriptableSystem {
   private persistent let m_oweDeadlineDay: Int32;
   private persistent let m_oweDeferredNight: Int32;
   private let m_oweChoiceUntil: Float;
+  private let m_oweMissingActorSince: Float;
   private let m_oweCloseJournalOnRestore: Bool;
   private let m_wakeUntil: Float;
   private let m_h10WakeLookTicks: Int32;
@@ -500,6 +501,19 @@ public class PHEPartner extends ScriptableSystem {
     this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Inactive);
   }
 
+  private func ResetOweState() -> Void {
+    if this.m_owePhase == 0 && !EntityID.IsDefined(this.m_oweActor) && this.m_oweReadyDay == 0
+      && this.m_oweDeadlineDay == 0 && this.m_oweDeferredNight == 0 { return; }
+    this.m_owePhase = 0;
+    this.m_oweActor = new EntityID();
+    this.m_oweReadyDay = 0;
+    this.m_oweDeadlineDay = 0;
+    this.m_oweDeferredNight = 0;
+    this.m_oweMissingActorSince = 0.0;
+    this.m_oweChoiceUntil = 0.0;
+    this.CloseOweJournal();
+  }
+
   private func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
     this.ClearRoadside();
     this.m_reportedRoadsideAssets = false;
@@ -513,6 +527,7 @@ public class PHEPartner extends ScriptableSystem {
       this.m_oweDeferredNight = 0;
     }
     this.m_oweChoiceUntil = 0.0;
+    this.m_oweMissingActorSince = 0.0;
     this.m_lastAffectionResponse = -1;
     this.m_pendingAffectionResponse = -1;
     this.m_affectionTalkNextAt = 0.0;
@@ -571,6 +586,7 @@ public class PHEPartner extends ScriptableSystem {
         this.DropTalk("V and Panam are no longer together");
       }
       this.ClearRoadside();
+      this.ResetOweState();
       return;
     }
     let config: ref<PHEConfig> = PHEConfig.Get(game);
@@ -616,6 +632,9 @@ public class PHEPartner extends ScriptableSystem {
       this.TickEvening(player);
       this.TickMorning(player);
       this.TickOweFollowUp(player);
+    }
+    if !config.partnerEvenings {
+      this.ResetOweState();
     }
     if config.homeNights {
       this.TickWake(player);
@@ -923,7 +942,7 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   public func HasJobReplyPage(player: ref<PlayerPuppet>) -> Bool {
-    return this.WaitingForJobReply() && !this.JobConversationBlocked(player);
+    return this.WaitingForJobReply() && !this.JobConversationBlocked(player) && !this.WaitingForOweChoice();
   }
 
   private func JobReplyTakesPriority(expected: EntityID) -> Bool {
@@ -1377,7 +1396,7 @@ public class PHEPartner extends ScriptableSystem {
       if raid && !activities.AdmitRaidCelebrationSpeaker(this.m_eveningRaidToken, panam.GetEntityID()) { return; }
       let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
       let oweOnly = !raid && IsDefined(relationship) && relationship.OnlyMissedEveningGrudge();
-      if oweOnly && (this.m_owePhase != 0 || this.m_oweDeferredNight == invited + 1) { return; }
+      if oweOnly && (this.m_owePhase != 0 || this.m_oweDeferredNight == invited + 1 || this.WaitingForChoice()) { return; }
       if oweOnly && this.OweAssetsReady() {
         this.SetFactValue(n"phe_evening_attended_day", invited + 1);
         this.m_oweActor = panam.GetEntityID();
@@ -2371,7 +2390,8 @@ public class PHEPartner extends ScriptableSystem {
   }
 
   public func WaitingForOweChoice() -> Bool {
-    return this.m_owePhase == 2;
+    let game = this.GetGameInstance();
+    return this.m_owePhase == 2 && PHEPartner.IsPartner(game) && PHEConfig.Get(game).partnerEvenings;
   }
 
   public func WaitingForChoice() -> Bool {
@@ -2423,15 +2443,29 @@ public class PHEPartner extends ScriptableSystem {
     let game = this.GetGameInstance();
     let rel: ref<PHERelationship> = PHERelationship.Get(game);
     if this.m_owePhase == 2 {
-      if this.m_oweChoiceUntil <= 0.0 { this.m_oweChoiceUntil = this.Now() + 90.0; }
       let state: String;
       let actor = PHEDeps.FindPanam(state);
-      if !IsDefined(actor) || this.Now() > this.m_oweChoiceUntil
+      if !IsDefined(actor) {
+        if this.m_oweMissingActorSince <= 0.0 { this.m_oweMissingActorSince = this.Now(); }
+        if this.Now() - this.m_oweMissingActorSince >= 20.0 {
+          this.m_owePhase = 0;
+          this.m_oweActor = new EntityID();
+          this.m_oweMissingActorSince = 0.0;
+          this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day");
+          this.CloseOweJournal();
+        }
+        return;
+      }
+      this.m_oweMissingActorSince = 0.0;
+      if this.m_oweChoiceUntil <= 0.0 { this.m_oweChoiceUntil = this.Now() + 90.0; }
+      if this.Now() > this.m_oweChoiceUntil
         || Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 12.0
         || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 10.0
         || !this.OweAssetsReady() || !IsDefined(rel) || !rel.OnlyMissedEveningGrudge() {
         this.m_owePhase = 0;
         this.m_oweActor = new EntityID();
+        this.m_oweChoiceUntil = 0.0;
+        this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day");
         this.CloseOweJournal();
       }
       return;

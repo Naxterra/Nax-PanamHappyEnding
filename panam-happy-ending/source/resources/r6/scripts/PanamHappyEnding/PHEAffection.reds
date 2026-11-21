@@ -417,7 +417,7 @@ public class PHEAffection extends ScriptableSystem {
       return "Panam is sharing her commitment with V";
     }
     let speaking: ref<PHEPartner> = PHEPartner.Get(game);
-    if IsDefined(speaking) && speaking.IsTalking() {
+    if IsDefined(speaking) && (speaking.IsTalking() || speaking.WaitingForChoice()) {
       return "Panam is speaking";
     }
     if this.m_restoreCheck || this.m_returnPending || this.m_phase != PHEAffection.Idle() || this.Fact(n"phe_affection_running") > 0 || this.Fact(n"phe_affection_request") > 0 {

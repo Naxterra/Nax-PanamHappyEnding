@@ -199,14 +199,14 @@ public class PHECompanionMenu extends ScriptableSystem {
       if config.sceneAffection && config.handHolding { return [21, 22, 23]; }
       return [21, 23];
     }
+    if partner.WaitingForOweChoice() {
+      if sceneGameplay && partner.CanChooseOweReply(player, companion) { return [30, 31]; }
+      return [];
+    }
     if partner.HasJobReplyPage(player) {
       // A call, line or mood can pause speech while the job reply is still
       // valid. Keep the row positions, including the basic commands and defer.
       if sceneGameplay { return [26, 27, 28, 0, 1, 2]; }
-      return [];
-    }
-    if partner.WaitingForOweChoice() {
-      if sceneGameplay && partner.CanChooseOweReply(player, companion) { return [30, 31]; }
       return [];
     }
     if activities.WaitingForMarriedRoadChoice() {

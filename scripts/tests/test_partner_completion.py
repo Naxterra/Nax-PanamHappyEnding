@@ -582,23 +582,29 @@ class RaidCelebrationTests(unittest.TestCase):
         rel = NS(OnlyMissedEveningGrudge=lambda: True)
         player = NS(GetWorldPosition=lambda: 0.0)
         actor = NS(GetWorldPosition=lambda: 0.0)
+        panam_ref = NS(actor=None, now=500.0, is_partner=True, evenings=True)
         common_bindings = dict(
             saveVersion=1, gameVersion=1, ArrayClear=list.clear, EntityID=lambda: 0,
             IsDefined=lambda x: x is not None, player=player,
             PHERelationship=NS(Get=lambda g: rel),
-            PHEDeps=NS(FindPanam=lambda s: actor),
-            PHEPartner=NS(MeetingPosition=lambda: 0.0),
+            PHEDeps=NS(FindPanam=lambda s: panam_ref.actor),
+            PHEPartner=NS(MeetingPosition=lambda: 0.0, IsPartner=lambda g: panam_ref.is_partner),
+            PHEConfig=NS(Get=lambda g: NS(partnerEvenings=panam_ref.evenings)),
             Vector4=NS(Distance=lambda a, b: 0.0),
             PHEVoiceBank=NS(Category=lambda c: [c]),
         )
         for phase, exp_phase, exp_close in ((1, 0, False), (3, 0, True), (5, 0, True), (6, 4, False), (2, 2, False)):
             with self.subTest(phase=phase):
+                panam_ref.actor = None
+                panam_ref.now = 500.0
                 p = NS(
                     GetGameInstance=lambda: 'game', ClearRoadside=lambda: None,
                     m_pendingWake=False, m_pendingWakeMinute=0, m_talk=[],
                     m_owePhase=phase, m_oweActor=77, m_oweDeferredNight=9,
                     m_oweReadyDay=12, m_oweDeadlineDay=15, m_oweChoiceUntil=999.0,
-                    m_oweCloseJournalOnRestore=False, Now=lambda: 500.0, Today=lambda: 10, Hour=lambda: 10,
+                    m_oweMissingActorSince=0.0, m_oweCloseJournalOnRestore=False,
+                    Now=lambda: panam_ref.now, Today=lambda: 10, Hour=lambda: 10,
+                    Fact=lambda k: 11,
                     OweAssetsReady=lambda: True, IsTalking=lambda: False, Log=lambda m: None,
                 )
                 p.CloseOweJournal = lambda p=p: calls.append(('close', p.m_owePhase))
@@ -609,11 +615,30 @@ class RaidCelebrationTests(unittest.TestCase):
                 self.assertEqual(p.m_oweCloseJournalOnRestore, exp_close)
                 self.assertEqual(p.m_oweChoiceUntil, 0.0)
                 if phase == 2:
+                    # First 19s without attached companion preserves m_owePhase == 2 and waits.
                     run(PARTNER, 'TickOweFollowUp', p, common_bindings)
                     self.assertEqual(p.m_owePhase, 2)
-                    self.assertEqual(p.m_oweChoiceUntil, 590.0)
+                    self.assertEqual(p.m_oweChoiceUntil, 0.0)
+                    panam_ref.now = 519.0
+                    run(PARTNER, 'TickOweFollowUp', p, common_bindings)
+                    self.assertEqual(p.m_owePhase, 2)
+                    # Once companion attaches, arm 90s timer and verify timeout records m_oweDeferredNight.
+                    panam_ref.actor = actor
+                    run(PARTNER, 'TickOweFollowUp', p, common_bindings)
+                    self.assertEqual(p.m_oweChoiceUntil, 609.0)
+                    self.assertTrue(run(PARTNER, 'WaitingForOweChoice', p, common_bindings))
+                    panam_ref.evenings = False
+                    self.assertFalse(run(PARTNER, 'WaitingForOweChoice', p, common_bindings))
+                    panam_ref.evenings = True
+                    panam_ref.now = 610.0
+                    run(PARTNER, 'TickOweFollowUp', p, common_bindings)
+                    self.assertEqual(p.m_owePhase, 0)
+                    self.assertEqual(p.m_oweDeferredNight, 11)
                 if exp_phase == 4:
                     self.assertEqual((p.m_oweReadyDay, p.m_oweDeadlineDay), (12, 15))
+                    run(PARTNER, 'ResetOweState', p, common_bindings)
+                    self.assertEqual(p.m_owePhase, 0)
+                    self.assertEqual((p.m_oweReadyDay, p.m_oweDeadlineDay), (0, 0))
 
     def test_relationship_tick_texts_defers_invite_while_owe_followup_is_active(self):
         invites = []
@@ -660,7 +685,7 @@ class RaidCelebrationTests(unittest.TestCase):
             Today=lambda: clock.today, Hour=lambda: clock.hour, Now=lambda: clock.now,
             m_phase=0, m_kind='', m_day=0, m_actor=88, m_beforeWeGoOffered=True, m_beforeWeGoAtCamp=True,
             m_beforeWeGoBedDay=11, m_beforeWeGoBedActor=88, m_beforeWeGoMarriedVariant=False,
-            m_roadCallback=False, m_roadStartPos=None, m_roadLastPos=None, m_roadMoved=False,
+            m_roadCallback=False, m_roadStartPos=None, m_roadLastPos=None, m_roadHasLastPos=False, m_roadDrivingStarted=False, m_roadMoved=False,
             m_roadMountSeconds=0.0, m_roadTickAt=0.0, m_unavailableSince=0.0, m_talkActive=False, m_sequence=1, m_cursor=0,
             Fact=lambda name: facts.get(name, 0),
             Set=lambda name, val: facts.update({name: val}),
@@ -705,10 +730,12 @@ class RaidCelebrationTests(unittest.TestCase):
         act.m_phase = 72
         run(ACTIVITIES, 'OnTalkCompleted', act, bindings)
         self.assertEqual(act.m_phase, 74)
-        # 3. Parked car for 30s does not set m_roadMoved.
+        # 3. Walking 300 m on foot before mounting a stationary vehicle re-anchors m_roadStartPos without completing.
+        pos.x = 300.0
         for t in range(100, 132, 2):
             clock.now = float(t)
             run(ACTIVITIES, 'TickMarriedRoad', act, bindings)
+        self.assertTrue(act.m_roadDrivingStarted)
         self.assertFalse(act.m_roadMoved)
         self.assertEqual(act.m_roadMountSeconds, 0.0)
         # 4. Driving at speed and distance >= 30 m marks the drive moved.

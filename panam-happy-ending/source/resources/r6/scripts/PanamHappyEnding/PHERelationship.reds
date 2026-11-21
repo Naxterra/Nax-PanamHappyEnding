@@ -226,6 +226,25 @@ public class PHERelationship extends ScriptableSystem {
     return false;
   }
 
+  public func OnlyMissedEveningGrudge() -> Bool {
+    if !this.Enabled() { return false; }
+    if this.Fact(n"phe_grudge_missed") <= 0 { return false; }
+    if this.Fact(n"phe_grudge_absence") > 0 { return false; }
+    if this.Fact(n"phe_grudge_joytoy") > 0 { return false; }
+    if this.Fact(n"phe_grudge_rival") > 0 { return false; }
+    return true;
+  }
+
+  public func ResolveMissedEveningFollowUp() -> Void {
+    if !this.Enabled() { return; }
+    this.SetFactValue(n"phe_last_together", this.GameMinute() + 1);
+    this.SetFactValue(n"phe_grudge_missed", 0);
+    this.SetFactValue(PHERelationship.PendingFact(1), 0);
+    this.ChangeCloseness(8, "V kept his word at the camp");
+    this.SetMood(PHERelationship.MoodHappy(), 12, "V kept his word at the camp");
+    this.SetFactValue(n"phe_mood_makeup_due", this.Today() + 2);
+  }
+
   // Annoyed, angry or hurt.
   public func IsCold() -> Bool {
     return this.Mood() >= PHERelationship.MoodAnnoyed();

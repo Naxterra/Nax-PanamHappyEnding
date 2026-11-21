@@ -508,6 +508,62 @@ class BeforeWeGoTests(unittest.TestCase):
         state.Today = lambda: 10
         self.assertFalse(open_window())
 
+    def test_before_we_go_is_repeatable_across_h10_and_camp_on_two_day_cooldown(self):
+        facts = dict(phe_before_we_go_last_day=0)
+        activities = NS(
+            Fact=lambda k: facts.get(k, 0),
+            Today=lambda: 9, Hour=lambda: 8,
+            m_beforeWeGoBedDay=0, m_beforeWeGoBedActor=None,
+            m_beforeWeGoOffered=False, m_beforeWeGoAtCamp=False,
+        )
+        activities.BeforeWeGoDayEligible = lambda day: run(ACTIVITIES, 'BeforeWeGoDayEligible', activities, {'day': day})
+        self.assertTrue(activities.BeforeWeGoDayEligible(10))
+        facts['phe_before_we_go_last_day'] = 9
+        self.assertFalse(activities.BeforeWeGoDayEligible(10), 'consecutive day blocked by 2-day cooldown')
+        self.assertTrue(activities.BeforeWeGoDayEligible(11), 'eligible again after 2 days')
+        facts['phe_before_we_go_last_day'] = 0
+        run(ACTIVITIES, 'ArmCampBeforeWeGo', activities, {'day': 10, 'actor': 88, 'EntityID': NS(IsDefined=bool)})
+        self.assertTrue(activities.m_beforeWeGoOffered)
+        self.assertTrue(activities.m_beforeWeGoAtCamp)
+        self.assertEqual(activities.m_beforeWeGoBedActor, 88)
+
+    def test_married_road_choice_transitions_and_resume_anchors_validate(self):
+        calls = []
+        player = NS(GetWorldPosition=lambda: None)
+        actor = NS(GetEntityID=lambda: 77)
+        owner = NS(Call=lambda: True)
+        activities = NS(
+            m_kind='married_road', m_phase=2, m_cursor=4,
+            CanChooseMarriedRoad=lambda p, a: True,
+            GetGameInstance=lambda: 'game',
+            Entry=lambda k, o, s: calls.append((k, o, s)),
+        )
+        bindings = dict(
+            player=player, actor=actor, accept=True,
+            PHEStandaloneCompanion=NS(Get=lambda g: owner),
+            PHEMarriedRoadPhase=NS(OptIn=3, Decline=4),
+            EnumInt=lambda x: x,
+            gameJournalEntryState=NS(Succeeded='ok', Active='active'),
+        )
+        self.assertTrue(run(ACTIVITIES, 'ChooseMarriedRoad', activities, bindings))
+        self.assertEqual(activities.m_phase, 3)
+        self.assertEqual(activities.m_cursor, 0)
+        self.assertEqual(calls, [('married_road', 'offer', 'ok'), ('married_road', 'drive', 'active')])
+
+        activities.m_phase = 2
+        self.assertTrue(run(ACTIVITIES, 'ChooseMarriedRoad', activities, dict(bindings, accept=False)))
+        self.assertEqual(activities.m_phase, 4)
+
+        spec = importlib.util.spec_from_file_location('voice_bank', ROOT / 'scripts/build-voice-bank.py')
+        vb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(vb)
+        selection = json.loads((ROOT / 'panam-happy-ending/source/voice/selection.json').read_text(encoding='utf-8'))
+        known = {r['string_id'] for cat in selection['categories'].values() for r in cat}
+        anchors = vb.resume_anchors(selection, known)
+        for required_cat in ('raid_campfire', 'owe_accept', 'owe_defer', 'owe_resolve',
+                             'open_road_open', 'open_road_open_callback', 'open_road_yes', 'open_road_no', 'before_we_go_married_quiet'):
+            self.assertTrue(any(cat == required_cat for cat, _, _ in anchors), f'Missing resume anchor in {required_cat}')
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

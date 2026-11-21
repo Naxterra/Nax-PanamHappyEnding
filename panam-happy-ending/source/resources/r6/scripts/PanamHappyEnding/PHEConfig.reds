@@ -39,7 +39,7 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.category", "Partner conversations")
   @runtimeProperty("ModSettings.displayName", "Roadside conversations")
   @runtimeProperty("ModSettings.description", "Let Panam suggest staying a little longer after you stop together in the Badlands. Requires the complete One More Minute voice and facial recordings.")
-  public let roadsideMoments: Bool = false;
+  public let roadsideMoments: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner conversations")
@@ -260,8 +260,8 @@ public class PHEConfig {
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Partner")
   @runtimeProperty("ModSettings.displayName", "Standing hand-holding")
-  @runtimeProperty("ModSettings.description", "Experimental standing interaction with an approach, a sustained hold and a release. Enable to try the revised camera and grip. Requires male V and the scene-affection switch.")
-  public let handHolding: Bool = false;
+  @runtimeProperty("ModSettings.description", "Standing hand-holding interaction with an approach, a sustained hold and a release. Requires male V and the scene-affection switch.")
+  public let handHolding: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Panam Happy Ending")
   @runtimeProperty("ModSettings.category", "Diagnostics")

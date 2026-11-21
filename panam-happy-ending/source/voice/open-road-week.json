@@ -1,0 +1,115 @@
+{
+  "categories": {
+    "open_road_open": [
+      {
+        "string_id": "phe_new_openroad_p01",
+        "speaker": "panam",
+        "text": "Still strange, isn't it? After everything we swore we'd build, the biggest decision today is whether we take the road while the light's still good.",
+        "direction": "Unhurried, reflective, gentle question at the start followed by grounded warmth."
+      },
+      {
+        "string_id": "phe_new_openroad_p02",
+        "speaker": "panam",
+        "text": "I want to get out for a real drive while the light's still good, and I'd love your company. If you're not up for it, no pressure, I can just take it easy here instead.",
+        "direction": "Warm, open invitation with zero pressure.",
+        "resume_from": "phe_new_openroad_p01"
+      }
+    ],
+    "open_road_open_callback": [
+      {
+        "string_id": "phe_new_openroad_p01",
+        "speaker": "panam",
+        "text": "Still strange, isn't it? After everything we swore we'd build, the biggest decision today is whether we take the road while the light's still good.",
+        "direction": "Unhurried, reflective, gentle question at the start followed by grounded warmth."
+      },
+      {
+        "string_id": "phe_new_openroad_p01_cb",
+        "speaker": "panam",
+        "text": "Makes me think of that night we pulled over just to breathe. Funny how normal it feels now.",
+        "direction": "Fond memory of stopping together on the Badlands road.",
+        "resume_from": "phe_new_openroad_p01"
+      },
+      {
+        "string_id": "phe_new_openroad_p02",
+        "speaker": "panam",
+        "text": "I want to get out for a real drive while the light's still good, and I'd love your company. If you're not up for it, no pressure, I can just take it easy here instead.",
+        "direction": "Warm, open invitation with zero pressure.",
+        "resume_from": "phe_new_openroad_p01"
+      }
+    ],
+    "open_road_yes": [
+      {
+        "string_id": "phe_new_openroad_v01",
+        "speaker": "v",
+        "text": "Yeah. Let's take the road for a while.",
+        "direction": "Easy, ready to drive out together."
+      },
+      {
+        "string_id": "phe_new_openroad_p03",
+        "speaker": "panam",
+        "text": "Good. Grab the wheel whenever you're ready, I'm right with you.",
+        "direction": "Warm, pleased, ready to head out.",
+        "resume_from": "phe_new_openroad_v01"
+      }
+    ],
+    "open_road_no": [
+      {
+        "string_id": "phe_new_openroad_v02",
+        "speaker": "v",
+        "text": "Got a few things I need to handle first. Catch up with you later?",
+        "direction": "Warm decline with natural question at the end."
+      },
+      {
+        "string_id": "phe_new_openroad_p04",
+        "speaker": "panam",
+        "text": "No problem. You do what you need to, I'll be around here when you're free.",
+        "direction": "Easygoing, relaxed, no disappointment.",
+        "resume_from": "phe_new_openroad_v02"
+      }
+    ],
+    "open_road_finish": [
+      {
+        "string_id": "phe_new_openroad_p05",
+        "speaker": "panam",
+        "text": "That was just what I needed, V. Nothing urgent, just the road and you.",
+        "direction": "Warm, contented after returning from a drive together."
+      }
+    ],
+    "before_we_go_married_open": [
+      {
+        "string_id": "phe_new_bwg_married_p01",
+        "speaker": "panam",
+        "text": "Still getting used to waking up with nowhere we have to rush off to. Want to stay in a little longer, or get moving?",
+        "direction": "Soft morning mood, genuine question at the end."
+      }
+    ],
+    "before_we_go_married_quiet": [
+      {
+        "string_id": "phe_new_bwg_married_v01",
+        "speaker": "v",
+        "text": "Stay a bit. Nobody out there gets the first hour.",
+        "direction": "Affectionate, possessive humor in the morning."
+      },
+      {
+        "string_id": "phe_new_bwg_married_p02",
+        "speaker": "panam",
+        "text": "Look at you, setting ground rules. I could get used to that.",
+        "direction": "Lightly teased, warm morning smile.",
+        "resume_from": "phe_new_bwg_married_v01"
+      },
+      {
+        "string_id": "phe_new_bwg_married_v02",
+        "speaker": "v",
+        "text": "Yeah? Don't tell anyone, might ruin my reputation.",
+        "direction": "Dry morning humor."
+      },
+      {
+        "string_id": "phe_new_bwg_married_p03",
+        "speaker": "panam",
+        "text": "Your secret's safe with me. Come here, five more quiet minutes.",
+        "direction": "Soft, intimate warmth.",
+        "resume_from": "phe_new_bwg_married_v02"
+      }
+    ]
+  }
+}

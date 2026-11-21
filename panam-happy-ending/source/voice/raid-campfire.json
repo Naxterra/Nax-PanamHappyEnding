@@ -1,0 +1,45 @@
+{
+  "categories": {
+    "raid_campfire": [
+      {
+        "string_id": "phe_new_raid_p01",
+        "speaker": "panam",
+        "text": "Hey, V. Feels strange not being in a rush for once. Good to see you.",
+        "direction": "Warm, unhurried welcome at the campfire after finishing a planned raid together."
+      },
+      {
+        "string_id": "phe_new_raid_v01",
+        "speaker": "v",
+        "text": "Good to see you too, Panam. Slowing down suits you, always glad to catch you like this.",
+        "direction": "Relaxed, genuine warmth toward Panam."
+      },
+      {
+        "string_id": "phe_new_raid_p02",
+        "speaker": "panam",
+        "text": "Yeah. And I didn't ask you out here to rehash the job, V.",
+        "direction": "Short breath, faint affectionate laugh, grounded statement.",
+        "resume_from": "phe_new_raid_v01"
+      },
+      {
+        "string_id": "phe_new_raid_v02",
+        "speaker": "v",
+        "text": "Good. Didn't come here for a debrief.",
+        "direction": "Easy, wry agreement."
+      },
+      {
+        "string_id": "phe_new_raid_p03",
+        "speaker": "panam",
+        "text": "We spend half our lives moving from one mess to the next. I just wanted ten minutes where we aren't on anybody's clock.",
+        "direction": "Unhurried, honest reflection, meeting V's eyes.",
+        "resume_from": "phe_new_raid_v02"
+      },
+      {
+        "string_id": "phe_new_raid_v03",
+        "speaker": "v",
+        "text": "Then we're not. Nowhere else I need to be.",
+        "direction": "Quiet assurance, settled.",
+        "resume_from": "phe_new_raid_v02"
+      }
+    ]
+  }
+}

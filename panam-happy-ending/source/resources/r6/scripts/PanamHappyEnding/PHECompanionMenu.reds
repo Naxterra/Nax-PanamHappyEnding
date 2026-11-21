@@ -97,7 +97,8 @@ public class PHECompanionMenu extends ScriptableSystem {
     // An unanswered conversation must not turn its selected first reply into
     // Follow while V is still looking at the same person. Native interruptions
     // do not count as looking away.
-    let replies = ArrayContains(actions, 21) || ArrayContains(actions, 24) || ArrayContains(actions, 26);
+    let replies = ArrayContains(actions, 21) || ArrayContains(actions, 24) || ArrayContains(actions, 26)
+      || ArrayContains(actions, 30) || ArrayContains(actions, 32);
     if replies { this.m_replyPageSeen = true; }
     if this.m_replyPageSeen && !waiting {
       this.m_waitForLookAway = true;
@@ -111,8 +112,10 @@ public class PHECompanionMenu extends ScriptableSystem {
   private func WaitingForReply() -> Bool {
     let game = this.GetGameInstance();
     let partner = PHEPartner.Get(game);
-    return partner.WaitingForRoadsideChoice() || PHEActivities.Get(game).WaitingForBeforeWeGoChoice()
-      || partner.HasJobReplyPage(GetPlayer(game));
+    let activities = PHEActivities.Get(game);
+    return partner.WaitingForRoadsideChoice() || activities.WaitingForBeforeWeGoChoice()
+      || partner.HasJobReplyPage(GetPlayer(game)) || partner.WaitingForOweChoice()
+      || activities.WaitingForMarriedRoadChoice();
   }
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -207,6 +210,14 @@ public class PHECompanionMenu extends ScriptableSystem {
       if sceneGameplay { return [26, 27, 28, 0, 1, 2]; }
       return [];
     }
+    if partner.WaitingForOweChoice() {
+      if sceneGameplay && partner.CanChooseOweReply(player, companion) { return [30, 31]; }
+      return [];
+    }
+    if activities.WaitingForMarriedRoadChoice() {
+      if sceneGameplay && activities.CanChooseMarriedRoad(player, companion) { return [32, 33]; }
+      return [];
+    }
     if !PHERelationship.Get(this.GetGameInstance()).RefusesAffection() {
       if config.sceneAffection && sceneGameplay {
         ArrayPush(actions, 3); ArrayPush(actions, 4);
@@ -233,6 +244,7 @@ public class PHECompanionMenu extends ScriptableSystem {
         if partner.CanDiscussTopic(player, n"job_chat_thanks", companion) { ArrayPush(actions, 19); }
         if partner.CanDiscussTopic(player, n"job_chat_tease", companion) { ArrayPush(actions, 20); }
       }
+      if partner.CanPromiseEveningTonight(player, companion) { ArrayPush(actions, 29); }
     }
     return actions;
   }
@@ -262,6 +274,11 @@ public class PHECompanionMenu extends ScriptableSystem {
       case 26: return PHEPartner.Get(this.GetGameInstance()).JobChoiceLabel(true);
       case 27: return PHEPartner.Get(this.GetGameInstance()).JobChoiceLabel(false);
       case 28: return "Another time.";
+      case 29: return "Promise to meet at camp tonight";
+      case 30: return "I gave you my word. Next time, camp first.";
+      case 31: return "Need a minute first.";
+      case 32: return "Let's take the road for a while.";
+      case 33: return "Catch up with you later.";
       case 21: return "Tell me about the old routes";
       case 22: return "Stay and hold hands";
       case 23: return "Another time";
@@ -328,7 +345,7 @@ public class PHECompanionMenu extends ScriptableSystem {
     if this.m_index < 0 || this.m_index >= ArraySize(this.m_actions) { return false; }
     let index = this.m_actions[this.m_index];
     if !ArrayContains(allowed, index) {
-      if index < 21 || index > 28 { return false; }
+      if index < 21 || index > 33 { return false; }
       PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
       return this.FinishChoice(consumer);
     }
@@ -397,6 +414,27 @@ public class PHECompanionMenu extends ScriptableSystem {
         if !PHEPartner.Get(this.GetGameInstance()).TakeRoadsideChoice(
           GetPlayer(this.GetGameInstance()), provider.Actor(), this.ConversationTopic(index)) {
           PHEDeps.Notify(this.GetGameInstance(), "That conversation is unavailable.");
+        }
+        break;
+      case 29:
+        if !PHEPartner.Get(this.GetGameInstance()).PromiseEveningTonight() {
+          PHEDeps.Notify(this.GetGameInstance(), "That invitation is unavailable.");
+        }
+        break;
+      case 30:
+      case 31:
+        if !PHEPartner.Get(this.GetGameInstance()).ChooseOweReply(
+          GetPlayer(this.GetGameInstance()), provider.Actor(), index == 30) {
+          PHEDeps.Notify(this.GetGameInstance(), PHEVoice.Get(this.GetGameInstance()).IsBusy()
+            ? "Let the current line finish first." : "That conversation is unavailable.");
+        }
+        break;
+      case 32:
+      case 33:
+        if !PHEActivities.Get(this.GetGameInstance()).ChooseMarriedRoad(
+          GetPlayer(this.GetGameInstance()), provider.Actor(), index == 32) {
+          PHEDeps.Notify(this.GetGameInstance(), PHEVoice.Get(this.GetGameInstance()).IsBusy()
+            ? "Let the current line finish first." : "That conversation is unavailable.");
         }
         break;
       default: return false;

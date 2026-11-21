@@ -253,6 +253,49 @@ class JobReplyTests(unittest.TestCase):
         self.assertEqual(self.state.m_jobTalkCursor, 0)
 
 
+class JobWitnessContinuityTests(unittest.TestCase):
+    def test_record_witness_preserves_combat_and_talk_across_brief_scan_gap(self):
+        depot = Path(__file__).resolve().parents[2] / "panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/PHEJobs.reds"
+        jobs_src = depot.read_text(encoding="utf-8-sig")
+        seen = NS(
+            hash=700, actor=101, seenAt=10.0, site=(0.0, 0.0, 0.0), siteSeenAt=10.0,
+            seconds=7.0, combat=True, poi=True, poiVariant=1, poiPhase=0,
+            talk="fight", talkCandidate=True,
+            ResetTalk=lambda: setattr(seen, "talk", ""),
+        )
+        obs = []
+        jobs = NS(
+            m_seen=[seen], m_talkCandidate=None, m_talkAmbiguous=False,
+            GetGameInstance=lambda: "game",
+            Witness=lambda h: seen if h == seen.hash else None,
+        )
+        bindings = dict(
+            hash=700, now=50.0, combat=False, poi=True, variant=1, phase=0, talkCandidate=False,
+            player=NS(GetWorldPosition=lambda: (20.0, 0.0, 0.0)),
+            panam=NS(GetEntityID=lambda: 101),
+            Vector4=NS(Distance=lambda a, b: ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5),
+            MinF=min, ArraySize=len, EntityID=NS(ToDebugString=str),
+            PHEActivities=NS(Get=lambda g: NS(ObserveArrival=lambda *a: obs.append(a))),
+            PHELog=NS(Trace=lambda *a: None),
+        )
+        from test_shared_job_reactions import run
+        run(jobs_src, "RecordWitness", jobs, bindings)
+        self.assertTrue(seen.combat, "brief scan gap on same actor within 180s and 120m retains combat flag")
+        self.assertEqual(seen.seconds, 7.0)
+        self.assertEqual(seen.talk, "fight")
+
+        bindings["now"] = 260.0
+        run(jobs_src, "RecordWitness", jobs, bindings)
+        self.assertFalse(seen.combat, "expired sight resets prior witness state")
+        self.assertEqual(seen.talk, "")
+
+    def test_observe_refreshes_active_poi_and_uses_combat_talk_range(self):
+        depot = Path(__file__).resolve().parents[2] / "panam-happy-ending/source/resources/r6/scripts/PanamHappyEnding/PHEJobs.reds"
+        body = function_body(depot.read_text(encoding="utf-8-sig"), "Observe")
+        self.assertIn("IsDefined(known as JournalPointOfInterestMappin)", body)
+        self.assertIn("if combat { talkRange = 25.0; }", body)
+
+
 if __name__ == "__main__":
     unittest.main()
 

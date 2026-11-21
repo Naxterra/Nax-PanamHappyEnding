@@ -317,7 +317,7 @@ public class PHEJobs extends ScriptableSystem {
     PHEActivities.Get(game).OnJobScanComplete();
     let i = ArraySize(this.m_seen) - 1;
     while i >= 0 {
-      if now - this.m_seen[i].seenAt > 120.0 { ArrayErase(this.m_seen, i); }
+      if now - this.m_seen[i].seenAt > 180.0 { ArrayErase(this.m_seen, i); }
       i -= 1;
     }
     if player.IsDead() || !IsDefined(panam) || Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) > 25.0
@@ -337,8 +337,10 @@ public class PHEJobs extends ScriptableSystem {
     // Distance filtering can omit a markerless exit/call objective. Refresh
     // already earned evidence independently, with a fixed time/site bound.
     for seen in this.m_seen {
-      let known = journal.GetEntry(seen.hash) as JournalQuest;
-      if IsDefined(known) && Equals(journal.GetEntryState(known), gameJournalEntryState.Active)
+      let known = journal.GetEntry(seen.hash);
+      let activeQuest = !seen.poi && IsDefined(known as JournalQuest);
+      let activePoi = seen.poi && IsDefined(known as JournalPointOfInterestMappin);
+      if (activeQuest || activePoi) && IsDefined(known) && Equals(journal.GetEntryState(known), gameJournalEntryState.Active)
         && Equals(seen.actor, panam.GetEntityID()) && (seen.seconds >= 6.0 || seen.combat)
         && now - seen.seenAt <= 4.0 && now - seen.siteSeenAt <= 180.0
         && Vector4.Distance(player.GetWorldPosition(), seen.site) <= 120.0 { seen.seenAt = now; }
@@ -353,7 +355,9 @@ public class PHEJobs extends ScriptableSystem {
     if this.m_traceScan { PHELog.Trace(game, "jobs", "received " + IntToString(ArraySize(entries)) + " active entries."); }
     let board = player.GetPlayerStateMachineBlackboard();
     let combat: Bool = IsDefined(board) && board.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat);
-    let nearby = Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= 12.0;
+    let talkRange = 12.0;
+    if combat { talkRange = 25.0; }
+    let nearby = Vector4.Distance(player.GetWorldPosition(), panam.GetWorldPosition()) <= talkRange;
     for entry in entries {
       this.ObserveQuest(entry as JournalQuest, journal, player, panam, now, combat, nearby);
     }
@@ -383,7 +387,9 @@ public class PHEJobs extends ScriptableSystem {
     this.m_distanceBudget = 32;
     let distance = this.ObjectiveDistance(journal, job, player.GetWorldPosition(), 0);
     if distance < 0.0 || distance > 80.0 { return; }
-    this.RecordWitness(hash, player, panam, now, combat, false, -1, -1, nearby && distance <= 28.0);
+    let siteRange = 28.0;
+    if combat { siteRange = 50.0; }
+    this.RecordWitness(hash, player, panam, now, combat, false, -1, -1, nearby && distance <= siteRange);
   }
   private func ObserveTrackedStory(journal: ref<JournalManager>, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool) -> Void {
     if !PHEConfig.Get(this.GetGameInstance()).questCommentary { return; }
@@ -426,31 +432,43 @@ public class PHEJobs extends ScriptableSystem {
     if !GameInstance.GetMappinSystem(this.GetGameInstance()).GetPointOfInterestMappinSavedState(hash, phase, variant, active)
       || Cast<Int32>(phase) != EnumInt(poi.GetPhase()) || Cast<Int32>(variant) != EnumInt(poi.GetVariant())
       || Cast<Int32>(phase) == EnumInt(gamedataMappinPhase.CompletedPhase) { return; }
-    let closeToSite = Vector4.Distance(poi.GetWorldPosition(), player.GetWorldPosition()) <= 28.0;
+    let siteRange = 28.0;
+    if combat { siteRange = 50.0; }
+    let closeToSite = Vector4.Distance(poi.GetWorldPosition(), player.GetWorldPosition()) <= siteRange;
     this.RecordWitness(hash, player, panam, now, combat, true, Cast<Int32>(variant), Cast<Int32>(phase), nearby && closeToSite);
   }
 
   private func RecordWitness(hash: Uint32, player: ref<PlayerPuppet>, panam: ref<ScriptedPuppet>, now: Float, combat: Bool, poi: Bool, variant: Int32, phase: Int32, opt talkCandidate: Bool) -> Void {
+    let actorId = panam.GetEntityID();
+    let playerPos = player.GetWorldPosition();
     let seen = this.Witness(hash);
-    let earnedBefore = IsDefined(seen) && Equals(seen.actor, panam.GetEntityID()) && now - seen.seenAt <= 4.0
-      && (seen.seconds >= 6.0 || seen.combat);
+    let earnedBefore = IsDefined(seen) && Equals(seen.actor, actorId) && now - seen.seenAt <= 180.0
+      && Vector4.Distance(playerPos, seen.site) <= 120.0 && (seen.seconds >= 6.0 || seen.combat);
     if !IsDefined(seen) {
       if ArraySize(this.m_seen) >= 32 { return; }
       seen = new PHEJobWitness();
       seen.hash = hash;
-      seen.actor = panam.GetEntityID();
+      seen.actor = actorId;
+      seen.seenAt = now;
+      seen.site = playerPos;
+      seen.siteSeenAt = now;
       ArrayPush(this.m_seen, seen);
-    } else if NotEquals(seen.actor, panam.GetEntityID()) || now - seen.seenAt > 4.0 {
-      seen.actor = panam.GetEntityID();
+    }
+    let elapsed = now - seen.seenAt;
+    let staleSite = seen.siteSeenAt > 0.0 && (now - seen.siteSeenAt > 180.0 || Vector4.Distance(playerPos, seen.site) > 120.0);
+    let replacedActor = NotEquals(seen.actor, actorId);
+    if replacedActor || staleSite {
+      seen.actor = actorId;
       seen.seconds = 0.0;
       seen.combat = false;
       seen.ResetTalk();
-    } else {
-      seen.seconds += MinF(now - seen.seenAt, 2.5);
+    }
+    if !replacedActor && !staleSite && elapsed > 0.0 && elapsed <= 4.0 {
+      seen.seconds += MinF(elapsed, 2.5);
     }
     seen.seenAt = now;
     seen.combat = seen.combat || combat;
-    seen.site = player.GetWorldPosition();
+    seen.site = playerPos;
     seen.siteSeenAt = now;
     seen.poi = poi;
     seen.poiVariant = variant;

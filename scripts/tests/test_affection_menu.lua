@@ -65,6 +65,7 @@ local function fresh(withBodyApi, standalone, deferProvider)
     require = function(name)
       if name=="ending_receipts" then return {new=function() return {} end} end
       if name=="ending_bridge" then return {new=function() return {init=function() end,tick=function() end} end} end
+      if name=="provider_presence" then return {new=function() return {date=function() return nil,true end,giftsBlockTakeover=function() return false end} end} end
       assert(name=="companion_control" or name=="standalone_control" or name=="vehicle_control" or name=="activity_context" or name=="date_bridge")
       return {new=function() return control end}
     end,

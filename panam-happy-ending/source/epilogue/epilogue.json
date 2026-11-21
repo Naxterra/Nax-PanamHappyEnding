@@ -545,6 +545,40 @@
           "text": "Go to the apartment door with Panam."
         }
       ]
+    },
+    {
+      "id": "phe_owe_each_other",
+      "title": "Something We Owe Each Other",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "talk",
+          "text": "Talk honestly with Panam about the missed night."
+        },
+        {
+          "id": "followup",
+          "text": "Find Panam at the quiet camp spot before dark."
+        }
+      ]
+    },
+    {
+      "id": "phe_married_road",
+      "title": "The Open Road",
+      "phase": "together",
+      "objectives": [
+        {
+          "id": "offer",
+          "text": "Talk with Panam while the light is still good."
+        },
+        {
+          "id": "drive",
+          "text": "Take a drive together before returning to your day."
+        },
+        {
+          "id": "finish",
+          "text": "Share a quiet word with Panam after the drive."
+        }
+      ]
     }
   ],
   "life_conversations": [

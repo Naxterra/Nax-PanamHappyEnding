@@ -399,10 +399,13 @@ class ExactYieldProofTests(unittest.TestCase):
                 ({'checkpoint': False, 'raid': True}, True),
                 ({'checkpoint': False, 'raid': True, 'idle': False}, False),
                 ({'checkpoint': False, 'raid': True, 'visible': True}, False),
+                ({'checkpoint': False, 'owe': True}, True),
+                ({'checkpoint': False, 'owe': True, 'idle': False}, False),
+                ({'checkpoint': False, 'owe': True, 'visible': True}, False),
                 ({'visible': True}, False), ({'resident': False}, False), ({'enabled': False}, False)]:
             f = dict(mode=1,suspended=True,requested=False,borrowed=False,wait=False,issued=False,failed=False,
                      action=None,scene=False,story=False,voice=False,reserved=False,checkpoint=True,idle=True,
-                     visible=False,resident=True,enabled=True,raid=False)
+                     visible=False,resident=True,enabled=True,raid=False,owe=False)
             f.update(changes)
             receiver = NS(Enabled=lambda:f['enabled'],Mode=lambda:f['mode'],m_suspended=f['suspended'],
                 m_resumeRequested=f['requested'],m_borrowed=f['borrowed'],m_waitRestorePending=f['wait'],
@@ -413,7 +416,8 @@ class ExactYieldProofTests(unittest.TestCase):
             bindings=dict(player=object(),PHEVoice=NS(Get=lambda game:NS(IsBusy=lambda:f['voice'])),
                 PHEActivities=NS(Get=lambda game:NS(ReservesNativeActor=lambda:f['reserved'])),
                 PHEPartner=NS(Get=lambda game:NS(CampMorningReturnReady=lambda player,id:f['checkpoint'] and id==101,
-                                                RaidCelebrationGatheringReady=lambda player,id:f['raid'] and id==101),
+                                                RaidCelebrationGatheringReady=lambda player,id:f['raid'] and id==101,
+                                                OweFollowUpGatheringReady=lambda player,id:f['owe'] and id==101),
                               NativeCampPanam=lambda game:resident),
                 GameInstance=NS(GetCameraSystem=lambda game:NS(IsInCameraFrustum=lambda *args:f['visible'])))
             receiver.CampGatheringReady = lambda player, identity: run(

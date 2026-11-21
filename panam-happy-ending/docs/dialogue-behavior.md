@@ -20,7 +20,11 @@ Ordinary ambient speech yields across an ordered partner conversation, including
 
 An activity saves its heard-line position. Each dependent answer declares its prompt with `resume_from` in the voice selection. A retry replays that short exchange, without replaying unrelated completed topics. The activity rewinds its saved position only after the conversation accepts the restart. Foreign completion callbacks cannot advance it. An unavailable prompt refuses the answer.
 
-These boundaries cover home evenings, date arrivals and farewells, private invitations and farewells, raid preparation, tracked job arrivals and Tower catch-up. Camp morning and epilogue queues retain their separate exact-plan checkpoint contracts.
+These boundaries cover home evenings, date arrivals and farewells, private invitations and farewells, raid preparation, raid campfire celebrations, missed-promise reconciliation, repeatable H10 and camp morning plans, optional married drives, tracked job arrivals and Tower catch-up. Camp morning and epilogue queues retain their separate exact-plan checkpoint contracts.
+
+## Evening promises and scene continuity
+
+Unconfirmed away-text evening invitations expire cleanly when V does not promise to attend. Recording a missed-evening grudge requires an explicit opt-in promise, either through Panam's menu action to commit to tonight's meeting, an expired scheduled raid celebration window, or missing the camp follow-through promised during Something We Owe Each Other. Morning Before We Go plans repeat across both H10 and camp mornings on a two-day cooldown and alternate with a married morning variation when married audio is present. The Open Road married morning offer can be accepted or declined cleanly without blocking camp routines.
 
 ## Verification limits
 

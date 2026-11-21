@@ -12,7 +12,7 @@ This roadmap schedules the work in the [master plan](master-plan.md) against the
 | 3. Campaign and endings | Extend the confirmed early campaign through the uninterrupted midgame and late-game handoffs, the native Star and Sun paths, and the earned Tower continuation through the vow. Fix discovered blockers. | Run a continuous romance and Tower route from a fresh start through the epilogue. Use separate saves for native ending controls and non-romance. Compare native facts before and after. |
 | 4. Married life and release | Add small married routines that follow what actually happened. Test a full in-game week on the continuous save, then do coexistence, provider-removal and uninstall checks. | A week with varied everyday activity, recorded milestones and no forced interaction. Full save, scene, compatibility, uninstall and final review pass. |
 
-Parallel file work may prepare assets and validation for a later milestone. A later milestone must not hide an earlier owned-state, save or scene-exit failure.
+A milestone with gameplay changes ships after focused checks and independent review. Code review and build validation do not establish native behavior. On branch `you-go-left`, Milestones 1, 2 and 4 scene implementations are integrated with forced-aligned audio and regression checks, while Milestone 0 and live multi-scene acceptance remain open where noted in [current state](current-state.md). A later milestone must not hide an earlier owned-state, save or scene-exit failure.
 
 ## Campaign placement
 

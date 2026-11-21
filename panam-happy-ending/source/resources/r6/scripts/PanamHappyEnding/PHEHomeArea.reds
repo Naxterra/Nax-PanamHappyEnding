@@ -397,7 +397,9 @@ public class PHEHomeArea extends ScriptableSystem {
     let door: Transform;
     let foot = new Vector4(0.0, 0.0, 0.10, 0.0);
     if underSleepScreen && !PHEHomeArea.ReadBedWakeOrigin(player, navigation, playerPosition) { return PHEHomeWakePlacement.Retry; }
-    if Vector4.Distance(start, playerPosition) <= 2.5 || Vector4.Distance(start, playerPosition) > 6.0
+    let maxStart = 6.0;
+    if underSleepScreen { maxStart = 12.0; }
+    if Vector4.Distance(start, playerPosition) <= 2.5 || Vector4.Distance(start, playerPosition) > maxStart
       || AbsF(start.Z - playerPosition.Z) > 0.40 { return PHEHomeWakePlacement.Normal; }
     if !IsDefined(navigation) {
       PHELog.Trace(game, "companion placement", "H10 wake planner: navigation system unavailable.");

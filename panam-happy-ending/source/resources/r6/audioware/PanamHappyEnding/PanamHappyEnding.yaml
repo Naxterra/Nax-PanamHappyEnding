@@ -576,6 +576,16 @@ voices:
     en-us: phe_vo_4158112734661816320.ogg
   phe_vo_4158114185706450944:
     en-us: phe_vo_4158114185706450944.ogg
+  phe_vo_phe_new_bwg_married_p01:
+    en-us: phe_vo_phe_new_bwg_married_p01.ogg
+  phe_vo_phe_new_bwg_married_p02:
+    en-us: phe_vo_phe_new_bwg_married_p02.ogg
+  phe_vo_phe_new_bwg_married_p03:
+    en-us: phe_vo_phe_new_bwg_married_p03.ogg
+  phe_vo_phe_new_bwg_married_v01:
+    en-us: phe_vo_phe_new_bwg_married_v01.ogg
+  phe_vo_phe_new_bwg_married_v02:
+    en-us: phe_vo_phe_new_bwg_married_v02.ogg
   phe_vo_phe_new_coffee_p01:
     en-us: phe_vo_phe_new_coffee_p01.ogg
   phe_vo_phe_new_coffee_p02:
@@ -624,6 +634,40 @@ voices:
     en-us: phe_vo_phe_new_job_quiet_second_p.ogg
   phe_vo_phe_new_job_quiet_second_v:
     en-us: phe_vo_phe_new_job_quiet_second_v.ogg
+  phe_vo_phe_new_openroad_p01:
+    en-us: phe_vo_phe_new_openroad_p01.ogg
+  phe_vo_phe_new_openroad_p01_cb:
+    en-us: phe_vo_phe_new_openroad_p01_cb.ogg
+  phe_vo_phe_new_openroad_p02:
+    en-us: phe_vo_phe_new_openroad_p02.ogg
+  phe_vo_phe_new_openroad_p03:
+    en-us: phe_vo_phe_new_openroad_p03.ogg
+  phe_vo_phe_new_openroad_p04:
+    en-us: phe_vo_phe_new_openroad_p04.ogg
+  phe_vo_phe_new_openroad_p05:
+    en-us: phe_vo_phe_new_openroad_p05.ogg
+  phe_vo_phe_new_openroad_v01:
+    en-us: phe_vo_phe_new_openroad_v01.ogg
+  phe_vo_phe_new_openroad_v02:
+    en-us: phe_vo_phe_new_openroad_v02.ogg
+  phe_vo_phe_new_owe_p01:
+    en-us: phe_vo_phe_new_owe_p01.ogg
+  phe_vo_phe_new_owe_p02:
+    en-us: phe_vo_phe_new_owe_p02.ogg
+  phe_vo_phe_new_owe_p03:
+    en-us: phe_vo_phe_new_owe_p03.ogg
+  phe_vo_phe_new_owe_p04:
+    en-us: phe_vo_phe_new_owe_p04.ogg
+  phe_vo_phe_new_owe_v01:
+    en-us: phe_vo_phe_new_owe_v01.ogg
+  phe_vo_phe_new_owe_v02:
+    en-us: phe_vo_phe_new_owe_v02.ogg
+  phe_vo_phe_new_owe_v03:
+    en-us: phe_vo_phe_new_owe_v03.ogg
+  phe_vo_phe_new_owe_v04:
+    en-us: phe_vo_phe_new_owe_v04.ogg
+  phe_vo_phe_new_owe_v05:
+    en-us: phe_vo_phe_new_owe_v05.ogg
   phe_vo_phe_new_p01:
     en-us: phe_vo_phe_new_p01.ogg
   phe_vo_phe_new_p02:
@@ -696,6 +740,18 @@ voices:
     en-us: phe_vo_phe_new_p53.ogg
   phe_vo_phe_new_p54:
     en-us: phe_vo_phe_new_p54.ogg
+  phe_vo_phe_new_raid_p01:
+    en-us: phe_vo_phe_new_raid_p01.ogg
+  phe_vo_phe_new_raid_p02:
+    en-us: phe_vo_phe_new_raid_p02.ogg
+  phe_vo_phe_new_raid_p03:
+    en-us: phe_vo_phe_new_raid_p03.ogg
+  phe_vo_phe_new_raid_v01:
+    en-us: phe_vo_phe_new_raid_v01.ogg
+  phe_vo_phe_new_raid_v02:
+    en-us: phe_vo_phe_new_raid_v02.ogg
+  phe_vo_phe_new_raid_v03:
+    en-us: phe_vo_phe_new_raid_v03.ogg
   phe_vo_phe_new_road_p02:
     en-us: phe_vo_phe_new_road_p02.ogg
   phe_vo_phe_new_road_p03:

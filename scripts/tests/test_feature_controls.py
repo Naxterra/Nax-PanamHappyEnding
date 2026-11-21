@@ -60,8 +60,8 @@ class FeatureControlTests(unittest.TestCase):
         self.assertLess(match.end(), body.index('provider.QueueAffection'))
 
     def test_experimental_moments_default_off_without_overwriting_saved_preferences(self):
-        for name, default in (('handHolding', 'false'), ('autoBindingCheck', 'true'), ('vehicleBoarding', 'true'),
-                              ('roadsideMoments', 'false')):
+        for name, default in (('handHolding', 'true'), ('autoBindingCheck', 'true'), ('vehicleBoarding', 'true'),
+                              ('roadsideMoments', 'true')):
             matches = re.findall(r'public let ' + name + r': Bool = (true|false);', CONFIG)
             self.assertEqual(matches, [default])
         # Changing a class default supplies an unset preference; it must not be

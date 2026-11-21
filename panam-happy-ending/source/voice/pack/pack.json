@@ -710,6 +710,286 @@
       "file_m": "phe_new_job_hurt_second_p.ogg",
       "file_differs_by_v_gender": false,
       "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_raid_p01",
+      "speaker": "panam",
+      "text_f": "Hey, V. Feels strange not being in a rush for once. Good to see you.",
+      "text_m": "Hey, V. Feels strange not being in a rush for once. Good to see you.",
+      "file_f": "phe_new_raid_p01.ogg",
+      "file_m": "phe_new_raid_p01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_raid_v01",
+      "speaker": "v",
+      "text_f": "Good to see you too, Panam. Slowing down suits you, always glad to catch you like this.",
+      "text_m": "Good to see you too, Panam. Slowing down suits you, always glad to catch you like this.",
+      "file_f": "phe_new_raid_v01.ogg",
+      "file_m": "phe_new_raid_v01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_raid_p02",
+      "speaker": "panam",
+      "text_f": "Yeah. And I didn't ask you out here to rehash the job, V.",
+      "text_m": "Yeah. And I didn't ask you out here to rehash the job, V.",
+      "file_f": "phe_new_raid_p02.ogg",
+      "file_m": "phe_new_raid_p02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_raid_v02",
+      "speaker": "v",
+      "text_f": "Good. Didn't come here for a debrief.",
+      "text_m": "Good. Didn't come here for a debrief.",
+      "file_f": "phe_new_raid_v02.ogg",
+      "file_m": "phe_new_raid_v02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_raid_p03",
+      "speaker": "panam",
+      "text_f": "We spend half our lives moving from one mess to the next. I just wanted ten minutes where we aren't on anybody's clock.",
+      "text_m": "We spend half our lives moving from one mess to the next. I just wanted ten minutes where we aren't on anybody's clock.",
+      "file_f": "phe_new_raid_p03.ogg",
+      "file_m": "phe_new_raid_p03.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_raid_v03",
+      "speaker": "v",
+      "text_f": "Then we're not. Nowhere else I need to be.",
+      "text_m": "Then we're not. Nowhere else I need to be.",
+      "file_f": "phe_new_raid_v03.ogg",
+      "file_m": "phe_new_raid_v03.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_p01",
+      "speaker": "panam",
+      "text_f": "You said you'd be here, V. If you couldn't make it, fine, I just hate waiting on a yes that didn't mean anything.",
+      "text_m": "You said you'd be here, V. If you couldn't make it, fine, I just hate waiting on a yes that didn't mean anything.",
+      "file_f": "phe_new_owe_p01.ogg",
+      "file_m": "phe_new_owe_p01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_v01",
+      "speaker": "v",
+      "text_f": "You're right. I gave you my word and I didn't show. No excuse.",
+      "text_m": "You're right. I gave you my word and I didn't show. No excuse.",
+      "file_f": "phe_new_owe_v01.ogg",
+      "file_m": "phe_new_owe_v01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_p02",
+      "speaker": "panam",
+      "text_f": "All right. Then next time you're back at camp before dark, come find me first. Don't make me chase you down.",
+      "text_m": "All right. Then next time you're back at camp before dark, come find me first. Don't make me chase you down.",
+      "file_f": "phe_new_owe_p02.ogg",
+      "file_m": "phe_new_owe_p02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_v02",
+      "speaker": "v",
+      "text_f": "Deal. First stop.",
+      "text_m": "Deal. First stop.",
+      "file_f": "phe_new_owe_v02.ogg",
+      "file_m": "phe_new_owe_v02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_v03",
+      "speaker": "v",
+      "text_f": "I hear you, Panam. Give me a minute to clear my head so we do this right.",
+      "text_m": "I hear you, Panam. Give me a minute to clear my head so we do this right.",
+      "file_f": "phe_new_owe_v03.ogg",
+      "file_m": "phe_new_owe_v03.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_p03",
+      "speaker": "panam",
+      "text_f": "Take your time. Just don't pretend we didn't leave this hanging.",
+      "text_m": "Take your time. Just don't pretend we didn't leave this hanging.",
+      "file_f": "phe_new_owe_p03.ogg",
+      "file_m": "phe_new_owe_p03.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_v04",
+      "speaker": "v",
+      "text_f": "Back before dark. Said I'd find you first.",
+      "text_m": "Back before dark. Said I'd find you first.",
+      "file_f": "phe_new_owe_v04.ogg",
+      "file_m": "phe_new_owe_v04.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_p04",
+      "speaker": "panam",
+      "text_f": "Yeah. You did. All right, we're square, V.",
+      "text_m": "Yeah. You did. All right, we're square, V.",
+      "file_f": "phe_new_owe_p04.ogg",
+      "file_m": "phe_new_owe_p04.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_owe_v05",
+      "speaker": "v",
+      "text_f": "Good. Didn't like leaving that between us.",
+      "text_m": "Good. Didn't like leaving that between us.",
+      "file_f": "phe_new_owe_v05.ogg",
+      "file_m": "phe_new_owe_v05.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_openroad_p01",
+      "speaker": "panam",
+      "text_f": "Still strange, isn't it? After everything we swore we'd build, the biggest decision today is whether we take the road while the light's still good.",
+      "text_m": "Still strange, isn't it? After everything we swore we'd build, the biggest decision today is whether we take the road while the light's still good.",
+      "file_f": "phe_new_openroad_p01.ogg",
+      "file_m": "phe_new_openroad_p01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_openroad_p02",
+      "speaker": "panam",
+      "text_f": "I want to get out for a real drive while the light's still good, and I'd love your company. If you're not up for it, no pressure, I can just take it easy here instead.",
+      "text_m": "I want to get out for a real drive while the light's still good, and I'd love your company. If you're not up for it, no pressure, I can just take it easy here instead.",
+      "file_f": "phe_new_openroad_p02.ogg",
+      "file_m": "phe_new_openroad_p02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_openroad_p01_cb",
+      "speaker": "panam",
+      "text_f": "Makes me think of that night we pulled over just to breathe. Funny how normal it feels now.",
+      "text_m": "Makes me think of that night we pulled over just to breathe. Funny how normal it feels now.",
+      "file_f": "phe_new_openroad_p01_cb.ogg",
+      "file_m": "phe_new_openroad_p01_cb.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_openroad_v01",
+      "speaker": "v",
+      "text_f": "Yeah. Let's take the road for a while.",
+      "text_m": "Yeah. Let's take the road for a while.",
+      "file_f": "phe_new_openroad_v01.ogg",
+      "file_m": "phe_new_openroad_v01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_openroad_p03",
+      "speaker": "panam",
+      "text_f": "Good. Grab the wheel whenever you're ready, I'm right with you.",
+      "text_m": "Good. Grab the wheel whenever you're ready, I'm right with you.",
+      "file_f": "phe_new_openroad_p03.ogg",
+      "file_m": "phe_new_openroad_p03.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_openroad_v02",
+      "speaker": "v",
+      "text_f": "Got a few things I need to handle first. Catch up with you later?",
+      "text_m": "Got a few things I need to handle first. Catch up with you later?",
+      "file_f": "phe_new_openroad_v02.ogg",
+      "file_m": "phe_new_openroad_v02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_openroad_p04",
+      "speaker": "panam",
+      "text_f": "No problem. You do what you need to, I'll be around here when you're free.",
+      "text_m": "No problem. You do what you need to, I'll be around here when you're free.",
+      "file_f": "phe_new_openroad_p04.ogg",
+      "file_m": "phe_new_openroad_p04.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_openroad_p05",
+      "speaker": "panam",
+      "text_f": "That was just what I needed, V. Nothing urgent, just the road and you.",
+      "text_m": "That was just what I needed, V. Nothing urgent, just the road and you.",
+      "file_f": "phe_new_openroad_p05.ogg",
+      "file_m": "phe_new_openroad_p05.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_bwg_married_p01",
+      "speaker": "panam",
+      "text_f": "Still getting used to waking up with nowhere we have to rush off to. Want to stay in a little longer, or get moving?",
+      "text_m": "Still getting used to waking up with nowhere we have to rush off to. Want to stay in a little longer, or get moving?",
+      "file_f": "phe_new_bwg_married_p01.ogg",
+      "file_m": "phe_new_bwg_married_p01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_bwg_married_v01",
+      "speaker": "v",
+      "text_f": "Stay a bit. Nobody out there gets the first hour.",
+      "text_m": "Stay a bit. Nobody out there gets the first hour.",
+      "file_f": "phe_new_bwg_married_v01.ogg",
+      "file_m": "phe_new_bwg_married_v01.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_bwg_married_p02",
+      "speaker": "panam",
+      "text_f": "Look at you, setting ground rules. I could get used to that.",
+      "text_m": "Look at you, setting ground rules. I could get used to that.",
+      "file_f": "phe_new_bwg_married_p02.ogg",
+      "file_m": "phe_new_bwg_married_p02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_bwg_married_v02",
+      "speaker": "v",
+      "text_f": "Yeah? Don't tell anyone, might ruin my reputation.",
+      "text_m": "Yeah? Don't tell anyone, might ruin my reputation.",
+      "file_f": "phe_new_bwg_married_v02.ogg",
+      "file_m": "phe_new_bwg_married_v02.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
+    },
+    {
+      "string_id": "phe_new_bwg_married_p03",
+      "speaker": "panam",
+      "text_f": "Your secret's safe with me. Come here, five more quiet minutes.",
+      "text_m": "Your secret's safe with me. Come here, five more quiet minutes.",
+      "file_f": "phe_new_bwg_married_p03.ogg",
+      "file_m": "phe_new_bwg_married_p03.ogg",
+      "file_differs_by_v_gender": false,
+      "release_status": "approved"
     }
   ]
 }

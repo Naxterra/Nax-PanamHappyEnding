@@ -4,9 +4,9 @@ These are the spoken lines the mod needs that do not exist in the game's recordi
 
 ## Status
 
-The owner delivered all 43 files on 2 November 2026. They live in `source\voice\pack` as OGG files with `pack.json`, and the voice bank build takes them from there. The switch "Her new lines" turns them all off.
+The base pack was delivered on 2 November 2026 and expanded on branch `you-go-left` on 21 November 2026. The pack now holds 71 approved and established recordings in `source\voice\pack` as 48 kHz mono OGG files with `pack.json`, and the switch "Her new lines" turns them all off.
 
-Pack entries carry `release_status`: `approved`, `draft`, `rejected` or `established`. Draft, rejected and unspecified takes are excluded from the generated audio manifest, recordings and runtime category table. `established` identifies previously shipped content preserved for compatibility; it is not a new quality approval. Approved replacements use one accepted Panam voice baseline and undergo contextual listening before entering the bank. Acceptance of that baseline does not mean every individual take has been auditioned by the owner.
+Pack entries carry `release_status`: `approved`, `draft`, `rejected` or `established`. Draft, rejected and unspecified takes are excluded from the generated audio manifest, recordings and runtime category table. `established` identifies previously shipped content preserved for compatibility; it is not a new quality approval. Newly approved takes for the raid campfire, missed-promise reconciliation, married morning variation, and married open-road drive use the owner-accepted speaker baseline, pass word-accuracy transcription and speaker-similarity checks against native Panam and male V corpora, and drive forced-aligned `panam.anims` facial animations. Automated generation checks do not establish final listening or in-game visual lip acceptance.
 
 The roadside invitation uses Panam's original "V, do you have a moment?" recording with its matching facial performance. When V postpones the conversation with "Another time," her answer uses the original "Sure" recording and its existing facial performance. Both rejected replacement recordings remain unselected. Three new Panam replies use the accepted voice baseline; their facial timing is rebuilt from the delivered recordings. Eleven established Panam takes also receive contextual delivery and facial-timing repairs: p02, p03, both p17 versions, p20, p30, both p31 versions, p33, p51 and p52. Other established recordings are preserved.
 
@@ -44,7 +44,7 @@ Earlier speech recognition flagged p03 ("Nomad"), p19 (the opening "Mmm"), p32 (
 
 ## One More Minute performances
 
-The encounter remains optional and off by default. Its performance selection combines original Panam and V recordings with three screened Panam replies. After asking for a moment, Panam mentions the old routes before V's nostalgia reply. Both V genders use original performances. The original invitation, postponement and final response are preserved. The rejected invitation, postponement and V drafts remain unselected. Updated sound, facial timing and reply availability still require a bundled in-game presentation check; file validation is not evidence of visible lip synchronization or unclipped hand contact.
+The encounter defaults on for new settings while preserving saved preferences. Its performance selection combines original Panam and V recordings with three screened Panam replies. After asking for a moment, Panam mentions the old routes before V's nostalgia reply. Both V genders use original performances. The original invitation, postponement and final response are preserved. The rejected invitation, postponement and V drafts remain unselected. Updated sound, facial timing and reply availability still require a bundled in-game presentation check; file validation is not evidence of visible lip synchronization or unclipped hand contact.
 
 | Category | Recording | Speaker | Line |
 | --- | --- | --- | --- |
@@ -141,3 +141,38 @@ These are queued after a newly completed native reunion, when the original visib
 ## 6. Texts that stay written
 
 Her phone texts (the eight epilogue texts, her vow text, the 24 texts when V is away and the replaced Tower ending texts) are text messages in the game as well, so they stay written. They are listed in `source\epilogue\epilogue.json`. If you would rather hear some of them as voicemails, name the ids and record them the same way.
+
+## 7. Scene additions on branch `you-go-left`
+
+Twenty-eight approved recordings cover The Raid Campfire (`raid_campfire`), Something We Owe Each Other (`owe_open`, `owe_accept`, `owe_defer`, `owe_resolve`), Before We Go married mornings (`before_we_go_married_open`, `before_we_go_married_quiet`), and The Open Road drive (`open_road_open`, `open_road_open_callback`, `open_road_yes`, `open_road_no`, `open_road_finish`). All 16 new Panam lines carry forced-aligned facial animations in `panam.anims` and matching presentation entries in `lines.json`, while the 12 new male V lines are authored in the Audioware voice bank.
+
+| Id | Speaker | Scene | Line |
+| --- | --- | --- | --- |
+| phe_new_raid_p01 | Panam | The Raid Campfire | Hey, V. Feels strange not being in a rush for once. Good to see you. |
+| phe_new_raid_v01 | V | The Raid Campfire | Good to see you too, Panam. Slowing down suits you, always glad to catch you like this. |
+| phe_new_raid_p02 | Panam | The Raid Campfire | Yeah. And I didn't ask you out here to rehash the job, V. |
+| phe_new_raid_v02 | V | The Raid Campfire | Good. Didn't come here for a debrief. |
+| phe_new_raid_p03 | Panam | The Raid Campfire | We spend half our lives moving from one mess to the next. I just wanted ten minutes where we aren't on anybody's clock. |
+| phe_new_raid_v03 | V | The Raid Campfire | Then we're not. Nowhere else I need to be. |
+| phe_new_owe_p01 | Panam | Something We Owe Each Other | You said you'd be here, V. If you couldn't make it, fine, I just hate waiting on a yes that didn't mean anything. |
+| phe_new_owe_v01 | V | Something We Owe Each Other | You're right. I gave you my word and I didn't show. No excuse. |
+| phe_new_owe_p02 | Panam | Something We Owe Each Other | All right. Then next time you're back at camp before dark, come find me first. Don't make me chase you down. |
+| phe_new_owe_v02 | V | Something We Owe Each Other | Deal. First stop. |
+| phe_new_owe_v03 | V | Something We Owe Each Other | I hear you, Panam. Give me a minute to clear my head so we do this right. |
+| phe_new_owe_p03 | Panam | Something We Owe Each Other | Take your time. Just don't pretend we didn't leave this hanging. |
+| phe_new_owe_v04 | V | Something We Owe Each Other | Back before dark. Said I'd find you first. |
+| phe_new_owe_p04 | Panam | Something We Owe Each Other | Yeah. You did. All right, we're square, V. |
+| phe_new_owe_v05 | V | Something We Owe Each Other | Good. Didn't like leaving that between us. |
+| phe_new_openroad_p01 | Panam | The Open Road | Still strange, isn't it? After everything we swore we'd build, the biggest decision today is whether we take the road while the light's still good. |
+| phe_new_openroad_p01_cb | Panam | The Open Road | Makes me think of that night we pulled over just to breathe. Funny how normal it feels now. |
+| phe_new_openroad_p02 | Panam | The Open Road | I want to get out for a real drive while the light's still good, and I'd love your company. If you're not up for it, no pressure, I can just take it easy here instead. |
+| phe_new_openroad_v01 | V | The Open Road | Yeah. Let's take the road for a while. |
+| phe_new_openroad_p03 | Panam | The Open Road | Good. Grab the wheel whenever you're ready, I'm right with you. |
+| phe_new_openroad_v02 | V | The Open Road | Got a few things I need to handle first. Catch up with you later? |
+| phe_new_openroad_p04 | Panam | The Open Road | No problem. You do what you need to, I'll be around here when you're free. |
+| phe_new_openroad_p05 | Panam | The Open Road | That was just what I needed, V. Nothing urgent, just the road and you. |
+| phe_new_bwg_married_p01 | Panam | Before We Go (Married) | Still getting used to waking up with nowhere we have to rush off to. Want to stay in a little longer, or get moving? |
+| phe_new_bwg_married_v01 | V | Before We Go (Married) | Stay a bit. Nobody out there gets the first hour. |
+| phe_new_bwg_married_p02 | Panam | Before We Go (Married) | Look at you, setting ground rules. I could get used to that. |
+| phe_new_bwg_married_v02 | V | Before We Go (Married) | Yeah? Don't tell anyone, might ruin my reputation. |
+| phe_new_bwg_married_p03 | Panam | Before We Go (Married) | Your secret's safe with me. Come here, five more quiet minutes. |

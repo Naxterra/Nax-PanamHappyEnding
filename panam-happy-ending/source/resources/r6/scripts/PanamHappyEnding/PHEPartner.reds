@@ -83,6 +83,14 @@ public class PHEPartner extends ScriptableSystem {
   private persistent let m_pendingWake: Bool;
   private persistent let m_pendingWakeActor: EntityID;
   private persistent let m_pendingWakeMinute: Int32;
+  private persistent let m_pendingWakeNeedsFloorCredit: Bool;
+  private persistent let m_eveningInvitePromised: Bool;
+  private persistent let m_owePhase: Int32;
+  private persistent let m_oweActor: EntityID;
+  private persistent let m_oweReadyDay: Int32;
+  private persistent let m_oweDeadlineDay: Int32;
+  private persistent let m_oweDeferredNight: Int32;
+  private let m_oweChoiceUntil: Float;
   private let m_wakeUntil: Float;
   private let m_h10WakeLookTicks: Int32;
   private let m_h10WakeBlockedLogged: Bool;
@@ -581,6 +589,7 @@ public class PHEPartner extends ScriptableSystem {
     if config.partnerEvenings {
       this.TickEvening(player);
       this.TickMorning(player);
+      this.TickOweFollowUp(player);
     }
     if config.homeNights {
       this.TickWake(player);
@@ -619,6 +628,7 @@ public class PHEPartner extends ScriptableSystem {
   // phe_evening_invite_day holds the invited game day + 1 (0 means no open invitation).
   private func Invite(today: Int32, opt grudge: Bool, opt raidToken: Int32) -> Void {
     this.m_eveningRaidToken = raidToken;
+    this.m_eveningInvitePromised = raidToken > 0;
     this.SetFactValue(n"phe_evening_invite_day", today + 1);
     this.SetFactValue(n"phe_evening_invite_grudge", grudge ? 1 : 0);
     this.SetFactValue(n"phe_evening_arrival_requested_day", 0);
@@ -638,6 +648,7 @@ public class PHEPartner extends ScriptableSystem {
   private func CloseInvitation(state: gameJournalEntryState, reason: String) -> Void {
     this.m_eveningDrops = 0;
     this.m_eveningRaidToken = 0;
+    this.m_eveningInvitePromised = false;
     this.SetFactValue(n"phe_evening_invite_day", 0);
     this.SetFactValue(n"phe_evening_invite_grudge", 0);
     this.SetEntry(PHEPartner.ObjectivePath() + "/phe_evening_marker", "gameJournalQuestMapPin", gameJournalEntryState.Inactive);
@@ -1223,8 +1234,15 @@ public class PHEPartner extends ScriptableSystem {
       this.m_roadsideHoldQueued = true;
       this.m_roadsideUntil = this.Now() + 5.0;
     } else {
+      if Equals(kind, n"roadside_routes") || Equals(kind, n"roadside_after") || Equals(kind, n"roadside_blocked") {
+        this.SetFactValue(n"phe_roadside_moment_done", 1);
+      }
       this.ClearRoadside();
     }
+  }
+
+  public func HasSharedRoadsideNight() -> Bool {
+    return this.Fact(n"phe_roadside_moment_done") > 0;
   }
 
   // The CET poll uses the ordinary paired-scene path and its camera/body lease.
@@ -1281,7 +1299,13 @@ public class PHEPartner extends ScriptableSystem {
     if over {
       if this.m_eveningRaidToken > 0 {
         let grudge = this.Fact(n"phe_evening_invite_grudge") > 0;
+        let promised = this.m_eveningInvitePromised;
+        let finalRaidNight = PHEActivities.Get(this.GetGameInstance()).RaidCelebrationExpired(this.m_eveningRaidToken);
         this.CloseInvitation(gameJournalEntryState.Inactive, "the raid celebration did not finish tonight.");
+        let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+        if IsDefined(relationship) && promised && finalRaidNight && !grudge {
+          relationship.OnMissedInvitation();
+        }
         if grudge {
           this.Invite(today, true);
           PHEDeps.Notify(this.GetGameInstance(), "Panam still wants to talk it out at camp tonight.");
@@ -1289,15 +1313,18 @@ public class PHEPartner extends ScriptableSystem {
         return;
       }
       if this.Fact(n"phe_evening_attended_day") == invited + 1 {
+        let keepPromised = this.m_eveningInvitePromised;
         this.Invite(today, this.Fact(n"phe_evening_invite_grudge") > 0);
+        if keepPromised { this.m_eveningInvitePromised = true; }
         this.Log("V reached the camp but the evening did not finish; rescheduled for tonight without a missed-invitation penalty.");
         PHEDeps.Notify(this.GetGameInstance(), "The evening could not finish. Meet Panam at the camp tonight between 19:00 and 04:00.");
         return;
       }
       let grudgeTalk: Bool = this.Fact(n"phe_evening_invite_grudge") > 0;
+      let promised: Bool = this.m_eveningInvitePromised;
       this.CloseInvitation(gameJournalEntryState.Inactive, "the evening invitation passed without V coming to the camp.");
       let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
-      if IsDefined(relationship) && !grudgeTalk {
+      if IsDefined(relationship) && promised && !grudgeTalk {
         relationship.OnMissedInvitation();
       }
       return;
@@ -1318,10 +1345,24 @@ public class PHEPartner extends ScriptableSystem {
     let panam: ref<ScriptedPuppet>;
     if (!raid || EntityID.IsDefined(expected)) && this.TogetherAtCamp(player, panam, expected) {
       if raid && !activities.AdmitRaidCelebrationSpeaker(this.m_eveningRaidToken, panam.GetEntityID()) { return; }
+      let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+      let oweOnly = !raid && IsDefined(relationship) && relationship.OnlyMissedEveningGrudge();
+      if oweOnly && (this.m_owePhase != 0 || this.m_oweDeferredNight == invited + 1) { return; }
+      if oweOnly && this.OweAssetsReady() {
+        this.SetFactValue(n"phe_evening_attended_day", invited + 1);
+        this.m_oweActor = panam.GetEntityID();
+        this.m_owePhase = 1;
+        this.StartTalk(n"owe_open", panam, PHEVoiceBank.Category(n"owe_open"));
+        return;
+      }
       this.SetFactValue(n"phe_evening_attended_day", invited + 1);
+      let cold: Bool = this.Cold();
+      if raid && !cold && this.RaidCampfireReady() {
+        this.StartTalk(n"evening", panam, PHEVoiceBank.Category(n"raid_campfire"));
+        return;
+      }
       // A welcome line, then one of the three evening conversations in turn. With a grudge open,
       // the evening starts cold and V apologises first. That is how they make up.
-      let cold: Bool = this.Cold();
       let plan: array<String>;
       let welcome: array<String> = cold ? PHEVoiceBank.Category(n"cold_meeting") : PHEVoiceBank.Category(n"evening_invite");
       if ArraySize(welcome) > 0 {
@@ -1515,6 +1556,7 @@ public class PHEPartner extends ScriptableSystem {
       this.SetFactValue(n"phe_shared_sleep_reward_day", wakeDay);
       relationship.OnSleptTogether();
     }
+    this.m_pendingWakeNeedsFloorCredit = nativeBed && !sharedNight;
     if !cold && !this.MorningCompleted(wakeAt / 1440) {
       this.m_pendingWake = true;
       this.m_pendingWakeActor = panam.GetEntityID();
@@ -1532,6 +1574,7 @@ public class PHEPartner extends ScriptableSystem {
     this.m_pendingWake = false;
     this.m_pendingWakeActor = new EntityID();
     this.m_pendingWakeMinute = 0;
+    this.m_pendingWakeNeedsFloorCredit = false;
     this.m_wakeTogether = false;
     this.m_wakeSpeaker = null;
     this.m_h10WakeBlockedLogged = false;
@@ -1858,6 +1901,24 @@ public class PHEPartner extends ScriptableSystem {
       this.Log("the camp morning paused for native ownership; its unheard lines remain with the original actor and day.");
       return;
     }
+    if Equals(kind, n"owe_open") {
+      this.m_owePhase = 0;
+      this.m_oweActor = new EntityID();
+    }
+    if Equals(kind, n"owe_accept") {
+      this.m_owePhase = 0;
+      this.m_oweActor = new EntityID();
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Inactive);
+    }
+    if Equals(kind, n"owe_defer") {
+      this.m_owePhase = 0;
+      this.m_oweActor = new EntityID();
+      this.m_oweDeferredNight = 0;
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Inactive);
+    }
+    if Equals(kind, n"owe_resolve") {
+      this.m_owePhase = 4;
+    }
     // A dropped evening may start again while V stays with her, but after the second drop the
     // invitation is closed, so a line that keeps failing can never restart the conversation all
     // night. It closes without the evening's reward: no evening counted, no morning after, and an
@@ -1952,6 +2013,7 @@ public class PHEPartner extends ScriptableSystem {
     } else if Equals(kind, n"morning") {
       let bedActor = this.m_pendingWakeActor;
       let bedDay = this.m_pendingWakeMinute / 1440 + 1;
+      let needsFloorCredit = this.m_pendingWakeNeedsFloorCredit;
       let matchedBed = !campMorning && this.m_pendingWake && talkDay == bedDay && Equals(talkActor, bedActor);
       this.ClearWake();
       if campMorning && this.Fact(n"phe_morning_after_day") > 0 { this.CloseMorning(gameJournalEntryState.Succeeded); }
@@ -1962,10 +2024,56 @@ public class PHEPartner extends ScriptableSystem {
         let relationship: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
         if IsDefined(relationship) { relationship.OnMorningTogether(); }
       }
+      if matchedBed && needsFloorCredit && this.Fact(n"phe_shared_sleep_reward_day") < bedDay {
+        let bedPuppet = GameInstance.FindEntityByID(this.GetGameInstance(), bedActor) as ScriptedPuppet;
+        if IsDefined(bedPuppet) && PHEHomeArea.Get(this.GetGameInstance()).SharesBedFloor(GetPlayer(this.GetGameInstance()), bedPuppet) {
+          this.SetFactValue(n"phe_shared_sleep_reward_day", bedDay);
+          let floorRel: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+          if IsDefined(floorRel) { floorRel.OnSleptTogether(); }
+        }
+      }
       this.Log("the morning conversation is done.");
       let activities = PHEActivities.Get(this.GetGameInstance());
       activities.OnMorningCompleted(completedDay);
       if matchedBed { activities.ArmBeforeWeGo(completedDay, talkActor); }
+      if campMorning { activities.ArmCampBeforeWeGo(completedDay, talkActor); }
+    } else if Equals(kind, n"owe_open") {
+      this.m_owePhase = 2;
+      this.m_oweChoiceUntil = this.Now() + 90.0;
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Active);
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other/together", "gameJournalQuestPhase", gameJournalEntryState.Active);
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other/together/talk", "gameJournalQuestObjective", gameJournalEntryState.Active);
+      PHEDeps.Notify(this.GetGameInstance(), "Look at Panam to respond.");
+    } else if Equals(kind, n"owe_accept") {
+      let earliestDay: Int32 = this.Hour() < 4 ? this.Today() : this.Today() + 1;
+      this.m_owePhase = 4;
+      this.m_oweReadyDay = earliestDay + 1;
+      this.m_oweDeadlineDay = earliestDay + 4;
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other/together/talk", "gameJournalQuestObjective", gameJournalEntryState.Succeeded);
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other/together/followup", "gameJournalQuestObjective", gameJournalEntryState.Active);
+      if this.Fact(n"phe_evening_invite_day") > 0 {
+        this.CloseInvitation(gameJournalEntryState.Inactive, "Panam gave V a chance to keep his word at camp before dark.");
+      }
+      this.Log("V promised to come back to camp before dark so they can clear the air.");
+    } else if Equals(kind, n"owe_defer") {
+      this.m_owePhase = 0;
+      this.m_oweActor = new EntityID();
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Inactive);
+      this.Log("V asked for a minute before settling the missed evening.");
+    } else if Equals(kind, n"owe_resolve") {
+      this.m_owePhase = 0;
+      this.m_oweActor = new EntityID();
+      this.m_oweReadyDay = 0;
+      this.m_oweDeadlineDay = 0;
+      this.m_oweDeferredNight = 0;
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other/together/followup", "gameJournalQuestObjective", gameJournalEntryState.Succeeded);
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Succeeded);
+      if this.Fact(n"phe_evening_invite_day") > 0 {
+        this.CloseInvitation(gameJournalEntryState.Succeeded, "V kept his word at camp before dark.");
+      }
+      let rel: ref<PHERelationship> = PHERelationship.Get(this.GetGameInstance());
+      if IsDefined(rel) { rel.ResolveMissedEveningFollowUp(); }
+      this.Log("Panam and V settled their missed-evening grievance at camp.");
     } else {
       this.Log("the " + NameToString(kind) + " conversation is done.");
     }
@@ -2179,6 +2287,147 @@ public class PHEPartner extends ScriptableSystem {
 
   // The exact saved appointment bounds normal provider gathering/resume.
   // Native ownership and offscreen placement remain the provider's checks.
+  private func LineSetReady(category: CName, count: Int32) -> Bool {
+    let game = this.GetGameInstance();
+    let lines = PHEVoiceBank.Category(category);
+    let usable = PHEVoice.Usable(game, lines);
+    if ArraySize(lines) != count || ArraySize(usable) != count { return false; }
+    for line in lines {
+      if !PHEVoice.HasRecording(game, line) { return false; }
+      if !PHEVoice.IsVLine(line) && PHEPartnerPresentationBank.Index(line) <= 0 { return false; }
+    }
+    return true;
+  }
+
+  private func RaidCampfireReady() -> Bool {
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    if !config.packLines || !config.partnerPresentation || !PHEVoice.IsMaleV(game) { return false; }
+    return this.LineSetReady(n"raid_campfire", 6);
+  }
+
+  private func OweAssetsReady() -> Bool {
+    let game = this.GetGameInstance();
+    let config = PHEConfig.Get(game);
+    if !config.packLines || !config.partnerPresentation || !PHEVoice.IsMaleV(game) { return false; }
+    return this.LineSetReady(n"owe_open", 1) && this.LineSetReady(n"owe_accept", 3)
+      && this.LineSetReady(n"owe_defer", 2) && this.LineSetReady(n"owe_resolve", 3);
+  }
+
+  public func CanPromiseEveningTonight(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    if !IsDefined(player) || !IsDefined(actor) || !PHEPartner.IsPartner(game) { return false; }
+    if !PHEConfig.Get(game).partnerEvenings || this.IsTalking() || this.Cold() { return false; }
+    if this.m_eveningRaidToken > 0 || this.m_eveningInvitePromised { return false; }
+    if this.Fact(n"phe_evening_invite_grudge") > 0 { return false; }
+    let invited = this.Fact(n"phe_evening_invite_day") - 1;
+    if invited < 0 { return false; }
+    let today = this.Today();
+    let hour = this.Hour();
+    if !(today == invited || (today == invited + 1 && hour < 4)) { return false; }
+    return this.CasualTalkPair(player, actor);
+  }
+
+  public func PromiseEveningTonight() -> Bool {
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    let actor = PHEStandaloneCompanion.Get(game).Actor();
+    if !this.CanPromiseEveningTonight(player, actor) { return false; }
+    this.m_eveningInvitePromised = true;
+    this.Log("V promised to meet Panam at camp tonight.");
+    PHEDeps.Notify(game, "You promised to meet Panam at camp tonight.");
+    return true;
+  }
+
+  public func WaitingForOweChoice() -> Bool {
+    return this.m_owePhase == 2;
+  }
+
+  public func CanChooseOweReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>) -> Bool {
+    let game = this.GetGameInstance();
+    if this.m_owePhase != 2 || !IsDefined(player) || !IsDefined(actor) || !this.OweAssetsReady() { return false; }
+    if PHEVoice.Get(game).IsBusy() || this.IsTalking() || !this.OutOfCombat(player) { return false; }
+    if EntityID.IsDefined(this.m_oweActor) && NotEquals(actor.GetEntityID(), this.m_oweActor) { return false; }
+    if !this.ReadyToTalk(actor) || !this.CasualTalkPair(player, actor) { return false; }
+    return Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) <= 12.0
+      && Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) <= 10.0;
+  }
+
+  public func ChooseOweReply(player: ref<PlayerPuppet>, actor: ref<ScriptedPuppet>, accept: Bool) -> Bool {
+    if !this.CanChooseOweReply(player, actor) { return false; }
+    if accept {
+      this.m_owePhase = 3;
+      this.StartTalk(n"owe_accept", actor, PHEVoiceBank.Category(n"owe_accept"));
+      return this.IsTalking();
+    }
+    this.m_owePhase = 5;
+    this.m_oweDeferredNight = this.Fact(n"phe_evening_invite_day");
+    this.StartTalk(n"owe_defer", actor, PHEVoiceBank.Category(n"owe_defer"));
+    return this.IsTalking();
+  }
+
+  public func OweFollowUpGatheringReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
+    let game = this.GetGameInstance();
+    if this.m_owePhase != 4 || !IsDefined(player) || !EntityID.IsDefined(actor) || player.IsDead() || player.IsInCombat() { return false; }
+    if !PHEPartner.IsPartner(game) || !PHEConfig.Get(game).partnerEvenings || !this.OweAssetsReady() { return false; }
+    let rel: ref<PHERelationship> = PHERelationship.Get(game);
+    if !IsDefined(rel) || !rel.OnlyMissedEveningGrudge() { return false; }
+    let day = this.Today() + 1;
+    let hour = this.Hour();
+    if day < this.m_oweReadyDay || day > this.m_oweDeadlineDay || hour < 6 || hour >= 19 { return false; }
+    if Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 5.0 { return false; }
+    if EntityID.IsDefined(this.m_oweActor) && NotEquals(actor, this.m_oweActor) && this.HasRegisteredCampCompanion(this.m_oweActor) { return false; }
+    return this.HasRegisteredCampCompanion(actor);
+  }
+
+  private func TickOweFollowUp(player: ref<PlayerPuppet>) -> Void {
+    let game = this.GetGameInstance();
+    let rel: ref<PHERelationship> = PHERelationship.Get(game);
+    if this.m_owePhase == 2 {
+      let state: String;
+      let actor = PHEDeps.FindPanam(state);
+      if !IsDefined(actor) || this.Now() > this.m_oweChoiceUntil
+        || Vector4.Distance(player.GetWorldPosition(), PHEPartner.MeetingPosition()) > 12.0
+        || Vector4.Distance(player.GetWorldPosition(), actor.GetWorldPosition()) > 10.0
+        || !this.OweAssetsReady() || !IsDefined(rel) || !rel.OnlyMissedEveningGrudge() {
+        this.m_owePhase = 0;
+        this.m_oweActor = new EntityID();
+        this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Inactive);
+      }
+      return;
+    }
+    if this.m_owePhase != 4 { return; }
+    if !IsDefined(rel) || !rel.OnlyMissedEveningGrudge() {
+      this.m_owePhase = 0;
+      this.m_oweActor = new EntityID();
+      this.m_oweReadyDay = 0;
+      this.m_oweDeadlineDay = 0;
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Inactive);
+      return;
+    }
+    let day = this.Today() + 1;
+    let hour = this.Hour();
+    if day > this.m_oweDeadlineDay || (day == this.m_oweDeadlineDay && hour >= 19) {
+      this.m_owePhase = 0;
+      this.m_oweActor = new EntityID();
+      this.m_oweReadyDay = 0;
+      this.m_oweDeadlineDay = 0;
+      this.SetEntry("quests/main_quest/prologue/phe_owe_each_other", "gameJournalQuest", gameJournalEntryState.Inactive);
+      this.Log("V missed the camp follow-through before dark; Panam remains hurt.");
+      return;
+    }
+    if day < this.m_oweReadyDay || hour < 6 || hour >= 19 || this.IsTalking() || !this.OweAssetsReady() { return; }
+    let expected: EntityID;
+    if EntityID.IsDefined(this.m_oweActor) && this.HasRegisteredCampCompanion(this.m_oweActor) {
+      expected = this.m_oweActor;
+    }
+    let panam: ref<ScriptedPuppet>;
+    if this.TogetherAtCamp(player, panam, expected) {
+      this.m_owePhase = 6;
+      this.StartTalk(n"owe_resolve", panam, PHEVoiceBank.Category(n"owe_resolve"));
+    }
+  }
+
   public func RaidCelebrationGatheringReady(player: ref<PlayerPuppet>, actor: EntityID) -> Bool {
     if !IsDefined(player) || !EntityID.IsDefined(actor) || player.IsDead() || player.IsInCombat() { return false; }
     let game = this.GetGameInstance();

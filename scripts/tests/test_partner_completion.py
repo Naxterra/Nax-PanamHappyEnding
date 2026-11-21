@@ -485,5 +485,97 @@ class RaidCelebrationTests(unittest.TestCase):
         self.assertIn(('texts/phe_text_invite', 'gameJournalPhoneMessage', 'active'), calls)
         self.assertEqual(calls[-1], 42)
 
+    def test_unconfirmed_invite_expires_without_grudge_while_explicit_promise_triggers_grudge(self):
+        for promised, expect_grudge in ((False, False), (True, True)):
+            with self.subTest(promised=promised):
+                facts = dict(phe_evening_invite_day=10, phe_evening_invite_grudge=0, phe_evening_attended_day=0)
+                missed = []
+                closed = []
+                partner = NS(
+                    Today=lambda: 10, Hour=lambda: 5, GetGameInstance=lambda: 'game',
+                    Fact=lambda key: facts.get(key, 0),
+                    m_eveningRaidToken=0, m_eveningInvitePromised=promised,
+                    CloseInvitation=lambda state, reason: closed.append((state, reason)),
+                    Log=lambda msg: None, Invite=lambda day, g: None,
+                )
+                bindings = dict(
+                    gameJournalEntryState=NS(Inactive='inactive'),
+                    PHERelationship=NS(Get=lambda g: NS(OnMissedInvitation=lambda: missed.append(True))),
+                    PHEActivities=NS(Get=lambda g: NS(RaidCelebrationExpired=lambda t: False)),
+                    PHEDeps=NS(Notify=lambda g, m: None),
+                    PHEPartner=NS(MeetingPosition=lambda: None),
+                    Vector4=NS(Distance=lambda a, b: 0.0),
+                )
+                run(PARTNER, 'TickEvening', partner, bindings)
+                self.assertEqual(len(closed), 1)
+                self.assertEqual(bool(missed), expect_grudge)
+
+    def test_raid_celebration_promising_final_night_records_grudge_only_when_window_expires(self):
+        for expired_window, expect_grudge in ((False, False), (True, True)):
+            with self.subTest(expired_window=expired_window):
+                facts = dict(phe_evening_invite_day=10, phe_evening_invite_grudge=0, phe_evening_attended_day=0)
+                missed = []
+                partner = NS(
+                    Today=lambda: 10, Hour=lambda: 5, GetGameInstance=lambda: 'game',
+                    Fact=lambda key: facts.get(key, 0),
+                    m_eveningRaidToken=7, m_eveningInvitePromised=True,
+                    CloseInvitation=lambda state, reason: None,
+                    Log=lambda msg: None, Invite=lambda day, g: None,
+                )
+                bindings = dict(
+                    gameJournalEntryState=NS(Inactive='inactive'),
+                    PHERelationship=NS(Get=lambda g: NS(OnMissedInvitation=lambda: missed.append(True))),
+                    PHEActivities=NS(Get=lambda g: NS(RaidCelebrationExpired=lambda t: expired_window and t == 7)),
+                    PHEDeps=NS(Notify=lambda g, m: None),
+                )
+                run(PARTNER, 'TickEvening', partner, bindings)
+                self.assertEqual(bool(missed), expect_grudge)
+
+    def test_only_missed_evening_grudge_and_owe_choice_follow_through(self):
+        facts = dict(phe_grudge_missed=1, phe_grudge_absence=0, phe_grudge_joytoy=0, phe_grudge_rival=0)
+        rel = NS(Enabled=lambda: True, Fact=lambda key: facts.get(key, 0))
+        self.assertTrue(run((DEPOT / 'PHERelationship.reds').read_text(encoding='utf-8-sig'), 'OnlyMissedEveningGrudge', rel, {}))
+        facts['phe_grudge_absence'] = 1
+        self.assertFalse(run((DEPOT / 'PHERelationship.reds').read_text(encoding='utf-8-sig'), 'OnlyMissedEveningGrudge', rel, {}))
+
+        started = []
+        player = NS(GetWorldPosition=lambda: None, IsDead=lambda: False, IsInCombat=lambda: False)
+        actor = NS(GetEntityID=lambda: 55)
+        partner = NS(
+            GetGameInstance=lambda: 'game', m_owePhase=2, m_oweActor=55,
+            m_oweChoiceUntil=200.0, m_oweReadyDay=0, m_oweDeadlineDay=0, m_oweDeferredNight=0,
+            talking=False,
+            CanChooseOweReply=lambda p, a: True,
+            IsTalking=lambda: partner.talking,
+            Fact=lambda key: 10, Today=lambda: 9,
+            SetEntry=lambda *args: None, Log=lambda msg: None,
+        )
+        def start_talk(cat, a, pool):
+            started.append(cat)
+            partner.talking = True
+        partner.StartTalk = start_talk
+        bindings = dict(
+            player=player, actor=actor, accept=True,
+            PHEVoiceBank=NS(Category=lambda c: [c]),
+            PHEDeps=NS(Notify=lambda g, m: None),
+        )
+        self.assertTrue(run(PARTNER, 'ChooseOweReply', partner, bindings))
+        self.assertEqual(partner.m_owePhase, 3)
+        self.assertEqual(started, ['owe_accept'])
+
+        partner.m_owePhase = 2
+        partner.talking = False
+        self.assertTrue(run(PARTNER, 'ChooseOweReply', partner, dict(bindings, accept=False)))
+        self.assertEqual(partner.m_owePhase, 5)
+        self.assertEqual(partner.m_oweDeferredNight, 10)
+        self.assertEqual(started, ['owe_accept', 'owe_defer'])
+
+        campfire_partner = NS(GetGameInstance=lambda: 'game', LineSetReady=lambda cat, n: (cat, n) == ('raid_campfire', 6))
+        cfg = NS(packLines=False, partnerPresentation=True)
+        campfire_bindings = dict(PHEConfig=NS(Get=lambda g: cfg), PHEVoice=NS(IsMaleV=lambda g: True))
+        self.assertFalse(run(PARTNER, 'RaidCampfireReady', campfire_partner, campfire_bindings))
+        cfg.packLines = True
+        self.assertTrue(run(PARTNER, 'RaidCampfireReady', campfire_partner, campfire_bindings))
+
 
 if __name__=='__main__': unittest.main(verbosity=2)

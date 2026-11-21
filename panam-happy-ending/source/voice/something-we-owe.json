@@ -1,0 +1,71 @@
+{
+  "categories": {
+    "owe_open": [
+      {
+        "string_id": "phe_new_owe_p01",
+        "speaker": "panam",
+        "text": "You said you'd be here, V. If you couldn't make it, fine, I just hate waiting on a yes that didn't mean anything.",
+        "direction": "Guarded, honest hurt without theatrical shouting."
+      }
+    ],
+    "owe_accept": [
+      {
+        "string_id": "phe_new_owe_v01",
+        "speaker": "v",
+        "text": "You're right. I gave you my word and I didn't show. No excuse.",
+        "direction": "Direct, sincere ownership with no defensiveness."
+      },
+      {
+        "string_id": "phe_new_owe_p02",
+        "speaker": "panam",
+        "text": "All right. Then next time you're back at camp before dark, come find me first. Don't make me chase you down.",
+        "direction": "Tension easing slightly, holding a real boundary.",
+        "resume_from": "phe_new_owe_v01"
+      },
+      {
+        "string_id": "phe_new_owe_v02",
+        "speaker": "v",
+        "text": "Deal. First stop.",
+        "direction": "Steady, simple promise.",
+        "resume_from": "phe_new_owe_v01"
+      }
+    ],
+    "owe_defer": [
+      {
+        "string_id": "phe_new_owe_v03",
+        "speaker": "v",
+        "text": "I hear you, Panam. Give me a minute to clear my head so we do this right.",
+        "direction": "Honest, respectful request for a moment without dismissing her."
+      },
+      {
+        "string_id": "phe_new_owe_p03",
+        "speaker": "panam",
+        "text": "Take your time. Just don't pretend we didn't leave this hanging.",
+        "direction": "Cool but fair, leaving the issue open until resolved.",
+        "resume_from": "phe_new_owe_v03"
+      }
+    ],
+    "owe_resolve": [
+      {
+        "string_id": "phe_new_owe_v04",
+        "speaker": "v",
+        "text": "Back before dark. Said I'd find you first.",
+        "direction": "Warm, keeping the promised follow-through."
+      },
+      {
+        "string_id": "phe_new_owe_p04",
+        "speaker": "panam",
+        "text": "Yeah. You did. All right, we're square, V.",
+        "direction": "Small, genuine smile, relief and warmth.",
+        "resume_from": "phe_new_owe_v04"
+      },
+      {
+        "string_id": "phe_new_owe_v05",
+        "speaker": "v",
+        "text": "Good. Didn't like leaving that between us.",
+        "direction": "Quiet relief, fond.",
+        "resume_from": "phe_new_owe_v04"
+      }
+    ]
+  }
+}

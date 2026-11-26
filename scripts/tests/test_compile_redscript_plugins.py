@@ -92,6 +92,33 @@ class CompileRedscriptPluginFilterTests(unittest.TestCase):
             combined = res.stdout + res.stderr
             self.assertIn("2.99", combined)
 
+    def test_blank_exe_product_version_fails_with_clear_parse_error(self) -> None:
+        """Fails with a clear version-parse message when Cyberpunk2077.exe has no ProductVersion metadata."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_file(root / "bin/x64/Cyberpunk2077.exe", "")
+            _write_file(root / "red4ext/plugins/RedFunctions/scripts/game/2_31/RedFunctions_Game231.reds")
+            _write_file(root / "red4ext/plugins/RedFunctions/scripts/game/2_50/RedFunctions_Game250.reds")
+
+            res = subprocess.run(
+                [
+                    "pwsh",
+                    "-NoProfile",
+                    "-File",
+                    str(SCRIPT_PATH),
+                    "-GameDirectory",
+                    str(root),
+                    "-PrintPluginPathsOnly",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(res.returncode, 0)
+            combined = res.stdout + res.stderr
+            self.assertIn("Unable to parse game version", combined)
+            self.assertNotIn("null-valued expression", combined)
+
 
 if __name__ == "__main__":
     unittest.main()

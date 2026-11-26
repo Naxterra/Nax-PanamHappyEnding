@@ -33,7 +33,7 @@ function Get-InstalledPluginScripts([string] $Root, [string] $VersionOverride) {
                 }
                 $gameVersion = (Get-Item -LiteralPath $exePath).VersionInfo.ProductVersion
             }
-            if (-not ($gameVersion.Trim() -match '^(\d+)\.(\d+)')) {
+            if ([string]::IsNullOrWhiteSpace($gameVersion) -or -not ($gameVersion.Trim() -match '^(\d+)\.(\d+)')) {
                 throw "Unable to parse game version '$gameVersion' for RedFunctions script selection."
             }
             $rfActiveTag = "$($Matches[1])_$($Matches[2].PadRight(2, '0'))"

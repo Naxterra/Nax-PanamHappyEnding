@@ -1,7 +1,9 @@
 #Requires -Version 7
 [CmdletBinding()]
 param(
-    [string] $GameDirectory
+    [string] $GameDirectory,
+    [string] $GameVersionOverride,
+    [switch] $PrintPluginPathsOnly
 )
 
 # Compiles the mod's Redscript together with every script of the installed mod set, the way the
@@ -11,6 +13,69 @@ $ErrorActionPreference = 'Stop'
 if (-not $GameDirectory) {
     $GameDirectory = & (Join-Path $PSScriptRoot 'game-directory.ps1')
 }
+
+function Get-InstalledPluginScripts([string] $Root, [string] $VersionOverride) {
+    $pluginsRoot = Join-Path $Root 'red4ext\plugins'
+    if (-not (Test-Path -LiteralPath $pluginsRoot -PathType Container)) {
+        return @()
+    }
+
+    $excludedPrefixes = @()
+    $rfGameDir = Join-Path $pluginsRoot 'RedFunctions\scripts\game'
+    if (Test-Path -LiteralPath $rfGameDir -PathType Container) {
+        $rfVariantDirs = @(Get-ChildItem -LiteralPath $rfGameDir -Directory -ErrorAction SilentlyContinue)
+        if ($rfVariantDirs.Count -gt 0) {
+            $gameVersion = $VersionOverride
+            if ([string]::IsNullOrWhiteSpace($gameVersion)) {
+                $exePath = Join-Path $Root 'bin\x64\Cyberpunk2077.exe'
+                if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+                    throw "Required path was not found to determine RedFunctions game payload: $exePath"
+                }
+                $gameVersion = (Get-Item -LiteralPath $exePath).VersionInfo.ProductVersion
+            }
+            if (-not ($gameVersion.Trim() -match '^(\d+)\.(\d+)')) {
+                throw "Unable to parse game version '$gameVersion' for RedFunctions script selection."
+            }
+            $rfActiveTag = "$($Matches[1])_$($Matches[2].PadRight(2, '0'))"
+            $rfActiveDir = Join-Path $rfGameDir $rfActiveTag
+            if (-not (Test-Path -LiteralPath $rfActiveDir -PathType Container)) {
+                throw "Expected RedFunctions script directory for game version '$gameVersion' was not found: $rfActiveDir"
+            }
+            $sep = [IO.Path]::DirectorySeparatorChar
+            foreach ($variantDir in $rfVariantDirs) {
+                if ($variantDir.Name -ne $rfActiveTag) {
+                    $excludedPrefixes += ([IO.Path]::GetFullPath($variantDir.FullName)).TrimEnd('\', '/') + $sep
+                }
+            }
+        }
+    }
+
+    $candidates = @(Get-ChildItem -LiteralPath $pluginsRoot -Recurse -File -Filter '*.reds' -ErrorAction SilentlyContinue | Sort-Object FullName)
+    $selected = @()
+    foreach ($candidate in $candidates) {
+        $fullPath = [IO.Path]::GetFullPath($candidate.FullName)
+        $isExcluded = $false
+        foreach ($prefix in $excludedPrefixes) {
+            if ($fullPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $isExcluded = $true
+                break
+            }
+        }
+        if (-not $isExcluded) {
+            $selected += $candidate.FullName
+        }
+    }
+    return $selected
+}
+
+$pluginScripts = @(Get-InstalledPluginScripts -Root $GameDirectory -VersionOverride $GameVersionOverride)
+if ($PrintPluginPathsOnly) {
+    foreach ($pluginScript in $pluginScripts) {
+        Write-Output $pluginScript
+    }
+    return
+}
+
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $projectDirectory = Join-Path $workspaceRoot 'panam-happy-ending'
 $sourceScripts = Join-Path $projectDirectory 'source\resources\r6\scripts\PanamHappyEnding'
@@ -45,7 +110,6 @@ Copy-Item -LiteralPath $sourceScripts -Destination $scriptsCopy -Recurse -Force
 Copy-Item -LiteralPath $vanillaCache -Destination (Join-Path $cacheCopy 'final.redscripts') -Force
 
 # Scripts that RED4ext plugins ship next to their DLLs are compiled by the game as well.
-$pluginScripts = @(Get-ChildItem -LiteralPath (Join-Path $GameDirectory 'red4ext\plugins') -Recurse -File -Filter '*.reds' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
 Set-Content -LiteralPath $pathsFile -Value $pluginScripts -Encoding utf8NoBOM
 
 $output = Join-Path $cacheCopy 'final.redscripts.modded'
